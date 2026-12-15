@@ -60,6 +60,12 @@ public class ShooterPlant {
         public double slipV = 0.05;     // m/s, friction smoothing
         public double queueTorque = 0.01; // N*m on the supply while it pushes the queue
         public double queueSlip = 1.0;    // queue speed / supply wheel surface speed
+        /**
+         * N: extra drag on the flywheel surface while a ball touches it (energy lost squeezing
+         * the foam ball). Without it a ball only takes its own kinetic energy; the robot's
+         * bursts show about 0.6 J more per ball.
+         */
+        public double rollDrag = 0;
         // ---- Battery and robot ----
         public double vBatt = 12.6, rBatt = 0.12, otherAmps = 2.0, intakeAmps = 3.0;
         public double controlPeriod = 0.012;  // s, robot loop time
@@ -168,6 +174,8 @@ public class ShooterPlant {
     public final double[] wb = new double[MAX_BALLS];   // ball spin, rad/s
     public final double[] exitV = new double[MAX_BALLS];
     public final double[] exitT = new double[MAX_BALLS];
+    /** Energy each ball has taken from the flywheel so far, J. */
+    public final double[] ballEnergy = new double[MAX_BALLS];
     public int injected = 0, shots = 0;
     /** Queue: the next ball's distance to where it starts touching the flywheel (negative = gap), m. */
     public double front = -0.003;
@@ -253,7 +261,9 @@ public class ShooterPlant {
             }
             v[i] += (ff + fp + fh) / p.ballMass * dt;
             wb[i] += p.ballR * (ff - fp - fh) / ballI * dt;
-            torqueS -= ff * p.flywheelR;
+            double drag = ws > 0 ? p.rollDrag : 0;
+            torqueS -= (ff + drag) * p.flywheelR;
+            ballEnergy[i] += (ff + drag) * p.flywheelR * ws * dt;
             torqueP -= fp * p.supplyR;
             s[i] += Math.max(v[i], 0) * dt;
             if (s[i] >= p.path) {

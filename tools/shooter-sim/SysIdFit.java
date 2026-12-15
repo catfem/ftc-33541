@@ -29,15 +29,23 @@ import java.util.Set;
  *   all logs          -> robot loop time, hub velocity window, battery resistance
  *
  * Run from the repo root after building (see README.md):
- *   java -cp build/sim SysIdFit [--ball-mass 45] [--exit-speed 3000:3.9,4500:5.4] [--out file] logs...
+ *   java -cp build/sim SysIdFit [--ball-mass 45] [--exit-speed 3000:3.9,4500:5.4] [--queue-slip 0.45]
+ *                               [--out file] logs...
  *     --ball-mass   weight of one ball in grams (needed to fit the burst logs)
  *     --exit-speed  measured average ball exit speed in m/s for each burst target RPM, e.g. from
  *                   slow-motion video (optional, but without it the exit speed is a guess:
  *                   the shooter's speed can't tell ball speed apart from spin and rubbing)
+ *     --queue-slip  queue speed / supply wheel surface speed, measured instead of fitted: ball
+ *                   spacing (2 x ball radius) / supply wheel surface travel between two balls'
+ *                   dips in shooter speed. Fitting it alone can trade ball spacing against ball
+ *                   energy (2026-12-15: the fit put balls 55 ms apart, the logs show ~90 ms).
  *     --out         where to write the fitted numbers (default tools/shooter-sim/robot.properties)
  *     logs          CSV files or folders of them
  */
 public class SysIdFit {
+
+    /** Queue slip given with --queue-slip (NaN = fit it). */
+    static double fixedQueueSlip = Double.NaN;
 
     static final double VEL_WINDOW = 0.03;  // s, speed from encoder positions (same for log and sim)
 
@@ -277,7 +285,8 @@ public class SysIdFit {
     }
 
     /**
-     * Ball numbers being fitted: flywheel grip, hood rubbing, queue slip. The squeeze force
+     * Ball numbers being fitted: flywheel grip, hood rubbing, queue slip, the drag of squeezing
+     * a ball, and how hard pushing the queue loads the supply. The squeeze force
      * (stiffness x compression) only ever appears multiplied by a grip, so it stays fixed and
      * the grips absorb it.
      */
@@ -285,7 +294,9 @@ public class SysIdFit {
         ShooterPlant.Params p = base.copy();
         p.muFly = Math.exp(clamp(x[0], Math.log(0.02), Math.log(3.0)));
         p.muHood = Math.exp(clamp(x[1], Math.log(0.005), Math.log(2.0)));
-        p.queueSlip = Math.exp(clamp(x[2], Math.log(0.02), 0));
+        p.queueSlip = Double.isNaN(fixedQueueSlip) ? Math.exp(clamp(x[2], Math.log(0.02), 0)) : fixedQueueSlip;
+        p.rollDrag = Math.exp(clamp(x[3], Math.log(0.01), Math.log(50)));
+        p.queueTorque = Math.exp(clamp(x[4], Math.log(0.001), Math.log(0.5)));
         return p;
     }
 
@@ -297,7 +308,9 @@ public class SysIdFit {
         if (keep != null) keep[keepIndex] = r;
         int[] range = feedRange(L);
         if (range == null) return 0;
-        int from = indexAt(L, L.t[range[0]] - 0.2), to = range[1];
+        // Only the shots matter here: from just before feeding to 1.2 s after (the balls are
+        // gone by then). The quiet seconds after would otherwise drown out the dips.
+        int from = indexAt(L, L.t[range[0]] - 0.1), to = Math.min(range[1], indexAt(L, L.t[range[0]] + 1.2));
         double cost = mse(r.rpmS, L.rpmS, from, to, null) / (30.0 * 30.0)
                 + 0.3 * mse(r.rpmP, L.rpmP, from, to, null) / (10.0 * 10.0)
                 + 5.0 * (L.balls - r.shots);   // a ball that never left
@@ -500,6 +513,7 @@ public class SysIdFit {
                 }
             }
             else if (args[i].equals("--out")) outFile = new File(args[++i]);
+            else if (args[i].equals("--queue-slip")) fixedQueueSlip = Double.parseDouble(args[++i]);
             else addFiles(new File(args[i]), files);
         }
         if (files.isEmpty()) {
@@ -600,8 +614,14 @@ public class SysIdFit {
                 // shared ball numbers.
                 double[] x = null;
                 double bestCost = Double.MAX_VALUE;
-                for (double slip : new double[]{1.0, 0.6, 0.3, 0.15, 0.07, 0.03}) {
-                    double[] xs = {Math.log(p.muFly), Math.log(p.muHood), Math.log(slip)};
+                // Starts: several queue slips, or (slip measured) several squeeze drags.
+                boolean slipFixed = !Double.isNaN(fixedQueueSlip);
+                double[] starts = slipFixed ? new double[]{0.5, 2, 5, 10} : new double[]{1.0, 0.6, 0.3, 0.15, 0.07, 0.03};
+                for (double st : starts) {
+                    double slip = slipFixed ? fixedQueueSlip : st;
+                    double drag = slipFixed ? st : Math.max(p.rollDrag, 2.0);
+                    double[] xs = {Math.log(p.muFly), Math.log(p.muHood), Math.log(slip),
+                            Math.log(drag), Math.log(Math.max(p.queueTorque, 0.03))};
                     double[] fs = guess.clone();
                     double cost = Double.MAX_VALUE;
                     for (int round = 0; round < 3; round++) {
@@ -610,10 +630,10 @@ public class SysIdFit {
                         final double[] fr = fs.clone();
                         final ShooterPlant.Params base = p;
                         Fn fn = new Fn() { public double f(double[] v) { return burstCost(logs, applyBall(base, v), fr, exit, null); } };
-                        xs = minimize(fn, xs, round == 0 ? 0.3 : 0.1, 150);
+                        xs = minimize(fn, xs, round == 0 ? 0.3 : 0.1, 250);
                         cost = fn.f(xs);
                     }
-                    System.out.printf(Locale.US, "  start with queue slip %.2f: error %.2f%n", slip, cost);
+                    System.out.printf(Locale.US, "  start with queue slip %.2f, squeeze drag %.1f N: error %.2f%n", slip, drag, cost);
                     if (cost < bestCost) {
                         bestCost = cost;
                         x = xs;
@@ -625,7 +645,10 @@ public class SysIdFit {
                 System.out.printf(Locale.US, "  error %.2f -> %.2f%n", c0, burstCost(logs, p, fronts, exit, null));
                 fitted.add("muFly");
                 fitted.add("muHood");
-                fitted.add("queueSlip");
+                if (Double.isNaN(fixedQueueSlip)) fitted.add("queueSlip");
+                else p.queueSlip = fixedQueueSlip;
+                fitted.add("rollDrag");
+                fitted.add("queueTorque");
             }
         }
 
