@@ -22,6 +22,8 @@ public class PIDFController {
     public double kI;
     public double kD;
     public double kF;
+    /** While true the integral is frozen (e.g. while something else overrides the output). */
+    public boolean holdIntegral = false;
 
     private final double outputMin;
     private final double outputMax;
@@ -84,7 +86,7 @@ public class PIDFController {
         double unclamped = lastF + lastP + iTerm + lastD;
         boolean saturatedHigh = unclamped > outputMax && error > 0;
         boolean saturatedLow = unclamped < outputMin && error < 0;
-        if (!saturatedHigh && !saturatedLow) {
+        if (!saturatedHigh && !saturatedLow && !holdIntegral) {
             integral = newIntegral;
         }
         if (kI != 0) {

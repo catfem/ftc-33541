@@ -13,6 +13,7 @@ import com.qualcomm.robotcore.util.Range;
 import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 import org.firstinspires.ftc.robotcore.internal.system.AppUtil;
 import org.firstinspires.ftc.teamcode.control.ShooterFeedController;
+import org.firstinspires.ftc.teamcode.control.ShotTuner;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -159,7 +160,15 @@ public class ShooterSysId33541 extends LinearOpMode {
         double total = 0;
         for (double[] s : steps) total += s[1];
 
-        ShooterFeedController ctrl = new ShooterFeedController(ShooterFeedController.Gains.tuned());
+        // Same gains as the TeleOp: the ones the shot-rating tuner saved, else the tuned ones.
+        ShooterFeedController.Gains gains = null;
+        try {
+            gains = new ShotTuner().load(new File(new File(AppUtil.FIRST_FOLDER, "sysid"), ShotTuner.GAINS_FILE_NAME));
+        } catch (IOException | RuntimeException ignored) {
+            // fall back to the tuned gains
+        }
+        if (gains == null) gains = ShooterFeedController.Gains.tuned();
+        ShooterFeedController ctrl = new ShooterFeedController(gains);
         StringBuilder csv = new StringBuilder(1 << 20);
         csv.append("t,phase,shooterPower,supplyPower,intakePower,feed,shooterPos,shooterVel,")
            .append("supplyPos,supplyVel,voltage,shooterAmps,supplyAmps\n");
@@ -224,7 +233,8 @@ public class ShooterSysId33541 extends LinearOpMode {
                     phase = "coast";
                     if (t - coastStart > BURST_COAST_TIME) done = true;
                 }
-                ctrl.update(dt > 0 ? dt : 0.01, shooterOn, target, feed == 1, false, rpm, supplyRpm, voltage);
+                ctrl.update(dt > 0 ? dt : 0.01, shooterOn, target, feed == 1, false, rpm, supplyRpm,
+                        supplyPos / SUPPLY_TICKS_PER_REV, voltage);
                 sP = ctrl.shooterPower;
                 pP = ctrl.supplyPower;
                 iP = ctrl.intakePower;
@@ -256,9 +266,10 @@ public class ShooterSysId33541 extends LinearOpMode {
         stopMotors();
 
         String meta = String.format(Locale.US,
-                "# test=%s target=%.0f balls=%d blocker=%.2f aborted=%d rows=%d shooterTicksPerRev=%.1f supplyTicksPerRev=%.1f\n",
+                "# test=%s target=%.0f balls=%d blocker=%.2f aborted=%d rows=%d shooterTicksPerRev=%.1f supplyTicksPerRev=%.1f\n"
+                        + "# gains: %s\n",
                 TEST_NAMES[test], burst ? target : 0, burst ? balls : 0, blockerPos, aborted ? 1 : 0, rows,
-                SHOOTER_TICKS_PER_REV, SUPPLY_TICKS_PER_REV);
+                SHOOTER_TICKS_PER_REV, SUPPLY_TICKS_PER_REV, ShotTuner.gainsText(gains));
         String name = "33541_" + TEST_NAMES[test] + "_"
                 + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date())
                 + (aborted ? "_aborted" : "") + ".csv";
