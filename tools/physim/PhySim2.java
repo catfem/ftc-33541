@@ -138,7 +138,7 @@ public class PhySim2 {
         power = !Double.isNaN(p) ? Math.max(0, Math.min(1, p))
                 : Math.max(0, Math.min(1, pid.calculate(target, meas) * 12.0 / volts));
         if (log != null) log.log(t, stage, power, volts, meas, target, feeding, burst.getLogBurst(), burst.getNextBall(),
-                burst.getLastExit(), burst.getCurrentAim(), burst.isDisturbed(t), burst.getLastHitGapMs());
+                burst.getLastExit(), burst.getCurrentAim(), burst.isDisturbed(t), burst.getLastHitGapMs(), feeding && supplyOn ? 1 : 0);
     }
 
     static double g() { return rnd.nextGaussian(); }
@@ -149,7 +149,7 @@ public class PhySim2 {
     static double feedStartT, dbgNeed3, dbgCommit3;
     // -Dc3=, -Dc4=, -Dtravel=: supply running after pollen 1 that commits pollen 3 / 4, then travel time
     static double vmin, eachHeld, lastHeld;
-    static boolean tightNow, lateNow;
+    static boolean tightNow, lateNow, supplyOn;
     static int burstNo = 0;
 
     static void runBurst() {
@@ -189,6 +189,7 @@ public class PhySim2 {
         while (Double.isNaN(end) || t < end) {
             // TeleOp order (FeedControl): the planned wait, else feed
             boolean hold = burst.holdLastPollen();
+            supplyOn = !hold;
             double dt = 0.0036;
             if (hold) {
                 wasStopped = true;

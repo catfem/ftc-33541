@@ -28,6 +28,8 @@ public class FeedControl {
     public boolean spinWait;
     /** This loop: the supply is feeding a burst (also during its short stops). */
     public boolean feeding;
+    /** This loop: the supply motor runs forward (1), is stopped (0) or reverses (-1). For the log. */
+    public int supply;
 
     /** Call once per loop, after the shooter target is set. */
     public void update(Gamepad g, Robot robot, BurstController burst) {
@@ -45,18 +47,23 @@ public class FeedControl {
         if (spinWait || (feeding && burst.holdLastPollen())) {
             robot.intake.stop();
             robot.supply.stop();
+            supply = 0;
         } else if (feeding) {
             robot.intake.stop();
             robot.supply.feed();          // constant speed (battery-compensated)
+            supply = 1;
         } else if (forwardHeld) {
             robot.intake.in();            // loading (shooter off)
             robot.supply.feed();
+            supply = 1;
         } else if (reverseHeld) {
             robot.intake.out();
             robot.supply.reverse();
+            supply = -1;
         } else {
             robot.intake.stop();
             robot.supply.stop();
+            supply = 0;
         }
         burst.update(robot.shooter, feeding, shooting);
     }

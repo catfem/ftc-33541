@@ -95,7 +95,7 @@ public class TeleOp33541 extends LinearOpMode {
                     robot.shooter.getPower(), robot.getVoltage(),
                     robot.shooter.getCurrentRpm(), robot.shooter.isEnabled() ? robot.shooter.getTargetRpm() : 0,
                     feed.feeding, burst.getLogBurst(), burst.getNextBall(), burst.getLastExit(),
-                    burst.getCurrentAim(), burst.isDisturbed(), burst.getLastHitGapMs());
+                    burst.getCurrentAim(), burst.isDisturbed(), burst.getLastHitGapMs(), feed.supply);
 
             // Rumble once when the flywheel reaches speed.
             if (robot.shooter.isReady() && !wasReady) gamepad1.rumble(200);

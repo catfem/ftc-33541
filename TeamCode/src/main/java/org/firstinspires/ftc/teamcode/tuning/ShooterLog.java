@@ -22,18 +22,20 @@ import java.util.Locale;
  *   volts    battery
  *   rpm      flywheel RPM
  *   target   target RPM (0 = off)
- *   feeding  1 = supply pushing pollen
+ *   feeding  1 = a burst is feeding (also during its supply stops)
  *   burst    burst number (1, 2, ...) while a burst is live, else 0
  *   hits     pollen hits so far in this burst
  *   exit     flywheel RPM right before the last hit (= that pollen's speed)
  *   aim      planned speed for the next pollen (NaN when not planning)
  *   dist     1 = pollen touching the flywheel (not motor data)
+ *   gap      ms between the last detected pollen and the one before
+ *   supply   what the supply motor does: 1 = forward, 0 = stopped, -1 = reverse
  */
 public class ShooterLog {
 
     public static final String PREFIX = "33541_shooter_";
     /** gap = ms between the last detected pollen and the one before (pollen 1: since the supply started). */
-    public static final String HEADER = "t,stage,power,volts,rpm,target,feeding,burst,hits,exit,aim,dist,gap";
+    public static final String HEADER = "t,stage,power,volts,rpm,target,feeding,burst,hits,exit,aim,dist,gap,supply";
 
     private final File file;
     private BufferedWriter out;
@@ -55,12 +57,13 @@ public class ShooterLog {
     }
 
     public void log(double t, String stage, double power, double volts, double rpm, double target,
-                    boolean feeding, int burst, int hits, double exit, double aim, boolean disturbed, double gapMs) {
+                    boolean feeding, int burst, int hits, double exit, double aim, boolean disturbed, double gapMs,
+                    int supply) {
         if (out == null) return;
         try {
-            out.write(String.format(Locale.US, "%.4f,%s,%.4f,%.3f,%.1f,%.0f,%d,%d,%d,%.1f,%.1f,%d,%.0f",
+            out.write(String.format(Locale.US, "%.4f,%s,%.4f,%.3f,%.1f,%.0f,%d,%d,%d,%.1f,%.1f,%d,%.0f,%d",
                     t, stage, power, volts, rpm, target, feeding ? 1 : 0, burst, hits,
-                    exit, aim, disturbed ? 1 : 0, gapMs));
+                    exit, aim, disturbed ? 1 : 0, gapMs, supply));
             out.newLine();
             lines++;
             // Flush twice a second (and at once for a report) so a PC can follow it live over adb.

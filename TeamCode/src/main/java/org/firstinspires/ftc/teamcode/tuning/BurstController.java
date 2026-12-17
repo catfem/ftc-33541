@@ -314,6 +314,7 @@ public class BurstController {
             if (hits == 2 && p2Assumed && Double.isNaN(release3T)) {
                 // pollen 2 after all, late: it is pollen 2's speed, not a new pollen
                 exits[1] = detector.getLastImpactRpm();
+                lastExitRpm = exits[1];
                 p2Assumed = false;
                 newHit = false;
             } else if (Double.isNaN(rel) || now < rel + lead - 0.04) {
@@ -341,6 +342,7 @@ public class BurstController {
             hitTime[1] = now;
             hits = 2;
             p2Assumed = true;
+            lastExitRpm = Double.NaN;                       // its speed was not seen
         }
 
         // Burst over: all pollen out, or trigger released.

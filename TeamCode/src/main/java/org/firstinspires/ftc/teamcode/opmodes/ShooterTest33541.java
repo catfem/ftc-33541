@@ -138,7 +138,7 @@ public class ShooterTest33541 extends LinearOpMode {
                 log.log(clock.seconds(), report != null ? report : stage.name(), robot.shooter.getPower(), robot.getVoltage(),
                         robot.shooter.getCurrentRpm(), robot.shooter.getTargetRpm(), feed.feeding,
                         burst.getLogBurst(), burst.getNextBall(), burst.getLastExit(),
-                        burst.getCurrentAim(), stage == Stage.BURST && burst.isDisturbed(), burst.getLastHitGapMs());
+                        burst.getCurrentAim(), stage == Stage.BURST && burst.isDisturbed(), burst.getLastHitGapMs(), feed.supply);
             }
             prev.copy(gamepad1);
 

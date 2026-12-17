@@ -123,6 +123,8 @@ The learned state from 17 Dec is backed up in `backups/v17dec-learned/`.
 | `opmodes/` | The OpModes above; `FeedControl` = the trigger logic shared by TeleOp and the test |
 
 Every run logs each loop to `/sdcard/FIRST/data/33541_shooter_<time>.csv`.
+`python tools/burst_log.py <log>` prints one line per burst: when each pollen was seen, its speed,
+the aims, when the supply restarted, and the report.
 
 ## Install and simulate
 
