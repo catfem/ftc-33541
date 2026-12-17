@@ -201,13 +201,19 @@ public class RobotConstants {
      * is a pollen counted twice, or pollen 3 pressed against pollen 2 (17 Dec: 5 of 58 bursts);
      * that burst then teaches only pollen 1 (its count may be one behind). So does a burst that
      * ends with fewer than 4 counted (pollen 3 right behind pollen 2 can look like one hit).
-     * Every aim stays BURST_HEADROOM_RPM below the full-power speed on this battery, so the
-     * flywheel gets there in time and can hold it. A late pollen finds the flywheel held at its aim.
+     * Pollen 3 / 4 aim at least BURST_HEADROOM_RPM below the full-power speed on this battery, so
+     * the flywheel gets there in time and can hold it; a late pollen finds the flywheel held at its
+     * aim. Pollen 1 (the start speed, held before the supply starts) may go up to
+     * BURST_START_HEADROOM_RPM below it: pollen 2 leaves ~550 rpm below pollen 1, so a higher
+     * pollen 1 lifts pollen 2 too. Simulation (96 seeds x 120 bursts), 150 against 300: 12.6 V
+     * 2.64 against 2.49 IN per burst (pollen 2 IN 25% against 10%), 13.0 V 2.82 against 2.80,
+     * 13.4 V 2.85 against 2.84, the same burst time.
      * Physics simulation (54 real bursts of 17 Dec for timing, 118 reported pollen for landing):
      * see README-33541.md. false = the 17 Dec burst (fixed stops, LATE_CAP_RPM).
      */
     public static boolean BURST_AIMED = true;
     public static double BURST_HEADROOM_RPM   = 300;
+    public static double BURST_START_HEADROOM_RPM = 150;
     /** Aims of pollen 3 / 4: the lowest speed within this much chance-to-go-IN of the best. */
     public static double BURST_AIM_SLACK      = 0;
     public static double BURST_READY_TOL_RPM  = 45;     // one speed step is 43 rpm

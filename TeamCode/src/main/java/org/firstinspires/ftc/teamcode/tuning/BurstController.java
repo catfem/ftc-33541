@@ -18,7 +18,8 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *
  * AIMED BURST (BURST_AIMED, the default with MODEL_CONTROL; see RobotConstants): every pollen has
  * an aim speed (pollen 1: the start speed, planned with pollen 2; pollen 3 / 4: the scoring
- * window's best speed for that pollen; all at most BURST_HEADROOM_RPM below full-power speed).
+ * window's best speed for that pollen). Pollen 1 at most BURST_START_HEADROOM_RPM below the
+ * full-power speed, pollen 3 / 4 at most BURST_HEADROOM_RPM below it.
  *   spin-up       the flywheel goes to the start speed; startReady() lets the supply start once
  *                 it holds it
  *   pollen 1      held at the start speed
@@ -315,7 +316,7 @@ public class BurstController {
             double reach = reach();
             for (int k = 0; k < N; k++) {
                 double a = k == 0 ? startRpm(target) : plan != null ? plan.speeds[k] : target;
-                aims[k] = Math.min(a, reach);
+                aims[k] = Math.min(a, k == 0 ? reachStart() : reach);
             }
         }
         wasFeeding = feeding;
@@ -382,7 +383,7 @@ public class BurstController {
         if (!burstActive && (now - planT > 0.25 || !tagFor(target).equals(planTag))) {
             planTag = tagFor(target);
             plan = !MODEL_CONTROL ? null
-                 : aimed() ? window.planAimed(planTag, reach()) : window.plan(planTag, topRpm);
+                 : aimed() ? window.planAimed(planTag, reachStart(), reach()) : window.plan(planTag, topRpm);
             planT = now;
         }
 
@@ -436,13 +437,18 @@ public class BurstController {
         return lateCap(n, u, rpm, voltage, model, n < LATE_CAP_RPM.length ? LATE_CAP_RPM[n] : 0);
     }
 
-    /** Aimed burst: the most any pollen may aim for, BURST_HEADROOM_RPM below full power now. */
+    /** Aimed burst: the most pollen 3 / 4 may aim for, BURST_HEADROOM_RPM below full power now. */
     private double reach() {
         return topRpm > 0 ? topRpm - BURST_HEADROOM_RPM : SHOOTER_MAX_RPM;
     }
 
+    /** Aimed burst: the most pollen 1 (the start speed) may aim for, BURST_START_HEADROOM_RPM below full power. */
+    private double reachStart() {
+        return topRpm > 0 ? topRpm - BURST_START_HEADROOM_RPM : SHOOTER_MAX_RPM;
+    }
+
     private double startRpm(double target) {
-        double max = aimed() ? reach() : SHOOTER_MAX_RPM;
+        double max = aimed() ? reachStart() : SHOOTER_MAX_RPM;
         return Range.clip((plan != null ? plan.start : target + BURST_START_BOOST_RPM) - startBatteryTrim(),
                 0, Math.min(max, SHOOTER_MAX_RPM));
     }
@@ -531,7 +537,7 @@ public class BurstController {
         window.save();
         planT = -10;                                         // re-plan now
         double top = topRpm > 0 ? topRpm : lastTarget + 200;
-        ShotWindow.Plan p = aimed() ? window.planAimed(tag, reach()) : window.plan(tag, top);
+        ShotWindow.Plan p = aimed() ? window.planAimed(tag, reachStart(), reach()) : window.plan(tag, top);
         lastAction = p == null
                 ? String.format(Locale.US, "Report %d/%d IN learned - window %s needs an IN first", in, reported, tag)
                 : aimed()
@@ -589,8 +595,8 @@ public class BurstController {
                     planTag, BURST_START_BOOST_RPM, topRpm));
         }
         if (aimed()) {
-            t.addLine(String.format(Locale.US, "  AIMED burst: aims stay below %.0f rpm (full power %.0f - %.0f headroom)",
-                    topRpm - BURST_HEADROOM_RPM, topRpm, BURST_HEADROOM_RPM));
+            t.addLine(String.format(Locale.US, "  AIMED burst: full power %.0f rpm now; pollen 1 aims up to %.0f, pollen 3/4 up to %.0f",
+                    topRpm, reachStart(), reach()));
             if (now() - stuckT < 60) {
                 t.addLine(String.format(Locale.US, "  !! FLYWHEEL WEAK: full power stopped %.0f rpm below an aim - roller rubbing"
                         + " or weak battery? Fix it, then run Shooter Test + Log", stuckShortRpm));

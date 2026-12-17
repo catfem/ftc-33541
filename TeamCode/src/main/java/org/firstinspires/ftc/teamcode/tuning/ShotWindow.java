@@ -313,14 +313,14 @@ public class ShotWindow {
     /**
      * Plan for the AIMED burst (RobotConstants.BURST_AIMED): pollen 3 and 4 each leave at their
      * own best speed, so only pollen 1 and 2 share the start speed (pollen 2 comes ~80 ms after
-     * pollen 1 and leaves offset(1) slower). Every speed at most maxRpm (what the motor can reach
-     * and hold on this battery).
+     * pollen 1 and leaves offset(1) slower). Pollen 1 at most startMax, pollen 3 / 4 at most maxRpm
+     * (what the motor can reach and hold on this battery).
      */
-    public Plan planAimed(String tag, double maxRpm) {
+    public Plan planAimed(String tag, double startMax, double maxRpm) {
         if (!known(tag)) return null;
         double lo = lo(tag), hi = hi(tag);
-        double bestS = Math.min(lo, maxRpm), best = -1;
-        for (double s = lo - 200; s <= maxRpm + 1e-6; s += 5) {
+        double bestS = Math.min(lo, startMax), best = -1;
+        for (double s = lo - 200; s <= startMax + 1e-6; s += 5) {
             double sum = chanceIn(tag, s, 0) + chanceIn(tag, s - offsets[1], 1);
             if (sum > best + 1e-6) { best = sum; bestS = s; }
         }

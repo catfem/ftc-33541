@@ -52,13 +52,13 @@ import java.util.*;
  *   -Ddropx=1.25 -Dwin=0 -Dcaps=on|off -Dquiet=1
  *   -Dplant=today (18 Dec calibration) -Drobotmodel=dec17|today (robot's saved model, if stale)
  *   -Dcold=1 (shooter off between bursts)  -Dtight=0.08 (pollen 3 right behind pollen 2)
- *   -Dcollide=s (pollen 4 knocks pollen 3 only within s)  -Daimed=off  -Dhead=rpm  -Dslack=chance
+ *   -Dcollide=s (pollen 4 knocks pollen 3 only within s)  -Daimed=off  -Dhead=rpm  -Dhead1=rpm  -Dslack=chance
  *   -Dwindow=file (start from a saved window)  -Ddebug=1  -Dall=1 (every burst, with timing)
  *   -Dtrace=n (burst n step by step)  -Dlate3=0.09 -Dlate4=0.14 (late pollen as on 17 Dec)
  *   -Dtail3=p (pollen 3 and 4 need 20-50 ms more supply running: stress test)
  *   -Dweak=f (with -Dplant=today: the motor pushes only f x what the robot's model says)
- * Today's flywheel, 13.0 V, cold, real window (README-33541.md: 12 seeds x 40 bursts, last half):
- *   sh tools/physim/run.sh learn 40 1 13.0 -Dplant=today -Dcold=1 -Dlo=4320 -Dhi=4960 -Dsigma=200
+ * Today's flywheel, 13.0 V, cold, real window (README-33541.md: seeds 900-947 x 120 bursts, last half):
+ *   sh tools/physim/run.sh learn 120 900 13.0 -Dplant=today -Dcold=1 -Dlo=4320 -Dhi=4960 -Dsigma=200
  *      -Dbias=0,0,0,-160 -Dcollide=0.35 -Dtight=0.08 -Dlate3=0.09 -Dlate4=0.14
  *      -Dwindow=backups/v17dec-learned/33541_shooter_window.txt
  */
@@ -279,9 +279,11 @@ public class PhySim2 {
         // Other waits (ms): -Dw3=0 -Dw4=0 = no waits at all. Default: the robot's (RobotConstants).
         if (System.getProperty("w3") != null) { BURST_EACH_PAUSE_S = d("w3", 0) / 1000; BURST_LAST_PAUSE_S = d("w4", 0) / 1000; }
         if (System.getProperty("caps", "on").equals("off")) LATE_CAP_RPM = new double[]{0, 0, 0, 0};
-        // -Daimed=off: the 17 Dec burst (fixed stops); -Dhead=rpm: BURST_HEADROOM_RPM
+        // -Daimed=off: the 17 Dec burst (fixed stops); -Dhead=rpm: BURST_HEADROOM_RPM (pollen 3 / 4);
+        // -Dhead1=rpm: BURST_START_HEADROOM_RPM (pollen 1)
         BURST_AIMED = !System.getProperty("aimed", "on").equals("off");
         BURST_HEADROOM_RPM = d("head", BURST_HEADROOM_RPM);
+        BURST_START_HEADROOM_RPM = d("head1", BURST_START_HEADROOM_RPM);
         BURST_AIM_SLACK = d("slack", BURST_AIM_SLACK);
         if (System.getProperty("cap1", "on").equals("off")) LATE_CAP_RPM[1] = 0;
         target = SHOOTER_NEAR_RPM;
@@ -295,7 +297,7 @@ public class PhySim2 {
             ShotWindow w = new ShotWindow();
             w.load();
             for (double reach : new double[]{4500, 4600, 4700, 4800, 4900, 5100}) {
-                ShotWindow.Plan pl = w.planAimed("A", reach);
+                ShotWindow.Plan pl = w.planAimed("A", reach, reach);
                 System.out.printf(Locale.US, "reach %4.0f: lo %.0f hi %.0f shifts %+.0f %+.0f %+.0f %+.0f off1 %.0f | aims %.0f %.0f %.0f %.0f chance %.2f %.2f %.2f %.2f%n",
                         reach, w.lo("A"), w.hi("A"), w.shift("A", 0), w.shift("A", 1), w.shift("A", 2), w.shift("A", 3), w.offset(1),
                         pl.speeds[0], pl.speeds[1], pl.speeds[2], pl.speeds[3], pl.chance[0], pl.chance[1], pl.chance[2], pl.chance[3]);

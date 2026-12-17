@@ -53,53 +53,62 @@ With model control on (the default), every pollen has an **aim speed** and leave
    So does a burst that ends with fewer than 4 counted: pollen 3 right behind pollen 2 can look
    like one hit, and then pollen 4 is counted as pollen 3 (simulator: 16 of 480 bursts).
 
-The aims come from the scoring window: the speed where that pollen most often went IN. Every aim
-stays `BURST_HEADROOM_RPM` below the full-power speed on this battery. Old burst:
-`BURST_AIMED = false`, or gamepad 1 dpad left for one run.
+The aims come from the scoring window: the speed where that pollen most often went IN. Pollen 3
+and 4 aim at least `BURST_HEADROOM_RPM` (300 rpm) below the full-power speed on this battery, so
+the flywheel gets there in time and can hold it. Pollen 1 may go up to `BURST_START_HEADROOM_RPM`
+(150 rpm) below it: it is held before the supply starts, and a higher pollen 1 lifts pollen 2 too.
+Old burst: `BURST_AIMED = false`, or gamepad 1 dpad left for one run.
 
 **"!! FLYWHEEL WEAK" on the Driver Station:** at full power the flywheel stopped climbing below an
 aim, so it is weaker than its saved model (roller rubbing, weak battery). The burst then goes on
 without waiting for that aim, but it gets slow and fewer pollen go IN (simulated, motor 8% weaker
-than its model: 2.2 IN per burst, 2.4 s). Fix the rub, then run **Shooter Test + Log**.
+than its model: 2.1 IN per burst, 2.4 s). Fix the rub, then run **Shooter Test + Log**.
 
 Why: the old burst shot pollen 3 and 4 whenever the supply brought them. They left 600–850 rpm
 below pollen 1, at a speed that changed with the battery and the timing. Reports of 17 Dec:
 pollen 3 was LOW 18 times and IN 11 times; pollen 4 LOW 22 and IN 7.
 
-Physics simulation, today's flywheel, 13.0 V battery, cold start, 240 bursts each:
+Physics simulation of this code: today's flywheel, late pollen as often as on 17 Dec, shooter off
+between bursts unless noted. 48 runs of 120 bursts each; the last 60 of each run count, after the
+reports have taught the window. Each number is good to about ±0.02:
 
-| Burst | Pollen IN per burst | Trigger → pollen 4 |
-|---|---|---|
-| Old (fixed 50/40 ms stops) | 1.3 | 1.0 s |
-| Old with 200/80 ms stops | 1.8 | 1.2 s |
-| **Aimed, headroom 300 (default)** | **2.8** | **1.75 s** |
-| Aimed, headroom 450 | 2.4 | 1.45 s |
-| Aimed, headroom 600 | 1.9 | 1.25 s |
-
-The same, with late pollen as often as on 17 Dec (12 × 20 bursts each, aimed burst with the defaults):
-
-| Case | Old burst | Aimed burst | Trigger → pollen 4 |
+| Case | Old burst | Aimed burst | Aimed: trigger → pollen 4 |
 |---|---|---|---|
-| 12.6 V battery | 1.20 | 2.51 | 1.83 s |
-| 13.0 V | 1.28 | 2.81 | 1.76 s |
-| 13.4 V | 1.40 | 2.84 | 1.47 s |
-| Flywheel model on the hub out of date | 1.24 | 2.78 | 1.79 s |
-| Pollen taking 20% less speed | 1.82 | 2.99 | 1.59 s |
-| Pollen taking 20% more speed | 0.96 | 2.62 | 1.85 s |
-| Flywheel of 17 Dec (less friction), 13.2 V | 1.56 | 2.88 | 1.36 s |
+| 12.6 V battery | 1.18 | 2.67 | 1.81 s |
+| 13.0 V | 1.28 | 2.78 | 1.68 s |
+| 13.4 V | 1.39 | 2.85 | 1.44 s |
+| 13.0 V, shooter kept spinning between bursts | 1.27 | 2.80 | 1.68 s |
+| Flywheel model on the hub out of date | 1.29 | 2.82 | 1.60 s |
+| Pollen taking 20% less speed | 1.73 | 3.04 | 1.54 s |
+| Pollen taking 20% more speed | 0.99 | 2.65 | 1.80 s |
+| Flywheel of 17 Dec (less friction), 13.2 V | 1.53 | 2.84 | 1.30 s |
+
+The old burst takes 1.0 s from the trigger to pollen 4.
 
 **The limit.** The pollen of one speed scatter like ±200 rpm (fitted on 118 reported pollen), so
 even a perfect speed goes IN only 89% of the time. Pollen 2 always leaves ~550 rpm below pollen 1,
 and 8% of the time pollen 3 comes pressed against pollen 2. With that, no controller can get more
-than 2.88 IN per burst at 13.0 V (2.83 with the 300 rpm headroom). The aimed burst gets 2.81. More
-needs the mechanism: a heavier flywheel (smaller drop per pollen, so pollen 1 and 2 can both go
-IN), less roller friction (the flywheel tops out ~160 rpm lower than on 17 Dec), and a fresh
-battery (on 12.6 V the aims are lower and pollen 2 goes IN only 11% of the time).
+than 2.88 IN per burst at 13.0 V; the aimed burst gets 2.8. More needs the mechanism: a heavier
+flywheel (smaller drop per pollen, so pollen 1 and 2 can both go IN: 20% less drop gives 3.04),
+less roller friction (the flywheel tops out ~160 rpm lower than on 17 Dec), and a fresh battery
+(pollen 2 goes IN 27% of the time on 12.6 V, 39% on 13.4 V).
 
-The aimed burst is slower because the flywheel climbs back up between pollen 3 and 4. How fast it
-climbs depends on the battery and on friction: with the less-worn flywheel of 17 Dec the default
-takes 1.3 s. For a faster burst, raise `BURST_HEADROOM_RPM` (lower aims) or `BURST_AIM_SLACK`.
-A smaller headroom for only pollen 1 or 4 helped only on a 12.6 V battery, and cost 0.4 s.
+The aimed burst is slower because the flywheel climbs back up before pollen 3 and before pollen 4.
+How fast it climbs depends on the battery and on friction: with the less-worn flywheel of 17 Dec
+the default takes 1.3 s. Trading IN for speed (13.0 V, each change ±0.02):
+
+| Setting | IN per burst | Trigger → pollen 4 |
+|---|---|---|
+| Defaults | 2.78 | 1.68 s |
+| `BURST_AIM_SLACK` 0.02 | −0.04 | 1.56 s |
+| `BURST_HEADROOM_RPM` 450 | −0.08 | 1.42 s |
+| `BURST_AIM_SLACK` 0.05 | −0.09 | 1.48 s |
+| `BURST_AIM_SLACK` 0.10 | −0.25 | 1.38 s |
+| `BURST_AIM_SLACK` 0.15 | −0.34 | 1.32 s |
+
+`BURST_HEADROOM_RPM` moves only pollen 3 and 4. `BURST_START_HEADROOM_RPM` 150 against 300 (96
+runs each): 12.6 V 2.64 against 2.49 IN per burst (pollen 2 IN 25% against 10%), 13.0 V and 13.4 V
++0.02, an out-of-date flywheel model or a weak flywheel ±0, the same burst time.
 
 ## What the robot learns, and when
 
