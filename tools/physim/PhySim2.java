@@ -56,6 +56,7 @@ import java.util.*;
  *   -Dwindow=file (start from a saved window)  -Ddebug=1  -Dall=1 (every burst, with timing)
  *   -Dtrace=n (burst n step by step)  -Dlate3=0.09 -Dlate4=0.14 (late pollen as on 17 Dec)
  *   -Dtail3=p (pollen 3 and 4 need 20-50 ms more supply running: stress test)
+ *   -Dweak=f (with -Dplant=today: the motor pushes only f x what the robot's model says)
  * Today's flywheel, 13.0 V, cold, real window (README-33541.md: 12 seeds x 40 bursts, last half):
  *   sh tools/physim/run.sh learn 40 1 13.0 -Dplant=today -Dcold=1 -Dlo=4320 -Dhi=4960 -Dsigma=200
  *      -Dbias=0,0,0,-160 -Dcollide=0.35 -Dtight=0.08 -Dlate3=0.09 -Dlate4=0.14
@@ -78,7 +79,8 @@ public class PhySim2 {
     // True flywheel. -Dplant=today: the 18 Dec "Shooter Test + Log" calibration in the robot model's
     // own form dw/dt = A*u*V/12 - B*w/1000 - C (top 4937 rpm at 12.6 V); default: the 17 Dec fit.
     static final boolean TODAY = System.getProperty("plant", "dec17").equals("today");
-    static final double PA = 13382.54, PB = 2823.26, PC = 112.665;
+    // -Dweak=f: the true motor pushes only f times as hard as the robot's model says (rubbing roller)
+    static final double PA = 13382.54 * d("weak", 1), PB = 2823.26, PC = 112.665;
     // -Dcold=1: shooter off between bursts (as the team shoots): A, then the trigger 0.8-2.6 s later
     // (logs: 1.55 +- 0.4 s). Default: 2 s at the target first.
     static final boolean COLD = System.getProperty("cold", "0").equals("1");
@@ -267,11 +269,11 @@ public class PhySim2 {
         // calibration (the robot's model then matches the true flywheel)
         MODEL_A = 14797.81; MODEL_B = 3047.357; MODEL_C = 5.0649;
         BURST_GAP_S = 0.1725; BURST_START_BOOST_RPM = 400;
-        if (TODAY) { MODEL_A = PA; MODEL_B = PB; MODEL_C = PC; BURST_GAP_S = 0.1566; }
+        if (TODAY) { MODEL_A = PA / d("weak", 1); MODEL_B = PB; MODEL_C = PC; BURST_GAP_S = 0.1566; }
         // -Drobotmodel=dec17|today: the robot's saved model differs from the true flywheel (stale file)
         String rm = System.getProperty("robotmodel", "");
         if (rm.equals("dec17")) { MODEL_A = 14797.81; MODEL_B = 3047.357; MODEL_C = 5.0649; }
-        if (rm.equals("today")) { MODEL_A = PA; MODEL_B = PB; MODEL_C = PC; }
+        if (rm.equals("today")) { MODEL_A = PA / d("weak", 1); MODEL_B = PB; MODEL_C = PC; }
         SHOOTER_NEAR_RPM = 5000;
         MODEL_CONTROL = true;
         // Other waits (ms): -Dw3=0 -Dw4=0 = no waits at all. Default: the robot's (RobotConstants).

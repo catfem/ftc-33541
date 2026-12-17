@@ -114,17 +114,37 @@ public class BurstController {
      * Spin-up: may the supply start, this long after the trigger was pressed? Aimed burst: once
      * the flywheel has held the start speed (within BURST_READY_TOL_RPM) for BURST_READY_SETTLE_S,
      * or has stayed steady (one speed step) for STEADY_S within STEADY_TOL_RPM of it (a flywheel
-     * model that is a bit off holds a little beside the aim), at the latest after
+     * model that is a bit off holds a little beside the aim), or has stopped climbing at full
+     * power for STUCK_S (it can't get there: roller rubbing, weak battery - waiting won't help;
+     * 18 Dec logs: full power reached only 3500-4000 rpm for a minute), at the latest after
      * BURST_READY_MAX_S. Otherwise after the fixed BURST_SPINUP_DELAY.
      */
     public boolean startReady(double sinceTrigger) {
         if (!aimed()) return sinceTrigger >= BURST_SPINUP_DELAY;
-        double now = now();
+        double now = now(), steady = steadySince >= 0 ? now - steadySince : 0;
         return sinceTrigger >= BURST_READY_MAX_S
                 || (readySince >= 0 && now - readySince >= BURST_READY_SETTLE_S)
-                || (steadySince >= 0 && now - steadySince >= STEADY_S && Math.abs(waitRpm - currentAim) <= STEADY_TOL_RPM);
+                || (steady >= STEADY_S && Math.abs(waitRpm - currentAim) <= STEADY_TOL_RPM)
+                || stuckBelow(currentAim);
     }
-    private static final double STEADY_S = 0.15, STEADY_TOL_RPM = 150;
+    private static final double STEADY_S = 0.15, STEADY_TOL_RPM = 150, STUCK_S = 0.25;
+    /** Last power planned was full power (aimed burst: climbing to an aim). */
+    private boolean fullPower = false;
+    /** Last time the flywheel stopped climbing below its aim at full power, and by how much. */
+    private double stuckT = -100, stuckShortRpm = 0;
+
+    /**
+     * True when the flywheel has stopped climbing at full power below `aim` (STUCK_S without
+     * moving one speed step): it can't get there now (roller rubbing, weak battery, flywheel
+     * model out of date), so waiting longer won't help. Remembered for the driver's warning.
+     */
+    private boolean stuckBelow(double aim) {
+        double now = now();
+        if (!fullPower || steadySince < 0 || now - steadySince < STUCK_S || Double.isNaN(aim) || waitRpm >= aim - 15) return false;
+        stuckT = now;
+        stuckShortRpm = aim - waitRpm;
+        return true;
+    }
 
     /** Spin-up line for the driver: what the supply is waiting for. */
     public String spinUpStatus(double sinceTrigger) {
@@ -180,7 +200,7 @@ public class BurstController {
         if (since1 < BURST_LAST_PAUSE_DELAY_S) return false;          // pollen 2 still pushed in
         if (Double.isNaN(release3T)) {
             boolean p2Done = hits >= 2 ? p2Assumed || now - hitTime[1] >= DROP_DONE_S : since1 >= HIT_MISSING_S;
-            if (since1 < BURST_RELEASE_MAX_S && !(p2Done && reaches(aims[2], FEED_LEAD3_S))) return true;
+            if (since1 < BURST_RELEASE_MAX_S && !(p2Done && (reaches(aims[2], FEED_LEAD3_S) || stuckBelow(aims[2])))) return true;
             release3T = now;
             return false;
         }
@@ -203,7 +223,7 @@ public class BurstController {
                 unsure = true;
             }
         }
-        if (now - p3DoneT < BURST_RELEASE_MAX_S && !reaches(aims[3], FEED_LEAD4_S)) return true;
+        if (now - p3DoneT < BURST_RELEASE_MAX_S && !(reaches(aims[3], FEED_LEAD4_S) || stuckBelow(aims[3]))) return true;
         release4T = now;
         lastWaitInfo = String.format(Locale.US, "pollen 3 restart %.0f ms after pollen 1, pollen 4 restart %.0f ms after that%s",
                 1000 * (release3T - hitTime[0]), 1000 * (release4T - release3T), pushedAgain ? " (pollen 3 pushed twice)" : "");
@@ -367,17 +387,20 @@ public class BurstController {
             readySince = steadySince = -1;
             return Double.NaN;
         }
+        // Steady: the measured speed has not moved one speed step (43 rpm) since steadySince.
+        if (steadySince < 0 || Math.abs(rpm - steadyRpm) > 45) {
+            steadySince = now;
+            steadyRpm = rpm;
+        }
+        fullPower = false;
         if (!burstActive && !feeding) {                     // spin-up wait: get to the start speed
             currentAim = startRpm(target);
             if (Math.abs(rpm - currentAim) > BURST_READY_TOL_RPM) readySince = -1;
             else if (readySince < 0) readySince = now;
-            if (steadySince < 0 || Math.abs(rpm - steadyRpm) > 45) {
-                steadySince = now;
-                steadyRpm = rpm;
-            }
             if (!aimed()) return hold(model, currentAim, rpm, voltage);
             // like pollen 1: full power up to the start speed, then hold it
-            return rpm < currentAim - 15 ? 1.0 : hold(model, currentAim, rpm, voltage);
+            fullPower = rpm < currentAim - 15;
+            return fullPower ? 1.0 : hold(model, currentAim, rpm, voltage);
         }
         if (!burstActive || !feeding || hits >= BALLS_PER_BURST) return Double.NaN;
         int n = Math.min(hits, N - 1);
@@ -391,7 +414,9 @@ public class BurstController {
             // Full power, never above this pollen's aim (pollen 2: LATE_CAP_RPM), so a late pollen
             // finds the flywheel waiting at its aim.
             currentAim = aims[n];
-            return lateCap(n, 1.0, rpm, voltage, model, n == 1 ? LATE_CAP_RPM[1] : aims[n]);
+            double u = lateCap(n, 1.0, rpm, voltage, model, n == 1 ? LATE_CAP_RPM[1] : aims[n]);
+            fullPower = u >= 0.999;
+            return u;
         }
         double u;
         if (plan != null) {
@@ -560,6 +585,10 @@ public class BurstController {
         if (aimed()) {
             t.addLine(String.format(Locale.US, "  AIMED burst: aims stay below %.0f rpm (full power %.0f - %.0f headroom)",
                     topRpm - BURST_HEADROOM_RPM, topRpm, BURST_HEADROOM_RPM));
+            if (now() - stuckT < 60) {
+                t.addLine(String.format(Locale.US, "  !! FLYWHEEL WEAK: full power stopped %.0f rpm below an aim - roller rubbing"
+                        + " or weak battery? Fix it, then run Shooter Test + Log", stuckShortRpm));
+            }
         } else if (topRpm > 0 && liveTarget > 0 && topRpm < liveTarget + 150) {
             t.addLine(String.format(Locale.US, "  !! BATTERY: top %.0f is only %+.0f over the target - use a fresh battery",
                     topRpm, topRpm - liveTarget));

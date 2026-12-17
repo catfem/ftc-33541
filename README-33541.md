@@ -55,6 +55,11 @@ The aims come from the scoring window: the speed where that pollen most often we
 stays `BURST_HEADROOM_RPM` below the full-power speed on this battery. Old burst:
 `BURST_AIMED = false`, or gamepad 1 dpad left for one run.
 
+**"!! FLYWHEEL WEAK" on the Driver Station:** at full power the flywheel stopped climbing below an
+aim, so it is weaker than its saved model (roller rubbing, weak battery). The burst then goes on
+without waiting for that aim, but it gets slow and fewer pollen go IN (simulated, motor 8% weaker
+than its model: 2.2 IN per burst, 2.4 s). Fix the rub, then run **Shooter Test + Log**.
+
 Why: the old burst shot pollen 3 and 4 whenever the supply brought them. They left 600–850 rpm
 below pollen 1, at a speed that changed with the battery and the timing. Reports of 17 Dec:
 pollen 3 was LOW 18 times and IN 11 times; pollen 4 LOW 22 and IN 7.
