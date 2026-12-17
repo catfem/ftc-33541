@@ -24,6 +24,7 @@ Motors in the Driver Station configuration: `intake`, `supply`, `shooter`.
 | Right trigger | Shooter off: load (intake + supply). Shooter on: an aimed burst (below). Hold it until all 4 pollen are out |
 | Left trigger | Reverse (unjam) |
 | X | Model control on/off (off = plain PIDF) |
+| dpad left | Aimed burst on/off (off = the 17 Dec burst with fixed stops), for this run only |
 
 **Gamepad 2 (after each burst it rumbles):**
 

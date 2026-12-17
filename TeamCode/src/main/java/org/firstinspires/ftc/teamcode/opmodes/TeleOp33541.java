@@ -40,10 +40,14 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
 @TeleOp(name = "33541 TeleOp", group = "33541")
 public class TeleOp33541 extends LinearOpMode {
 
+    /** RobotConstants.BURST_AIMED as built (dpad left switches it for one run). */
+    private static final boolean AIMED_AS_BUILT = BURST_AIMED;
+
     @Override
     public void runOpMode() {
         // Statics survive between runs: an X press in the last run must not leave model control OFF.
         MODEL_CONTROL = true;
+        BURST_AIMED = AIMED_AS_BUILT;
         Robot robot = new Robot(hardwareMap);
         BurstController burst = new BurstController();
         FeedControl feed = new FeedControl();
@@ -80,6 +84,8 @@ public class TeleOp33541 extends LinearOpMode {
                 MODEL_CONTROL = !MODEL_CONTROL;
                 if (!MODEL_CONTROL) ShooterGainStore.load();   // back to the saved fixed gains
             }
+            // Aimed burst <-> the 17 Dec burst (fixed stops), to compare them on the field.
+            if (gamepad1.dpad_left && !prev.dpad_left && !feed.shooting) BURST_AIMED = !BURST_AIMED;
 
             // ------------------------------------------------ intake + supply + burst, report
             feed.update(gamepad1, robot, burst);
@@ -100,6 +106,7 @@ public class TeleOp33541 extends LinearOpMode {
             double loopMs = loopTimer.milliseconds();
             loopTimer.reset();
             if (!MODEL_CONTROL) telemetry.addLine("!! MODEL CONTROL OFF (gamepad 1 X): plain PIDF, no start-speed plan !!");
+            if (MODEL_CONTROL && !BURST_AIMED) telemetry.addLine("!! OLD BURST (gamepad 1 dpad left): fixed 50/40 ms stops !!");
             telemetry.addData("Shooter", robot.shooter.getStatus());
             telemetry.addData("  target / actual", "%.0f / %.0f rpm",
                     robot.shooter.getTargetRpm(), robot.shooter.getCurrentRpm());
