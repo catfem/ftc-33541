@@ -24,7 +24,11 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *   pollen 1      held at the start speed
  *   pollen 2      full power (it comes ~80 ms after pollen 1 whatever the supply does)
  *   pollen 3 / 4  holdLastPollen(): the supply waits until the flywheel model says the flywheel
- *                 will be at the pollen's aim when it gets there; full power, never above the aim
+ *                 will be at the pollen's aim when it gets there; full power, never above the aim.
+ *                 Pollen 3 late: one more short push. Not seen at all: on to pollen 4.
+ *   counting      pollen 3 / 4 count only once the supply restarted for them; an earlier hit is
+ *                 a pollen counted twice (or pollen 3 pressed against pollen 2: then the burst
+ *                 teaches only pollen 1, its count may be one behind)
  *
  * 17 Dec burst (BURST_AIMED off):
  *   spin-up wait  fixed BURST_SPINUP_DELAY; the flywheel goes to the START SPEED: the scoring
@@ -80,8 +84,12 @@ public class BurstController {
     // ---- aimed burst: readiness and this burst's aims and supply restarts (NaN = not yet)
     private double readySince = -1, steadySince = -1, steadyRpm = 0;
     private boolean p2Assumed = false;                      // pollen 2 counted without its own hit
+    private double p3DoneT = Double.NaN;                    // pollen 3 out (or given up)
+    private boolean pushedAgain = false;                    // pollen 3 needed a second push
+    /** This burst's count may be off (pollen 3 came with pollen 2, or pollen 3 never seen). */
+    private boolean unsure = false, lastUnsure = false, lastAimed = false;
     private final double[] aims = nan();
-    private double release3T = Double.NaN, stop2T = Double.NaN, release4T = Double.NaN;
+    private double release3T = Double.NaN, release4T = Double.NaN;
 
     // ---- the last finished burst (what a report is about)
     private int bursts = 0, learnedBurst = -1, scoredBurst = -1;
@@ -158,9 +166,12 @@ public class BurstController {
 
     /**
      * Aimed burst: true while the supply waits for the flywheel (RobotConstants.BURST_AIMED).
-     * Pollen 3: stopped from BURST_LAST_PAUSE_DELAY_S after pollen 1's hit until the flywheel
-     * will be at aims[2] FEED_LEAD3_S after the restart (and pollen 2's drop is over). Then the
-     * supply runs BURST_STOP2_AFTER_S and stops again until the same holds for pollen 4.
+     * Pollen 3: stopped from BURST_LAST_PAUSE_DELAY_S after pollen 1's hit until pollen 2's drop
+     * is over and the flywheel will be at aims[2] FEED_LEAD3_S after the restart. The supply then
+     * runs BURST_STOP2_AFTER_S (pollen 3 into the push wheel, pollen 4 not yet) and stops again.
+     * Pollen 3 not seen BURST_P3_PUSH_AGAIN_S after the restart: one more push of BURST_P3_PUSH_S.
+     * Pollen 4: once pollen 3's drop is over (or pollen 3 was not seen in BURST_P3_MISSING_S), the
+     * supply restarts when the flywheel will be at aims[3] FEED_LEAD4_S later, and runs on.
      * Time based, so a pollen counted twice can't restart the supply early.
      */
     private boolean aimedHold() {
@@ -168,27 +179,34 @@ public class BurstController {
         double now = now(), since1 = now - hitTime[0];
         if (since1 < BURST_LAST_PAUSE_DELAY_S) return false;          // pollen 2 still pushed in
         if (Double.isNaN(release3T)) {
-            if (hits >= 3) {                     // pollen 3 came right behind pollen 2: on to pollen 4
-                release3T = stop2T = now;
+            boolean p2Done = hits >= 2 ? p2Assumed || now - hitTime[1] >= DROP_DONE_S : since1 >= HIT_MISSING_S;
+            if (since1 < BURST_RELEASE_MAX_S && !(p2Done && reaches(aims[2], FEED_LEAD3_S))) return true;
+            release3T = now;
+            return false;
+        }
+        double since3 = now - release3T;
+        if (since3 < BURST_STOP2_AFTER_S) return false;               // pollen 3 into the push wheel
+        if (!Double.isNaN(release4T)) return false;                   // pollen 4 on its way
+        if (Double.isNaN(p3DoneT)) {
+            if (hits >= 3) {
+                if (now - hitTime[2] < DROP_DONE_S) return true;
+                p3DoneT = now;
+            } else if (since3 < BURST_P3_MISSING_S) {
+                // not seen yet: one more short push (the restart may have stopped just short of it)
+                if (since3 >= BURST_P3_PUSH_AGAIN_S && since3 < BURST_P3_PUSH_AGAIN_S + BURST_P3_PUSH_S) {
+                    pushedAgain = true;
+                    return false;
+                }
+                return true;
             } else {
-                boolean p2Done = hits >= 2 ? now - hitTime[1] >= DROP_DONE_S : since1 >= HIT_MISSING_S;
-                if (since1 < BURST_RELEASE_MAX_S && !(p2Done && reaches(aims[2], FEED_LEAD3_S))) return true;
-                release3T = now;
-                return false;
+                p3DoneT = now;                                        // never seen: count unsure
+                unsure = true;
             }
         }
-        if (Double.isNaN(stop2T)) {
-            if (now - release3T < BURST_STOP2_AFTER_S) return false;  // pollen 3 into the push wheel
-            stop2T = now;
-        }
-        if (Double.isNaN(release4T)) {
-            boolean p3Done = hits >= 3 ? now - hitTime[2] >= DROP_DONE_S
-                                       : now - release3T >= FEED_LEAD3_S + HIT_MISSING_S;
-            if (now - stop2T < BURST_RELEASE_MAX_S && !(p3Done && reaches(aims[3], FEED_LEAD4_S))) return true;
-            release4T = now;
-            lastWaitInfo = String.format(Locale.US, "pollen 3 restart %.0f ms after pollen 1, pollen 4 restart %.0f ms after that",
-                    1000 * (release3T - hitTime[0]), 1000 * (release4T - release3T));
-        }
+        if (now - p3DoneT < BURST_RELEASE_MAX_S && !reaches(aims[3], FEED_LEAD4_S)) return true;
+        release4T = now;
+        lastWaitInfo = String.format(Locale.US, "pollen 3 restart %.0f ms after pollen 1, pollen 4 restart %.0f ms after that%s",
+                1000 * (release3T - hitTime[0]), 1000 * (release4T - release3T), pushedAgain ? " (pollen 3 pushed twice)" : "");
         return false;
     }
 
@@ -268,10 +286,10 @@ public class BurstController {
             Arrays.fill(gapMs, Double.NaN);
             liveBurstNo = bursts + 1;
             lastExitRpm = Double.NaN;
-            release3T = stop2T = release4T = Double.NaN;
+            release3T = release4T = p3DoneT = Double.NaN;
             readySince = steadySince = -1;
-            p2Assumed = false;
-            double reach = topRpm > 0 ? topRpm - BURST_HEADROOM_RPM : SHOOTER_MAX_RPM;
+            p2Assumed = pushedAgain = unsure = false;
+            double reach = reach();
             for (int k = 0; k < N; k++) {
                 double a = k == 0 ? startRpm(target) : plan != null ? plan.speeds[k] : target;
                 aims[k] = Math.min(a, reach);
@@ -287,18 +305,21 @@ public class BurstController {
             newHit = false;
             doubleCounts++;
         }
-        // Aimed burst: right after a restart the next pollen can't be there yet (it needs
-        // FEED_LEAD3_S / FEED_LEAD4_S): a hit then is the last pollen counted twice.
+        // Aimed burst: pollen 3 / 4 can only come once the supply restarted for them and had
+        // time to bring them (FEED_LEAD3_S / FEED_LEAD4_S). A hit before that is a pollen counted
+        // twice - or pollen 3 that came pressed against pollen 2: then the count is one behind
+        // (pollen 4 will look like pollen 3), so this burst teaches only pollen 1.
         if (burstActive && newHit && aimed() && (hits == 2 || hits == 3)) {
-            double due = hits == 2 ? release3T + FEED_LEAD3_S : release4T + FEED_LEAD4_S;
-            if (!Double.isNaN(due) && now < due - 0.04) {
-                newHit = false;
-                doubleCounts++;
-            } else if (hits == 2 && p2Assumed && Double.isNaN(release3T)) {
+            double rel = hits == 2 ? release3T : release4T, lead = hits == 2 ? FEED_LEAD3_S : FEED_LEAD4_S;
+            if (hits == 2 && p2Assumed && Double.isNaN(release3T)) {
                 // pollen 2 after all, late: it is pollen 2's speed, not a new pollen
                 exits[1] = detector.getLastImpactRpm();
                 p2Assumed = false;
                 newHit = false;
+            } else if (Double.isNaN(rel) || now < rel + lead - 0.04) {
+                newHit = false;
+                doubleCounts++;
+                if (hits == 2) unsure = true;
             }
         }
         if (burstActive && newHit) {
@@ -336,7 +357,7 @@ public class BurstController {
         if (!burstActive && (now - planT > 0.25 || !tagFor(target).equals(planTag))) {
             planTag = tagFor(target);
             plan = !MODEL_CONTROL ? null
-                 : aimed() ? window.planAimed(planTag, topRpm - BURST_HEADROOM_RPM) : window.plan(planTag, topRpm);
+                 : aimed() ? window.planAimed(planTag, reach()) : window.plan(planTag, topRpm);
             planT = now;
         }
 
@@ -385,8 +406,13 @@ public class BurstController {
         return lateCap(n, u, rpm, voltage, model, n < LATE_CAP_RPM.length ? LATE_CAP_RPM[n] : 0);
     }
 
+    /** Aimed burst: the most any pollen may aim for, BURST_HEADROOM_RPM below full power now. */
+    private double reach() {
+        return topRpm > 0 ? topRpm - BURST_HEADROOM_RPM : SHOOTER_MAX_RPM;
+    }
+
     private double startRpm(double target) {
-        double max = aimed() && topRpm > 0 ? topRpm - BURST_HEADROOM_RPM : SHOOTER_MAX_RPM;
+        double max = aimed() ? reach() : SHOOTER_MAX_RPM;
         return Range.clip((plan != null ? plan.start : target + BURST_START_BOOST_RPM) - startBatteryTrim(),
                 0, Math.min(max, SHOOTER_MAX_RPM));
     }
@@ -427,9 +453,13 @@ public class BurstController {
         }
         bursts++;
         lastExits = exits.clone();
+        lastUnsure = aimed() && unsure;
+        lastAimed = aimed();
+        if (lastUnsure) for (int k = 1; k < N; k++) lastExits[k] = Double.NaN;   // learn pollen 1 only
         lastGapMs = gapMs.clone();
         lastTarget = target;
-        lastAction = got + " pollen - report them on gamepad 2 (RB = submit)";
+        lastAction = got + " pollen" + (lastUnsure ? " (count unsure: only pollen 1 is learned)" : "")
+                + " - report them on gamepad 2 (RB = submit)";
     }
 
     // ================================================================ gamepad 2 report = learning
@@ -463,13 +493,17 @@ public class BurstController {
 
         String tag = tagFor(lastTarget);
         if (learnedBurst == bursts) window.undoLast();       // replaces this burst's earlier report
-        window.learn(tag, codes, lastExits);
+        window.learn(tag, codes, lastExits, lastAimed);
         learnedBurst = bursts;
         window.save();
         planT = -10;                                         // re-plan now
-        ShotWindow.Plan p = window.plan(tag, topRpm > 0 ? topRpm : lastTarget + 200);
+        double top = topRpm > 0 ? topRpm : lastTarget + 200;
+        ShotWindow.Plan p = aimed() ? window.planAimed(tag, reach()) : window.plan(tag, top);
         lastAction = p == null
                 ? String.format(Locale.US, "Report %d/%d IN learned - window %s needs an IN first", in, reported, tag)
+                : aimed()
+                ? String.format(Locale.US, "Report %d/%d IN learned%s. Aims %.0f / %.0f / %.0f, expect %.1f IN",
+                        in, reported, lastUnsure ? " (pollen 1 only: count unsure)" : "", p.speeds[0], p.speeds[2], p.speeds[3], p.expectedIn)
                 : String.format(Locale.US, "Report %d/%d IN learned. Window %.0f-%.0f -> next start %.0f, expect %.1f IN",
                         in, reported, p.lo, p.hi, p.start, p.expectedIn);
     }

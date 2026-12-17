@@ -194,7 +194,12 @@ public class RobotConstants {
      *             the flywheel model says the flywheel will be at pollen 3's aim as pollen 3 touches
      *             it, FEED_LEAD3_S later.
      *   pollen 4  the supply runs BURST_STOP2_AFTER_S (pollen 3 goes into the push wheel, pollen 4
-     *             not yet), stops, then restarts the same way for pollen 4 (FEED_LEAD4_S).
+     *             not yet), stops, then restarts the same way for pollen 4 (FEED_LEAD4_S) once
+     *             pollen 3 is out. Pollen 3 not seen BURST_P3_PUSH_AGAIN_S after its restart: one
+     *             more push of BURST_P3_PUSH_S. Not seen BURST_P3_MISSING_S after it: gone.
+     * Counting: pollen 3 / 4 can only come after the supply restarted for them. A hit before that
+     * is a pollen counted twice, or pollen 3 pressed against pollen 2 (17 Dec: 5 of 58 bursts);
+     * that burst then teaches only pollen 1 (its count may be one behind).
      * Every aim stays BURST_HEADROOM_RPM below the full-power speed on this battery, so the
      * flywheel gets there in time and can hold it. A late pollen finds the flywheel held at its aim.
      * Physics simulation (54 real bursts of 17 Dec for timing, 118 reported pollen for landing):
@@ -217,6 +222,14 @@ public class RobotConstants {
      */
     public static double FEED_LEAD3_S = 0.08;
     public static double FEED_LEAD4_S = 0.12;
+    /**
+     * Late pollen 3 (17 Dec logs: 5 of 53 bursts came 50-180 ms later than the usual ~135 ms
+     * after the restart). Not seen this long after its restart: one more short push, too short
+     * to bring pollen 4 in too. Not seen after BURST_P3_MISSING_S: gone, on to pollen 4.
+     */
+    public static double BURST_P3_PUSH_AGAIN_S = 0.20;
+    public static double BURST_P3_PUSH_S       = 0.04;
+    public static double BURST_P3_MISSING_S    = 0.45;
 
     // ---------------------------------------------------------------- shot detection
     // Pollen detection (tuning/PollenDetector): flywheel speed MISSING vs the model's prediction.

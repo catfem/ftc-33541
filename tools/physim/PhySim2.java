@@ -53,10 +53,13 @@ import java.util.*;
  *   -Dplant=today (18 Dec calibration) -Drobotmodel=dec17|today (robot's saved model, if stale)
  *   -Dcold=1 (shooter off between bursts)  -Dtight=0.08 (pollen 3 right behind pollen 2)
  *   -Dcollide=s (pollen 4 knocks pollen 3 only within s)  -Daimed=off  -Dhead=rpm  -Dslack=chance
- *   -Dwindow=file (start from a saved window)  -Ddebug=1
- * Today's flywheel, 13.0 V, cold, real window, 6 seeds x 40 bursts (last half):
+ *   -Dwindow=file (start from a saved window)  -Ddebug=1  -Dall=1 (every burst, with timing)
+ *   -Dtrace=n (burst n step by step)  -Dlate3=0.09 -Dlate4=0.14 (late pollen as on 17 Dec)
+ *   -Dtail3=p (pollen 3 and 4 need 20-50 ms more supply running: stress test)
+ * Today's flywheel, 13.0 V, cold, real window (README-33541.md: 12 seeds x 40 bursts, last half):
  *   sh tools/physim/run.sh learn 40 1 13.0 -Dplant=today -Dcold=1 -Dlo=4320 -Dhi=4960 -Dsigma=200
- *      -Dbias=0,0,0,-160 -Dcollide=0.35 -Dtight=0.08 -Dwindow=backups/v17dec-learned/33541_shooter_window.txt
+ *      -Dbias=0,0,0,-160 -Dcollide=0.35 -Dtight=0.08 -Dlate3=0.09 -Dlate4=0.14
+ *      -Dwindow=backups/v17dec-learned/33541_shooter_window.txt
  */
 public class PhySim2 {
     static double FREE12 = d("free", 4784), TAU = d("tau", 0.319), COAST_TAU = 1.65, FLOOR = 500;
@@ -81,6 +84,13 @@ public class PhySim2 {
     static final boolean COLD = System.getProperty("cold", "0").equals("1");
     // -Dtight=p: share of bursts where pollen 3 sits right behind pollen 2 (logs: ~8%, 55-60 ms gap)
     static final double TIGHT = d("tight", 0);
+    // Late pollen (17 Dec logs, old burst): pollen 3 came 50-180 ms later than usual in 5 of 53
+    // bursts, pollen 4 50-150 ms (one 300) in 8 of 58 - after it was already pushed in (slow
+    // travel). -Dlate3=0.09 -Dlate4=0.14. -Dtail3=p: pollen 3 (and pollen 4 behind it) needs
+    // 20-50 ms more supply running (stress test; not seen in the logs). Own random numbers, so
+    // runs without them stay as before.
+    static final double LATE3 = d("late3", 0), LATE4 = d("late4", 0), TAIL3 = d("tail3", 0);
+    static Random rnd2;
     static double rtToLast = 0; static int nRt = 0;
     static double[] sumTrue = new double[4], sumTrue2 = new double[4]; static int nTrue = 0;
 
@@ -139,6 +149,8 @@ public class PhySim2 {
     static double feedStartT, dbgNeed3, dbgCommit3;
     // -Dc3=, -Dc4=, -Dtravel=: supply running after pollen 1 that commits pollen 3 / 4, then travel time
     static double vmin, eachHeld, lastHeld;
+    static boolean tightNow, lateNow;
+    static int burstNo = 0;
 
     static void runBurst() {
         double e;
@@ -159,8 +171,13 @@ public class PhySim2 {
         double need3 = C3 + 0.008 * g(), need4 = C4 + 0.012 * g();
         // tight: pollen 3 pressed against pollen 2, arrives 50 +- 10 ms after it (17 Dec logs)
         boolean tight = rnd.nextDouble() < TIGHT;
+        tightNow = tight;
         double tightGap = 0.05 + 0.01 * g();
         if (tight) { need3 = 0.0; need4 = (C4 - C3) + 0.012 * g(); }
+        double u1 = rnd2.nextDouble(), u2 = rnd2.nextDouble(), u3 = rnd2.nextDouble(), u4 = rnd2.nextDouble(), u5 = rnd2.nextDouble(), u6 = rnd2.nextDouble();
+        if (!tight && u5 < TAIL3) { double x = 0.020 + 0.030 * u6; need3 += x; need4 += x; }
+        double travel3 = TRAVEL + (u1 < LATE3 ? 0.05 + 0.13 * u2 : 0), travel4 = TRAVEL + (u3 < LATE4 ? 0.05 + 0.10 * u4 : 0);
+        lateNow = u1 < LATE3 || u3 < LATE4 || (!tight && u5 < TAIL3);
         double prog = 0, lag = 0, commit3 = Double.NaN, commit4 = Double.NaN;   // supply running since pollen 1
         // -Dp2hold=C2: what-if pollen 2 can be held: it is committed after C2 s of supply running
         // after pollen 1's hit (instead of always 82 ms behind pollen 1)
@@ -190,8 +207,8 @@ public class PhySim2 {
             else if (next == 1 && C2 < 0 && t >= arrT[0] + g2) due = true;
             else if (next == 1 && C2 >= 0 && !Double.isNaN(commit2) && t >= commit2 + Math.max(0.03, g2 - C2)) due = true;
             else if (next == 2 && tight && t >= arrT[1] + tightGap) due = true;
-            else if (next == 2 && !tight && !Double.isNaN(commit3) && t >= commit3 + TRAVEL) due = true;
-            else if (next == 3 && !Double.isNaN(commit4) && t >= commit4 + TRAVEL && t >= arrT[2] + 0.05) due = true;
+            else if (next == 2 && !tight && !Double.isNaN(commit3) && t >= commit3 + travel3) due = true;
+            else if (next == 3 && !Double.isNaN(commit4) && t >= commit4 + travel4 && t >= arrT[2] + 0.05) due = true;
             if (due) {
                 arrT[next] = t;
                 trueExit[next] = rpm;
@@ -201,6 +218,10 @@ public class PhySim2 {
                 if (next == 4) { end = t + 0.25; rtToLast += t - t0; nRt++; }
             }
             if (t > feedStart + 3) end = t;       // safety
+            if (burstNo == (int) d("trace", -1) && ((int) Math.round(1000 * (t - feedStart))) % 10 < 4)
+                System.out.printf(Locale.US, "    t %4.0f hold %s prog %3.0f lag %2.0f next %d hits %d meas %4.0f true %4.0f commit3 %s%n",
+                        1000 * (t - feedStart), hold ? "Y" : "-", 1000 * prog, 1000 * Math.max(0, lag), next, burst.getNextBall(), meas, rpm,
+                        Double.isNaN(commit3) ? "-" : String.format(Locale.US, "%.0f", 1000 * (commit3 - feedStart)));
             loop(true, true, "TELEOP");
             vmin = Math.min(vmin, volts);
             int h = burst.getNextBall();
@@ -237,6 +258,7 @@ public class PhySim2 {
         String mode = a[0];
         int bursts = Integer.parseInt(a[1]);
         rnd = new Random(Long.parseLong(a[2]));
+        rnd2 = new Random(1000 + Long.parseLong(a[2]));
         VOC = Double.parseDouble(a[3]);
         BurstController.simClock = () -> t;
         ShooterGainStore.persist = false;
@@ -286,11 +308,12 @@ public class PhySim2 {
 
         int[] inByPos = new int[4];
         int all4 = 0, all4Late = 0; int[] lowBy = new int[4], highBy = new int[4];
-        int totalIn = 0, lateIn = 0, nLate = 0, full = 0, coll = 0;
+        int totalIn = 0, lateIn = 0, nLate = 0, full = 0, coll = 0, unsureN = 0;
         double[] seenOff = new double[4]; int nOff = 0;
         double[] gaps = new double[4];
         List<String> lines = new ArrayList<>();
         for (int b = 0; b < bursts; b++) {
+            burstNo = b + 1;
             runBurst();
             BallReport.Status[] st = land();
             if (trueExit[3] - trueExit[2] > 150 && arrT[3] - arrT[2] < COLLIDE_S) coll++;
@@ -307,13 +330,19 @@ public class PhySim2 {
             sumDur += arrT[3] - arrT[0];
             if (all) { nSeenTrue++; for (int k = 0; k < 4; k++) sumSeenTrue[k] += measExit[k] - trueExit[k]; }
             if (b >= bursts / 2) { nTrue++; for (int k = 0; k < 4; k++) { sumTrue[k] += trueExit[k]; sumTrue2[k] += trueExit[k] * trueExit[k]; } }
+            if (burst.getLastAction().contains("count unsure")) unsureN++;
             if (mode.equals("learn")) burst.applyReport(st);
-            if (mode.equals("calib") || (b < 3 || b % 10 == 9))
+            if (mode.equals("calib") || System.getProperty("all") != null || (b < 3 || b % 10 == 9))
                 lines.add(String.format(Locale.US, "  burst %2d: aims %4.0f %4.0f %4.0f seen %4.0f %4.0f %4.0f %4.0f  true %4.0f %4.0f %4.0f %4.0f  gaps %3.0f %3.0f %3.0f ms  %s/%s/%s/%s  V %.2f | %s",
                         b + 1, burst.getAims()[0], burst.getAims()[2], burst.getAims()[3],
                         measExit[0], measExit[1], measExit[2], measExit[3], trueExit[0], trueExit[1], trueExit[2], trueExit[3],
                         1000 * (arrT[1] - arrT[0]), 1000 * (arrT[2] - arrT[1]), 1000 * (arrT[3] - arrT[2]),
-                        st[0].label, st[1].label, st[2].label, st[3].label, vmin, burst.getLastAction()));
+                        st[0].label, st[1].label, st[2].label, st[3].label, vmin,
+                        System.getProperty("all") != null ? burst.getLastWaitInfo() + (tightNow ? " TIGHT" : "") + (lateNow ? " LATE" : "")
+                                + String.format(Locale.US, " | contact %.0f %.0f %.0f %.0f detected %.0f %.0f %.0f %.0f ms after supply start",
+                                    1000 * (arrT[0] - feedStartT), 1000 * (arrT[1] - feedStartT), 1000 * (arrT[2] - feedStartT), 1000 * (arrT[3] - feedStartT),
+                                    1000 * (detT[0] - feedStartT), 1000 * (detT[1] - feedStartT), 1000 * (detT[2] - feedStartT), 1000 * (detT[3] - feedStartT))
+                                : burst.getLastAction()));
         }
         if (!System.getProperty("quiet", "").equals("1")) for (String l : lines) System.out.println(l);
         System.out.printf(Locale.US, "%s VOC %.2f dropx %.2f win %+.0f caps %s: %.2f IN/burst (last half %.2f) | p1-4 IN %.0f%% %.0f%% %.0f%% %.0f%% | seen below p1 %.0f %.0f %.0f | gaps %.0f %.0f %.0f ms | waits %.0f/%.0f ms | collisions %d%n",
@@ -322,8 +351,8 @@ public class PhySim2 {
                 seenOff[1] / Math.max(1, nOff), seenOff[2] / Math.max(1, nOff), seenOff[3] / Math.max(1, nOff),
                 1000 * gaps[1] / bursts, 1000 * gaps[2] / bursts, 1000 * gaps[3] / bursts,
                 1000 * BURST_EACH_PAUSE_S, 1000 * BURST_LAST_PAUSE_S, coll);
-        System.out.printf(Locale.US, "   4of4 %.0f%% (last half %.0f%%) | LOW %d %d %d %d HIGH %d %d %d %d%n", 100.0 * all4 / bursts, 100.0 * all4Late / Math.max(1, nLate),
-                lowBy[0], lowBy[1], lowBy[2], lowBy[3], highBy[0], highBy[1], highBy[2], highBy[3]);
+        System.out.printf(Locale.US, "   4of4 %.0f%% (last half %.0f%%) | LOW %d %d %d %d HIGH %d %d %d %d | count unsure %d of %d bursts%n", 100.0 * all4 / bursts, 100.0 * all4Late / Math.max(1, nLate),
+                lowBy[0], lowBy[1], lowBy[2], lowBy[3], highBy[0], highBy[1], highBy[2], highBy[3], unsureN, bursts);
         System.out.printf(Locale.US, "   pollen 1->4 %.0f ms | seen-true %.0f %.0f %.0f %.0f%n", 1000 * sumDur / bursts,
                 sumSeenTrue[0] / Math.max(1, nSeenTrue), sumSeenTrue[1] / Math.max(1, nSeenTrue),
                 sumSeenTrue[2] / Math.max(1, nSeenTrue), sumSeenTrue[3] / Math.max(1, nSeenTrue));

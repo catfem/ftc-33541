@@ -108,6 +108,14 @@ public class ShotWindow {
      * the window edges; the burst shape moves only if all 4 speeds were seen.
      */
     public void learn(String tag, int[] status, double[] exits) {
+        learn(tag, status, exits, false);
+    }
+
+    /**
+     * aimedBurst: the burst was an AIMED burst (pollen 3 / 4 left at their own aims, not at
+     * "pollen 1 minus the burst shape"), so only pollen 2's offset is learned from it.
+     */
+    public void learn(String tag, int[] status, double[] exits, boolean aimedBurst) {
         lastAdded = 0;
         offsetsBefore = offsets.clone();
         shapeNBefore = shapeN;
@@ -117,7 +125,7 @@ public class ShotWindow {
             obs.add(new Obs(tag, status[i], exits[i], i < 4 ? i : -1));
             lastAdded++;
         }
-        if (lastAdded > 0) learnShape(exits);
+        if (lastAdded > 0) learnShape(exits, aimedBurst ? 1 : 3);
         trim(tag);
         fitTag = null;
     }
@@ -144,12 +152,13 @@ public class ShotWindow {
      * burst). At 0.1 it follows real trends (battery running down) over ~10 bursts.
      * Fresh start (no saved shape): the first bursts count fully (1, 1/2, 1/3 ...), then 0.1 -
      * the default shape was ~170 rpm off for the push wheel (17 Dec 2026).
+     * last = the last pollen whose offset is learned (aimed burst: 1, only pollen 2).
      */
-    private void learnShape(double[] exits) {
-        for (int k = 0; k < 4; k++) if (k >= exits.length || Double.isNaN(exits[k])) return;
+    private void learnShape(double[] exits, int last) {
+        for (int k = 0; k <= last; k++) if (k >= exits.length || Double.isNaN(exits[k])) return;
         double rate = Math.max(SHAPE_RATE, 1.0 / (shapeN + 1));
         shapeN++;
-        for (int k = 1; k < 4; k++) {
+        for (int k = 1; k <= last; k++) {
             double d = exits[0] - exits[k];
             if (d < 0 || d > 2000) continue;
             offsets[k] = (1 - rate) * offsets[k] + rate * d;
