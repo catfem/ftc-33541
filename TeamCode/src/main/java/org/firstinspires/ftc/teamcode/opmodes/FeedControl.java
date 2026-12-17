@@ -6,22 +6,21 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import org.firstinspires.ftc.teamcode.Robot;
 import org.firstinspires.ftc.teamcode.tuning.BurstController;
 
-import static org.firstinspires.ftc.teamcode.RobotConstants.BURST_SPINUP_DELAY;
-
 /**
  * Gamepad 1 triggers -> intake + supply, then the burst controller. The same in TeleOp and in
  * the shooter test, so a test burst is exactly a match burst.
  *
  *   right trigger  shooter OFF: intake + supply forward (loading).
- *                  shooter ON: a burst - a fixed BURST_SPINUP_DELAY wait (supply off, no RPM check),
+ *                  shooter ON: a burst - the spin-up wait (supply off) until BurstController.startReady
+ *                  (aimed burst: the flywheel holds the start speed; else a fixed BURST_SPINUP_DELAY),
  *                  then ONLY the supply runs (intake off, so the supply and shooter get the power),
- *                  with the short stops before pollen 3 and 4 (BurstController.holdLastPollen).
+ *                  with the stops before pollen 3 and 4 (BurstController.holdLastPollen).
  *   left trigger   intake + supply reverse (spit out / unjam).
  */
 public class FeedControl {
 
     private final ElapsedTime burstTimer = new ElapsedTime();
-    private boolean prevForward = false;
+    private boolean prevForward = false, started = false;
 
     /** This loop: right trigger held with the shooter on. */
     public boolean shooting;
@@ -38,7 +37,10 @@ public class FeedControl {
         prevForward = forwardHeld;
 
         shooting = forwardHeld && robot.shooter.isEnabled();
-        spinWait = shooting && burstTimer.seconds() < BURST_SPINUP_DELAY;
+        if (!shooting) started = false;
+        // Once the supply has started, the burst keeps going until the trigger is released.
+        if (shooting && !started && burst.startReady(burstTimer.seconds())) started = true;
+        spinWait = shooting && !started;
         feeding = shooting && !spinWait;
         if (spinWait || (feeding && burst.holdLastPollen())) {
             robot.intake.stop();
@@ -59,8 +61,8 @@ public class FeedControl {
         burst.update(robot.shooter, feeding, shooting);
     }
 
-    /** Seconds left in the spin-up wait. */
-    public double spinWaitLeft() {
-        return Math.max(0, BURST_SPINUP_DELAY - burstTimer.seconds());
+    /** Seconds since the right trigger was pressed. */
+    public double sinceTrigger() {
+        return burstTimer.seconds();
     }
 }

@@ -16,10 +16,20 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
 /**
  * One burst of 4 pollen, and the gamepad 2 reports that teach it.
  *
- * While the right trigger is held (MODEL_CONTROL on):
- *   spin-up wait  the flywheel goes to the START SPEED: the scoring window's plan (ShotWindow), or
- *                 target + BURST_START_BOOST_RPM while this preset has no IN reported yet;
- *                 lowered on a high battery (startBatteryTrim)
+ * AIMED BURST (BURST_AIMED, the default with MODEL_CONTROL; see RobotConstants): every pollen has
+ * an aim speed (pollen 1: the start speed, planned with pollen 2; pollen 3 / 4: the scoring
+ * window's best speed for that pollen; all at most BURST_HEADROOM_RPM below full-power speed).
+ *   spin-up       the flywheel goes to the start speed; startReady() lets the supply start once
+ *                 it holds it
+ *   pollen 1      held at the start speed
+ *   pollen 2      full power (it comes ~80 ms after pollen 1 whatever the supply does)
+ *   pollen 3 / 4  holdLastPollen(): the supply waits until the flywheel model says the flywheel
+ *                 will be at the pollen's aim when it gets there; full power, never above the aim
+ *
+ * 17 Dec burst (BURST_AIMED off):
+ *   spin-up wait  fixed BURST_SPINUP_DELAY; the flywheel goes to the START SPEED: the scoring
+ *                 window's plan (ShotWindow), or target + BURST_START_BOOST_RPM while this preset
+ *                 has no IN reported yet; lowered on a high battery (startBatteryTrim)
  *   pollen 1      full power up to the start speed, then held there
  *   pollen 2-4    with a window: FULL power (the plan already counts on each one leaving slower
  *                 than the one before). No window yet: the power that brings the flywheel back to
@@ -38,6 +48,10 @@ public class BurstController {
     private static final int N = 4;
     /** If the third hit never shows (two pollen counted as one), the supply restarts after this. */
     private static final double LAST_PAUSE_GIVE_UP_S = 0.25;
+    /** Aimed burst: a pollen's drop is over this long after its hit is detected. */
+    private static final double DROP_DONE_S = 0.04;
+    /** Aimed burst: a pollen not detected this long after it was due counts as gone. */
+    private static final double HIT_MISSING_S = 0.25;
 
     /** PC simulation only: its own time source (null on the robot = the real clock). */
     public static DoubleSupplier simClock = null;
@@ -63,6 +77,12 @@ public class BurstController {
     private double lastExitRpm = Double.NaN, lastHitGapMs = Double.NaN, currentAim = Double.NaN;
     private double eachWaitS = -1, lastWaitS = -1;          // this burst's waits; -1 = not yet
 
+    // ---- aimed burst: readiness and this burst's aims and supply restarts (NaN = not yet)
+    private double readySince = -1, steadySince = -1, steadyRpm = 0;
+    private boolean p2Assumed = false;                      // pollen 2 counted without its own hit
+    private final double[] aims = nan();
+    private double release3T = Double.NaN, stop2T = Double.NaN, release4T = Double.NaN;
+
     // ---- the last finished burst (what a report is about)
     private int bursts = 0, learnedBurst = -1, scoredBurst = -1;
     private double[] lastExits = nan(), lastGapMs = nan();
@@ -78,6 +98,33 @@ public class BurstController {
 
     // ================================================================ supply waits
 
+    private static boolean aimed() {
+        return MODEL_CONTROL && BURST_AIMED && BALLS_PER_BURST == N;
+    }
+
+    /**
+     * Spin-up: may the supply start, this long after the trigger was pressed? Aimed burst: once
+     * the flywheel has held the start speed (within BURST_READY_TOL_RPM) for BURST_READY_SETTLE_S,
+     * or has stayed steady (one speed step) for STEADY_S within STEADY_TOL_RPM of it (a flywheel
+     * model that is a bit off holds a little beside the aim), at the latest after
+     * BURST_READY_MAX_S. Otherwise after the fixed BURST_SPINUP_DELAY.
+     */
+    public boolean startReady(double sinceTrigger) {
+        if (!aimed()) return sinceTrigger >= BURST_SPINUP_DELAY;
+        double now = now();
+        return sinceTrigger >= BURST_READY_MAX_S
+                || (readySince >= 0 && now - readySince >= BURST_READY_SETTLE_S)
+                || (steadySince >= 0 && now - steadySince >= STEADY_S && Math.abs(waitRpm - currentAim) <= STEADY_TOL_RPM);
+    }
+    private static final double STEADY_S = 0.15, STEADY_TOL_RPM = 150;
+
+    /** Spin-up line for the driver: what the supply is waiting for. */
+    public String spinUpStatus(double sinceTrigger) {
+        if (!aimed()) return String.format(Locale.US, "spin-up wait %.1f s", Math.max(0, BURST_SPINUP_DELAY - sinceTrigger));
+        return String.format(Locale.US, "spin-up: %.0f -> start %.0f rpm%s", waitRpm, currentAim,
+                readySince >= 0 ? " (holding)" : "");
+    }
+
     /**
      * True while the supply should stop. Call before setting the supply.
      *
@@ -92,6 +139,7 @@ public class BurstController {
      */
     public boolean holdLastPollen() {
         if (!burstActive || BALLS_PER_BURST != N) return false;
+        if (aimed()) return aimedHold();
         double now = now(), d = BURST_LAST_PAUSE_DELAY_S;
         if (BURST_EACH_PAUSE_S > 0 && hits >= 1 && hits <= 2) {
             double since1 = now - hitTime[0];
@@ -106,6 +154,48 @@ public class BurstController {
             return since < lastWaitS;
         }
         return false;
+    }
+
+    /**
+     * Aimed burst: true while the supply waits for the flywheel (RobotConstants.BURST_AIMED).
+     * Pollen 3: stopped from BURST_LAST_PAUSE_DELAY_S after pollen 1's hit until the flywheel
+     * will be at aims[2] FEED_LEAD3_S after the restart (and pollen 2's drop is over). Then the
+     * supply runs BURST_STOP2_AFTER_S and stops again until the same holds for pollen 4.
+     * Time based, so a pollen counted twice can't restart the supply early.
+     */
+    private boolean aimedHold() {
+        if (hits < 1) return false;                                   // pollen 1 on its way
+        double now = now(), since1 = now - hitTime[0];
+        if (since1 < BURST_LAST_PAUSE_DELAY_S) return false;          // pollen 2 still pushed in
+        if (Double.isNaN(release3T)) {
+            if (hits >= 3) {                     // pollen 3 came right behind pollen 2: on to pollen 4
+                release3T = stop2T = now;
+            } else {
+                boolean p2Done = hits >= 2 ? now - hitTime[1] >= DROP_DONE_S : since1 >= HIT_MISSING_S;
+                if (since1 < BURST_RELEASE_MAX_S && !(p2Done && reaches(aims[2], FEED_LEAD3_S))) return true;
+                release3T = now;
+                return false;
+            }
+        }
+        if (Double.isNaN(stop2T)) {
+            if (now - release3T < BURST_STOP2_AFTER_S) return false;  // pollen 3 into the push wheel
+            stop2T = now;
+        }
+        if (Double.isNaN(release4T)) {
+            boolean p3Done = hits >= 3 ? now - hitTime[2] >= DROP_DONE_S
+                                       : now - release3T >= FEED_LEAD3_S + HIT_MISSING_S;
+            if (now - stop2T < BURST_RELEASE_MAX_S && !(p3Done && reaches(aims[3], FEED_LEAD4_S))) return true;
+            release4T = now;
+            lastWaitInfo = String.format(Locale.US, "pollen 3 restart %.0f ms after pollen 1, pollen 4 restart %.0f ms after that",
+                    1000 * (release3T - hitTime[0]), 1000 * (release4T - release3T));
+        }
+        return false;
+    }
+
+    /** Will the flywheel be at `aim` (as the robot sees it) in `lead` s at full power? */
+    private boolean reaches(double aim, double lead) {
+        return waitModel == null || Double.isNaN(aim)
+                || waitModel.predict(waitRpm, 1.0, lead, waitVolts) >= aim;
     }
 
     /**
@@ -178,6 +268,14 @@ public class BurstController {
             Arrays.fill(gapMs, Double.NaN);
             liveBurstNo = bursts + 1;
             lastExitRpm = Double.NaN;
+            release3T = stop2T = release4T = Double.NaN;
+            readySince = steadySince = -1;
+            p2Assumed = false;
+            double reach = topRpm > 0 ? topRpm - BURST_HEADROOM_RPM : SHOOTER_MAX_RPM;
+            for (int k = 0; k < N; k++) {
+                double a = k == 0 ? startRpm(target) : plan != null ? plan.speeds[k] : target;
+                aims[k] = Math.min(a, reach);
+            }
         }
         wasFeeding = feeding;
 
@@ -189,6 +287,20 @@ public class BurstController {
             newHit = false;
             doubleCounts++;
         }
+        // Aimed burst: right after a restart the next pollen can't be there yet (it needs
+        // FEED_LEAD3_S / FEED_LEAD4_S): a hit then is the last pollen counted twice.
+        if (burstActive && newHit && aimed() && (hits == 2 || hits == 3)) {
+            double due = hits == 2 ? release3T + FEED_LEAD3_S : release4T + FEED_LEAD4_S;
+            if (!Double.isNaN(due) && now < due - 0.04) {
+                newHit = false;
+                doubleCounts++;
+            } else if (hits == 2 && p2Assumed && Double.isNaN(release3T)) {
+                // pollen 2 after all, late: it is pollen 2's speed, not a new pollen
+                exits[1] = detector.getLastImpactRpm();
+                p2Assumed = false;
+                newHit = false;
+            }
+        }
         if (burstActive && newHit) {
             lastHitGapMs = 1000 * (now - (hits == 0 ? feedStart : lastHit));
             if (hits < N) {
@@ -199,6 +311,15 @@ public class BurstController {
             }
             hits++;
             lastHit = now;
+        }
+
+        // Aimed burst: pollen 2 always comes within ~0.2 s of pollen 1 (it is already in the push
+        // wheel). Not seen by then = it was counted with pollen 1: count it now, so the flywheel
+        // climbs on to pollen 3's aim instead of waiting at pollen 2's late cap.
+        if (burstActive && aimed() && hits == 1 && now - hitTime[0] >= HIT_MISSING_S) {
+            hitTime[1] = now;
+            hits = 2;
+            p2Assumed = true;
         }
 
         // Burst over: all pollen out, or trigger released.
@@ -214,22 +335,40 @@ public class BurstController {
         topRpm = topRpm <= 0 ? top : 0.9 * topRpm + 0.1 * top;
         if (!burstActive && (now - planT > 0.25 || !tagFor(target).equals(planTag))) {
             planTag = tagFor(target);
-            plan = MODEL_CONTROL ? window.plan(planTag, topRpm) : null;
+            plan = !MODEL_CONTROL ? null
+                 : aimed() ? window.planAimed(planTag, topRpm - BURST_HEADROOM_RPM) : window.plan(planTag, topRpm);
             planT = now;
         }
 
-        if (!MODEL_CONTROL || !held) return Double.NaN;
+        if (!MODEL_CONTROL || !held) {
+            readySince = steadySince = -1;
+            return Double.NaN;
+        }
         if (!burstActive && !feeding) {                     // spin-up wait: get to the start speed
             currentAim = startRpm(target);
-            return hold(model, currentAim, rpm, voltage);
+            if (Math.abs(rpm - currentAim) > BURST_READY_TOL_RPM) readySince = -1;
+            else if (readySince < 0) readySince = now;
+            if (steadySince < 0 || Math.abs(rpm - steadyRpm) > 45) {
+                steadySince = now;
+                steadyRpm = rpm;
+            }
+            if (!aimed()) return hold(model, currentAim, rpm, voltage);
+            // like pollen 1: full power up to the start speed, then hold it
+            return rpm < currentAim - 15 ? 1.0 : hold(model, currentAim, rpm, voltage);
         }
         if (!burstActive || !feeding || hits >= BALLS_PER_BURST) return Double.NaN;
         int n = Math.min(hits, N - 1);
         if (n == 0) {
             // Pollen 1 starts squeezing ~0.1 s before it is detected, and every bit of speed it
             // lacks is missing for pollen 2-4 too: FULL power up to the start speed, then hold it.
-            currentAim = startRpm(target);
+            currentAim = aimed() ? aims[0] : startRpm(target);
             return rpm < currentAim - 15 ? 1.0 : hold(model, currentAim, rpm, voltage);
+        }
+        if (aimed()) {
+            // Full power, never above this pollen's aim (pollen 2: LATE_CAP_RPM), so a late pollen
+            // finds the flywheel waiting at its aim.
+            currentAim = aims[n];
+            return lateCap(n, 1.0, rpm, voltage, model, n == 1 ? LATE_CAP_RPM[1] : aims[n]);
         }
         double u;
         if (plan != null) {
@@ -243,12 +382,13 @@ public class BurstController {
             // mid-burst never slows it in time, it only leaves less speed for the next pollen.
             u = Math.max(u, Math.min(1, model.holdPower(target) * NOMINAL_VOLTAGE / voltage));
         }
-        return lateCap(n, u, rpm, voltage, model);
+        return lateCap(n, u, rpm, voltage, model, n < LATE_CAP_RPM.length ? LATE_CAP_RPM[n] : 0);
     }
 
     private double startRpm(double target) {
+        double max = aimed() && topRpm > 0 ? topRpm - BURST_HEADROOM_RPM : SHOOTER_MAX_RPM;
         return Range.clip((plan != null ? plan.start : target + BURST_START_BOOST_RPM) - startBatteryTrim(),
-                0, SHOOTER_MAX_RPM);
+                0, Math.min(max, SHOOTER_MAX_RPM));
     }
 
     private static double hold(FlywheelModel model, double aim, double rpm, double voltage) {
@@ -256,14 +396,13 @@ public class BurstController {
     }
 
     /**
-     * Late-pollen speed cap: while waiting for pollen n+1 the flywheel may not go above
-     * LATE_CAP_RPM[n]. On-time pollen leave below the cap at full power; near the cap the power
-     * drops to just hold it (approached from below, so no coasting down needed).
+     * Late-pollen speed cap: while waiting for pollen n+1 the flywheel may not go above `cap`
+     * (LATE_CAP_RPM[n], or the pollen's aim). On-time pollen leave below the cap at full power;
+     * near the cap the power drops to just hold it (approached from below, so no coasting down).
      */
-    private double lateCap(int n, double u, double rpm, double voltage, FlywheelModel model) {
-        if (n >= LATE_CAP_RPM.length || LATE_CAP_RPM[n] <= 0 || rpm < LATE_CAP_RPM[n] - 15) return u;
-        double cap = LATE_CAP_RPM[n];
-        if (cappedPollen != n) {
+    private double lateCap(int n, double u, double rpm, double voltage, FlywheelModel model, double cap) {
+        if (!(cap > 0) || rpm < cap - 15) return u;
+        if (cappedPollen != n && !aimed()) {      // aimed burst: reaching the aim is the plan
             cappedPollen = n;
             lastAction = String.format(Locale.US, "Pollen %d late: flywheel held at %.0f rpm", n + 1, cap);
         }
@@ -382,7 +521,10 @@ public class BurstController {
             t.addLine(String.format(Locale.US, "  no window for %s yet: start = target %+.0f | top speed now %.0f",
                     planTag, BURST_START_BOOST_RPM, topRpm));
         }
-        if (topRpm > 0 && liveTarget > 0 && topRpm < liveTarget + 150) {
+        if (aimed()) {
+            t.addLine(String.format(Locale.US, "  AIMED burst: aims stay below %.0f rpm (full power %.0f - %.0f headroom)",
+                    topRpm - BURST_HEADROOM_RPM, topRpm, BURST_HEADROOM_RPM));
+        } else if (topRpm > 0 && liveTarget > 0 && topRpm < liveTarget + 150) {
             t.addLine(String.format(Locale.US, "  !! BATTERY: top %.0f is only %+.0f over the target - use a fresh battery",
                     topRpm, topRpm - liveTarget));
         }
@@ -417,6 +559,8 @@ public class BurstController {
     public double getLastExit() { return lastExitRpm; }
     /** ms between the last detected pollen and the one before it (pollen 1: since the supply started). */
     public double getLastHitGapMs() { return lastHitGapMs; }
+    /** Aimed burst: the last burst's aim per pollen (rpm, as the robot sees it). */
+    public double[] getAims() { return aims.clone(); }
     /** Planned speed for the next pollen, NaN when not planning. */
     public double getCurrentAim() { return currentAim; }
     public String getLastAction() { return lastAction; }

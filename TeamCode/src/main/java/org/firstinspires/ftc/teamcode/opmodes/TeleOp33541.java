@@ -107,11 +107,11 @@ public class TeleOp33541 extends LinearOpMode {
             telemetry.addData("  power", "%.2f", robot.shooter.getPower());
             telemetry.addData("Intake", "%.2f", robot.intake.getPower());
             telemetry.addData("Supply", feed.spinWait
-                    ? String.format(Locale.US, "spin-up wait %.1f s", feed.spinWaitLeft())
+                    ? burst.spinUpStatus(feed.sinceTrigger())
                     : (feed.feeding ? "FEEDING" : String.format(Locale.US, "%.2f", robot.supply.getPower())));
             telemetry.addData("Battery", "%.2f V", robot.getVoltage());
             telemetry.addData("Start trim", burst.getStartTrimInfo());
-            telemetry.addData("Pollen 4 wait", burst.getLastWaitInfo());
+            telemetry.addData("Waits", burst.getLastWaitInfo());
             telemetry.addData("Double counts", "%d ignored this run", burst.getDoubleCounts());
             telemetry.addData("Loop", "%.1f ms", loopMs);
             telemetry.addLine();

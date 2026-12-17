@@ -153,7 +153,7 @@ public class ShooterTest33541 extends LinearOpMode {
                         log.isOk() || stage == Stage.DONE ? "" : "  (WRITE FAILED)");
             }
             if (stage == Stage.BURST) {
-                telemetry.addData("Supply", feed.spinWait ? "spin-up wait" : feed.feeding ? "FEEDING" : "-");
+                telemetry.addData("Supply", feed.spinWait ? burst.spinUpStatus(feed.sinceTrigger()) : feed.feeding ? "FEEDING" : "-");
                 telemetry.addLine();
                 burst.addTelemetry(telemetry, robot.shooter.model);
                 ballReport.addTelemetry(telemetry);

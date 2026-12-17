@@ -39,24 +39,50 @@ import java.util.*;
  *   Plans (6 seeds x 40 bursts, last half): no waits 1.9 IN/burst (pollen 3/4 never IN, 263 ms);
  *   waits 50/40 ms (the robot's) 2.1; waits 200/80 ms 3.1 (624 ms); 300/120 ms 3.3 but collides on
  *   a fresh battery.
- * usage: PhySim2 mode bursts seed VOC [logFile]     mode = learn (every burst reported) | calib
+ * Recalibrated 18 Dec 2026 (defaults now): DETECTED timing of 54 bursts of 17 Dec evening
+ *   (start->hit1 147, hit1->hit2 82, hit1->hit3 218, hit3->hit4 233 ms; sim 141-152 / 83-92 /
+ *   224-238 / 228-236) with contact 25 ms, pollen 2 65 ms after pollen 1 (contact), F0 0.07,
+ *   TRAVEL 0.050, C4 0.185, dropx 1.25 (24-25 g pollen). Landing fitted on the TRUE speed at contact
+ *   (seen minus the simulated seen-true bias 10/360/-58/-17) of 118 reported pollen: IN 4320-4960,
+ *   sigma 200, pollen 4 lands as if 160 rpm slower (AIC best of 4 models). Started from the real
+ *   window, the old burst gives 1.55 IN/burst on the 17 Dec flywheel = the real 1.55.
+ *   Aimed burst vs old: README-33541.md.
+ * usage: PhySim2 mode bursts seed VOC [logFile]     mode = learn (every burst reported) | calib | win
  *   -Dw3=ms -Dw4=ms waits before pollen 3 / 4   -Dland=seen: land on the robot-seen speed (old)
- *   -Ddropx=1.0 -Dwin=0 -Dcaps=on|off -Dquiet=1
+ *   -Ddropx=1.25 -Dwin=0 -Dcaps=on|off -Dquiet=1
+ *   -Dplant=today (18 Dec calibration) -Drobotmodel=dec17|today (robot's saved model, if stale)
+ *   -Dcold=1 (shooter off between bursts)  -Dtight=0.08 (pollen 3 right behind pollen 2)
+ *   -Dcollide=s (pollen 4 knocks pollen 3 only within s)  -Daimed=off  -Dhead=rpm  -Dslack=chance
+ *   -Dwindow=file (start from a saved window)  -Ddebug=1
+ * Today's flywheel, 13.0 V, cold, real window, 6 seeds x 40 bursts (last half):
+ *   sh tools/physim/run.sh learn 40 1 13.0 -Dplant=today -Dcold=1 -Dlo=4320 -Dhi=4960 -Dsigma=200
+ *      -Dbias=0,0,0,-160 -Dcollide=0.35 -Dtight=0.08 -Dwindow=backups/v17dec-learned/33541_shooter_window.txt
  */
 public class PhySim2 {
     static double FREE12 = d("free", 4784), TAU = d("tau", 0.319), COAST_TAU = 1.65, FLOOR = 500;
-    static double DROP = d("drop", 520) * d("dropx", 1.0), CONTACT = d("contact", 0.07);
+    static double DROP = d("drop", 520) * d("dropx", 1.25), CONTACT = d("contact", 0.025);
     static double VOC = 13.1, SENSOR_AVG = 0.050;
     static double LO = d("lo", 4500) + d("win", 0), HI = d("hi", 5180) + d("win", 0), SIGMA = d("sigma", 310);
     static double[] SHIFT = Arrays.stream(System.getProperty("shift", "0,0,0,0").split(",")).mapToDouble(Double::parseDouble).toArray();
-    static double C3 = 0.100, C4 = 0.193, TRAVEL = 0.066, LAG = d("lag", 0.022), SUPPLY_SAG = d("ssag", 0.30);
+    static double C3 = d("c3", 0.100), C4 = d("c4", 0.185), TRAVEL = d("travel", 0.050), LAG = d("lag", 0.022), SUPPLY_SAG = d("ssag", 0.30);
     // New build (17 Dec evening): pollen 2 82 +- 13 ms after pollen 1, pollen 1 ~134 ms after the start
-    static double G2M = d("g2m", 0.082), G2S = d("g2s", 0.013), F0 = d("f0", 0.10), FS = d("fs", 0.04);
+    static double G2M = d("g2m", 0.065), G2S = d("g2s", 0.013), F0 = d("f0", 0.07), FS = d("fs", 0.04);
     // Landing on the TRUE exit speed + BIAS[k] (robot-seen minus true, measured with the normal waits):
     // the robot-seen speed is a 50 ms average and is wrong in a different way when pollen come closer.
     static boolean LAND_TRUE = !System.getProperty("land", "true").equals("seen");
     static double[] BIAS = Arrays.stream(System.getProperty("bias", "0,0,0,0").split(",")).mapToDouble(Double::parseDouble).toArray();
     static double sumDur = 0; static double[] sumSeenTrue = new double[4]; static int nSeenTrue = 0;
+    // True flywheel. -Dplant=today: the 18 Dec "Shooter Test + Log" calibration in the robot model's
+    // own form dw/dt = A*u*V/12 - B*w/1000 - C (top 4937 rpm at 12.6 V); default: the 17 Dec fit.
+    static final boolean TODAY = System.getProperty("plant", "dec17").equals("today");
+    static final double PA = 13382.54, PB = 2823.26, PC = 112.665;
+    // -Dcold=1: shooter off between bursts (as the team shoots): A, then the trigger 0.8-2.6 s later
+    // (logs: 1.55 +- 0.4 s). Default: 2 s at the target first.
+    static final boolean COLD = System.getProperty("cold", "0").equals("1");
+    // -Dtight=p: share of bursts where pollen 3 sits right behind pollen 2 (logs: ~8%, 55-60 ms gap)
+    static final double TIGHT = d("tight", 0);
+    static double rtToLast = 0; static int nRt = 0;
+    static double[] sumTrue = new double[4], sumTrue2 = new double[4]; static int nTrue = 0;
 
     static double d(String k, double def) { return Double.parseDouble(System.getProperty(k, String.valueOf(def))); }
 
@@ -70,14 +96,15 @@ public class PhySim2 {
     static ShooterLog log;
     static double planned = Double.NaN, target = 4900;
 
-    static double top(double v) { return FREE12 * v / 12; }
+    static double top(double v) { return TODAY ? (PA * v / 12 - PC) * 1000 / PB : FREE12 * v / 12; }
 
     static void loop(boolean feeding, boolean held, String stage) {
         double dtLoop = 0.0036 + (rnd.nextDouble() - 0.5) * 0.0008;
         int n = 9;
         for (int i = 0; i < n; i++) {
             double dt = dtLoop / n;
-            double acc = power > 0.02 ? (top(volts) * power - rpm) / TAU : -(rpm - FLOOR) / COAST_TAU;
+            double acc = power <= 0.02 ? -(rpm - FLOOR) / COAST_TAU
+                    : TODAY ? PA * power * volts / 12 - PB * rpm / 1000 - PC : (top(volts) * power - rpm) / TAU;
             rpm += acc * dt;
             if (contactLeft > 0) { double dd = Math.min(contactLeft, contactRate * dt); rpm -= dd; contactLeft -= dd; }
             t += dt;
@@ -105,20 +132,35 @@ public class PhySim2 {
     }
 
     static double g() { return rnd.nextGaussian(); }
-    static double[] trueExit = new double[4], measExit = new double[4], arrT = new double[4];
+    static double[] trueExit = new double[4], measExit = new double[4], arrT = new double[4], detT = new double[4];
+    static double[] sumDet = new double[4]; static int[] nDet = new int[4];
+    // detected timing (what the robot log shows): start->hit1, hit1->hit2, hit1->hit3, hit3->hit4; and seen speeds
+    static final List<double[]> detRows = new ArrayList<>();
+    static double feedStartT, dbgNeed3, dbgCommit3;
+    // -Dc3=, -Dc4=, -Dtravel=: supply running after pollen 1 that commits pollen 3 / 4, then travel time
     static double vmin, eachHeld, lastHeld;
 
     static void runBurst() {
-        double e = t + 2.0;
+        double e;
+        if (COLD) {                      // shooter was off: from rest, A, then the trigger
+            rpm = 0; meas = 0; hist.clear(); power = 0;
+            e = t + Math.max(0.8, Math.min(2.6, 1.55 + 0.4 * g()));
+        } else e = t + 2.0;
         while (t < e) loop(false, false, "TELEOP");
         double t0 = t;
-        while (t < t0 + BURST_SPINUP_DELAY) loop(false, true, "TELEOP");
+        while (!burst.startReady(t - t0) && t < t0 + 5) loop(false, true, "TELEOP");
         double feedStart = t;
+        feedStartT = t;
         Arrays.fill(measExit, Double.NaN);
         Arrays.fill(arrT, Double.NaN);
+        Arrays.fill(detT, Double.NaN);
         double first = F0 + FS * Math.abs(g()) + (rnd.nextDouble() < 0.05 ? 0.15 + 0.30 * rnd.nextDouble() : 0);
         double g2 = Math.max(0.055, G2M + G2S * g());
         double need3 = C3 + 0.008 * g(), need4 = C4 + 0.012 * g();
+        // tight: pollen 3 pressed against pollen 2, arrives 50 +- 10 ms after it (17 Dec logs)
+        boolean tight = rnd.nextDouble() < TIGHT;
+        double tightGap = 0.05 + 0.01 * g();
+        if (tight) { need3 = 0.0; need4 = (C4 - C3) + 0.012 * g(); }
         double prog = 0, lag = 0, commit3 = Double.NaN, commit4 = Double.NaN;   // supply running since pollen 1
         // -Dp2hold=C2: what-if pollen 2 can be held: it is committed after C2 s of supply running
         // after pollen 1's hit (instead of always 82 ms behind pollen 1)
@@ -141,13 +183,14 @@ public class PhySim2 {
                 else if (next >= 1) { prog += dt; prog2 += dt; }
             }
             if (C2 >= 0 && next >= 1 && Double.isNaN(commit2) && prog2 >= C2) commit2 = t;
-            if (Double.isNaN(commit3) && prog >= need3) commit3 = t;
+            if (Double.isNaN(commit3) && prog >= need3) { commit3 = t; dbgCommit3 = t; dbgNeed3 = need3; }
             if (Double.isNaN(commit4) && prog >= need4) commit4 = t;
             boolean due = false;
             if (next == 0 && t >= feedStart + first) due = true;
             else if (next == 1 && C2 < 0 && t >= arrT[0] + g2) due = true;
             else if (next == 1 && C2 >= 0 && !Double.isNaN(commit2) && t >= commit2 + Math.max(0.03, g2 - C2)) due = true;
-            else if (next == 2 && !Double.isNaN(commit3) && t >= commit3 + TRAVEL) due = true;
+            else if (next == 2 && tight && t >= arrT[1] + tightGap) due = true;
+            else if (next == 2 && !tight && !Double.isNaN(commit3) && t >= commit3 + TRAVEL) due = true;
             else if (next == 3 && !Double.isNaN(commit4) && t >= commit4 + TRAVEL && t >= arrT[2] + 0.05) due = true;
             if (due) {
                 arrT[next] = t;
@@ -155,17 +198,29 @@ public class PhySim2 {
                 double dd = DROP * (0.9 + 0.2 * rnd.nextDouble());
                 contactLeft = dd; contactRate = dd / CONTACT;
                 next++;
-                if (next == 4) end = t + 0.25;
+                if (next == 4) { end = t + 0.25; rtToLast += t - t0; nRt++; }
             }
             if (t > feedStart + 3) end = t;       // safety
             loop(true, true, "TELEOP");
             vmin = Math.min(vmin, volts);
             int h = burst.getNextBall();
-            if (h > seen && h <= 4) { measExit[h - 1] = burst.getLastExit(); seen = h; }
+            if (h > seen && h <= 4) { measExit[h - 1] = burst.getLastExit(); detT[h - 1] = t; seen = h; }
         }
         e = t + 0.3;
         while (t < e) loop(false, false, "TELEOP");
+        for (int k = 0; k < 4; k++) if (!Double.isNaN(detT[k]) && !Double.isNaN(arrT[k])) { sumDet[k] += detT[k] - arrT[k]; nDet[k]++; }
+        boolean all = true; for (int k = 0; k < 4; k++) all &= !Double.isNaN(detT[k]);
+        if (all && System.getProperty("debug") != null && detT[2] - detT[0] < 0.16)
+            System.out.printf(Locale.US, "EARLY p3: contact %.0f %.0f %.0f %.0f | detected %.0f %.0f %.0f %.0f ms after start | need3 %.0f commit3 %.0f%n",
+                    1000 * (arrT[0] - feedStartT), 1000 * (arrT[1] - feedStartT), 1000 * (arrT[2] - feedStartT), 1000 * (arrT[3] - feedStartT),
+                    1000 * (detT[0] - feedStartT), 1000 * (detT[1] - feedStartT), 1000 * (detT[2] - feedStartT), 1000 * (detT[3] - feedStartT),
+                    1000 * dbgNeed3, 1000 * (dbgCommit3 - feedStartT));
+        if (all) detRows.add(new double[]{detT[0] - feedStartT, detT[1] - detT[0], detT[2] - detT[0], detT[3] - detT[2],
+                measExit[0], measExit[1], measExit[2], measExit[3]});
     }
+
+    // -Dcollide=s: pollen 4 > 150 rpm faster than pollen 3 knocks it LOW only when it follows within s
+    static final double COLLIDE_S = d("collide", 99);
 
     static BallReport.Status[] land() {
         BallReport.Status[] st = new BallReport.Status[4];
@@ -174,7 +229,7 @@ public class PhySim2 {
             double x = base + SHIFT[k] + SIGMA * g();
             st[k] = x < LO ? BallReport.Status.LOW : x > HI ? BallReport.Status.HIGH : BallReport.Status.IN;
         }
-        if (trueExit[3] - trueExit[2] > 150) st[2] = BallReport.Status.LOW;   // collision in the air
+        if (trueExit[3] - trueExit[2] > 150 && arrT[3] - arrT[2] < COLLIDE_S) st[2] = BallReport.Status.LOW;   // collision in the air
         return st;
     }
 
@@ -185,20 +240,43 @@ public class PhySim2 {
         VOC = Double.parseDouble(a[3]);
         BurstController.simClock = () -> t;
         ShooterGainStore.persist = false;
-        // Robot state as saved on the hub in backup v17dec-learned (backups/v17dec-learned)
+        // Robot state as saved on the hub: backup v17dec-learned, or with -Dplant=today the 18 Dec
+        // calibration (the robot's model then matches the true flywheel)
         MODEL_A = 14797.81; MODEL_B = 3047.357; MODEL_C = 5.0649;
         BURST_GAP_S = 0.1725; BURST_START_BOOST_RPM = 400;
+        if (TODAY) { MODEL_A = PA; MODEL_B = PB; MODEL_C = PC; BURST_GAP_S = 0.1566; }
+        // -Drobotmodel=dec17|today: the robot's saved model differs from the true flywheel (stale file)
+        String rm = System.getProperty("robotmodel", "");
+        if (rm.equals("dec17")) { MODEL_A = 14797.81; MODEL_B = 3047.357; MODEL_C = 5.0649; }
+        if (rm.equals("today")) { MODEL_A = PA; MODEL_B = PB; MODEL_C = PC; }
         SHOOTER_NEAR_RPM = 5000;
         MODEL_CONTROL = true;
         // Other waits (ms): -Dw3=0 -Dw4=0 = no waits at all. Default: the robot's (RobotConstants).
         if (System.getProperty("w3") != null) { BURST_EACH_PAUSE_S = d("w3", 0) / 1000; BURST_LAST_PAUSE_S = d("w4", 0) / 1000; }
         if (System.getProperty("caps", "on").equals("off")) LATE_CAP_RPM = new double[]{0, 0, 0, 0};
+        // -Daimed=off: the 17 Dec burst (fixed stops); -Dhead=rpm: BURST_HEADROOM_RPM
+        BURST_AIMED = !System.getProperty("aimed", "on").equals("off");
+        BURST_HEADROOM_RPM = d("head", BURST_HEADROOM_RPM);
+        BURST_AIM_SLACK = d("slack", BURST_AIM_SLACK);
         if (System.getProperty("cap1", "on").equals("off")) LATE_CAP_RPM[1] = 0;
         target = SHOOTER_NEAR_RPM;
 
         model = new FlywheelModel();
         model.applyGains();
+        // -Dwindow=file: start from a saved scoring window (e.g. backups/v17dec-learned/33541_shooter_window.txt)
+        if (System.getProperty("window") != null) ShotWindow.simLoadFile = new File(System.getProperty("window"));
         burst = new BurstController();
+        if (mode.equals("win")) {                 // print what a saved window plans, then stop
+            ShotWindow w = new ShotWindow();
+            w.load();
+            for (double reach : new double[]{4500, 4600, 4700, 4800, 4900, 5100}) {
+                ShotWindow.Plan pl = w.planAimed("A", reach);
+                System.out.printf(Locale.US, "reach %4.0f: lo %.0f hi %.0f shifts %+.0f %+.0f %+.0f %+.0f off1 %.0f | aims %.0f %.0f %.0f %.0f chance %.2f %.2f %.2f %.2f%n",
+                        reach, w.lo("A"), w.hi("A"), w.shift("A", 0), w.shift("A", 1), w.shift("A", 2), w.shift("A", 3), w.offset(1),
+                        pl.speeds[0], pl.speeds[1], pl.speeds[2], pl.speeds[3], pl.chance[0], pl.chance[1], pl.chance[2], pl.chance[3]);
+            }
+            return;
+        }
         pid = new PIDFController(SHOOTER_KP, SHOOTER_KI, SHOOTER_KD, SHOOTER_KF, SHOOTER_KS);
         pid.setOutputRange(0, 1);
         pid.setIntegralLimit(0.15);
@@ -215,7 +293,7 @@ public class PhySim2 {
         for (int b = 0; b < bursts; b++) {
             runBurst();
             BallReport.Status[] st = land();
-            if (trueExit[3] - trueExit[2] > 150) coll++;
+            if (trueExit[3] - trueExit[2] > 150 && arrT[3] - arrT[2] < COLLIDE_S) coll++;
             int in = 0;
             for (int k = 0; k < 4; k++) if (st[k] == BallReport.Status.IN) { in++; inByPos[k]++; }
             for (int k = 0; k < 4; k++) { if (st[k] == BallReport.Status.LOW) lowBy[k]++; if (st[k] == BallReport.Status.HIGH) highBy[k]++; }
@@ -228,16 +306,18 @@ public class PhySim2 {
             for (int k = 1; k < 4; k++) gaps[k] += arrT[k] - arrT[k - 1];
             sumDur += arrT[3] - arrT[0];
             if (all) { nSeenTrue++; for (int k = 0; k < 4; k++) sumSeenTrue[k] += measExit[k] - trueExit[k]; }
+            if (b >= bursts / 2) { nTrue++; for (int k = 0; k < 4; k++) { sumTrue[k] += trueExit[k]; sumTrue2[k] += trueExit[k] * trueExit[k]; } }
             if (mode.equals("learn")) burst.applyReport(st);
             if (mode.equals("calib") || (b < 3 || b % 10 == 9))
-                lines.add(String.format(Locale.US, "  burst %2d: seen %4.0f %4.0f %4.0f %4.0f  true %4.0f %4.0f %4.0f %4.0f  gaps %3.0f %3.0f %3.0f ms  %s/%s/%s/%s  V %.2f | %s",
-                        b + 1, measExit[0], measExit[1], measExit[2], measExit[3], trueExit[0], trueExit[1], trueExit[2], trueExit[3],
+                lines.add(String.format(Locale.US, "  burst %2d: aims %4.0f %4.0f %4.0f seen %4.0f %4.0f %4.0f %4.0f  true %4.0f %4.0f %4.0f %4.0f  gaps %3.0f %3.0f %3.0f ms  %s/%s/%s/%s  V %.2f | %s",
+                        b + 1, burst.getAims()[0], burst.getAims()[2], burst.getAims()[3],
+                        measExit[0], measExit[1], measExit[2], measExit[3], trueExit[0], trueExit[1], trueExit[2], trueExit[3],
                         1000 * (arrT[1] - arrT[0]), 1000 * (arrT[2] - arrT[1]), 1000 * (arrT[3] - arrT[2]),
                         st[0].label, st[1].label, st[2].label, st[3].label, vmin, burst.getLastAction()));
         }
         if (!System.getProperty("quiet", "").equals("1")) for (String l : lines) System.out.println(l);
         System.out.printf(Locale.US, "%s VOC %.2f dropx %.2f win %+.0f caps %s: %.2f IN/burst (last half %.2f) | p1-4 IN %.0f%% %.0f%% %.0f%% %.0f%% | seen below p1 %.0f %.0f %.0f | gaps %.0f %.0f %.0f ms | waits %.0f/%.0f ms | collisions %d%n",
-                mode, VOC, d("dropx", 1), d("win", 0), System.getProperty("caps", "on"), (double) totalIn / bursts, (double) lateIn / Math.max(1, nLate),
+                mode, VOC, d("dropx", 1.25), d("win", 0), System.getProperty("caps", "on"), (double) totalIn / bursts, (double) lateIn / Math.max(1, nLate),
                 100.0 * inByPos[0] / bursts, 100.0 * inByPos[1] / bursts, 100.0 * inByPos[2] / bursts, 100.0 * inByPos[3] / bursts,
                 seenOff[1] / Math.max(1, nOff), seenOff[2] / Math.max(1, nOff), seenOff[3] / Math.max(1, nOff),
                 1000 * gaps[1] / bursts, 1000 * gaps[2] / bursts, 1000 * gaps[3] / bursts,
@@ -247,6 +327,25 @@ public class PhySim2 {
         System.out.printf(Locale.US, "   pollen 1->4 %.0f ms | seen-true %.0f %.0f %.0f %.0f%n", 1000 * sumDur / bursts,
                 sumSeenTrue[0] / Math.max(1, nSeenTrue), sumSeenTrue[1] / Math.max(1, nSeenTrue),
                 sumSeenTrue[2] / Math.max(1, nSeenTrue), sumSeenTrue[3] / Math.max(1, nSeenTrue));
+        double[] m = new double[4], sd = new double[4];
+        for (int k = 0; k < 4; k++) { m[k] = sumTrue[k] / Math.max(1, nTrue); sd[k] = Math.sqrt(Math.max(0, sumTrue2[k] / Math.max(1, nTrue) - m[k] * m[k])); }
+        System.out.printf(Locale.US, "   true speed at contact (last half) %.0f+-%.0f %.0f+-%.0f %.0f+-%.0f %.0f+-%.0f | trigger -> pollen 4 %.0f ms%n",
+                m[0], sd[0], m[1], sd[1], m[2], sd[2], m[3], sd[3], 1000 * rtToLast / Math.max(1, nRt));
+        if (!detRows.isEmpty()) {
+            String[] nm = {"start->hit1", "hit1->hit2", "hit1->hit3", "hit3->hit4", "seen p1", "seen p2", "seen p3", "seen p4"};
+            StringBuilder sb = new StringBuilder("   DETECTED (all bursts):");
+            for (int j = 0; j < 8; j++) {
+                double mm = 0, ss = 0; for (double[] r : detRows) mm += r[j]; mm /= detRows.size();
+                for (double[] r : detRows) ss += (r[j] - mm) * (r[j] - mm); ss = Math.sqrt(ss / detRows.size());
+                double sc = j < 4 ? 1000 : 1;
+                sb.append(String.format(Locale.US, " %s %.0f+-%.0f", nm[j], sc * mm, sc * ss));
+            }
+            int early = 0; for (double[] r : detRows) if (r[2] < 0.16) early++;
+            sb.append(String.format(Locale.US, " | pollen 3 within 160 ms of pollen 1: %.0f%%", 100.0 * early / detRows.size()));
+            System.out.println(sb);
+        }
+        System.out.printf(Locale.US, "   detected after contact %.0f %.0f %.0f %.0f ms%n", 1000 * sumDet[0] / Math.max(1, nDet[0]),
+                1000 * sumDet[1] / Math.max(1, nDet[1]), 1000 * sumDet[2] / Math.max(1, nDet[2]), 1000 * sumDet[3] / Math.max(1, nDet[3]));
         if (log != null) log.close();
     }
 }

@@ -66,11 +66,12 @@ public class ShotWindow {
         public final double expectedIn;
         public final double[] speeds = new double[4];
         public final double[] chance = new double[4];
-        Plan(double start, double lo, double hi, double[] off, ShotWindow w, String tag) {
-            this.start = start; this.lo = lo; this.hi = hi;
+        /** speeds[k] = each pollen's planned speed (speeds[0] = the start speed). */
+        Plan(double[] speeds, double lo, double hi, ShotWindow w, String tag) {
+            this.start = speeds[0]; this.lo = lo; this.hi = hi;
             double sum = 0;
             for (int k = 0; k < 4; k++) {
-                speeds[k] = start - off[k];
+                this.speeds[k] = speeds[k];
                 chance[k] = w.chanceIn(tag, speeds[k], k);
                 sum += chance[k];
             }
@@ -295,7 +296,41 @@ public class ShotWindow {
             for (int k = 0; k < 4; k++) sum += chanceIn(tag, s - offsets[k], k);
             if (sum > best + 1e-6) { best = sum; bestS = s; }
         }
-        return new Plan(bestS, lo, hi, offsets, this, tag);
+        double[] sp = new double[4];
+        for (int k = 0; k < 4; k++) sp[k] = bestS - offsets[k];
+        return new Plan(sp, lo, hi, this, tag);
+    }
+
+    /**
+     * Plan for the AIMED burst (RobotConstants.BURST_AIMED): pollen 3 and 4 each leave at their
+     * own best speed, so only pollen 1 and 2 share the start speed (pollen 2 comes ~80 ms after
+     * pollen 1 and leaves offset(1) slower). Every speed at most maxRpm (what the motor can reach
+     * and hold on this battery).
+     */
+    public Plan planAimed(String tag, double maxRpm) {
+        if (!known(tag)) return null;
+        double lo = lo(tag), hi = hi(tag);
+        double bestS = Math.min(lo, maxRpm), best = -1;
+        for (double s = lo - 200; s <= maxRpm + 1e-6; s += 5) {
+            double sum = chanceIn(tag, s, 0) + chanceIn(tag, s - offsets[1], 1);
+            if (sum > best + 1e-6) { best = sum; bestS = s; }
+        }
+        double[] sp = {bestS, bestS - offsets[1], aimSpeed(tag, 2, maxRpm), aimSpeed(tag, 3, maxRpm)};
+        return new Plan(sp, lo, hi, this, tag);
+    }
+
+    /**
+     * Aim for pollen k: the LOWEST speed (at most maxRpm) whose chance to go IN is within
+     * RobotConstants.BURST_AIM_SLACK of the best. Near the top of the chance curve a few % of
+     * chance cost ~100 rpm, and the last 100 rpm are the slowest for the flywheel to climb.
+     */
+    private double aimSpeed(String tag, int k, double maxRpm) {
+        double from = lo(tag) - shiftOf(k) - 300, best = -1;
+        for (double s = from; s <= maxRpm + 1e-6; s += 5) best = Math.max(best, chanceIn(tag, s, k));
+        for (double s = from; s <= maxRpm + 1e-6; s += 5) {
+            if (chanceIn(tag, s, k) >= best - org.firstinspires.ftc.teamcode.RobotConstants.BURST_AIM_SLACK) return s;
+        }
+        return maxRpm;
     }
 
     public double offset(int k) { return offsets[k]; }
@@ -308,19 +343,22 @@ public class ShotWindow {
 
     // ================================================================ file
 
+    /** PC simulation only: start from this saved window file (null on the robot). */
+    public static File simLoadFile = null;
+
     private static File file() {
         return AppUtil.getInstance().getSettingsFile("33541_shooter_window.txt");
     }
 
     public void load() {
-        if (!ShooterGainStore.persist) return;
+        if (!ShooterGainStore.persist && simLoadFile == null) return;
         try {
-            File f = file();
+            File f = simLoadFile != null ? simLoadFile : file();
             if (!f.exists()) return;                     // keep the seed
             List<Obs> read = new ArrayList<>();
             int offn = -1;
             boolean sawOff = false;
-            for (String line : ReadWriteFile.readFile(f).split("\n")) {
+            for (String line : (simLoadFile != null ? readPlain(f) : ReadWriteFile.readFile(f)).split("\n")) {
                 String[] p = line.trim().split("\\s+");
                 try {
                     if ((p.length == 4 || p.length == 5) && p[0].equals("obs")) {
@@ -347,6 +385,17 @@ public class ShotWindow {
         } catch (RuntimeException ignored) {
             // corrupt file: keep the seed
         }
+    }
+
+    /** Plain java.io read (the PC simulation has no Android time library for ReadWriteFile). */
+    private static String readPlain(File f) {
+        StringBuilder sb = new StringBuilder();
+        try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(f))) {
+            for (String line; (line = r.readLine()) != null; ) sb.append(line).append('\n');
+        } catch (java.io.IOException e) {
+            return "";
+        }
+        return sb.toString();
     }
 
     public void save() {

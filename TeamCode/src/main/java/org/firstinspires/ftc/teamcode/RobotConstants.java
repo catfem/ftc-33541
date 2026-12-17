@@ -49,7 +49,11 @@ public class RobotConstants {
     public static double SHOOTER_MAX_RPM  = 6000;
     public static double SHOOTER_RPM_STEP = 50;
 
-    /** Right trigger pressed with the shooter on: wait this long (s), then the supply feeds. */
+    /**
+     * Right trigger pressed with the shooter on: wait this long (s), then the supply feeds.
+     * Only without the aimed burst (BURST_AIMED off or MODEL_CONTROL off): the aimed burst waits
+     * until the flywheel holds pollen 1's start speed instead.
+     */
     public static double BURST_SPINUP_DELAY = 0.5;
 
     /** Shooter is "ready" when within this many RPM of the target (status / rumble only). */
@@ -175,6 +179,44 @@ public class RobotConstants {
      * p4 4628 / 4757. Cap = base max + ~40 (one speed step), so on-time pollen never feel it.
      */
     public static double[] LATE_CAP_RPM = {0, 4670, 4460, 4800};
+
+    /**
+     * AIMED BURST (18 Dec 2026, with MODEL_CONTROL). The 17 Dec burst shot pollen 3 and 4 whenever
+     * the supply brought them (short fixed stops). They left 600-850 rpm below pollen 1, at a speed
+     * that changed with the battery and the timing. 17 Dec evening, 31 reported bursts: pollen 3
+     * 18 LOW / 11 IN, pollen 4 22 LOW / 7 IN. Now every pollen has an AIM SPEED (the scoring
+     * window's best speed for that pollen) and the supply waits until the flywheel will be there:
+     *   start     the supply starts once the flywheel holds pollen 1's start speed: within
+     *             BURST_READY_TOL_RPM for BURST_READY_SETTLE_S. After BURST_READY_MAX_S it starts anyway.
+     *   pollen 2  comes ~80 ms after pollen 1, whatever the supply does (it is already in the push
+     *             wheel), so the start speed is planned for pollen 1 and 2 together.
+     *   pollen 3  the supply stops BURST_LAST_PAUSE_DELAY_S after pollen 1's hit. It restarts when
+     *             the flywheel model says the flywheel will be at pollen 3's aim as pollen 3 touches
+     *             it, FEED_LEAD3_S later.
+     *   pollen 4  the supply runs BURST_STOP2_AFTER_S (pollen 3 goes into the push wheel, pollen 4
+     *             not yet), stops, then restarts the same way for pollen 4 (FEED_LEAD4_S).
+     * Every aim stays BURST_HEADROOM_RPM below the full-power speed on this battery, so the
+     * flywheel gets there in time and can hold it. A late pollen finds the flywheel held at its aim.
+     * Physics simulation (54 real bursts of 17 Dec for timing, 118 reported pollen for landing):
+     * see README-33541.md. false = the 17 Dec burst (fixed stops, LATE_CAP_RPM).
+     */
+    public static boolean BURST_AIMED = true;
+    public static double BURST_HEADROOM_RPM   = 300;
+    /** Aims of pollen 3 / 4: the lowest speed within this much chance-to-go-IN of the best. */
+    public static double BURST_AIM_SLACK      = 0;
+    public static double BURST_READY_TOL_RPM  = 45;     // one speed step is 43 rpm
+    public static double BURST_READY_SETTLE_S = 0.06;
+    public static double BURST_READY_MAX_S    = 3.0;
+    public static double BURST_STOP2_AFTER_S  = 0.08;
+    /** Longest supply stop before pollen 3 / 4 (s): then the supply restarts whatever the speed. */
+    public static double BURST_RELEASE_MAX_S  = 0.9;
+    /**
+     * Supply restart -> that pollen touches the flywheel (s). 17 Dec logs: after a restart pollen 3
+     * was detected 135 +- 20 ms later, pollen 4 150-190 ms, each ~50 ms after it touched.
+     * Too short is safe: the pollen then finds the flywheel already held at its aim.
+     */
+    public static double FEED_LEAD3_S = 0.08;
+    public static double FEED_LEAD4_S = 0.12;
 
     // ---------------------------------------------------------------- shot detection
     // Pollen detection (tuning/PollenDetector): flywheel speed MISSING vs the model's prediction.
