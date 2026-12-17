@@ -28,7 +28,9 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *                 Pollen 3 late: one more short push. Not seen at all: on to pollen 4.
  *   counting      pollen 3 / 4 count only once the supply restarted for them; an earlier hit is
  *                 a pollen counted twice (or pollen 3 pressed against pollen 2: then the burst
- *                 teaches only pollen 1, its count may be one behind)
+ *                 teaches only pollen 1, its count may be one behind). A burst that ends with
+ *                 fewer than 4 counted teaches only pollen 1 too (pollen 3 right behind pollen 2
+ *                 can look like one hit: then pollen 4 was counted as pollen 3).
  *
  * 17 Dec burst (BURST_AIMED off):
  *   spin-up wait  fixed BURST_SPINUP_DELAY; the flywheel goes to the START SPEED: the scoring
@@ -86,7 +88,8 @@ public class BurstController {
     private boolean p2Assumed = false;                      // pollen 2 counted without its own hit
     private double p3DoneT = Double.NaN;                    // pollen 3 out (or given up)
     private boolean pushedAgain = false;                    // pollen 3 needed a second push
-    /** This burst's count may be off (pollen 3 came with pollen 2, or pollen 3 never seen). */
+    /** This burst's count may be off (pollen 3 came with pollen 2, or pollen 3 never seen);
+     *  a burst that ends with fewer than 4 counted is unsure too (finishBurst). */
     private boolean unsure = false, lastUnsure = false, lastAimed = false;
     private final double[] aims = nan();
     private double release3T = Double.NaN, release4T = Double.NaN;
@@ -480,7 +483,10 @@ public class BurstController {
         }
         bursts++;
         lastExits = exits.clone();
-        lastUnsure = aimed() && unsure;
+        // Fewer than 4 counted: pollen 3 right behind pollen 2 may have looked like one hit (then
+        // pollen 4 was counted as pollen 3: its speed would be learned with pollen 3's report), or
+        // fewer were loaded. Simulation: 16 of 480 bursts were miscounted like that.
+        lastUnsure = aimed() && (unsure || got < N);
         lastAimed = aimed();
         if (lastUnsure) for (int k = 1; k < N; k++) lastExits[k] = Double.NaN;   // learn pollen 1 only
         lastGapMs = gapMs.clone();

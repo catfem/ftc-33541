@@ -333,7 +333,8 @@ public class PhySim2 {
             sumDur += arrT[3] - arrT[0];
             if (all) { nSeenTrue++; for (int k = 0; k < 4; k++) sumSeenTrue[k] += measExit[k] - trueExit[k]; }
             if (b >= bursts / 2) { nTrue++; for (int k = 0; k < 4; k++) { sumTrue[k] += trueExit[k]; sumTrue2[k] += trueExit[k] * trueExit[k]; } }
-            if (burst.getLastAction().contains("count unsure")) unsureN++;
+            String counted = burst.getLastAction().replaceAll(" - report.*", "");
+            if (counted.contains("count unsure")) unsureN++;
             if (mode.equals("learn")) burst.applyReport(st);
             if (mode.equals("calib") || System.getProperty("all") != null || (b < 3 || b % 10 == 9))
                 lines.add(String.format(Locale.US, "  burst %2d: aims %4.0f %4.0f %4.0f seen %4.0f %4.0f %4.0f %4.0f  true %4.0f %4.0f %4.0f %4.0f  gaps %3.0f %3.0f %3.0f ms  %s/%s/%s/%s  V %.2f | %s",
@@ -341,7 +342,7 @@ public class PhySim2 {
                         measExit[0], measExit[1], measExit[2], measExit[3], trueExit[0], trueExit[1], trueExit[2], trueExit[3],
                         1000 * (arrT[1] - arrT[0]), 1000 * (arrT[2] - arrT[1]), 1000 * (arrT[3] - arrT[2]),
                         st[0].label, st[1].label, st[2].label, st[3].label, vmin,
-                        System.getProperty("all") != null ? burst.getLastWaitInfo() + (tightNow ? " TIGHT" : "") + (lateNow ? " LATE" : "")
+                        System.getProperty("all") != null ? burst.getLastWaitInfo() + (tightNow ? " TIGHT" : "") + (lateNow ? " LATE" : "") + " [" + counted + "]"
                                 + String.format(Locale.US, " | contact %.0f %.0f %.0f %.0f detected %.0f %.0f %.0f %.0f ms after supply start",
                                     1000 * (arrT[0] - feedStartT), 1000 * (arrT[1] - feedStartT), 1000 * (arrT[2] - feedStartT), 1000 * (arrT[3] - feedStartT),
                                     1000 * (detT[0] - feedStartT), 1000 * (detT[1] - feedStartT), 1000 * (detT[2] - feedStartT), 1000 * (detT[3] - feedStartT))

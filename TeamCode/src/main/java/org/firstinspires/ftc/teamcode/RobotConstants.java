@@ -199,7 +199,8 @@ public class RobotConstants {
      *             more push of BURST_P3_PUSH_S. Not seen BURST_P3_MISSING_S after it: gone.
      * Counting: pollen 3 / 4 can only come after the supply restarted for them. A hit before that
      * is a pollen counted twice, or pollen 3 pressed against pollen 2 (17 Dec: 5 of 58 bursts);
-     * that burst then teaches only pollen 1 (its count may be one behind).
+     * that burst then teaches only pollen 1 (its count may be one behind). So does a burst that
+     * ends with fewer than 4 counted (pollen 3 right behind pollen 2 can look like one hit).
      * Every aim stays BURST_HEADROOM_RPM below the full-power speed on this battery, so the
      * flywheel gets there in time and can hold it. A late pollen finds the flywheel held at its aim.
      * Physics simulation (54 real bursts of 17 Dec for timing, 118 reported pollen for landing):

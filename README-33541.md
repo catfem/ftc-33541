@@ -50,6 +50,8 @@ With model control on (the default), every pollen has an **aim speed** and leave
 5. **Counting:** pollen 3 and 4 count only once the supply has restarted for them. An earlier hit
    is a pollen counted twice, or pollen 3 that came pressed against pollen 2 (5 of 58 bursts on
    17 Dec). That burst then teaches the window only pollen 1, because its count may be one behind.
+   So does a burst that ends with fewer than 4 counted: pollen 3 right behind pollen 2 can look
+   like one hit, and then pollen 4 is counted as pollen 3 (simulator: 16 of 480 bursts).
 
 The aims come from the scoring window: the speed where that pollen most often went IN. Every aim
 stays `BURST_HEADROOM_RPM` below the full-power speed on this battery. Old burst:
