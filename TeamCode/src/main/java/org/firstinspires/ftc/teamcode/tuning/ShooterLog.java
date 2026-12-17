@@ -1,0 +1,107 @@
+package org.firstinspires.ftc.teamcode.tuning;
+
+import java.io.BufferedWriter;
+import java.io.File;
+import java.io.FileWriter;
+import java.io.IOException;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+
+/**
+ * CSV log of every shooter loop (and every gamepad 2 report), for the calibration
+ * ({@link ShooterCalibrator}) and to look at bursts on a PC.
+ * Robot: /sdcard/FIRST/data/33541_shooter_YYYYMMDD_HHMMSS.csv  (pull with
+ *   adb pull /sdcard/FIRST/data/  to look at it in Excel / Sheets).
+ *
+ * Columns:
+ *   t        seconds since start
+ *   stage    TELEOP, or STEP / HOLD / BURST in the shooter test, or
+ *            REPORT_burst<n>_<IN/LOW/...> on the loop a gamepad 2 report was submitted
+ *   power    shooter motor power applied (0..1)
+ *   volts    battery
+ *   rpm      flywheel RPM
+ *   target   target RPM (0 = off)
+ *   feeding  1 = supply pushing pollen
+ *   burst    burst number (1, 2, ...) while a burst is live, else 0
+ *   hits     pollen hits so far in this burst
+ *   exit     flywheel RPM right before the last hit (= that pollen's speed)
+ *   aim      planned speed for the next pollen (NaN when not planning)
+ *   dist     1 = pollen touching the flywheel (not motor data)
+ */
+public class ShooterLog {
+
+    public static final String PREFIX = "33541_shooter_";
+    /** gap = ms between the last detected pollen and the one before (pollen 1: since the supply started). */
+    public static final String HEADER = "t,stage,power,volts,rpm,target,feeding,burst,hits,exit,aim,dist,gap";
+
+    private final File file;
+    private BufferedWriter out;
+    private int lines = 0;
+    private long lastFlushNs = System.nanoTime();
+
+    public ShooterLog(File dir) {
+        //noinspection ResultOfMethodCallIgnored
+        dir.mkdirs();
+        String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
+        file = new File(dir, PREFIX + stamp + ".csv");
+        try {
+            out = new BufferedWriter(new FileWriter(file), 1 << 16);
+            out.write(HEADER);
+            out.newLine();
+        } catch (IOException e) {
+            out = null;
+        }
+    }
+
+    public void log(double t, String stage, double power, double volts, double rpm, double target,
+                    boolean feeding, int burst, int hits, double exit, double aim, boolean disturbed, double gapMs) {
+        if (out == null) return;
+        try {
+            out.write(String.format(Locale.US, "%.4f,%s,%.4f,%.3f,%.1f,%.0f,%d,%d,%d,%.1f,%.1f,%d,%.0f",
+                    t, stage, power, volts, rpm, target, feeding ? 1 : 0, burst, hits,
+                    exit, aim, disturbed ? 1 : 0, gapMs));
+            out.newLine();
+            lines++;
+            // Flush twice a second (and at once for a report) so a PC can follow it live over adb.
+            long now = System.nanoTime();
+            if (now - lastFlushNs > 500_000_000L || stage.startsWith("REPORT")) {
+                out.flush();
+                lastFlushNs = now;
+            }
+        } catch (IOException e) {
+            close();
+        }
+    }
+
+    public void close() {
+        if (out == null) return;
+        try {
+            out.close();
+        } catch (IOException ignored) {
+            // nothing more to do
+        }
+        out = null;
+    }
+
+    public boolean isOk() { return out != null; }
+    public File getFile() { return file; }
+    public int getLines() { return lines; }
+
+    /** Newest 33541_shooter_*.csv in dir, or null. */
+    public static File latest(File dir) {
+        File[] files = dir.listFiles();
+        if (files == null) return null;
+        File best = null;
+        for (File f : files) {
+            String n = f.getName();
+            if (!n.startsWith(PREFIX) || !n.endsWith(".csv")) continue;
+            // Names sort by time (yyyyMMdd_HHmmss); the robot clock can be wrong, so use both.
+            if (best == null || f.lastModified() > best.lastModified()
+                    || (f.lastModified() == best.lastModified() && n.compareTo(best.getName()) > 0)) {
+                best = f;
+            }
+        }
+        return best;
+    }
+}

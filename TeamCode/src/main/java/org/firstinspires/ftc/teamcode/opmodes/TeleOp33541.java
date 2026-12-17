@@ -1,0 +1,127 @@
+package org.firstinspires.ftc.teamcode.opmodes;
+
+import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.hardware.Gamepad;
+import com.qualcomm.robotcore.util.ElapsedTime;
+
+import org.firstinspires.ftc.robotcore.external.Telemetry;
+import org.firstinspires.ftc.robotcore.internal.system.AppUtil;
+import org.firstinspires.ftc.teamcode.Robot;
+import org.firstinspires.ftc.teamcode.tuning.BallReport;
+import org.firstinspires.ftc.teamcode.tuning.BurstController;
+import org.firstinspires.ftc.teamcode.tuning.ShooterGainStore;
+import org.firstinspires.ftc.teamcode.tuning.ShooterLog;
+
+import java.util.Locale;
+
+import static org.firstinspires.ftc.teamcode.RobotConstants.*;
+
+/**
+ * FTC 33541 TeleOp - intake / supply / shooter (no drivetrain).
+ *
+ * GAMEPAD 1
+ *   A                 shooter ON - A speed (SHOOTER_NEAR_RPM)
+ *   Y                 shooter ON - Y speed (SHOOTER_FAR_RPM)
+ *   B                 shooter OFF
+ *   dpad up / down    target RPM +/- step
+ *   right trigger     hold: shooter OFF -> intake + supply forward (loading)
+ *                     shooter ON  -> a burst: 0.5 s spin-up wait, then only the supply runs
+ *   left trigger      hold: intake + supply reverse (spit out / unjam)
+ *   X                 model control ON / OFF (OFF = plain PIDF with the saved gains)
+ *
+ * GAMEPAD 2 - after each burst (it rumbles), report how pollen 1-4 landed (see BallReport):
+ *   A / X / Y / B = IN / LOW / HIGH / MISS, right bumper = submit, share / back = undo.
+ *   This is the ONLY thing the robot learns from: the scoring window, which plans the next
+ *   burst's start speed. Nothing else changes while you drive.
+ *
+ * Every run writes /sdcard/FIRST/data/33541_shooter_<time>.csv (every loop + every report).
+ */
+@TeleOp(name = "33541 TeleOp", group = "33541")
+public class TeleOp33541 extends LinearOpMode {
+
+    @Override
+    public void runOpMode() {
+        // Statics survive between runs: an X press in the last run must not leave model control OFF.
+        MODEL_CONTROL = true;
+        Robot robot = new Robot(hardwareMap);
+        BurstController burst = new BurstController();
+        FeedControl feed = new FeedControl();
+        BallReport ballReport = new BallReport();
+        Gamepad prev = new Gamepad();
+        boolean wasReady = false;
+        ElapsedTime loopTimer = new ElapsedTime();
+        ElapsedTime runClock = new ElapsedTime();
+
+        telemetry.setDisplayFormat(Telemetry.DisplayFormat.MONOSPACE);
+        telemetry.addLine("33541 ready (intake / supply / shooter).");
+        telemetry.addLine("  " + robot.shooter.model.describe());
+        telemetry.addLine("  " + burst.describeWindow(SHOOTER_NEAR_RPM));
+        telemetry.addLine(String.format(Locale.US, "  A speed %.0f | Y speed %.0f | waits %.0f/%.0f ms",
+                SHOOTER_NEAR_RPM, SHOOTER_FAR_RPM, 1000 * BURST_EACH_PAUSE_S, 1000 * BURST_LAST_PAUSE_S));
+        telemetry.update();
+        waitForStart();
+        loopTimer.reset();
+        runClock.reset();
+        ShooterLog log = new ShooterLog(AppUtil.ROBOT_DATA_DIR);
+
+        while (opModeIsActive()) {
+            robot.update();
+
+            // ------------------------------------------------ shooter
+            if (gamepad1.a && !prev.a) robot.shooter.setTargetRpm(SHOOTER_NEAR_RPM);
+            if (gamepad1.y && !prev.y) robot.shooter.setTargetRpm(SHOOTER_FAR_RPM);
+            if (gamepad1.b && !prev.b) robot.shooter.stop();
+            if (gamepad1.dpad_up && !prev.dpad_up && robot.shooter.isEnabled())
+                robot.shooter.adjustTargetRpm(SHOOTER_RPM_STEP);
+            if (gamepad1.dpad_down && !prev.dpad_down && robot.shooter.isEnabled())
+                robot.shooter.adjustTargetRpm(-SHOOTER_RPM_STEP);
+            if (gamepad1.x && !prev.x) {
+                MODEL_CONTROL = !MODEL_CONTROL;
+                if (!MODEL_CONTROL) ShooterGainStore.load();   // back to the saved fixed gains
+            }
+
+            // ------------------------------------------------ intake + supply + burst, report
+            feed.update(gamepad1, robot, burst);
+            String report = ballReport.update(gamepad2, burst);
+
+            log.log(runClock.seconds(), report != null ? report : "TELEOP",
+                    robot.shooter.getPower(), robot.getVoltage(),
+                    robot.shooter.getCurrentRpm(), robot.shooter.isEnabled() ? robot.shooter.getTargetRpm() : 0,
+                    feed.feeding, burst.getLogBurst(), burst.getNextBall(), burst.getLastExit(),
+                    burst.getCurrentAim(), burst.isDisturbed(), burst.getLastHitGapMs());
+
+            // Rumble once when the flywheel reaches speed.
+            if (robot.shooter.isReady() && !wasReady) gamepad1.rumble(200);
+            wasReady = robot.shooter.isReady();
+            prev.copy(gamepad1);
+
+            // ------------------------------------------------ telemetry
+            double loopMs = loopTimer.milliseconds();
+            loopTimer.reset();
+            if (!MODEL_CONTROL) telemetry.addLine("!! MODEL CONTROL OFF (gamepad 1 X): plain PIDF, no start-speed plan !!");
+            telemetry.addData("Shooter", robot.shooter.getStatus());
+            telemetry.addData("  target / actual", "%.0f / %.0f rpm",
+                    robot.shooter.getTargetRpm(), robot.shooter.getCurrentRpm());
+            if (feed.shooting) telemetry.addData("  next pollen", "%d", burst.getNextBall() + 1);
+            telemetry.addData("  power", "%.2f", robot.shooter.getPower());
+            telemetry.addData("Intake", "%.2f", robot.intake.getPower());
+            telemetry.addData("Supply", feed.spinWait
+                    ? String.format(Locale.US, "spin-up wait %.1f s", feed.spinWaitLeft())
+                    : (feed.feeding ? "FEEDING" : String.format(Locale.US, "%.2f", robot.supply.getPower())));
+            telemetry.addData("Battery", "%.2f V", robot.getVoltage());
+            telemetry.addData("Start trim", burst.getStartTrimInfo());
+            telemetry.addData("Pollen 4 wait", burst.getLastWaitInfo());
+            telemetry.addData("Double counts", "%d ignored this run", burst.getDoubleCounts());
+            telemetry.addData("Loop", "%.1f ms", loopMs);
+            telemetry.addLine();
+            burst.addTelemetry(telemetry, robot.shooter.model);
+            telemetry.addLine();
+            ballReport.addTelemetry(telemetry);
+            telemetry.update();
+        }
+
+        robot.stopAll();
+        log.close();
+    }
+}

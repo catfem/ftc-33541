@@ -1,0 +1,208 @@
+package org.firstinspires.ftc.teamcode;
+
+/**
+ * FTC 33541 - every hardware name and tuning number lives here.
+ *
+ * Hardware names must match the robot configuration on the Driver Station exactly.
+ * Fields are public static (not final): when the robot starts, the saved shooter settings
+ * (tuning/ShooterGainStore) and the flywheel model's PIDF gains are written into them.
+ */
+public class RobotConstants {
+
+    // ---------------------------------------------------------------- hardware names
+    // These 3 motors are the ONLY devices the code uses (no drivetrain, no IMU, no servos).
+    // They must match the Driver Station configuration exactly (case-sensitive).
+    public static final String INTAKE  = "intake";
+    public static final String SUPPLY  = "supply";
+    public static final String SHOOTER = "shooter";
+
+    // ---------------------------------------------------------------- motor directions
+    // Flip these if a mechanism spins the wrong way.
+    public static boolean REVERSE_INTAKE  = true;
+    public static boolean REVERSE_SUPPLY  = false;
+    public static boolean REVERSE_SHOOTER = true;
+
+    // ---------------------------------------------------------------- intake / supply
+    public static double INTAKE_POWER  = 1.0;
+    public static double OUTTAKE_POWER = -0.8;
+    /** Supply feed power before battery compensation (1 = full). */
+    public static double SUPPLY_FEED_POWER = 1.0;
+    /**
+     * Constant supply speed (17 Dec 2026): the supply feeds as if the battery were always this
+     * many volts, so every pollen is pushed into the flywheel at the same speed on a full or a
+     * tired battery. Power = SUPPLY_FEED_POWER * SUPPLY_CONST_VOLTS / smoothed battery, at most 1:
+     * about 0.92 at 13.1 V, 1.0 at 12 V and below. 0 = off (plain full power).
+     */
+    public static double SUPPLY_CONST_VOLTS   = 12.0;
+    public static double SUPPLY_REVERSE_POWER = -0.6;
+
+    // ---------------------------------------------------------------- shooter
+    /** Encoder ticks per output revolution. goBILDA 6000rpm (1:1) = 28. */
+    public static double SHOOTER_TICKS_PER_REV = 28.0;
+    /** Flywheel:motor speed ratio. CAD: 10T sprocket -> 10T sprocket = 1.0. */
+    public static double SHOOTER_GEAR_RATIO = 1.0;
+
+    /** Shooting speeds: gamepad 1 A and Y (saved; the A speed is what the team shoots with). */
+    public static double SHOOTER_NEAR_RPM = 5000;
+    public static double SHOOTER_FAR_RPM  = 4200;
+    public static double SHOOTER_AUTO_RPM = 5000;
+    public static double SHOOTER_MAX_RPM  = 6000;
+    public static double SHOOTER_RPM_STEP = 50;
+
+    /** Right trigger pressed with the shooter on: wait this long (s), then the supply feeds. */
+    public static double BURST_SPINUP_DELAY = 0.5;
+
+    /** Shooter is "ready" when within this many RPM of the target (status / rumble only). */
+    public static double SHOOTER_TOLERANCE_RPM = 75;
+    /** ...and has stayed there for this long (seconds). */
+    public static double SHOOTER_SETTLE_TIME = 0.10;
+
+    // PIDF on flywheel RPM, output = motor power at NOMINAL_VOLTAGE. With MODEL_CONTROL these
+    // are computed from the flywheel model; the values here are only the fallback.
+    public static double SHOOTER_KP = 0.0009;
+    public static double SHOOTER_KI = 0.0;
+    public static double SHOOTER_KD = 0.0;
+    public static double SHOOTER_KF = 1.0 / 5800.0;
+    public static double SHOOTER_KS = 0.02;
+
+    /** Feedforward is scaled by NOMINAL_VOLTAGE / battery voltage so shots stay consistent. */
+    public static double NOMINAL_VOLTAGE = 12.0;
+
+    // ---------------------------------------------------------------- shooter physics (from CAD)
+    // "Car Copy 1.step", assembly "Shooter <1>": goBILDA 5203-2402-0001 (6000 RPM, 1:1) ->
+    // 10T/10T sprockets -> 8mm REX shaft carrying a goBILDA 3628-0014-0060 steel flywheel
+    // (60mm, 115g, 551 g*cm^2) + a 50mm OD / 46mm ID x 96mm roller tube + 2 end hubs.
+    // Inertia: flywheel 551 + tube ~205 (printed) + hubs ~100 + shaft/sprockets/rotor ~50.
+    //
+    // 17 Dec 2026 CAD ("Car Copy 1 (1).step"): same roller, flywheel, motor and sprockets, so
+    // the inertia and the motor model below are unchanged. What moved:
+    //  - Push wheel at the supply exit: 3 x 48mm wheels on their own shaft, turned 1:1 by two
+    //    30T MOD 0.8 gears, level with the front 48mm wheel stack, 67mm apart: each pollen is
+    //    squeezed ~4mm between two driven wheels and goes straight up through the 4in plate hole.
+    //  - Shooter roller 26mm higher and 17.5mm further forward, motor below/behind it. The pollen
+    //    meets the roller almost head-on (22mm off its axis) and is squeezed against the front
+    //    cross-bar ~3.5mm; it leaves at roughly 60 deg up. The roller and the bar both carry the
+    //    dotted anti-slip fabric, so the pollen rolls along the bar and leaves at about half the
+    //    roller's surface speed, with topspin.
+    /** Total spinning inertia at the flywheel shaft, g*cm^2. */
+    public static double SHOOTER_INERTIA_GCM2 = 950;
+    /** goBILDA 5203 bare motor @12V: free speed, stall torque (N*m), stall / free current (A). */
+    public static double MOTOR_FREE_RPM = 6000;
+    public static double MOTOR_STALL_TORQUE_NM = 0.144;
+    public static double MOTOR_STALL_AMPS = 9.2;
+    public static double MOTOR_FREE_AMPS = 0.25;
+    /** Chain + bearing losses: real free speed = this x motor free speed. */
+    public static double SHOOTER_DRIVE_EFFICIENCY = 0.97;
+    /**
+     * With power below what holds the speed, the hub does NOT brake (FLOAT): the flywheel only
+     * coasts down, dw/dt = -(w - floor) / tau. Measured 16 Dec 2026: tau 1.65 s, floor 500 rpm
+     * (driving tau is only 0.34 s). So slowing down is ~5x slower than speeding up.
+     */
+    public static double SHOOTER_COAST_TAU = 1.65;
+    public static double SHOOTER_COAST_FLOOR_RPM = 500;
+
+    // ---------------------------------------------------------------- model-based control
+    /**
+     * true: the flywheel model (control/FlywheelModel) sets kF / kS / kP, and during a burst the
+     * BurstController sets the power (start speed from the scoring window, full power for pollen
+     * 2-4). Gamepad 1 X toggles. false = plain PIDF with the saved gains.
+     */
+    public static boolean MODEL_CONTROL = true;
+    /** Desired closed-loop time constant (s) for normal speed holding: sets kP. */
+    public static double SHOOTER_RESPONSE_TAU = 0.07;
+    public static double MODEL_KP_MIN = 0.0002;
+    public static double MODEL_KP_MAX = 0.003;
+    /**
+     * Flywheel model dw/dt = A*u*(V/12) - B*w/1000 - C (rpm/s), saved. Changed ONLY by the
+     * shooter calibration ("33541 Shooter Test + Log" / "33541 Calibrate from latest log").
+     * 0 = use the CAD prior.
+     */
+    public static double MODEL_A = 0, MODEL_B = 0, MODEL_C = 0;
+
+    // ---------------------------------------------------------------- bursts
+    public static int BALLS_PER_BURST = 4;
+    /**
+     * START BOOST: for a preset with no scoring window yet (no IN reported), the flywheel is spun
+     * this much ABOVE the target during the spin-up wait, so pollen 1 leaves at target + boost.
+     * Pollen 2-4 come ~80 ms apart at FULL power and can't be sped up any other way; each 100 rpm
+     * of boost gives pollen 2 ~+80, pollen 3 ~+65, pollen 4 ~+50 (simulated at target 5000:
+     * boost 0 -> 5003 4647 4391 4189, boost 400 -> 5388 4949 4617 4354). Saved.
+     * Once the preset has a window, the window plans the start speed instead.
+     */
+    public static double BURST_START_BOOST_RPM = 400;
+    /**
+     * Time (s) from one pollen to the next. Used only for a preset with no window yet: pollen 2-4
+     * then get the power that brings the flywheel back to the target by this long after the last
+     * pollen. Set by the shooter calibration (median gap in its log); saved.
+     */
+    public static double BURST_GAP_S = 0.20;
+    /**
+     * Waits in a burst (17 Dec 2026, push wheel): the supply stops for a moment so the flywheel
+     * climbs back up (~2000 rpm/s at full power) before the next pollen.
+     *   pollen 3: BURST_EACH_PAUSE_S, starting BURST_LAST_PAUSE_DELAY_S after pollen 1's hit
+     *             (pollen 2 is already in the push wheel then, pollen 3 still in the supply).
+     *             +50-100 rpm for pollen 3 and 4. Fixed: longer waits stranded pollen 4.
+     *   pollen 4: from BURST_LAST_PAUSE_DELAY_S after pollen 2's hit (about when pollen 3 reaches
+     *             the wheel) until BURST_LAST_PAUSE_S after pollen 3's hit; that last part is
+     *             stretched on a weak battery (BATTERY_BASE_V). 0.08 s made pollen 4 ~340 rpm
+     *             faster than pollen 3 and it caught pollen 3 in the air.
+     * 0 = no wait.
+     */
+    public static double BURST_EACH_PAUSE_S       = 0.05;
+    public static double BURST_LAST_PAUSE_S       = 0.04;
+    public static double BURST_LAST_PAUSE_DELAY_S = 0.04;
+    /**
+     * Battery-dynamic pollen 4 wait (17 Dec 2026): BURST_LAST_PAUSE_S is the wait on a battery of
+     * this voltage. On a lower battery the flywheel recovers slower, so the wait lasts until the
+     * flywheel reaches the speed the base battery would reach (flywheel model), at most
+     * BATTERY_WAIT_MAX times longer. 0 = off (fixed wait).
+     */
+    public static double BATTERY_BASE_V   = 14.0;
+    public static double BATTERY_WAIT_MAX = 2.0;
+    /**
+     * Battery-dynamic start speed (17 Dec 2026): on a high battery the motor pushes harder while
+     * the pollen touches the wheel (pollen 1-2 went HIGH at 13.75 V with speeds that went IN at
+     * ~13.2 V). Above BATTERY_START_REF_V the start speed is lowered this many rpm per volt.
+     * 0 = off.
+     */
+    public static double BATTERY_START_RPM_PER_V = 180;
+    public static double BATTERY_START_REF_V     = 13.2;
+    /**
+     * Late-pollen speed cap (17 Dec 2026): pollen 2-4 are shot at full power, so while one is
+     * late the flywheel keeps speeding up and the late pollen left ~400 rpm fast. While waiting
+     * for pollen 2/3/4 the flywheel never goes above these speeds (index = pollen - 1; 0 = no cap).
+     * Base: 42 on-time 4-of-4 bursts of 17 Dec, exit mean / max p2 4477 / 4629, p3 4289 / 4414,
+     * p4 4628 / 4757. Cap = base max + ~40 (one speed step), so on-time pollen never feel it.
+     */
+    public static double[] LATE_CAP_RPM = {0, 4670, 4460, 4800};
+
+    // ---------------------------------------------------------------- shot detection
+    // Pollen detection (tuning/PollenDetector): flywheel speed MISSING vs the model's prediction.
+    // Measured 16 Dec 2026: one pollen takes ~350-450 rpm, pollen come ~75 ms apart.
+    /** Missing RPM within 20 ms that starts a hit / ends it. */
+    public static double SHOT_ON_RPM       = 130;
+    public static double SHOT_OFF_RPM      = 60;
+    /** The measured RPM must really fall this much (hub steps are 42.9 rpm; 120 let noise in). */
+    public static double SHOT_MIN_FALL_RPM = 160;
+    /** A hit longer than this (s) is two pollen run together. */
+    public static double SHOT_SPLIT_S      = 0.10;
+    /** Two pollen never start closer than this (s); measured gaps are 0.06-0.09 s. */
+    public static double SHOT_MIN_GAP_S    = 0.055;
+    /**
+     * Double count (17 Dec 2026, push wheel): a hit less than SHOT_DOUBLE_GAP_S after the last
+     * one, leaving within SHOT_DOUBLE_RPM of it, is the same pollen still dragging the wheel.
+     * Push-wheel logs: all 4 double counts were 56-59 ms / 43-86 rpm; real pollen that close
+     * always left 214-600 rpm slower. A double count shifted every pollen after it by one
+     * (waits on the wrong pollen, burst ended early, report matched to the wrong speeds).
+     */
+    public static double SHOT_DOUBLE_GAP_S = 0.065;
+    public static double SHOT_DOUBLE_RPM   = 100;
+    /** The hub's velocity reacts this late (s) to a power change (~50 ms average). */
+    public static double SHOT_SENSOR_LAG   = 0.03;
+    /** A hit only counts if the supply was feeding within this many seconds. */
+    public static double SHOT_FEED_WINDOW  = 0.5;
+
+    // ---------------------------------------------------------------- autonomous
+    public static double AUTO_SPINUP_TIME = 1.5;
+    public static double AUTO_FEED_TIME   = 3.0;
+}
