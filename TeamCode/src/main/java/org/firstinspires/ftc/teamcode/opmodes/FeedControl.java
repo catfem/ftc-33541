@@ -33,8 +33,11 @@ public class FeedControl {
 
     /** Call once per loop, after the shooter target is set. */
     public void update(Gamepad g, Robot robot, BurstController burst) {
-        boolean forwardHeld = g.right_trigger > 0.2;
-        boolean reverseHeld = g.left_trigger > 0.2;
+        update(g.right_trigger > 0.2, g.left_trigger > 0.2, robot, burst);
+    }
+
+    /** The same without a gamepad (Auto): forwardHeld = right trigger, reverseHeld = left trigger. */
+    public void update(boolean forwardHeld, boolean reverseHeld, Robot robot, BurstController burst) {
         if (forwardHeld && !prevForward) burstTimer.reset();   // trigger just pressed
         prevForward = forwardHeld;
 

@@ -84,6 +84,11 @@ public class PhySim2 {
     // -Dcold=1: shooter off between bursts (as the team shoots): A, then the trigger 0.8-2.6 s later
     // (logs: 1.55 +- 0.4 s). Default: 2 s at the target first.
     static final boolean COLD = System.getProperty("cold", "0").equals("1");
+    // -Dauto=aimed: each burst is a new Auto run (Auto33541ShootPreload, AUTO_BURST): flywheel at
+    // rest, a new BurstController (window from the file, nothing learned), trigger held from the
+    // start. -Dauto=old: the fixed-time Auto (AUTO_SPINUP_TIME of speed control, then the supply
+    // runs nonstop). "trigger -> pollen 4" is then measured from Auto's start.
+    static final String AUTO = System.getProperty("auto", "");
     // -Dtight=p: share of bursts where pollen 3 sits right behind pollen 2 (logs: ~8%, 55-60 ms gap)
     static final double TIGHT = d("tight", 0);
     // Late pollen (17 Dec logs, old burst): pollen 3 came 50-180 ms later than usual in 5 of 53
@@ -156,13 +161,19 @@ public class PhySim2 {
 
     static void runBurst() {
         double e;
-        if (COLD) {                      // shooter was off: from rest, A, then the trigger
+        if (!AUTO.isEmpty()) {           // a new Auto run: from rest, trigger held from the start
+            rpm = 0; meas = 0; hist.clear(); power = 0; planned = Double.NaN; pid.reset();
+            burst = new BurstController();
+            e = t;
+        } else if (COLD) {               // shooter was off: from rest, A, then the trigger
             rpm = 0; meas = 0; hist.clear(); power = 0;
             e = t + Math.max(0.8, Math.min(2.6, 1.55 + 0.4 * g()));
         } else e = t + 2.0;
         while (t < e) loop(false, false, "TELEOP");
         double t0 = t;
-        while (!burst.startReady(t - t0) && t < t0 + 5) loop(false, true, "TELEOP");
+        boolean oldAuto = AUTO.equals("old");
+        if (oldAuto) while (t < t0 + AUTO_SPINUP_TIME) loop(false, false, "AUTO");
+        else while (!burst.startReady(t - t0) && t < t0 + 5) loop(false, true, "TELEOP");
         double feedStart = t;
         feedStartT = t;
         Arrays.fill(measExit, Double.NaN);
@@ -225,7 +236,7 @@ public class PhySim2 {
                 System.out.printf(Locale.US, "    t %4.0f hold %s prog %3.0f lag %2.0f next %d hits %d meas %4.0f true %4.0f commit3 %s%n",
                         1000 * (t - feedStart), hold ? "Y" : "-", 1000 * prog, 1000 * Math.max(0, lag), next, burst.getNextBall(), meas, rpm,
                         Double.isNaN(commit3) ? "-" : String.format(Locale.US, "%.0f", 1000 * (commit3 - feedStart)));
-            loop(true, true, "TELEOP");
+            loop(true, !oldAuto, "TELEOP");             // old Auto: no burst control, speed control only
             vmin = Math.min(vmin, volts);
             int h = burst.getNextBall();
             if (h > seen && h <= 4) { measExit[h - 1] = burst.getLastExit(); detT[h - 1] = t; seen = h; }

@@ -47,7 +47,9 @@ public class ShooterTest33541 extends LinearOpMode {
 
     @Override
     public void runOpMode() {
+        // Statics survive between runs: the test burst is the burst as built (not TeleOp's dpad left).
         MODEL_CONTROL = true;
+        BURST_AIMED = BURST_AIMED_AS_BUILT;
         Robot robot = new Robot(hardwareMap);
         BurstController burst = new BurstController();
         FeedControl feed = new FeedControl();

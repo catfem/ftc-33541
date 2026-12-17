@@ -212,6 +212,9 @@ public class RobotConstants {
      * see README-33541.md. false = the 17 Dec burst (fixed stops, LATE_CAP_RPM).
      */
     public static boolean BURST_AIMED = true;
+    /** BURST_AIMED as built. TeleOp, Shooter Test and Auto start every run from it, so the old burst
+     *  picked with dpad left in one TeleOp run never carries over to the next OpMode. */
+    public static final boolean BURST_AIMED_AS_BUILT = BURST_AIMED;
     public static double BURST_HEADROOM_RPM   = 300;
     public static double BURST_START_HEADROOM_RPM = 150;
     /** Aims of pollen 3 / 4: the lowest speed within this much chance-to-go-IN of the best. */
@@ -265,6 +268,17 @@ public class RobotConstants {
     public static double SHOT_FEED_WINDOW  = 0.5;
 
     // ---------------------------------------------------------------- autonomous
+    /**
+     * true: Auto shoots its preload with the TeleOp burst (FeedControl + BurstController, so the
+     * aimed burst), its trigger held from the start: the flywheel spins up from rest to the start
+     * speed, then the supply runs with the burst's stops. Auto stops once 4 pollen are counted, or
+     * AUTO_FEED_TIME after the supply started (fewer preloaded). The speeds come from the scoring
+     * window for SHOOTER_AUTO_RPM's preset (5000 = A, the TeleOp near shot), so this is right when
+     * Auto shoots from the TeleOp spot.
+     * false: fixed times, AUTO_SPINUP_TIME of spin-up to SHOOTER_AUTO_RPM, then AUTO_FEED_TIME of
+     * feeding (the flywheel's own speed control, no stops).
+     */
+    public static boolean AUTO_BURST = true;
     public static double AUTO_SPINUP_TIME = 1.5;
     public static double AUTO_FEED_TIME   = 3.0;
 }

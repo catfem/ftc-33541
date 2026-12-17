@@ -10,7 +10,7 @@ Motors in the Driver Station configuration: `intake`, `supply`, `shooter`.
 | **33541 TeleOp** | Driving the mechanism, bursts, gamepad 2 reports |
 | **33541 Shooter Test + Log** | Step test + bursts, then calibrates the flywheel model from its log |
 | **33541 Calibrate from latest log** | Calibrates from the newest log on the hub; START applies it, STOP cancels |
-| **33541 Auto: Shoot Preload** | Spin up 1.5 s, feed 3 s |
+| **33541 Auto: Shoot Preload** | Spins up from rest and shoots the preload with the aimed burst (see Auto below) |
 
 ## Controls (TeleOp)
 
@@ -110,6 +110,28 @@ the default takes 1.3 s. Trading IN for speed (13.0 V, each change ±0.02):
 runs each): 12.6 V 2.64 against 2.49 IN per burst (pollen 2 IN 25% against 10%), 13.0 V and 13.4 V
 +0.02, an out-of-date flywheel model or a weak flywheel ±0, the same burst time.
 
+## Auto (Shoot Preload)
+
+Auto runs the TeleOp burst with the right trigger held from the start: the flywheel spins up from
+rest to the start speed, then the supply runs with the burst's stops. It ends 0.5 s after the 4th
+pollen is counted, or `AUTO_FEED_TIME` (3 s) after the supply started. It uses the A window (the
+near shot, `SHOOTER_AUTO_RPM` 5000), so it is right when Auto shoots from the TeleOp spot. Auto
+learns nothing (no reports). `AUTO_BURST = false` brings back the fixed times: 1.5 s of spin-up,
+then 3 s of nonstop feeding.
+
+Simulated (48 seeds × 120 Auto runs per battery, the 17 Dec window, nothing learned):
+
+| Battery | Old Auto, IN of 4 | New Auto, IN of 4 | Auto start → pollen 4, old / new |
+|---|---|---|---|
+| 12.6 V | 1.14 | 2.64 | 1.9 s / 2.9 s |
+| 13.0 V | 1.20 | 2.77 | 1.9 s / 2.8 s |
+| 13.4 V | 1.27 | 2.79 | 1.9 s / 2.5 s |
+
+**Not true on the robot yet (18 Dec test, 10 aimed TeleOp bursts):** pollen 4 stuck in the
+supply in 4 of 10 (the driver reversed it by hand; Auto can't, it stops 3 s after the supply
+starts), and pollen 1 at ~4700 rpm went LOW in both reports. Treat these numbers as an upper
+bound until that is fixed.
+
 ## What the robot learns, and when
 
 Nothing changes while you drive. Settings change only when:
@@ -136,7 +158,7 @@ The learned state from 17 Dec is backed up in `backups/v17dec-learned/`.
 | `subsystems/` | Intake, Supply (constant speed), Shooter (PIDF + battery compensation) |
 | `control/` | `FlywheelModel` (motor + flywheel physics), `PIDFController` |
 | `tuning/` | `BurstController` (one burst: aims, spin-up, supply stops), `PollenDetector`, `ShotWindow`, `BallReport`, `ShooterCalibrator`, `ShooterGainStore`, `ShooterLog` |
-| `opmodes/` | The OpModes above; `FeedControl` = the trigger logic shared by TeleOp and the test |
+| `opmodes/` | The OpModes above; `FeedControl` = the trigger logic shared by TeleOp, the test and Auto |
 
 Every run logs each loop to `/sdcard/FIRST/data/33541_shooter_<time>.csv`.
 `python tools/burst_log.py <log>` prints one line per burst: when each pollen was seen, its speed,
@@ -148,7 +170,8 @@ the aims, when the supply restarted, and the report.
 - `sh tools/physim/run.sh learn 40 1 13.0 -Dplant=today -Dcold=1 -Dlo=4320 -Dhi=4960 -Dsigma=200 -Dbias=0,0,0,-160 -Dcollide=0.35 -Dtight=0.08`
   runs a physics simulation of bursts with the real robot code (Git Bash). `-Daimed=off` runs the
   old burst, `-Dwindow=backups/v17dec-learned/33541_shooter_window.txt` starts from a saved
-  window. See `tools/physim/PhySim2.java`.
+  window, `-Dauto=aimed` / `-Dauto=old` (with mode `fixed`) runs the new / old Auto. See
+  `tools/physim/PhySim2.java`.
 
 Older history (all experiments, tags and stashes of 16–18 Dec 2026) is kept in the git tag
 `archive/old-history-2026-12-18`.

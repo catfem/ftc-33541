@@ -26,7 +26,8 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *   B                 shooter OFF
  *   dpad up / down    target RPM +/- step
  *   right trigger     hold: shooter OFF -> intake + supply forward (loading)
- *                     shooter ON  -> a burst: 0.5 s spin-up wait, then only the supply runs
+ *                     shooter ON  -> a burst: the supply starts once the flywheel holds the
+ *                     start speed, then only the supply runs (see BurstController)
  *   left trigger      hold: intake + supply reverse (spit out / unjam)
  *   X                 model control ON / OFF (OFF = plain PIDF with the saved gains)
  *
@@ -40,14 +41,11 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
 @TeleOp(name = "33541 TeleOp", group = "33541")
 public class TeleOp33541 extends LinearOpMode {
 
-    /** RobotConstants.BURST_AIMED as built (dpad left switches it for one run). */
-    private static final boolean AIMED_AS_BUILT = BURST_AIMED;
-
     @Override
     public void runOpMode() {
         // Statics survive between runs: an X press in the last run must not leave model control OFF.
         MODEL_CONTROL = true;
-        BURST_AIMED = AIMED_AS_BUILT;
+        BURST_AIMED = BURST_AIMED_AS_BUILT;
         Robot robot = new Robot(hardwareMap);
         BurstController burst = new BurstController();
         FeedControl feed = new FeedControl();
