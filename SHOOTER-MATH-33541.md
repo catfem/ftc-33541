@@ -4,6 +4,13 @@ Everything the robot code, the simulator (`tools/physim/PhySim2.java`) and the 1
 calculate, with the values plugged in. Speeds are flywheel rpm, accelerations rpm/s, time s
 (ms where marked), voltage V. Numbers are for the 19 Dec build unless marked.
 
+- Sections 1–10: what the robot code and the simulator run on, fitted to the robot's logs.
+- Sections 11–19: the physics from first principles: motor and battery, the PIDF, how the ball
+  is squeezed and gripped, the rubber compounds and the fabric, the flight, the feed, the whole
+  chain with its scatter budget, the statistics of the tests, and the simulator step by step.
+  Where a number is an estimate (not measured on this robot) it is marked **(est.)**.
+  Script for sections 11–18: `python tools/physim/physics.py`.
+
 Symbols:
 
 ```
@@ -147,11 +154,12 @@ roller surface speed  v_s = ω·r = 466 · 0.025 = 11.65 m/s
 ball centre (rolls on a fixed surface)  v = v_s/2 = 5.83 m/s
 moving:   ½·m·v²               = ½ · 0.0245 · 5.83²   = 0.416 J
 spinning: ½·(⅔·m·R²)·(v/R)² = ⅓·m·v² (thin shell)    = 0.277 J
-total ≈ 0.69 J; the rest of the ~1 J is squeeze and slip losses
+total ≈ 0.69 J; the rest is heat from slipping while the ball gets up to speed (§13)
 ```
 
 So the drop per pollen is set by the shot itself (the ball must leave this fast). Only more
-stored energy (J·ω²) or more motor power during the gaps makes it smaller.
+stored energy (J·ω²) or more motor power during the gaps makes it smaller. §13 gets the same
+200–300 rpm from momentum alone.
 
 ---
 
@@ -333,3 +341,390 @@ burst 4:  0.50 s → 125 ms (log 130)    1.60 s → 400 ms (log 397)
 The time between videos (37 / 59 / 43 s) equals the time between bursts 2→3→4→5 of the 13:32 hub
 run (37.5 / 58.3 / 42.3 s). The phone clock is ~42 s behind the laptop. The hub's clock reads the
 laptop's time − 14 h.
+
+---
+
+## 11. Motor and battery from first principles
+
+goBILDA 5203 (6000 rpm, 1:1) spec at 12 V: stall torque τ_s = 0.144 N·m, stall current 9.2 A,
+free current 0.25 A, free speed ω_f = 6000 rpm = 628.3 rad/s.
+
+```
+DC motor:  V = i·R + k_e·ω        τ = k_t·i
+R   = 12 / 9.2               = 1.304 Ω
+k_t = 0.144 / 9.2            = 0.01565 N·m/A
+k_e = (12 − 0.25·1.304)/628.3 = 0.01858 V·s/rad
+torque line: τ = τ_s·(u·V/12 − ω/ω_f)        (what FlywheelModel's A and B come from)
+best power:  P_max = τ_s·ω_f/4 = 0.144·628.3/4 = 22.6 W, at 3000 rpm
+```
+
+From torque to the model (J in kg·m², 1 rpm/s = 2π/60 rad/s²):
+
+```
+A = τ_s / J · 60/(2π) = 0.144 / 9.5·10⁻⁵ · 9.549 = 14475 rpm/s   (spec + CAD inertia)
+measured A = 12281 = 0.848 × that  →  either 85% of the spec torque reaches the roller (chain,
+motor spread) or J = 0.144·9.549/12281 = 1.12·10⁻⁴ kg·m² (the logs can't tell which)
+```
+
+Power at 4450 rpm (466 rad/s), as torque = (rpm/s)·(2π/60)·J:
+
+| | Motor torque | Motor power | Drag torque | Drag power | Left to speed up |
+|---|---|---|---|---|---|
+| 12.9 V | 40.7 mN·m | 19.0 W | 24.4 mN·m | 11.4 W | 7.6 W |
+| 12.4 V (supply on) | 35.6 | 16.6 | 24.4 | 11.4 | 5.2 |
+
+```
+drag = viscous B_fr·ω + constant C:  5.14 µN·m per rpm  and  1.58 mN·m
+time to put back one pollen's 0.97 J:   t = ΔE / P_net
+   1 motor:  0.97 / 5.2 W  = 186 ms         (a 75 ms nonstop gap returns 5.2·0.075 = 0.39 J)
+   2 motors: 0.97 / 21.8 W =  44 ms         (fits inside the 67–97 ms gaps)
+```
+
+Battery (the simulator's sag):
+
+```
+V = V_oc − R_b·I,     R_b = 1.6 V / 9.2 A = 0.174 Ω (battery + wires)
+shooter: I = 9.2·u·(1 − ω/ω_top)     supply: 0.5 V = 2.9 A     a pollen in contact: 0.3 V more
+```
+
+---
+
+## 12. Speed controller (PIDF, `control/PIDFController.java`)
+
+```
+e = ω_target − ω_measured
+d_f ← 0.8·d_f + 0.2·(e − e_prev)/Δt                   (filtered derivative)
+u   = kP·e + kI·∫e dt + kD·d_f + kF·ω_target + kS·sign(ω_target)
+u   = clip(u, 0, V/12) · 12/V                          (battery-corrected)
+```
+
+The gains come from the flywheel model (`FlywheelModel.applyGains`):
+
+```
+kF = (B/1000)/A = 2.5631/12281.39 = 2.087·10⁻⁴   (1/kF = 4792 rpm per unit power)
+kS = C/A        = 158.58/12281.39 = 0.0129
+kF·ω + kS = (B·ω/1000 + C)/A = u_hold                 (the feedforward IS the hold power)
+open loop:  τ = 1000/B = 0.390 s
+P on a first-order plant:  τ_cl = τ/(1 + kP·A·τ)  →  kP = (τ/τ_cl − 1)/(A·τ)
+SHOOTER_RESPONSE_TAU τ_cl = 0.07 s:  kP = (0.390/0.07 − 1)/(12281·0.390) = 9.55·10⁻⁴
+                                     (kept within 2·10⁻⁴ … 3·10⁻³); kI = kD = 0
+check: 0.390/(1 + 9.55·10⁻⁴·12281·0.390) = 0.070 s
+```
+
+During a burst the BurstController replaces this with full power (bang-bang) or `hold()` (§1).
+
+---
+
+## 13. Ball contact: squeeze, grip and the speed drop
+
+The ball (R = 35.56 mm, m = 24.5 g, hollow: I = ⅔·m·R² = 2.07·10⁻⁵ kg·m²) is squeezed by δ
+between the roller (r = 25 mm, fabric, surface speed v_s = ω·r) and a backing surface (the
+cross-bar, fixed; or the front stack, moving at v_back).
+
+**Forces** (the old `ShooterPlant` model, smoothed Coulomb friction):
+
+```
+normal force           N  = k·δ                       (k = ball + surface stiffness, §14)
+slip at the roller     u_r = v_s − (v + ω_b·R)
+slip at the backing    u_b = v_back − (v − ω_b·R)
+friction               F_r = μ_r·N·tanh(u_r/0.05 m/s)      F_b = μ_b·N·tanh(u_b/0.05 m/s)
+ball                   m·dv/dt = F_r + F_b                  I·dω_b/dt = R·(F_r − F_b)
+roller                 J·dω/dt = (motor − drag) − F_r·r
+```
+
+**Once the ball rolls on both surfaces** (no slip, u_r = u_b = 0):
+
+```
+v   = (v_s + v_back)/2          ω_b·R = (v_s − v_back)/2
+fixed bar:     v = v_s/2,  ω_b = v_s/(2R)   (topspin)
+window centre 4438 rpm: v_s = 4438·(2π/60)·0.025 = 11.62 m/s → v = 5.81 m/s, ω_b = 163 rad/s (1560 rpm)
+one roller rpm = (2π/60)·0.025/2 = 1.309 mm/s of ball speed
+   window 4278–4598 rpm = 5.60–6.02 m/s;   σ 117 rpm = 0.153 m/s = 2.6% of the speed
+moving front stack (2.9 m/s) behind it instead: v = (11.62 + 2.9)/2 = 7.26 m/s,
+   +1.45 m/s = 1108 rpm-worth. The logs show no such jump, so the bar (or nothing) is behind the ball.
+```
+
+**The speed drop from momentum alone** (doesn't depend on μ or N, as long as the ball reaches
+rolling). The impulses P = ∫F dt, ball entering at v_0 with no spin:
+
+```
+m·(v − v_0) = P_r + P_b          I·ω_b = R·(P_r − P_b)
+→ P_r = ½·[m·(v − v_0) + I·ω_b/R] = ½·m·(5v/3 − v_0)        (shell: I·ω_b/R = ⅔·m·v)
+roller:  Δω = r·P_r / J            work by the roller  W = v_s·P_r
+ball energy after: ½mv² + ½Iω_b² = (5/6)·m·v² = 0.689 J
+```
+
+| Entry speed v_0 | Roller impulse | Roller work | Ball gains | Heat (slip) | Drop, CAD J | Drop, J from A |
+|---|---|---|---|---|---|---|
+| 0 m/s | 118.6 mN·s | 1.38 J | 0.69 J | 0.69 J | 298 rpm | 253 rpm |
+| 1.0 | 106.4 | 1.24 | 0.68 | 0.56 | 267 | 227 |
+| 2.9 (stack speed) | 83.1 | 0.97 | 0.59 | 0.38 | 209 | 177 |
+
+The robot measured 178–290 rpm per pollen, so the physics agree with the logs. A faster entry
+means a smaller drop: about 30 rpm less per +1 m/s (r·m/(2J) = 3.2 rad/s per m/s).
+
+**When there's not enough grip.** Stepping the force equations at 2 µs (bar fixed, entry
+1.0 m/s, the roller slowing as it pushes) over a contact length L:
+
+| L | N | μ | Exit speed | Share of the rolling speed | Drop | Contact time |
+|---|---|---|---|---|---|---|
+| 30 mm | 5 N | 0.4 | 2.46 m/s | 43% | 96 rpm | 19 ms |
+| 30 mm | 10 N | 0.8 | 4.87 | 88% | 219 | 11 |
+| 30 mm | 20 N | 0.8 | 5.48 | 100% | 250 | 8 |
+| 66 mm | 5 N | 0.8 | 5.10 | 93% | 231 | 23 |
+| 66 mm | 10 N | 0.8 | 5.48 | 100% | 250 | 18 |
+
+Only μ·N counts (5 N × 0.8 = 10 N × 0.4). Grip needed to reach full rolling (within 2%):
+
+```
+L 30 mm: μ·N ≥ 9.8 N   (μ 0.8: N ≥ 12.2 N;  μ 0.4: N ≥ 24.4 N)
+L 66 mm: μ·N ≥ 4.4 N   (μ 0.8: N ≥ 5.6 N;   μ 0.4: N ≥ 11.1 N)
+```
+
+With enough grip, the exit speed is set by the roller alone (v = v_s/2: steady shots). With too
+little, the exit speed follows the grip: **10% less grip gives ~5% less speed, worth 90–180 rpm**.
+That is as big as the whole landing scatter (σ 117), so a pollen whose holes or seam land on the
+contact patch, or one squeezed 0.1 instead of 0.2 in, can land at random.
+
+---
+
+## 14. Rubber compounds and the fabric
+
+**Shore A hardness → Young's modulus** (Gent's relation, an estimate below ~40A):
+
+```
+E (MPa) = 0.0981·(56 + 7.62336·S) / (0.137505·(254 − 2.54·S))
+15A gecko (lower stacks):  E ≈ 0.56 MPa
+30A gecko (top stack):     E ≈ 1.14 MPa       → 30A is ~2.0× as stiff as 15A
+```
+
+For the same squeeze, a stiffer compound pushes harder (N = k·δ with k ∝ E·contact size).
+Softer rubber grips better (more contact area, more adhesion), so 15A has the higher μ but the
+lower N.
+
+**Squeeze → normal force.** The ball and the surface squeeze in series:
+
+```
+1/k = 1/k_ball + 1/k_surface          N = k·δ
+```
+
+The ball's stiffness is not measured **(est. 3000–10000 N/m)**:
+
+| k_ball | δ = 0.10 in (2.54 mm) | 0.15 in | 0.20 in |
+|---|---|---|---|
+| 3000 N/m | 7.6 N | 11.4 N | 15.2 N |
+| 6000 N/m | 15.2 | 22.9 | 30.5 |
+| 10000 N/m | 25.4 | 38.1 | 50.8 |
+
+Example, 4.3 mm squeeze at the front stack, k_ball 6000 **(est.)**, wheel 15A 6000 → 30A 12180:
+k = 3000 → 4020 N/m, N = 12.9 → 17.3 N, and the ball takes 50% → 67% of the squeeze.
+
+**Friction coefficients (est.):** dotted anti-slip fabric (點式止滑布, PVC dots) on a plastic
+ball μ ≈ 0.6–1.0, gecko 15A ≈ 1.0+, 30A a little lower, a bare plastic bar ≈ 0.3–0.4. With
+§13's limits: at 0.15 in, μ 0.8 and k 6000, μ·N ≈ 18 N, about twice the 9.8 N a 30 mm contact
+needs. At 0.10 in with a softer ball (k 3000, N 7.6 N), μ·N ≈ 6 N is below it: grip-limited.
+
+**To measure k (2 minutes):** stack a known weight on a pollen on a flat plate and measure the
+squeeze: k = m·g/δ (e.g. 1 kg → 9.81 N; 1.6 mm squeeze → k ≈ 6100 N/m).
+
+---
+
+## 15. Flight: gravity, drag and spin
+
+```
+m·dv⃗/dt = m·g⃗ − ½·ρ·C_d·A·|v|·v⃗ + ½·ρ·C_L·A·|v|²·(ω̂ × v̂)
+ρ = 1.204 kg/m³,  A = π·R² = 39.7 cm²,  m·g = 0.240 N
+C_d ≈ 0.5 (est.; 0.45–0.6, a ball with holes)
+C_L = S/(2.022·S + 0.981),  spin ratio S = ω_b·R/v      (rolled off the bar: S = 1 → C_L = 0.33)
+topspin: the spin force points down-forward (ω̂ × v̂ with ω into the page)
+terminal speed  v_t = √(2·m·g/(ρ·C_d·A)) = 14.2 m/s  → at 5.8 m/s, drag = (5.8/14.2)² = 17% of the weight
+```
+
+Solved with RK4 at 0.1 ms. The exit speed is 5.81 m/s (4438 rpm). Without air, at 60°:
+peak v²·sin²θ/(2g) = 1.29 m, range v²·sin2θ/g = 2.98 m.
+
+| Launch angle **(est.)** | Peak | Height at 0.5 m | 1.0 m | 1.5 m | 2.0 m |
+|---|---|---|---|---|---|
+| 50°, topspin | 89 cm | +49 | +79 | +89 | +78 |
+| 60°, topspin | 115 | +70 | +107 | +113 | +87 |
+| 60°, no spin | 120 | +72 | +112 | +118 | +89 |
+| 70°, topspin | 137 | +101 | +136 | +110 | +12 |
+
+Heights are relative to where the pollen leaves. How far the landing point moves per +100 rpm
+(cm, upward):
+
+| Angle | 0.5 m | 1.0 m | 1.5 m | 2.0 m |
+|---|---|---|---|---|
+| 50° | 0.4 | 1.6 | 3.6 | 6.5 |
+| 60° | 0.6 | 2.5 | 5.7 | 10.6 |
+| 70° | 1.3 | 5.1 | 12.0 | 24.4 |
+
+Other things that move it, in rpm-equivalents (60°, 1.5 m):
+
+```
+launch angle +1°            +1.8 cm  =  31 rpm
+C_d 0.45 vs 0.6             +3.1 cm  =  54 rpm      (holes facing differently)
+topspin on vs off           −5 cm    = −82 rpm      (grip-limited shots spin less)
+entry speed +1 m/s          (§13)    =  28 rpm
+```
+
+The goal's distance and height aren't in this repository, so the scoring window can't be
+turned into centimetres here. With them, IN means `goal bottom < y(x_goal) < goal top`, and
+dy/d(rpm) above converts the 320 rpm window into the opening.
+
+---
+
+## 16. Feeding
+
+```
+front stack (1150 rpm motor, 48 mm wheels): v = 1150·(2π/60)·0.024 = 2.89 m/s at 12 V
+gaps between pollen 97 / 72 / 67 ms;  one ball diameter (71.1 mm) in that time = 0.73 / 0.99 / 1.06 m/s
+```
+
+That is 25–37% of the wheel's surface speed. In one gap the wheel surface moves 194–280 mm. So
+either the gecko wheels slip on the pollen (or the motor slows under the squeeze), or the pollen
+are not touching each other.
+
+Supply stop (§9): stack still moving for 5 ms after the brake (fitted), 22 ms to restart. A
+supply stop that lands within 40 ms of the touch holds the next pollen (§9).
+
+---
+
+## 17. The whole chain, and the scatter budget
+
+Each step feeds the next:
+
+```
+battery V ──► motor (§1, §11) ──► flywheel speed at the touch ω_touch
+          ──► contact (§13):  ω_exit = ω_touch − Δω,  v = ω_exit·(2π/60)·r/2,  spin ω_b = v/R
+          ──► flight (§15):   height y(x_goal; v, θ, C_d, C_L)
+          ──► IN if inside the opening  ──► P(IN | s) = (1 − r)·[Φ((HI − s)/σ) − Φ((LO − s)/σ)] + r/3   (§8)
+          ──► per burst:  E[IN] = Σ_k p_k,   P(4 of 4) = Π_k p_k,   counts by §18's binomial
+```
+
+Small changes multiply along the chain:
+
+```
+dy/dω_touch = dy/dv · dv/dω = (cm per m/s) · 1.309·10⁻³
+60°, 1.5 m:  5.7 cm per 100 rpm
+```
+
+**Scatter budget.** Independent causes add as variances: σ_total² = Σ σ_i².
+
+| Cause | σ (rpm-equivalent) | From |
+|---|---|---|
+| Speed reading steps (42.86 rpm, uniform) | 42.86/√12 = 12.4 | §2 |
+| Release tolerance ±60 rpm (uniform) | 120/√12 = 34.6 | §4 |
+| Launch angle ±1° **(est.)** | 31 | §15 |
+| Drag spread C_d 0.45–0.6 (uniform) **(est.)** | 54/√12 = 15.6 | §15 |
+| Entry speed ±0.3 m/s **(est.)** | 0.3 · 28 = 8.5 | §13 |
+| Spin ±20% **(est.)** | 0.2 · 82 = 16 | §15 |
+| **Known sum** | **√(12.4² + 34.6² + 31² + 15.6² + 8.5² + 16²) = 53.7** | |
+| Measured (§8b) | 117 | |
+| **Not explained** | **√(117² − 53.7²) = 104** | |
+
+Rough: the 117 was fitted on nonstop bursts, and the estimates above are not measured.
+
+Only grip-limited contact (±10% grip = 90–180 rpm, §13) is big enough to cover the 104 rpm left
+over, and it is also a likely source of the 27% random landings. The most effective mechanical
+work is therefore: more μ·N at the roller (squeeze held at 0.2 in, a stiffer backing, a
+grippier surface) and a longer contact path, so every pollen rolls before it leaves. Raising μ·N
+until the exit speed stops changing (§13: μ·N ≈ 10 N at L 30 mm) would remove it, if grip is the cause.
+
+---
+
+## 18. Statistics of the tests
+
+**95% intervals (Wilson):**
+
+```
+p̂ = k/n,  z = 1.96:   (p̂ + z²/2n ± z·√(p̂(1−p̂)/n + z²/4n²)) / (1 + z²/n)
+```
+
+| Result | k / n | 95% interval |
+|---|---|---|
+| Per-pollen, all 4 IN (39fc055) | 6 / 27 = 22% | 11–41% |
+| Nonstop, all 4 IN (19 Dec) | 0 / 26 = 0% | 0–13% |
+| Next pollen slipped, stop ≤ 40 ms after the touch | 1 / 19 = 5% | 1–25% |
+| Next pollen slipped, stop > 40 ms | 27 / 80 = 34% | 24–45% |
+
+Fisher's exact test, 1 of 19 vs 27 of 80: p = 0.012. Stopping fast really does stop the slips.
+
+**IN count per burst.** If each pollen goes IN with chance p, independently:
+
+```
+P(k IN) = C(4,k)·p^k·(1−p)^(4−k)
+mean 4p,  SD √(4p(1−p))
+```
+
+At the robot's p = 2.67/4 = 0.6675, over 27 bursts:
+
+| Pollen IN | 0 | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|---|
+| Expected bursts | 0.3 | 2.7 | 8.0 | 10.7 | 5.4 |
+| Robot | 0 | 10 (1 or 2 IN) | | 11 | 6 |
+
+They match, so the pollen land independently of each other. At the ceiling (p 0.695): 0.9 / 7.9 /
+27.0 / 40.9 / 23.3%.
+
+**Per-pollen vs nonstop.**
+
+```
+SD per burst ≈ √(4·0.6675·0.3325) = 0.94,  √(4·0.3175·0.6825) = 0.93
+difference 2.67 − 1.27 = 1.40,  SE = √(0.94²/27 + 0.93²/26) = 0.26  →  z = 5.4
+```
+
+**How many bursts a test needs** (5% false alarm, 80% chance to see it):
+
+```
+n per side = (1.96·√(2·p̄·(1−p̄)) + 0.84·√(p₁(1−p₁) + p₂(1−p₂)))² / Δ²
+all 4 IN, 22% → 32%:   n = 308 bursts each
+IN per burst:  n = 2·(1.96 + 0.84)²·σ²/Δ²,  σ 0.94:   +0.3 → 154,   +0.5 → 55 bursts each
+```
+
+So compare changes by IN per burst, not by the all-4 rate, and expect 50+ reported bursts per side.
+
+---
+
+## 19. The simulator, step by step (`tools/physim/PhySim2.java`)
+
+Every robot loop (3.6 ± 0.4 ms), split into 9 steps of ~0.4 ms:
+
+```
+if u ≤ 0.02:  dω/dt = −(ω − 500)/1.65                 (FLOAT coast)
+else:         dω/dt = A_g·u·V/12 − B_g·ω/1000 − C     (A_g = n·A/g,  B_g = n·B_emf/g² + B_fr)
+ω ← ω + dω/dt·dt / k_inertia
+pollen in contact: ω ← ω − min(left, rate·dt)          (drop spread over 25 ms)
+Euler error per step ≈ (k·dt)²/2 = (2.563·0.0004)²/2 = 5·10⁻⁷  (negligible)
+```
+
+Then once per loop:
+
+```
+sensor (new value every 10–18 ms):  mean of ω over the last 50 ms, rounded to 42.857·g
+battery:  V = V_oc − 1.6·u·max(0, 1 − ω/ω_top) − 0.5 (feeding) − 0.30 (contact) + U(−0.03, 0.03)
+robot:    u = BurstController.update(...)  — the real robot code — else the PIDF (§12)
+```
+
+Feed (19 Dec build):
+
+```
+supply speed factor  f = max(1, V/12)
+pollen 1 touches     (0.022 + 0.007·|N(0,1)|)/f s after the supply starts   (5%: 0.15–0.45 s later)
+pollen k (2–4)       after need_k = max(0.03, G_k + 0.009·N(0,1)) s of supply running,
+                     G = 0.097 / 0.072 / 0.067 s, counted at rate f
+supply held          the stack still moves 5 ms (+10 ms with the old loop order);  restart 22 ms
+each touch           drop = 338·U(0.9, 1.1)/k_inertia rpm over 25 ms        (520 × 0.65)
+```
+
+Landing:
+
+```
+x = ω_touch + shift_k + 117·N(0,1):  LOW if x < 4278, HIGH if x > 4598, else IN
+with chance 0.27, replaced by LOW / IN / HIGH at random (a third each)
+pollen 3 → LOW if pollen 4 leaves > 150 rpm faster (only with -Dcollide)
+learn mode: the result goes back to the robot code as a gamepad 2 report
+```
+
+The 19 Dec README tables use 8 seeds × 120 bursts per row; the printed numbers are IN per burst, all 4,
+burst time, touch → stop, slips and early stops.
