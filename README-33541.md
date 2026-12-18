@@ -351,6 +351,9 @@ the speeds that went IN) and the measured lead. `--file <pulled csv>` replays a 
 `python tools/burst_log.py <log>` prints one line per burst: when each pollen was seen, its speed,
 the aims and the report (the supply-restart columns apply to logs from the aimed burst only).
 
+**The math:** every equation the code, the simulator and the analysis use, with the numbers
+plugged in, is in [`SHOOTER-MATH-33541.md`](SHOOTER-MATH-33541.md).
+
 ## Install and simulate
 
 - `.\install-robot.ps1`: build and install over USB. It refuses while an OpMode is running.
