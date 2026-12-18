@@ -1,13 +1,13 @@
 # FTC 33541 robot code
 
-Intake, supply and flywheel shooter (no drivetrain). Built on FTC SDK 12.0 (`master`).
-Motors in the Driver Station configuration: `intake`, `supply`, `shooter`.
+Mecanum drive, intake, supply and flywheel shooter. Built on FTC SDK 12.0 (`master`).
+Motors in the Driver Station configuration: `intake`, `supply`, `shooter`, and the drive `LF`, `RF`, `LB`, `RB`.
 
 ## OpModes
 
 | OpMode | What it does |
 |---|---|
-| **33541 TeleOp** | Driving the mechanism, bursts, gamepad 2 reports |
+| **33541 TeleOp** | Driving, the mechanism, bursts, gamepad 2 reports |
 | **33541 Shooter Test + Log** | Step test + bursts, then calibrates the flywheel model from its log |
 | **33541 Calibrate from latest log** | Calibrates from the newest log on the hub; START applies it, STOP cancels |
 | **33541 Auto: Shoot Preload** | Spins up from rest and shoots the preload with the TeleOp burst (see Auto below) |
@@ -18,12 +18,21 @@ Motors in the Driver Station configuration: `intake`, `supply`, `shooter`.
 
 | Button | Action |
 |---|---|
+| Left stick | Drive (up = forward) and strafe |
+| Right stick (left-right) | Turn |
+| Left bumper (hold) | Slow drive (`DRIVE_SLOW_SCALE` 35%), for lining up a shot |
 | A / Y | Shooter on at the A / Y speed |
 | B | Shooter off |
 | dpad up / down | ±50 rpm |
 | Right trigger | Shooter off: load (intake + supply). Shooter on: a burst (below). Hold it until all 4 pollen are out |
 | Left trigger | Reverse (unjam) |
 | X | Model control on/off (off = plain PIDF) |
+
+**Drive motors:** `LF`, `RF`, `LB`, `RB` (mecanum, robot-centric, brake when the sticks are let go).
+They must all be in the robot configuration. If one is missing, TeleOp still starts, shows
+"NO DRIVING: ... not in the robot configuration" and only the mechanism works. If a side drives
+backwards, flip `REVERSE_LEFT_DRIVE` / `REVERSE_RIGHT_DRIVE`; if strafing goes the wrong way, check
+that LF / RF / LB / RB are on the right wheels.
 
 **Gamepad 2 (after each burst it rumbles):**
 

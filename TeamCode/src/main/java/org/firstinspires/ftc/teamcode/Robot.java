@@ -5,6 +5,7 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
+import org.firstinspires.ftc.teamcode.subsystems.Drivetrain;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.Shooter;
 import org.firstinspires.ftc.teamcode.subsystems.Supply;
@@ -12,14 +13,17 @@ import org.firstinspires.ftc.teamcode.subsystems.Supply;
 import java.util.List;
 
 /**
- * FTC 33541 test robot: intake + supply + PIDF flywheel shooter.
- * No drivetrain. Uses only the motors "intake", "supply" and "shooter".
+ * FTC 33541 robot: mecanum drive + intake + supply + PIDF flywheel shooter.
+ * Uses only the motors "intake", "supply", "shooter" and "LF" / "RF" / "LB" / "RB". The drive is
+ * optional (Drivetrain.isAvailable): without its 4 motors in the configuration the robot still
+ * starts, it just can't drive.
  */
 public class Robot {
 
     public final Intake intake;
     public final Supply supply;
     public final Shooter shooter;
+    public final Drivetrain drive;
 
     private final List<LynxModule> hubs;
     private final VoltageSensor voltageSensor;
@@ -38,6 +42,7 @@ public class Robot {
         intake = new Intake(hw);
         supply = new Supply(hw);
         shooter = new Shooter(hw);
+        drive = new Drivetrain(hw);
     }
 
     /** Call exactly once at the top of every loop. */
@@ -54,6 +59,7 @@ public class Robot {
     }
 
     public void stopAll() {
+        drive.stop();
         intake.stop();
         supply.stop();
         shooter.stop();

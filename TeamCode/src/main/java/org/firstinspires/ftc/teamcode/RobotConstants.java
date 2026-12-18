@@ -10,17 +10,31 @@ package org.firstinspires.ftc.teamcode;
 public class RobotConstants {
 
     // ---------------------------------------------------------------- hardware names
-    // These 3 motors are the ONLY devices the code uses (no drivetrain, no IMU, no servos).
+    // These 7 motors are the ONLY devices the code uses (no IMU, no servos).
     // They must match the Driver Station configuration exactly (case-sensitive).
     public static final String INTAKE  = "intake";
     public static final String SUPPLY  = "supply";
     public static final String SHOOTER = "shooter";
+    // Mecanum drive. Optional: missing from the configuration = no driving, the rest still works.
+    public static final String FRONT_LEFT  = "LF";
+    public static final String FRONT_RIGHT = "RF";
+    public static final String BACK_LEFT   = "LB";
+    public static final String BACK_RIGHT  = "RB";
 
     // ---------------------------------------------------------------- motor directions
     // Flip these if a mechanism spins the wrong way.
     public static boolean REVERSE_INTAKE  = true;
     public static boolean REVERSE_SUPPLY  = false;
     public static boolean REVERSE_SHOOTER = true;
+    /** Drive: goBILDA mecanum usually needs the left side reversed. Flip if a side drives backwards. */
+    public static boolean REVERSE_LEFT_DRIVE  = true;
+    public static boolean REVERSE_RIGHT_DRIVE = false;
+
+    // ---------------------------------------------------------------- drive
+    /** Drive speed while gamepad 1 left bumper is held (slow mode, for lining up a shot). */
+    public static double DRIVE_SLOW_SCALE = 0.35;
+    /** Stick values smaller than this count as 0 (worn sticks don't creep the robot). */
+    public static double STICK_DEADBAND   = 0.05;
 
     // ---------------------------------------------------------------- intake / supply
     public static double INTAKE_POWER  = 1.0;

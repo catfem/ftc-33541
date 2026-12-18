@@ -18,9 +18,12 @@ import java.util.Locale;
 import static org.firstinspires.ftc.teamcode.RobotConstants.*;
 
 /**
- * FTC 33541 TeleOp - intake / supply / shooter (no drivetrain).
+ * FTC 33541 TeleOp - mecanum drive + intake / supply / shooter.
  *
  * GAMEPAD 1
+ *   left stick        drive (up = forward) / strafe (left-right)
+ *   right stick X     turn
+ *   left bumper       hold: slow drive (DRIVE_SLOW_SCALE), for lining up a shot
  *   A                 shooter ON - A speed (SHOOTER_NEAR_RPM)
  *   Y                 shooter ON - Y speed (SHOOTER_FAR_RPM)
  *   B                 shooter OFF
@@ -56,7 +59,9 @@ public class TeleOp33541 extends LinearOpMode {
         ElapsedTime runClock = new ElapsedTime();
 
         telemetry.setDisplayFormat(Telemetry.DisplayFormat.MONOSPACE);
-        telemetry.addLine("33541 ready (intake / supply / shooter).");
+        telemetry.addLine("33541 ready (drive / intake / supply / shooter).");
+        if (!robot.drive.isAvailable())
+            telemetry.addLine("  !! NO DRIVING: " + robot.drive.getMissing() + " not in the robot configuration !!");
         telemetry.addLine("  " + robot.shooter.model.describe());
         telemetry.addLine("  " + burst.describeWindow(SHOOTER_NEAR_RPM));
         telemetry.addLine(String.format(Locale.US, "  A speed %.0f | Y speed %.0f | supply: full power, no stops",
@@ -69,6 +74,13 @@ public class TeleOp33541 extends LinearOpMode {
 
         while (opModeIsActive()) {
             robot.update();
+
+            // ------------------------------------------------ drive
+            double driveScale = gamepad1.left_bumper ? DRIVE_SLOW_SCALE : 1.0;
+            robot.drive.driveRobotCentric(
+                    driveScale * deadband(-gamepad1.left_stick_y),
+                    driveScale * deadband(gamepad1.left_stick_x),
+                    driveScale * deadband(gamepad1.right_stick_x));
 
             // ------------------------------------------------ shooter
             if (gamepad1.a && !prev.a) robot.shooter.setTargetRpm(SHOOTER_NEAR_RPM);
@@ -103,6 +115,9 @@ public class TeleOp33541 extends LinearOpMode {
             double loopMs = loopTimer.milliseconds();
             loopTimer.reset();
             if (!MODEL_CONTROL) telemetry.addLine("!! MODEL CONTROL OFF (gamepad 1 X): plain PIDF, no start-speed plan !!");
+            telemetry.addData("Drive", robot.drive.isAvailable()
+                    ? (gamepad1.left_bumper ? "SLOW" : "full speed")
+                    : "OFF - " + robot.drive.getMissing() + " not in the configuration");
             telemetry.addData("Shooter", robot.shooter.getStatus());
             telemetry.addData("  target / actual", "%.0f / %.0f rpm",
                     robot.shooter.getTargetRpm(), robot.shooter.getCurrentRpm());
@@ -126,5 +141,9 @@ public class TeleOp33541 extends LinearOpMode {
 
         robot.stopAll();
         log.close();
+    }
+
+    private static double deadband(double v) {
+        return Math.abs(v) < STICK_DEADBAND ? 0 : v;
     }
 }
