@@ -113,6 +113,14 @@ Aim order (12.5 / 12.9 V, nothing reported): the aims from the base (4358 / 4468
 2.46 and 0.1-0.25 s slower; pollen 1 high and 2-4 low (4538 / 4378 ×3) 2.28 / 2.16 but 0.25 s
 faster; all at the middle (4438) 2.66 at 12.5 V.
 
+**First real per-pollen runs** (19 Dec ~02:47–02:54, version 8d44f0f, A speed still 5000 so the
+aims sat at 4540–4750, near the motor's top): 33 bursts, one reported, and it was **4 of 4 IN**.
+Trigger → pollen 4 seen: median 1.17 s at 12.0–12.4 V, 0.67 s at 13.3–13.7 V. Supply restart → hit
+seen: ~90–100 ms for pollen 2, ~170 ms for pollen 4 (touch ~40 ms earlier). **22 of 87 pollen 2–4
+came while the supply was holding** (70–240 ms after the one before, leaving ~4250–4400): the supply
+stops only once a hit is seen, ~40 ms after the touch, and by then the next pollen is often already
+in the squeeze.
+
 The random landings cap any controller near 2.8 IN per burst and ~24% all 4. `POLLEN_LEAD_S`
 (supply restart → touch) is a guess (0.06 s): in the simulator 0.03 s gave 2.36 IN (13% all 4,
 0.79 s) and 0.10 s gave 1.87. Measure it: the Driver Station and the pollen log show "supply
