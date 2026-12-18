@@ -8,8 +8,9 @@ calculate, with the values plugged in. Speeds are flywheel rpm, accelerations rp
 - Sections 11–19: the physics from first principles: motor and battery, the PIDF, how the ball
   is squeezed and gripped, the rubber compounds and the fabric, the flight, the feed, the whole
   chain with its scatter budget, the statistics of the tests, and the simulator step by step.
+- Section 20: the battery, measured in the logs, and what it does to the shots.
   Where a number is an estimate (not measured on this robot) it is marked **(est.)**.
-  Script for sections 11–18: `python tools/physim/physics.py`.
+  Script for sections 11–18 and 20: `python tools/physim/physics.py`.
 
 Symbols:
 
@@ -728,3 +729,111 @@ learn mode: the result goes back to the robot code as a gamepad 2 report
 
 The 19 Dec README tables use 8 seeds × 120 bursts per row; the printed numbers are IN per burst, all 4,
 burst time, touch → stop, slips and early stops.
+
+---
+
+## 20. Battery
+
+Measured from the hub logs of 18–19 Dec (30 runs). The robot reads the battery every 0.25 s
+(`Robot.java`), so short dips are only partly seen.
+
+**Internal resistance.** Where the shooter's current changes between two voltage reads (with
+nothing feeding):
+
+```
+shooter battery current  I = u·(u·V − k_e·ω)/R_m        (PWM duty u; k_e 0.01858, R_m 1.304 Ω, §11)
+ΔV = −R_b·ΔI
+618 steps with |ΔI| > 2 A:  least squares 0.125 Ω, median 0.185 Ω (middle half 0.15–0.22)
+per run: mostly 0.10–0.20 Ω;  the weakest run (hub 12:10, laptop 19 Dec 02:10) 0.32 Ω
+```
+
+The simulator's 1.6 V / 9.2 A = 0.174 Ω is in that range.
+
+**Sag in a burst** (the second before the supply starts, minus the lowest read in the next
+0.6 s): median 0.67 V, 90% under 1.08 V. Matches the arithmetic:
+
+```
+shooter 1.8 A (holding 4450) → 3.5 A (full power at ~4000), supply ~2.9 A:
+ΔI ≈ 1.7 + 2.9 = 4.6 A,   × 0.15 Ω ≈ 0.69 V
+```
+
+**Big dips from other loads.** With the shooter off, the battery read dropped as low as 7.3 V:
+
+```
+4 drive motors near stall: 4 × 9.2 A = 36.8 A,  × 0.15 Ω = 5.5 V  →  13 V reads ~7.5 V
+```
+
+The battery was below 10 V for 121 s in the hub-07:44 run (laptop 18 Dec 21:44) and 13 s in the
+hub-12:10 run. Driving hard while the flywheel spins up or recovers takes its voltage.
+
+**Weak batteries in the logs.** Fresh batteries started a run at 13.5–14.1 V. Three runs
+started at 12.1–12.7 V and shot at 10.2–11.1 V (hub 07:44, 11:44 and 12:10). The 28-minute
+run fell from 13.35 to 12.26 V at its bursts, and the 10-minute 19 Dec test from 12.91 to 12.33 V.
+
+**What voltage does to the flywheel** (loaded voltage, as the hub reads it while shooting):
+
+```
+top speed  ω_top = (A·V/12 − C)·1000/B:   +399 rpm per volt
+push       A·V/12:                         +1023 rpm/s per volt
+full power reaches the window bottom 4278 from 10.87 V, centre 4438 from 11.27 V, top 4598 from 11.67 V,
+centre + the 200 rpm per-pollen headroom from 11.77 V
+per-pollen recovery 4200 → 4450:  t = τ·ln((ω_top − 4200)/(ω_top − 4450))
+```
+
+| Volts | Top speed | 4200 → 4450 | Speed-up at 4450 |
+|---|---|---|---|
+| 13.0 | 5129 | 122 ms | 1740 rpm/s |
+| 12.6 | 4969 | 153 | 1331 |
+| 12.4 | 4889 | 176 | 1126 |
+| 12.2 | 4810 | 206 | 922 |
+| 12.0 | 4730 | 249 | 717 |
+| 11.8 | 4650 | 317 | 512 |
+| 11.6 | 4570 | 439 | 308 |
+| 11.4 | 4490 | 772 | 103 |
+
+Below ~11.3 V under load the flywheel can't reach the window at all.
+
+**Did voltage change the results?**
+
+| Bursts | Volts | IN per burst | Change per volt |
+|---|---|---|---|
+| Per-pollen, 19 Dec test (27) | 12.54–13.10 | 2.67 | +0.06 ± 1.54 |
+| Nonstop, 19 Dec build (26) | 12.01–13.26 | 1.27 | −0.05 ± 0.56 |
+
+In the range the team shot, the battery made no measurable difference to IN. In the nonstop
+burst the start speed rose 370 rpm per volt (full power minus the headroom), and pollen 1 went
+HIGH either way. The battery changes the time: simulated per-pollen bursts (8 × 120) take
+862 ms at 12.9 V, 1709 ms at 12.2 V and 502 ms at 13.9 V (open-circuit), for 2.65 / 2.66 /
+2.42 IN.
+
+**Two things in the code:**
+
+1. *The voltage read is up to 0.25 s old.* A burst's 0.67 V sag makes the 60 ms prediction
+   57 rpm/V × 0.67 = 38 rpm too fast at full power. Simulated with reads every 0.25 s vs every
+   loop: 2.62 vs 2.65 IN at 12.9 V, 2.67 vs 2.66 at 12.2 V. That's within noise, so it doesn't matter.
+2. *The high-battery trim lowers every per-pollen aim.* `BATTERY_START_RPM_PER_V` = 180 rpm per
+   volt above 13.2 V (`startBatteryTrim`) was fitted on 17 Dec for the nonstop start speed, where
+   a higher battery means more speed regained between pollen. `pollenAim()` also subtracts it.
+   For one pollen the physics gives a much smaller effect:
+
+   ```
+   extra push during an 8–25 ms contact:     1023 rpm/s/V × 0.008–0.025 s = 8–26 rpm per volt
+   speed reading's lag (25 ms × the push):   ~26 rpm per volt
+   ```
+
+   The per-pollen test never went above 13.10 V, so the trim has never been tested with this
+   method. On a fresh battery it moves every aim off the window centre:
+
+   | Battery under the hold | Aims lowered | IN per burst | All 4 IN |
+   |---|---|---|---|
+   | 13.2 V | 0 | 2.78 | 23% |
+   | 13.4 V | 36 rpm | 2.72 | 21% |
+   | 13.7 V | 90 | 2.43 | 14% |
+   | 14.0 V | 144 | 1.97 | 6% |
+
+   (Landing model of §8b with every aim at the centre.) Simulator at 13.9 V (open-circuit),
+   8 × 120 bursts: trim on 2.42 IN / 15% all 4, trim off (`-Dbattrim=0`) 2.55 / 18%.
+
+The simulator also sees more trouble on a fresh battery: the supply runs V/12 faster, so at
+13.9 V pollen 2 reaches the roller 6–10 ms sooner. Next pollen coming in during a hold: 9% (1% at
+12.9 V); false early stops: 213 in ~2870 (11). There's no robot data above 13.1 V yet.

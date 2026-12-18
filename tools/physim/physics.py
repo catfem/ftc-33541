@@ -180,3 +180,21 @@ sd1 = sqrt(4 * p2 * (1 - p2)); p3 = 1.27 / 4; sd2 = sqrt(4 * p3 * (1 - p3))
 se = sqrt(sd1 ** 2 / 27 + sd2 ** 2 / 26)
 print(f" IN/burst SD (binomial) per-pollen {sd1:.2f}, nonstop {sd2:.2f}; difference 1.40 +- {se:.2f} (z = {1.40/se:.1f})")
 print(f" bursts needed to see a 10-point change in all-4 (22 -> 32%), 80% power: n = {((1.96*sqrt(2*0.27*0.73)+0.84*sqrt(0.22*0.78+0.32*0.68))/0.10)**2:.0f} per side")
+
+print("\n== 20 battery ==")
+from math import log
+topV = lambda V: (A * V / 12 - C) * 1000 / B
+Vfor = lambda w: (B * w / 1000 + C) * 12 / A
+for w, nm in ((4278, "window bottom"), (4438, "window centre"), (4598, "window top"), (4638, "centre + 200 rpm headroom")):
+    print(f" full power reaches {w} ({nm}) from {Vfor(w):.2f} V (loaded)")
+print(f" top speed {A*1000/12/B:.0f} rpm per volt; push {A/12:.0f} rpm/s per volt")
+for V in (13.0, 12.6, 12.4, 12.2, 12.0, 11.8, 11.6, 11.4):
+    T = topV(V); t = log((T - 4200) / (T - 4450)) / (B / 1000)
+    print(f"  {V:4.1f} V: top {T:4.0f}, 4200 -> 4450 in {t*1000:4.0f} ms, accel at 4450 {A*V/12-B*4.45-C:5.0f} rpm/s")
+k = B / 1000
+print(f" voltage read 0.25 s old: 60 ms prediction off {A*1000/12/B*(1-exp(-k*0.06)):.0f} rpm per volt (0.67 V sag: {0.67*A*1000/12/B*(1-exp(-k*0.06)):.0f} rpm)")
+print(f" drive motors at stall 4 x 9.2 A x 0.15 ohm = {4*9.2*0.15:.1f} V; burst: (3.5-1.8) A shooter + 2.9 A supply = {(3.5-1.8+2.9)*0.15:.2f} V")
+pin = lambda s: 0.73 * (0.5 * (1 + erf((4598 - s) / 117 / sqrt(2))) - 0.5 * (1 + erf((4278 - s) / 117 / sqrt(2)))) + 0.09
+for V in (13.2, 13.4, 13.7, 14.0):
+    tr = max(0, V - 13.2) * 180; q = pin(4438 - tr)
+    print(f"  per-pollen aims at {V} V (hold load): -{tr:.0f} rpm -> {4*q:.2f} IN/burst, all 4 {100*q**4:.0f}%")

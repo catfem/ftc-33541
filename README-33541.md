@@ -366,7 +366,7 @@ plugged in, is in [`SHOOTER-MATH-33541.md`](SHOOTER-MATH-33541.md).
   `fixed`) learns nothing from the reports.
   `-Dperpollen=0` runs the 18 Dec nonstop burst, `-Dlead=s` / `-Dtol=rpm` / `-Dtrims=a,b,c,d` the
   robot's per-pollen settings, `-Dg19=s` the pollen spacing in supply-running time,
-  `-Dmotors=n` puts n shooter motors on the roller, `-Dearly=0` stops the supply only on the sure hit, `-Dfcsame=0` one loop (`-Dfcdelay=0.010`) late
+  `-Dmotors=n` puts n shooter motors on the roller, `-Dbattrim=0` turns off the high-battery trim, `-Dearly=0` stops the supply only on the sure hit, `-Dfcsame=0` one loop (`-Dfcdelay=0.010`) late
   (both = the code before the early stop), `-Dcoast=s` how long the stack still moves after a stop
   (0.005, fitted to the robot's 27%),
   `-Dbuild=dec17 -Dplant=today -Dcold=1 -Dlo=4320 -Dhi=4960 -Dsigma=200 -Dbias=0,0,0,-160
