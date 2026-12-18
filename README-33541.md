@@ -150,6 +150,12 @@ of pollen 2–4 in during a hold, as on the robot):
 | Early stop only, 12.9 V | 2.60 | 19% | 4% | 0.85 s |
 | **Both, 12.5 / 12.9 / 13.4 V** | **2.61 / 2.65 / 2.60** | **19 / 20 / 18%** | **0 / 1 / 4%** | 1.19 / 0.86 / 0.65 s |
 
+**Seen on video** (19 Dec 03:32–03:35, 4× slow motion, run 13:32 hub = bursts 2–5): in burst 4 the
+supply close-up shows pollen 2 arriving right under the roller ~70 ms after pollen 1 touched it.
+The supply stopped ~50–60 ms after the touch, too late: pollen 2 sat at the roller ~50 ms, then was
+pulled in and left at 4200 rpm. In bursts 2 and 4 pollen 4 followed pollen 3 ~100 ms behind; the
+robot didn't count it separately (in burst 2 it counted a later dip as pollen 4).
+
 The simulator makes a pollen that comes in during a hold cost more than the robot did (robot: IN
 52% vs 66% for held ones), so expect a smaller gain on the robot than the table shows. The next
 pollen now waits further back, so bursts take ~20–60 ms longer. The pollen log's `early_ms` and
