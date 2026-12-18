@@ -199,6 +199,33 @@ got 1.27, 0 of 26). Best start speed, nonstop, from the simulated contact speeds
 
 The last row is the ceiling for any method: ~27% of pollen land at random, and the scatter is ±117 rpm.
 Per-pollen control got 2.67 and 22% on the robot (19 Dec test).
+
+**Mechanical options, sized (19 Dec).** Each pollen takes ~1 J out of the ~10 J the flywheel stores
+at 4450 rpm (≈5% of its speed). The model says the roller tops out at ~4730 rpm at 12 V, where a
+bare 6000 rpm motor would not. At 4450 rpm, about 60% of what the motor can still add is lost to
+drag in the drive and roller (the 10T:10T chain runs ~4700 rpm; in the CAD the cross-bar sits 0.4 mm
+from the roller). Simple flywheel model, 12.9 V, nonstop, best start speed:
+
+| Change | Speed gained per second at 4450 | Pollen 1 → 4 | IN per burst | All 4 IN |
+|---|---|---|---|---|
+| Now | 1126 rpm/s | 676 | 1.33 | 0% |
+| Roller / drive friction halved | 2354 | 502 | 1.68 | 2% |
+| Roller geared up 1.5:1 (motor nearer its best power) | 1956 | 595 | 1.52 | 1% |
+| Both | 3184 | 392 | 2.00 | 5% |
+| 2× heavier flywheel | 563 | 398 | 2.00 | 5% |
+| 2 motors | 4708 | 75 | 2.69 | 20% |
+| 2 motors + 2× heavier | 2354 | 61 | 2.74 | 22% |
+
+(The full simulator, where the robot plans with the 1-motor burst drop: 2 motors 2.34 / 11%.)
+Per-pollen in the simulator: 1.5:1 gearing 2.59 / 18% in 0.62 s (now 0.86 s); 2 motors 0.56 s.
+
+For 4 of 4 the landing matters more than the speed. With every pollen at the window's centre:
+
+| Random landings | Scatter ±117 rpm (now) | ±80 | ±50 |
+|---|---|---|---|
+| 27% (now) | 2.78 IN, 23% all 4 | 3.15, 38% | 3.28, 45% |
+| 15% | 3.02, 32% | 3.45, 55% | 3.60, 65% |
+| 5% | 3.22, 42% | 3.69, 73% | 3.86, 87% |
 3. **Flywheel:** held at the start speed until pollen 1 hits, then full power, never above the
    start speed (a late pollen doesn't leave faster than pollen 1).
 4. **Start speed:** the scoring window's plan, the start with the most pollen expected IN
