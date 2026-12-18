@@ -241,6 +241,18 @@ public class RobotConstants {
     public static double POLLEN_WAIT_MAX_S = 0.6;
     /** Pollen 2-4 aim at most this far below the full-power speed now, so the flywheel gets there. */
     public static double POLLEN_HEADROOM_RPM = 200;
+    /**
+     * Stop the supply as soon as the pollen being shot LIKELY touches the roller
+     * (PollenDetector.isTouchLikely, ~20-30 ms after the touch), not when its hit is sure (~50 ms):
+     * the next pollen then stays back. 19 Dec test (39 bursts): the supply stopped a median 61 ms
+     * after the touch and 28 of 105 pollen 2-4 came in during the hold anyway (they left ~4100-4330,
+     * IN 52%; held ones IN 66%); when it happened to stop within 40 ms, 1 of 19 did, and the pollen
+     * being shot still went IN 13 of 14. Replayed on the real logs: 173 of 183 touches flagged, a
+     * median 18 ms (up to ~80) before the sure hit, 3 false flags in ~105 bursts.
+     */
+    public static boolean POLLEN_EARLY_STOP = true;
+    /** Early stop and no sure hit within this (s): not a pollen, the supply runs on. */
+    public static double POLLEN_STOP_CONFIRM_S = 0.10;
 
     // ---------------------------------------------------------------- shot detection
     // Pollen detection (tuning/PollenDetector): flywheel speed MISSING vs the model's prediction.
@@ -265,6 +277,13 @@ public class RobotConstants {
     public static double SHOT_DOUBLE_RPM   = 100;
     /** The hub's velocity reacts this late (s) to a power change (~50 ms average). */
     public static double SHOT_SENSOR_LAG   = 0.03;
+    /**
+     * Early touch (PollenDetector.isTouchLikely): the missing speed in 20 ms passes SHOT_TOUCH_ON_RPM
+     * and the RPM has fallen SHOT_TOUCH_FALL_RPM (2 speed steps) under its last-80-ms high. Seen
+     * ~20-30 ms after the pollen touches; a sure hit (SHOT_ON_RPM, SHOT_MIN_FALL_RPM) ~50 ms after.
+     */
+    public static double SHOT_TOUCH_ON_RPM   = 40;
+    public static double SHOT_TOUCH_FALL_RPM = 85;
     /** A hit only counts if the supply was feeding within this many seconds. */
     public static double SHOT_FEED_WINDOW  = 0.5;
 

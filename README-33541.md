@@ -129,6 +129,32 @@ Pollen 2–4 the supply held: IN 66%. Pollen 2–4 that came during a hold anywa
 counted as one); reported, those went LOW 4 of 6. The reports raised pollen 4's aim from 4473 to
 ~4620–4710, and in the second half pollen 4 went HIGH 4 times (once in the first half).
 
+**Early supply stop** (`POLLEN_EARLY_STOP`, after that test). The supply used to stop only once a
+hit was sure, a median 61 ms after the touch (34–80), one robot loop late. In that test, when it
+happened to stop within 40 ms of the touch, 1 of 19 next pollen came in (otherwise ~1 in 3), and
+the pollen being shot still went IN 13 of 14. Now:
+- `PollenDetector.isTouchLikely()` flags the touch with smaller thresholds (`SHOT_TOUCH_ON_RPM` 40,
+  `SHOT_TOUCH_FALL_RPM` 85). Replayed through the real detector on the three 19 Dec logs, it flags
+  173 of 183 touches, a median 18 ms (up to ~80) before the hit is sure, with 3 false flags in ~105
+  bursts and none just after a restart.
+- The supply stops on that flag. If no hit follows within `POLLEN_STOP_CONFIRM_S` (0.1 s), it runs on.
+- `FeedControl` stops the supply in the same loop the hold starts, not one loop later.
+
+Simulated (8 seeds × 120 reported bursts; supply coast after a stop fitted so the old code lets 27%
+of pollen 2–4 in during a hold, as on the robot):
+
+| | IN per burst | All 4 IN | In during a hold | Trigger → pollen 4 |
+|---|---|---|---|---|
+| Old stop, 12.5 / 12.9 / 13.4 V | 2.35 / 2.21 / 2.13 | 10 / 8 / 10% | 19 / 27 / 37% | 1.12 / 0.80 / 0.63 s |
+| Same-loop stop only, 12.9 V | 2.50 | 14% | 10% | 0.83 s |
+| Early stop only, 12.9 V | 2.60 | 19% | 4% | 0.85 s |
+| **Both, 12.5 / 12.9 / 13.4 V** | **2.61 / 2.65 / 2.60** | **19 / 20 / 18%** | **0 / 1 / 4%** | 1.19 / 0.86 / 0.65 s |
+
+The simulator makes a pollen that comes in during a hold cost more than the robot did (robot: IN
+52% vs 66% for held ones), so expect a smaller gain on the robot than the table shows. The next
+pollen now waits further back, so bursts take ~20–60 ms longer. The pollen log's `early_ms` and
+the Driver Station line "supply stopped early" show how often it worked.
+
 The random landings cap any controller near 2.8 IN per burst and ~24% all 4. `POLLEN_LEAD_S`
 (supply restart → touch) is a guess (0.06 s): in the simulator 0.03 s gave 2.36 IN (13% all 4,
 0.79 s) and 0.10 s gave 1.87. Measure it: the Driver Station and the pollen log show "supply
@@ -263,7 +289,7 @@ The learned state from 17 Dec is backed up in `backups/v17dec-learned/`.
 | `opmodes/` | The OpModes above; `FeedControl` = the trigger logic shared by TeleOp, the test and Auto |
 
 Every run logs each loop to `/sdcard/FIRST/data/33541_shooter_<time>.csv`, and one row per pollen
-(aim, trim, speed, gap, supply hold, restart → hit) plus every report to
+(aim, trim, speed, gap, supply hold, restart → hit, early stop) plus every report to
 `/sdcard/FIRST/data/33541_pollen_<time>.csv`.
 
 **Live watch:** `python tools/live_watch.py` follows the newest pollen log on the hub over adb while
@@ -284,6 +310,9 @@ the aims and the report (the supply-restart columns apply to logs from the aimed
   `fixed`) learns nothing from the reports.
   `-Dperpollen=0` runs the 18 Dec nonstop burst, `-Dlead=s` / `-Dtol=rpm` / `-Dtrims=a,b,c,d` the
   robot's per-pollen settings, `-Dg19=s` the pollen spacing in supply-running time,
+  `-Dearly=0` stops the supply only on the sure hit, `-Dfcsame=0` one loop (`-Dfcdelay=0.010`) late
+  (both = the code before the early stop), `-Dcoast=s` how long the stack still moves after a stop
+  (0.005, fitted to the robot's 27%),
   `-Dbuild=dec17 -Dplant=today -Dcold=1 -Dlo=4320 -Dhi=4960 -Dsigma=200 -Dbias=0,0,0,-160
   -Dcollide=0.35 -Dtight=0.08` the 17 Dec build as calibrated on 18 Dec.
   `-Dwindow=backups/v17dec-learned/33541_shooter_window.txt` starts from a saved window,

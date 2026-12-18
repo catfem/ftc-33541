@@ -3,7 +3,8 @@ LIVE ADB WATCH of the per-pollen log (TeamCode tuning/PollenLog.java).
 
 Follows the newest /sdcard/FIRST/data/33541_pollen_*.csv on the Control Hub over adb while the
 robot runs, and prints every burst as it ends (each pollen's aim, real speed, how far off, its
-gap, how long the supply held it and how long after the restart its hit came), every gamepad 2 report, and a running per-pollen counter
+gap, how long the supply held it, how long after the restart its hit came and how long before
+the hit the supply stopped on a likely touch), every gamepad 2 report, and a running per-pollen counter
 (IN / LOW / HIGH and the speeds that went IN). A new OpMode run (a new file) is picked up by
 itself. Ctrl+C to stop.
 
@@ -63,7 +64,8 @@ class Watch:
             k = int(p[3])
             self.bursts.setdefault(b, {})[k] = dict(aim=fnum(p[4]), trim=fnum(p[5]), exit=fnum(p[6]),
                                                      gap=fnum(p[7]), wait=fnum(p[8]), lead=fnum(p[9]),
-                                                     volts=fnum(p[10]), target=fnum(p[11]))
+                                                     volts=fnum(p[10]), target=fnum(p[11]),
+                                                     early=fnum(p[13]) if len(p) > 13 else None)
             if len(self.bursts[b]) == N and b not in self.shown:
                 self.shown.add(b)
                 self.show_burst(b)
@@ -98,13 +100,13 @@ class Watch:
         rows = self.bursts[b]
         r1 = rows[1]
         print(f"\nBURST {b}  ({r1['volts'] or 0:.2f} V, target {r1['target'] or 0:.0f})")
-        print("  pollen   aim  trim  speed   off   gap  wait  lead")
+        print("  pollen   aim  trim  speed   off   gap  wait  lead  early")
         for k in range(1, N + 1):
             r = rows[k]
             off = None if r["exit"] is None or r["aim"] is None else r["exit"] - r["aim"]
-            print("    %d   %5s %5s  %5s %5s %5s %5s %5s" % (
+            print("    %d   %5s %5s  %5s %5s %5s %5s %5s  %5s" % (
                 k, fmt(r["aim"]), fmt(r["trim"], "+"), fmt(r["exit"]), fmt(off, "+"),
-                fmt(r["gap"]), fmt(r["wait"]), fmt(r["lead"])))
+                fmt(r["gap"]), fmt(r["wait"]), fmt(r["lead"]), fmt(r["early"])))
             if r["lead"] is not None:
                 self.leads.append(r["lead"])
         if self.leads:

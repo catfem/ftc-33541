@@ -93,6 +93,15 @@ public class PhySim2 {
     static final double[] G19 = Arrays.stream(System.getProperty("g19", "0.097,0.072,0.067").split(",")).mapToDouble(Double::parseDouble).toArray();
     static final Random rnd3 = new Random(Long.getLong("seed3", 77));
     static double sumWait = 0; static int nWait = 0; static double[] sumWaitK = new double[4]; static int[] nWaitK = new int[4];
+    // Supply stop (19 Dec test): after a hold starts the stack still moves for COAST s (brake, stack
+    // momentum), plus one robot loop FC_DELAY when FeedControl sets the supply before the burst
+    // update (-Dfcsame=0, the code before the early stop). Fitted: COAST 5 ms gives the robot's 27% of
+    // pollen 2-4 coming in during a hold with the old code (-Dearly=0 -Dfcsame=0). The sim makes such
+    // a pollen cost more than the robot did (robot: IN 52% vs 66% held).
+    static final double COAST = d("coast", 0.005), FC_DELAY = d("fcdelay", 0.010);
+    static final boolean FC_SAME = d("fcsame", 1) > 0;
+    static int slipHold = 0, slipRun = 0, nNext = 0;
+    static final List<Double> touchStop = new ArrayList<>();
     static final boolean[] stackAt = new boolean[4];
     static final double[] vfAt = new double[4];
     static double FREE12 = d("free", 4784), TAU = d("tau", 0.319), COAST_TAU = 1.65, FLOOR = 500;
@@ -257,13 +266,21 @@ public class PhySim2 {
         // -Dp2hold=C2: what-if pollen 2 can be held: it is committed after C2 s of supply running
         // after pollen 1's hit (instead of always 82 ms behind pollen 1)
         double C2 = d("p2hold", -1), prog2 = 0, commit2 = Double.NaN;
-        boolean wasStopped = false;
+        boolean wasStopped = false, wasHold = false;
+        double holdStart = -1;
         int next = 0, seen = 0;
         vmin = 99; eachHeld = 0; lastHeld = 0;
         double end = Double.NaN;
         while (Double.isNaN(end) || t < end) {
             // TeleOp order (FeedControl): the planned wait, else feed
             boolean hold = burst.holdSupply();          // per-pollen control (FeedControl's order)
+            if (hold && !wasHold) {
+                holdStart = t;
+                if (next >= 1 && next <= 3 && !Double.isNaN(arrT[next - 1])) touchStop.add(t - arrT[next - 1]);
+            }
+            wasHold = hold;
+            // the stack still moving just after the stop (coast, and the old one-loop delay)
+            boolean coasting = hold && t - holdStart < COAST + (FC_SAME ? 0 : FC_DELAY);
             supplyOn = !hold;
             double dt = 0.0036;
             if (hold) {
@@ -280,7 +297,7 @@ public class PhySim2 {
             if (Double.isNaN(commit4) && prog >= need4) commit4 = t;
             boolean due = false;
             if (B19) {
-                if (next >= 1 && !hold && lag <= 0) prog19 += dt * vf;
+                if (next >= 1 && ((!hold && lag <= 0) || coasting)) prog19 += dt * vf;
                 if (next == 0 && t >= feedStart + first) due = true;
                 else if (next >= 1 && next < 4 && prog19 >= need19[next]) due = true;
             }
@@ -291,6 +308,11 @@ public class PhySim2 {
             else if (next == 2 && !tight && !Double.isNaN(commit3) && t >= commit3 + travel3) due = true;
             else if (next == 3 && !Double.isNaN(commit4) && t >= commit4 + travel4 && t >= arrT[2] + 0.05) due = true;
             if (due) {
+                if (next >= 1) {                         // came in during a hold / before the last hit was seen
+                    nNext++;
+                    if (hold) slipHold++;
+                    else if (burst.getNextBall() < next) slipRun++;
+                }
                 if (B19) { prog19 = 0; stackAt[next] = !hold; vfAt[next] = vf; }
                 arrT[next] = t;
                 trueExit[next] = rpm;
@@ -362,6 +384,7 @@ public class PhySim2 {
         SHOOTER_NEAR_RPM = d("target", 5000);
         BURST_PER_POLLEN = d("perpollen", 1) > 0;          // -Dperpollen=0: the 18 Dec nonstop burst
         POLLEN_LEAD_S = d("lead", POLLEN_LEAD_S);
+        POLLEN_EARLY_STOP = d("early", POLLEN_EARLY_STOP ? 1 : 0) > 0;   // -Dearly=0: stop only on the sure hit
         POLLEN_TOL_RPM = d("tol", POLLEN_TOL_RPM);
         String tr = System.getProperty("trims");           // -Dtrims=a,b,c,d (per-pollen trims)
         if (tr != null) { String[] q = tr.split(","); for (int k = 0; k < 4; k++) POLLEN_TRIM_RPM[k] = Double.parseDouble(q[k]); }
@@ -473,6 +496,12 @@ public class PhySim2 {
             sb.append(String.format(Locale.US, " | pollen 3 within 160 ms of pollen 1: %.0f%%", 100.0 * early / detRows.size()));
             System.out.println(sb);
         }
+        List<Double> ts = new ArrayList<>(touchStop); Collections.sort(ts);
+        System.out.printf(Locale.US, "   SUPPLY STOP touch -> stop median %.0f ms (10-90%% %.0f-%.0f) | pollen 2-4 in during a hold %d, before the last hit was seen %d, of %d (%.0f%%)"
+                        + " | early stops %d of %d, %.0f ms before the hit, no pollen %d%n",
+                ts.isEmpty() ? 0 : 1000 * ts.get(ts.size() / 2), ts.isEmpty() ? 0 : 1000 * ts.get(ts.size() / 10),
+                ts.isEmpty() ? 0 : 1000 * ts.get(ts.size() * 9 / 10), slipHold, slipRun, nNext, 100.0 * (slipHold + slipRun) / Math.max(1, nNext),
+                burst.getEarlyStops(), burst.getEarlyChances(), burst.getAvgEarlyMs(), burst.getEarlyFalse());
         System.out.printf(Locale.US, "   detected after contact %.0f %.0f %.0f %.0f ms%n", 1000 * sumDet[0] / Math.max(1, nDet[0]),
                 1000 * sumDet[1] / Math.max(1, nDet[1]), 1000 * sumDet[2] / Math.max(1, nDet[2]), 1000 * sumDet[3] / Math.max(1, nDet[3]));
         System.out.printf(Locale.US, "   supply held before pollen 2/3/4: %.0f / %.0f / %.0f ms (avg) | per-pollen %s | aims last burst %.0f %.0f %.0f %.0f%n",

@@ -13,7 +13,7 @@ import java.util.Locale;
  * gamepad 2 report. Robot: /sdcard/FIRST/data/33541_pollen_YYYYMMDD_HHMMSS.csv. Every row is
  * flushed at once, so tools/live_watch.py can follow it live over adb.
  *
- * Columns: t,kind,burst,pollen,aim,trim,exit,gap_ms,wait_ms,lead_ms,volts,target,result
+ * Columns: t,kind,burst,pollen,aim,trim,exit,gap_ms,wait_ms,lead_ms,volts,target,result,early_ms
  *   kind     POLLEN (written when the burst ends), REPORT (result = IN / LOW / HIGH / MISS / ---),
  *            UNDO (the report of that burst was taken back)
  *   aim      the speed this pollen was aimed at (rpm, as the robot reads it)
@@ -23,11 +23,13 @@ import java.util.Locale;
  *   wait_ms  ms the supply held it so the flywheel could get to its aim (NaN: not held)
  *   lead_ms  ms from the supply letting it go to its hit being seen (~40 ms after it touched the
  *            roller): set RobotConstants.POLLEN_LEAD_S to about the typical lead_ms - 40 ms
+ *   early_ms ms the supply stopped before this pollen's hit was sure, on a likely touch
+ *            (RobotConstants.POLLEN_EARLY_STOP; NaN: no early stop, pollen 4 never has one)
  */
 public class PollenLog {
 
     public static final String PREFIX = "33541_pollen_";
-    public static final String HEADER = "t,kind,burst,pollen,aim,trim,exit,gap_ms,wait_ms,lead_ms,volts,target,result";
+    public static final String HEADER = "t,kind,burst,pollen,aim,trim,exit,gap_ms,wait_ms,lead_ms,volts,target,result,early_ms";
 
     private final File file;
     private BufferedWriter out;
@@ -48,19 +50,19 @@ public class PollenLog {
     }
 
     public void pollen(double t, int burst, int pollen, double aim, double trim, double exit,
-                       double gapMs, double waitMs, double leadMs, double volts, double target) {
-        write(String.format(Locale.US, "%.3f,POLLEN,%d,%d,%.0f,%.0f,%.0f,%.0f,%.0f,%.0f,%.2f,%.0f,",
-                t, burst, pollen, aim, trim, exit, gapMs, waitMs, leadMs, volts, target));
+                       double gapMs, double waitMs, double leadMs, double volts, double target, double earlyMs) {
+        write(String.format(Locale.US, "%.3f,POLLEN,%d,%d,%.0f,%.0f,%.0f,%.0f,%.0f,%.0f,%.2f,%.0f,,%.0f",
+                t, burst, pollen, aim, trim, exit, gapMs, waitMs, leadMs, volts, target, earlyMs));
     }
 
     public void report(double t, int burst, BallReport.Status[] st) {
         for (int k = 0; k < st.length; k++) {
-            write(String.format(Locale.US, "%.3f,REPORT,%d,%d,,,,,,,,,%s", t, burst, k + 1, st[k].label));
+            write(String.format(Locale.US, "%.3f,REPORT,%d,%d,,,,,,,,,%s,", t, burst, k + 1, st[k].label));
         }
     }
 
     public void undo(double t, int burst) {
-        write(String.format(Locale.US, "%.3f,UNDO,%d,,,,,,,,,,", t, burst));
+        write(String.format(Locale.US, "%.3f,UNDO,%d,,,,,,,,,,,", t, burst));
     }
 
     private void write(String line) {

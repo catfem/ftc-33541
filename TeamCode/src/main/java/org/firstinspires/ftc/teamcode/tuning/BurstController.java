@@ -102,6 +102,13 @@ public class BurstController {
     /** Supply let pollen k go at releaseT[k]; its hit was seen leadMs[k] later (POLLEN_LEAD_S + ~40 ms). */
     private final double[] releaseT = nan(), leadMs = nan();
     private double[] lastLeadMs = nan();
+    /** Supply stopped early on a likely touch at earlyStopT (NaN: not now, POLLEN_EARLY_STOP). */
+    private double earlyStopT = Double.NaN;
+    /** ms the supply stopped before each pollen's hit was sure (NaN: no early stop for it). */
+    private final double[] earlyMs = nan();
+    private double[] lastEarlyMs = nan();
+    private double sumEarlyMs = 0;
+    private int nEarly = 0, earlyFalse = 0, earlyChances = 0;
     private double sumLeadMs = 0;
     private int nLead = 0;
     private double[] lastWaitMs = nan(), lastAims = nan();
@@ -132,10 +139,12 @@ public class BurstController {
 
     /**
      * Per-pollen control: true while the supply must hold the next pollen (the flywheel is not
-     * at its aim yet). Call before setting the supply (FeedControl).
+     * at its aim yet), or the pollen being shot likely touches the roller (POLLEN_EARLY_STOP). FeedControl
+     * checks it before setting the supply and again right after update().
      */
     public boolean holdSupply() {
-        return perPollen() && burstActive && !released && hits >= 1 && hits < N;
+        return perPollen() && burstActive
+                && ((!released && hits >= 1 && hits < N) || !Double.isNaN(earlyStopT));
     }
 
     /** Gamepad 2 dpad up / down: pollen k's trim (saved). Not while a burst is live. */
@@ -266,6 +275,8 @@ public class BurstController {
             Arrays.fill(waitMs, Double.NaN);
             Arrays.fill(releaseT, Double.NaN);
             Arrays.fill(leadMs, Double.NaN);
+            Arrays.fill(earlyMs, Double.NaN);
+            earlyStopT = Double.NaN;
         }
         wasFeeding = feeding;
 
@@ -277,8 +288,19 @@ public class BurstController {
             newHit = false;
             doubleCounts++;
         }
+        // Per-pollen: the pollen being shot (1-3) likely touches the roller - stop the supply now so
+        // the next one stays back; its sure hit comes ~20 ms later and the hold goes on from there.
+        boolean early = perPollen() && POLLEN_EARLY_STOP && burstActive && released && hits <= N - 2;
+        if (early && Double.isNaN(earlyStopT) && detector.isTouchLikely()) earlyStopT = now;
         if (burstActive && newHit) {
             lastHitGapMs = 1000 * (now - (hits == 0 ? feedStart : lastHit));
+            if (early) earlyChances++;                       // the supply ran up to this pollen's hit
+            if (hits < N && !Double.isNaN(earlyStopT) && now > earlyStopT) {
+                earlyMs[hits] = 1000 * (now - earlyStopT);
+                sumEarlyMs += earlyMs[hits];
+                nEarly++;
+            }
+            earlyStopT = Double.NaN;
             if (hits < N) {
                 if (!Double.isNaN(releaseT[hits])) {
                     leadMs[hits] = 1000 * (now - releaseT[hits]);
@@ -297,6 +319,12 @@ public class BurstController {
                 released = false;
                 holdSince = now;
             }
+        }
+
+        // A likely touch with no sure hit after POLLEN_STOP_CONFIRM_S: not a pollen, run on.
+        if (!Double.isNaN(earlyStopT) && (!burstActive || now - earlyStopT > POLLEN_STOP_CONFIRM_S)) {
+            if (burstActive) earlyFalse++;
+            earlyStopT = Double.NaN;
         }
 
         // Per-pollen: let the held pollen go once the flywheel will be at its aim on arrival.
@@ -438,10 +466,11 @@ public class BurstController {
         lastAims = aims.clone();
         lastWaitMs = waitMs.clone();
         lastLeadMs = leadMs.clone();
+        lastEarlyMs = earlyMs.clone();
         if (pollenLog != null) {
             for (int k = 0; k < N; k++) {
                 pollenLog.pollen(now(), bursts, k + 1, aims[k], perPollen() ? POLLEN_TRIM_RPM[k] : Double.NaN,
-                        exits[k], gapMs[k], waitMs[k], leadMs[k], startVolts, target);
+                        exits[k], gapMs[k], waitMs[k], leadMs[k], startVolts, target, earlyMs[k]);
             }
         }
         // Fewer than 4 counted: two pollen close together may have looked like one hit (then the
@@ -580,6 +609,12 @@ public class BurstController {
                                 + " | POLLEN_LEAD_S %.3f should be ~this - 40 ms",
                         sumLeadMs / nLead, nLead, ms(lastLeadMs[1]), ms(lastLeadMs[2]), ms(lastLeadMs[3]), POLLEN_LEAD_S));
             }
+            if (POLLEN_EARLY_STOP && earlyChances > 0) {
+                t.addLine(String.format(Locale.US, "  supply stopped early (likely touch): %d of %d pollen 1-3, avg %s before the hit"
+                                + " (last %s %s %s) | no pollen came: %d",
+                        nEarly, earlyChances, ms(nEarly > 0 ? sumEarlyMs / nEarly : Double.NaN),
+                        ms(lastEarlyMs[0]), ms(lastEarlyMs[1]), ms(lastEarlyMs[2]), earlyFalse));
+            }
         } else if (plan != null) {
             StringBuilder sp = new StringBuilder();
             for (int k = 0; k < N; k++) sp.append(String.format(Locale.US, " %.0f(%2.0f%%)", plan.speeds[k], 100 * plan.chance[k]));
@@ -644,6 +679,11 @@ public class BurstController {
 
     /** Average ms from a supply restart to the held pollen's hit being seen, this run (NaN: none). */
     public double getAvgLeadMs() { return nLead > 0 ? sumLeadMs / nLead : Double.NaN; }
+    /** Early stops (POLLEN_EARLY_STOP): pollen 1-3 stopped early, chances, avg ms before the hit, false. */
+    public int getEarlyStops() { return nEarly; }
+    public int getEarlyChances() { return earlyChances; }
+    public double getAvgEarlyMs() { return nEarly > 0 ? sumEarlyMs / nEarly : Double.NaN; }
+    public int getEarlyFalse() { return earlyFalse; }
 
     private static double[] nan() {
         double[] a = new double[N];

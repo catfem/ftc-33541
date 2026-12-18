@@ -16,7 +16,9 @@ import org.firstinspires.ftc.teamcode.tuning.BurstController;
  *                  then ONLY the supply runs (intake off, so the supply and shooter get the power),
  *                  at full power until the trigger is released. Per-pollen control
  *                  (BURST_PER_POLLEN): the supply stops while BurstController.holdSupply() (the
- *                  flywheel is not at the next pollen's aim yet), else it never stops or slows.
+ *                  flywheel is not at the next pollen's aim yet, or the pollen being shot likely
+ *                  touches the roller: POLLEN_EARLY_STOP), else it never stops or slows. A hold
+ *                  that starts in BurstController.update stops the supply in the same loop.
  *   left trigger   intake + supply reverse (spit out / unjam).
  */
 public class FeedControl {
@@ -75,6 +77,12 @@ public class FeedControl {
             supply = 0;
         }
         burst.update(robot.shooter, feeding, shooting);
+        // A hold that starts this loop (likely touch / sure hit) stops the supply now, not one loop
+        // (~10 ms of supply travel) later: the next pollen must stay back from the roller.
+        if (feeding && supply == 1 && burst.holdSupply()) {
+            robot.supply.stop();
+            supply = 0;
+        }
     }
 
     /** Seconds since the right trigger was pressed. */

@@ -21,6 +21,9 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *    the missing speed in 20 ms passes SHOT_ON_RPM and ends when it falls under SHOT_OFF_RPM
  *    or under half of this hit's peak. If one "hit" still lasts longer than SHOT_SPLIT_S, two
  *    pollen ran together: count another (its speed = the RPM at the quietest moment between).
+ *  - A hit is only sure ~50 ms after the pollen touches. isTouchLikely() says so sooner (~20-30 ms
+ *    after the touch, smaller thresholds SHOT_TOUCH_*): per-pollen control stops the supply on it
+ *    so the next pollen can't follow the one being shot into the roller (19 Dec logs).
  */
 public class PollenDetector {
 
@@ -28,7 +31,7 @@ public class PollenDetector {
     private final ArrayDeque<double[]> rpms = new ArrayDeque<>();   // {t, rpm}
     private final ArrayDeque<double[]> powers = new ArrayDeque<>(); // {t, power, volts}
     private double prevT = -1, prevRpm;
-    private boolean on = false;
+    private boolean on = false, touch = false;
     private double onSince, lastHitT = -100, eventMissing, lastImpactRpm = 0;
     private double peakR, valleyR, valleyRpm;
     private int eventHits;
@@ -40,6 +43,7 @@ public class PollenDetector {
         powers.clear();
         prevT = -1;
         on = false;
+        touch = false;
     }
 
     /** One loop. Returns how many new pollen were detected (0 or 1). */
@@ -51,6 +55,7 @@ public class PollenDetector {
         while (!rpms.isEmpty() && now - rpms.peekFirst()[0] > 0.08) rpms.pollFirst();
 
         int hits = 0;
+        touch = false;
         if (prevT >= 0) {
             double dt = now - prevT;
             if (dt <= 0 || dt > 0.1) {
@@ -69,6 +74,8 @@ public class PollenDetector {
             double peak = rpm;                       // highest speed of the last 80 ms
             for (double[] w : rpms) peak = Math.max(peak, w[1]);
 
+            touch = !on && recentlyFed && r > SHOT_TOUCH_ON_RPM && peak - rpm >= SHOT_TOUCH_FALL_RPM
+                    && now - lastHitT >= SHOT_MIN_GAP_S;
             if (!on) {
                 if (recentlyFed && r > SHOT_ON_RPM && peak - rpm >= SHOT_MIN_FALL_RPM
                         && now - lastHitT >= SHOT_MIN_GAP_S) {
@@ -119,6 +126,11 @@ public class PollenDetector {
         return best;
     }
 
+    /**
+     * This loop: the speed has started to fall the way a pollen touching does (SHOT_TOUCH_*), before
+     * the hit is sure. Can be wrong: the caller must give up if no hit follows.
+     */
+    public boolean isTouchLikely() { return touch; }
     /** True while a pollen is pulling the flywheel down. */
     public boolean isInContact() { return on; }
     /** Flywheel RPM right before the last pollen (= that pollen's speed). */
