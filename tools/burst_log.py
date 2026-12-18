@@ -25,7 +25,8 @@ def num(x):
 
 
 def bursts(path):
-    rows = list(csv.DictReader(open(path, newline="")))
+    # A row cut short (the OpMode stopped mid-write) or a corrupt one is skipped.
+    rows = [r for r in csv.DictReader(open(path, newline="", errors="replace")) if None not in r.values()]
     reports = {}
     for r in rows:
         st = r.get("stage", "")
