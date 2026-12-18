@@ -25,7 +25,7 @@ public class RobotConstants {
     /** ballin position at init and while the shooter is off (brake). */
     public static double BALLIN_BRAKE = 0.0;
     /** ballin position while the shooter is on (pollen can go through). */
-    public static double BALLIN_OPEN  = 0.45;
+    public static double BALLIN_OPEN  = 0.2;
 
     // ---------------------------------------------------------------- motor directions
     // Flip these if a mechanism spins the wrong way.
