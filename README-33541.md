@@ -205,7 +205,8 @@ Simulated (48 seeds × 120 Auto runs per battery, the 17 Dec window, nothing lea
 
 **Not true on the robot yet (18 Dec test, 10 aimed TeleOp bursts):** pollen 4 stuck in the
 supply in 4 of 10 (the driver reversed it by hand; Auto can't, it stops 3 s after the supply
-starts), and pollen 1 at ~4700 rpm went LOW in both reports. Treat these numbers as an upper
+starts), and pollen 1 at ~4700 rpm went LOW in the one real report (the other report's
+"pollen 1" was the freed pollen 4 of a stuck burst). Treat these numbers as an upper
 bound until that is fixed.
 
 ## What the robot learns, and when
