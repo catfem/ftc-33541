@@ -260,6 +260,27 @@ public class RobotConstants {
     public static boolean BURST_NONSTOP = false;
     public static double SUPPLY_NONSTOP_SLOW = 0.12;
 
+    /**
+     * FAST BURST (team goal, 18 Dec 2026: the 4 pollen preloaded in the supply all shot within
+     * 0.4 s of the trigger). The aimed burst takes ~1.4 s (18 Dec logs, medians: 0.17 s until the
+     * flywheel holds its start speed, 0.16 s to pollen 1, then 0.56 s and 0.44 s supply stops so the
+     * flywheel wins back speed for pollen 3 and 4). The fast burst has none of that: spin up with
+     * A / Y first (it rumbles when ready); the supply starts at the trigger once the flywheel is
+     * within FAST_GO_TOL_RPM of its start speed, runs at full power and never stops or slows, and
+     * the flywheel gets full power all burst. Start speed = the A / Y speed, at most
+     * FAST_START_HEADROOM_RPM below full power on this battery. The price: each pollen takes ~550
+     * rpm and the flywheel wins back only ~100 rpm in the ~80 ms to the next, so pollen 2-4 leave
+     * slower than pollen 1 (README-33541.md, "Fast burst"). Its reports are scored, not learned
+     * (another burst shape). Gamepad 1 dpad right: fast <-> aimed burst. Every TeleOp run starts fast.
+     */
+    public static boolean BURST_FAST = true;
+    public static double FAST_START_HEADROOM_RPM = 60;
+    public static double FAST_GO_TOL_RPM = 120;
+    /** Fast burst: the supply at full power, without SUPPLY_CONST_VOLTS's slow-down on a charged battery. */
+    public static boolean FAST_SUPPLY_FULL_POWER = true;
+    /** Auto shoots its preload with the fast burst (false: the aimed burst). */
+    public static boolean AUTO_FAST = true;
+
     // ---------------------------------------------------------------- shot detection
     // Pollen detection (tuning/PollenDetector): flywheel speed MISSING vs the model's prediction.
     // Measured 16 Dec 2026: one pollen takes ~350-450 rpm, pollen come ~75 ms apart.

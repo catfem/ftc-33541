@@ -15,7 +15,9 @@ import org.firstinspires.ftc.teamcode.tuning.BurstController;
  *                  (aimed burst: the flywheel holds the start speed; else a fixed BURST_SPINUP_DELAY),
  *                  then ONLY the supply runs (intake off, so the supply and shooter get the power),
  *                  with the stops before pollen 3 and 4 (BurstController.holdLastPollen), or,
- *                  nonstop feed (RobotConstants.BURST_NONSTOP), slower from pollen 1 on and no stops.
+ *                  nonstop feed (RobotConstants.BURST_NONSTOP), slower from pollen 1 on and no stops,
+ *                  or the fast burst (RobotConstants.BURST_FAST): no spin-up wait once the flywheel is
+ *                  near its start speed, supply at full power, no stops.
  *   left trigger   intake + supply reverse (spit out / unjam).
  */
 public class FeedControl {
@@ -55,7 +57,8 @@ public class FeedControl {
         } else if (feeding) {
             robot.intake.stop();
             double f = burst.supplySpeed();   // 1, or slower after pollen 1 in the nonstop feed
-            robot.supply.feed(f);             // constant speed (battery-compensated)
+            if (burst.supplyFullPower()) robot.supply.feedFullPower();   // fast burst
+            else robot.supply.feed(f);        // constant speed (battery-compensated)
             supply = f < 1 ? 2 : 1;
         } else if (forwardHeld) {
             robot.intake.in();            // loading (shooter off)
