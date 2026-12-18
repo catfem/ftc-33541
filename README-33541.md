@@ -179,6 +179,26 @@ The team decided on 18 Dec that the supply never brakes and never slows during a
    0.43 → 0.36 s, pollen IN per burst unchanged (1.03 → 1.05, 1.15 → 1.19).
 2. **Feeding:** the supply then runs at full power (no battery slow-down) until the trigger is
    released. The 4 pollen go ~65–90 ms apart, and pollen 4 is out ~0.25 s after pollen 1.
+
+**Why no controller gets 4 of 4 here (19 Dec).** From pollen 1's touch to the end of the burst the
+flywheel already gets full power (bang-bang: `u = 1.0`, never lower). Near 4450 rpm the motor is
+close to its top speed and adds only ~70–125 rpm in a 70–100 ms gap, while each pollen takes
+~200–290. The physics of the simulator (19 Dec flywheel, 1 motor) with the start speed forced:
+pollen 1 → 4 spans 550–850 rpm for any start 4400–4950, against a ~320 rpm scoring window. The best
+start gives 1.24 / 1.32 / 1.44 IN per burst at 12.5 / 12.9 / 13.4 V and under 1% all 4 (the robot
+got 1.27, 0 of 26). Best start speed, nonstop, from the simulated contact speeds (`-Dmotors`,
+`-Dinertia`):
+
+| Flywheel | Pollen 1 → 4 | IN per burst | All 4 IN |
+|---|---|---|---|
+| Now (1 motor) | 773 rpm | 1.32 (start beyond reach) | 0% |
+| 2 motors | 280 | 2.34 | 11% |
+| 3× heavier flywheel | 314 | 2.25 | 9% |
+| 2 motors + 2× / 3× heavier | 203 / 154 | 2.53 / 2.63 | 16 / 19% |
+| No speed loss at all | 0 | 2.78 | 23% |
+
+The last row is the ceiling for any method: ~27% of pollen land at random, and the scatter is ±117 rpm.
+Per-pollen control got 2.67 and 22% on the robot (19 Dec test).
 3. **Flywheel:** held at the start speed until pollen 1 hits, then full power, never above the
    start speed (a late pollen doesn't leave faster than pollen 1).
 4. **Start speed:** the scoring window's plan, the start with the most pollen expected IN
@@ -316,7 +336,7 @@ the aims and the report (the supply-restart columns apply to logs from the aimed
   `fixed`) learns nothing from the reports.
   `-Dperpollen=0` runs the 18 Dec nonstop burst, `-Dlead=s` / `-Dtol=rpm` / `-Dtrims=a,b,c,d` the
   robot's per-pollen settings, `-Dg19=s` the pollen spacing in supply-running time,
-  `-Dearly=0` stops the supply only on the sure hit, `-Dfcsame=0` one loop (`-Dfcdelay=0.010`) late
+  `-Dmotors=n` puts n shooter motors on the roller, `-Dearly=0` stops the supply only on the sure hit, `-Dfcsame=0` one loop (`-Dfcdelay=0.010`) late
   (both = the code before the early stop), `-Dcoast=s` how long the stack still moves after a stop
   (0.005, fitted to the robot's 27%),
   `-Dbuild=dec17 -Dplant=today -Dcold=1 -Dlo=4320 -Dhi=4960 -Dsigma=200 -Dbias=0,0,0,-160

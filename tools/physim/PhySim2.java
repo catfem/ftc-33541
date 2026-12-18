@@ -125,8 +125,12 @@ public class PhySim2 {
     static final boolean P19 = PLANT.equals("dec19");
     static final boolean TODAY = P19 || PLANT.equals("today");
     // -Dweak=f: the true motor pushes only f times as hard as the robot's model says (rubbing roller)
-    static final double PA0 = P19 ? 12281.39 : 13382.54;
-    static final double PA = PA0 * d("weak", 1), PB = P19 ? 2563.13 : 2823.26, PC = P19 ? 158.58 : 112.665;
+    // -Dmotors=n: n shooter motors on the roller (the push and the motors' back-EMF drag grow n x;
+    // flywheel friction and inertia stay). The robot's model matches, as after a Shooter Test.
+    static final double MOTORS = d("motors", 1);
+    static final double PA1 = P19 ? 12281.39 : 13382.54, PA0 = PA1 * MOTORS;
+    static final double PA = PA0 * d("weak", 1),
+            PB = (P19 ? 2563.13 : 2823.26) + (MOTORS - 1) * PA1 * 1000 / 6000, PC = P19 ? 158.58 : 112.665;
     // -Dgear=g (with -Dplant=today): the flywheel turns g x as fast as the motor (now 1: 10T -> 10T).
     // The motor's back-EMF part of PB (a 6000 rpm motor: PA / 6000 per rpm) shrinks by g^2, the
     // push by g; the rest of PB and PC is flywheel friction and stays. Encoder steps grow by g.
