@@ -18,8 +18,9 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * Starter auto (no drivetrain): spin up from rest, then shoot the preloaded pollen.
  *
  * AUTO_BURST true (default): the TeleOp burst, its right trigger held from the start
- * (FeedControl + BurstController, so the aimed burst, speeds from the scoring window for
- * SHOOTER_AUTO_RPM's preset). Done AFTER_LAST_S after the 4th pollen is counted, or
+ * (FeedControl + BurstController): the fast burst (AUTO_FAST, default: supply nonstop at full
+ * power once the flywheel is near SHOOTER_AUTO_RPM) or the aimed burst (speeds from the scoring
+ * window for SHOOTER_AUTO_RPM's preset). Done AFTER_LAST_S after the 4th pollen is counted, or
  * AUTO_FEED_TIME after the supply started (fewer preloaded, or one not counted).
  * AUTO_BURST false: fixed times, AUTO_SPINUP_TIME of spin-up, then AUTO_FEED_TIME of feeding.
  *
@@ -36,13 +37,14 @@ public class Auto33541ShootPreload extends LinearOpMode {
         // Statics survive between runs: Auto always runs the burst as built.
         MODEL_CONTROL = true;
         BURST_AIMED = BURST_AIMED_AS_BUILT;
-        BURST_NONSTOP = false;                 // Auto shoots the aimed burst (TeleOp's dpad right never carries over)
+        BURST_NONSTOP = false;
+        BURST_FAST = AUTO_FAST;                // TeleOp's dpad right never carries over
         Robot robot = new Robot(hardwareMap);
         BurstController burst = new BurstController();
         FeedControl feed = new FeedControl();
 
         telemetry.setDisplayFormat(Telemetry.DisplayFormat.MONOSPACE);
-        telemetry.addLine("33541 Auto ready: Shoot Preload, " + (AUTO_BURST ? "TeleOp burst" : "fixed times"));
+        telemetry.addLine("33541 Auto ready: Shoot Preload, " + (AUTO_BURST ? (AUTO_FAST ? "fast burst" : "aimed burst") : "fixed times"));
         telemetry.addLine("  " + robot.shooter.model.describe());
         if (AUTO_BURST) telemetry.addLine("  " + burst.describeWindow(SHOOTER_AUTO_RPM));
         telemetry.update();

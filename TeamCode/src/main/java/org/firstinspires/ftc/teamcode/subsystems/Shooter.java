@@ -61,7 +61,7 @@ public class Shooter {
     // ------------------------------------------------------------------ commands
 
     public void setTargetRpm(double rpm) {
-        targetRpm = Range.clip(rpm, 0, SHOOTER_MAX_RPM);
+        targetRpm = Range.clip(rpm, 320, SHOOTER_MAX_RPM);
         enabled = targetRpm > 0;
     }
 

@@ -91,7 +91,11 @@ public class BurstController {
     private boolean pushedAgain = false;                    // pollen 3 needed a second push
     /** This burst's count may be off (pollen 3 came with pollen 2, or pollen 3 never seen);
      *  a burst that ends with fewer than 4 counted is unsure too (finishBurst). */
-    private boolean unsure = false, lastUnsure = false, lastAimed = false, lastNonstop = false;
+    private boolean unsure = false, lastUnsure = false, lastAimed = false, lastNonstop = false, lastFast = false;
+    // ---- burst time: trigger -> pollen 4's hit (seen), for the driver (fast burst goal: 0.4 s)
+    private boolean wasHeld = false;
+    private double triggerT = Double.NaN, lastBurstS = Double.NaN;
+    private int lastBurstHits = 0;
     // ---- nonstop feed: the supply runs slow from pollen 1's hit until the trigger is released
     private boolean slowFeed = false;
     private final double[] aims = nan();
@@ -113,12 +117,25 @@ public class BurstController {
     // ================================================================ supply waits
 
     private static boolean aimed() {
-        return MODEL_CONTROL && BURST_AIMED && !BURST_NONSTOP && BALLS_PER_BURST == N;
+        return MODEL_CONTROL && BURST_AIMED && !BURST_NONSTOP && !BURST_FAST && BALLS_PER_BURST == N;
     }
 
-    /** FTC 16010's nonstop feed (RobotConstants.BURST_NONSTOP): one speed, no supply stops. */
+    /**
+     * No supply stops: FTC 16010's nonstop feed (RobotConstants.BURST_NONSTOP, slow after pollen 1)
+     * or the fast burst (RobotConstants.BURST_FAST, full speed).
+     */
     private static boolean nonstop() {
-        return MODEL_CONTROL && BURST_NONSTOP && BALLS_PER_BURST == N;
+        return MODEL_CONTROL && (BURST_NONSTOP || BURST_FAST) && BALLS_PER_BURST == N;
+    }
+
+    /** The fast burst (RobotConstants.BURST_FAST): no spin-up wait, supply and flywheel at full power. */
+    public static boolean fast() {
+        return MODEL_CONTROL && BURST_FAST && BALLS_PER_BURST == N;
+    }
+
+    /** Fast burst: the supply runs at full power (no battery slow-down, FAST_SUPPLY_FULL_POWER). */
+    public boolean supplyFullPower() {
+        return fast() && FAST_SUPPLY_FULL_POWER;
     }
 
     /** Nonstop feed: no pollen 1 hit this long after the supply started (147 ms on 17 Dec): slow anyway. */
@@ -135,7 +152,21 @@ public class BurstController {
      * reports, pollen 1 at 4971 rpm and more went HIGH 21 of 28 times (A = 5000).
      */
     private double nonstopAim(double target) {
+        if (fast()) return topRpm > 0 ? Math.min(target, topRpm - FAST_START_HEADROOM_RPM) : target;
         return startRpm(target);
+    }
+
+    /** Fast burst: the flywheel is close enough to its start speed for the supply to start now. */
+    public boolean fastReady() {
+        return fast() && liveTarget > 0 && waitRpm >= nonstopAim(liveTarget) - FAST_GO_TOL_RPM;
+    }
+
+    /** Last burst: trigger -> the last pollen seen (~0.05 s after it touched the flywheel), s. NaN: none seen. */
+    public double getLastBurstS() { return lastBurstS; }
+
+    /** Last burst's time for the driver: "0.36 s to pollen 4" (trigger -> the last pollen seen). */
+    public String getLastBurstInfo() {
+        return Double.isNaN(lastBurstS) ? "-" : String.format(Locale.US, "%.2f s to pollen %d", lastBurstS, lastBurstHits);
     }
 
     /** Aimed burst: IN per burst the battery costs now (full power can't reach the best aims). */
@@ -153,6 +184,7 @@ public class BurstController {
      * BURST_READY_MAX_S. Otherwise after the fixed BURST_SPINUP_DELAY.
      */
     public boolean startReady(double sinceTrigger) {
+        if (fast()) return sinceTrigger >= BURST_READY_MAX_S || fastReady() || stuckBelow(nonstopAim(liveTarget));
         if (!aimed() && !nonstop()) return sinceTrigger >= BURST_SPINUP_DELAY;
         double now = now(), steady = steadySince >= 0 ? now - steadySince : 0;
         return sinceTrigger >= BURST_READY_MAX_S
@@ -318,6 +350,8 @@ public class BurstController {
         // doesn't move it and the start is fixed once the supply starts.
         if (!feeding && voltage > 7) startVolts = startVolts <= 0 ? voltage : 0.9 * startVolts + 0.1 * voltage;
         currentAim = Double.NaN;
+        if (held && !wasHeld) triggerT = now;                  // trigger pressed (shooter on)
+        wasHeld = held;
         if (!shooterOn) {
             burstActive = false;
             wasFeeding = false;
@@ -331,6 +365,8 @@ public class BurstController {
         if (feeding && !wasFeeding && !burstActive) {
             burstActive = true;
             feedStart = now;
+            lastBurstS = Double.NaN;
+            lastBurstHits = 0;
             hits = 0;
             cappedPollen = -1;
             eachWaitS = -1;
@@ -386,6 +422,8 @@ public class BurstController {
             }
             hits++;
             lastHit = now;
+            lastBurstS = now - triggerT;
+            lastBurstHits = hits;
         }
 
         // Aimed burst: pollen 2 always comes within ~0.2 s of pollen 1 (it is already in the push
@@ -400,7 +438,7 @@ public class BurstController {
 
         // Nonstop feed: slow from pollen 1's hit (or NONSTOP_SLOW_BY_S without one) until released.
         if (!feeding) slowFeed = false;
-        else if (nonstop() && burstActive && (hits >= 1 || now - feedStart >= NONSTOP_SLOW_BY_S)) slowFeed = true;
+        else if (nonstop() && !fast() && burstActive && (hits >= 1 || now - feedStart >= NONSTOP_SLOW_BY_S)) slowFeed = true;
 
         // Burst over: all pollen out, or trigger released.
         if (burstActive && (hits >= BALLS_PER_BURST || !held)) {
@@ -445,9 +483,10 @@ public class BurstController {
         }
         if (!burstActive || !feeding || hits >= BALLS_PER_BURST) return Double.NaN;
         if (nonstop()) {
-            // 16010's fusion controller: one speed for every pollen, full power below it
+            // 16010's fusion controller: one speed for every pollen, full power below it.
+            // Fast burst: full power all burst - pollen only ever take speed away.
             currentAim = aims[0];
-            fullPower = rpm < currentAim - 15;
+            fullPower = fast() || rpm < currentAim - 15;
             return fullPower ? 1.0 : hold(model, currentAim, rpm, voltage);
         }
         int n = Math.min(hits, N - 1);
@@ -538,11 +577,13 @@ public class BurstController {
         lastUnsure = aimed() && (unsure || got < N);
         lastAimed = aimed();
         lastNonstop = nonstop();
+        lastFast = fast();
         if (lastUnsure) for (int k = 1; k < N; k++) lastExits[k] = Double.NaN;   // learn pollen 1 only
         lastGapMs = gapMs.clone();
         lastTarget = target;
         lastAction = got + " pollen" + (lastUnsure ? " (count unsure: only pollen 1 is learned)" : "")
-                + (lastNonstop ? " (nonstop feed: scored, not learned)" : "")
+                + (lastFast ? " in " + getLastBurstInfo() + " (fast burst: scored, not learned)"
+                   : lastNonstop ? " (nonstop feed: scored, not learned)" : "")
                 + " - report them on gamepad 2 (RB = submit)";
     }
 
@@ -575,7 +616,8 @@ public class BurstController {
             bestStreak = Math.max(bestStreak, perfectStreak);
         }
         if (lastNonstop) {                                   // other burst shape: don't teach the window
-            lastAction = String.format(Locale.US, "Report %d/%d IN (nonstop feed: scored, not learned)", in, reported);
+            lastAction = String.format(Locale.US, "Report %d/%d IN (%s: scored, not learned)", in, reported,
+                    lastFast ? "fast burst" : "nonstop feed");
             return;
         }
 
@@ -633,7 +675,11 @@ public class BurstController {
     public void addTelemetry(Telemetry t, FlywheelModel model) {
         t.addLine(String.format(Locale.US, "MODEL CONTROL %s | %s", MODEL_CONTROL ? "ON" : "OFF (gp1 X)", model.describe()));
         t.addLine(String.format(Locale.US, "  gains kF %.7f kP %.6f kS %.3f", SHOOTER_KF, SHOOTER_KP, SHOOTER_KS));
-        if (nonstop()) {
+        if (fast()) {
+            t.addLine(String.format(Locale.US, "  FAST BURST (gp1 dpad right = aimed): start %.0f rpm (A/Y speed, at most %.0f"
+                    + " below full power %.0f), supply full power, no stops | last burst %s", nonstopAim(liveTarget),
+                    FAST_START_HEADROOM_RPM, topRpm, getLastBurstInfo()));
+        } else if (nonstop()) {
             t.addLine(String.format(Locale.US, "  NONSTOP FEED (16010, gp1 dpad right): every pollen at %.0f rpm,"
                     + " supply %.0f%% from pollen 1 | top speed now %.0f", nonstopAim(liveTarget), 100 * SUPPLY_NONSTOP_SLOW, topRpm));
         } else if (plan != null) {

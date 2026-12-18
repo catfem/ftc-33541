@@ -28,6 +28,8 @@ public class Supply {
     public void feed()    { feed(1.0); }
     /** Feeds at f x that speed (the nonstop feed's slow part). */
     public void feed(double f) { setPower(constantSpeedPower(SUPPLY_FEED_POWER * f)); }
+    /** Full feed power, no battery slow-down (the fast burst: pollen as fast as the supply goes). */
+    public void feedFullPower() { setPower(SUPPLY_FEED_POWER); }
     public void reverse() { setPower(SUPPLY_REVERSE_POWER); }
     public void stop()    { setPower(0); }
 

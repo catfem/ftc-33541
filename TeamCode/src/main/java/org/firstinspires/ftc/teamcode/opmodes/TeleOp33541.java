@@ -26,13 +26,15 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *   B                 shooter OFF
  *   dpad up / down    target RPM +/- step
  *   right trigger     hold: shooter OFF -> intake + supply forward (loading)
- *                     shooter ON  -> a burst: the supply starts once the flywheel holds the
- *                     start speed, then only the supply runs (see BurstController)
+ *                     shooter ON  -> a burst. FAST burst (default): spin up with A / Y first (it
+ *                     rumbles when ready), then the 4 pollen go in ~0.35 s, supply never stopping.
+ *                     Aimed burst: the supply starts once the flywheel holds the start speed and
+ *                     stops before pollen 3 and 4 (~1.4 s, more pollen IN; see BurstController)
  *   left trigger      hold: intake + supply reverse (spit out / unjam)
  *   X                 model control ON / OFF (OFF = plain PIDF with the saved gains)
  *   dpad left         aimed burst <-> the 17 Dec burst (fixed stops); not while shooting
- *   dpad right        nonstop feed (FTC 16010's way: one speed, the supply never stops, slow
- *                     after pollen 1) ON / OFF; not while shooting. Reports: scored, not learned
+ *   dpad right        FAST burst <-> aimed burst; not while shooting. Every run starts FAST.
+ *                     Fast burst reports: scored, not learned
  *
  * GAMEPAD 2 - after each burst (it rumbles), report how pollen 1-4 landed (see BallReport):
  *   A / X / Y / B = IN / LOW / HIGH / MISS, right bumper = submit, share / back = undo.
@@ -50,6 +52,7 @@ public class TeleOp33541 extends LinearOpMode {
         MODEL_CONTROL = true;
         BURST_AIMED = BURST_AIMED_AS_BUILT;
         BURST_NONSTOP = false;
+        BURST_FAST = true;
         Robot robot = new Robot(hardwareMap);
         BurstController burst = new BurstController();
         FeedControl feed = new FeedControl();
@@ -88,8 +91,8 @@ public class TeleOp33541 extends LinearOpMode {
             }
             // Aimed burst <-> the 17 Dec burst (fixed stops), to compare them on the field.
             if (gamepad1.dpad_left && !prev.dpad_left && !feed.shooting) BURST_AIMED = !BURST_AIMED;
-            // Aimed burst <-> FTC 16010's nonstop feed (RobotConstants.BURST_NONSTOP).
-            if (gamepad1.dpad_right && !prev.dpad_right && !feed.shooting) BURST_NONSTOP = !BURST_NONSTOP;
+            // Fast burst (0.4 s, RobotConstants.BURST_FAST) <-> aimed burst.
+            if (gamepad1.dpad_right && !prev.dpad_right && !feed.shooting) BURST_FAST = !BURST_FAST;
 
             // ------------------------------------------------ intake + supply + burst, report
             feed.update(gamepad1, robot, burst);
@@ -101,16 +104,21 @@ public class TeleOp33541 extends LinearOpMode {
                     feed.feeding, burst.getLogBurst(), burst.getNextBall(), burst.getLastExit(),
                     burst.getCurrentAim(), burst.isDisturbed(), burst.getLastHitGapMs(), feed.supply);
 
-            // Rumble once when the flywheel reaches speed.
-            if (robot.shooter.isReady() && !wasReady) gamepad1.rumble(200);
-            wasReady = robot.shooter.isReady();
+            // Rumble once when the flywheel reaches speed (fast burst: close enough to fire).
+            boolean ready = robot.shooter.isReady() || burst.fastReady();
+            if (ready && !wasReady) gamepad1.rumble(200);
+            wasReady = ready;
             prev.copy(gamepad1);
 
             // ------------------------------------------------ telemetry
             double loopMs = loopTimer.milliseconds();
             loopTimer.reset();
             if (!MODEL_CONTROL) telemetry.addLine("!! MODEL CONTROL OFF (gamepad 1 X): plain PIDF, no start-speed plan !!");
-            if (MODEL_CONTROL && BURST_NONSTOP) {
+            if (MODEL_CONTROL && BURST_FAST) {
+                telemetry.addLine(String.format(Locale.US, "FAST BURST (gamepad 1 dpad right = aimed): spin up, then the trigger."
+                        + " Last burst %s (trigger -> pollen 4); reports scored, not learned",
+                        burst.getLastBurstInfo()));
+            } else if (MODEL_CONTROL && BURST_NONSTOP) {
                 telemetry.addLine(String.format(Locale.US, "!! NONSTOP FEED (16010, gamepad 1 dpad right): supply %.0f%% after pollen 1,"
                         + " no stops; reports scored, not learned !!", 100 * SUPPLY_NONSTOP_SLOW));
             } else if (MODEL_CONTROL && !BURST_AIMED) {
