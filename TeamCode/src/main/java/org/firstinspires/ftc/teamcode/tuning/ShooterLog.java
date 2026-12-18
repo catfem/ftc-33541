@@ -29,7 +29,7 @@ import java.util.Locale;
  *   aim      planned speed for the next pollen (NaN when not planning)
  *   dist     1 = pollen touching the flywheel (not motor data)
  *   gap      ms between the last detected pollen and the one before
- *   supply   what the supply motor does: 1 = forward, 2 = forward slow (nonstop feed), 0 = stopped, -1 = reverse
+ *   supply   what the supply motor does: 1 = forward, 0 = stopped, -1 = reverse (2 = forward slow: old logs only)
  */
 public class ShooterLog {
 

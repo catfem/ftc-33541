@@ -6,7 +6,7 @@ import java.util.*;
 
 /**
  * Physics simulator of a 33541 burst for the PUSH-WHEEL robot (17 Dec 2026), running the REAL
- * robot code (BurstController incl. waits and late caps, PollenDetector, FlywheelModel,
+ * robot code (BurstController: no supply stops, no slow feed since 18 Dec; PollenDetector, FlywheelModel,
  * ShotWindow learning from the simulated gamepad 2 reports, PIDF) in simulated time.
  *
  * Plant, from the push-wheel logs of 17 Dec (runs 013210..022453):
@@ -48,16 +48,16 @@ import java.util.*;
  *   window, the old burst gives 1.55 IN/burst on the 17 Dec flywheel = the real 1.55.
  *   Aimed burst vs old: README-33541.md.
  * usage: PhySim2 mode bursts seed VOC [logFile]     mode = learn (every burst reported) | calib | win
- *   -Dw3=ms -Dw4=ms waits before pollen 3 / 4   -Dland=seen: land on the robot-seen speed (old)
- *   -Ddropx=1.25 -Dwin=0 -Dcaps=on|off -Dquiet=1
+ *   -Dland=seen: land on the robot-seen speed (old)
+ *   -Ddropx=1.25 -Dwin=0 -Dquiet=1
  *   -Dplant=today (18 Dec calibration) -Drobotmodel=dec17|today (robot's saved model, if stale)
  *   -Dcold=1 (shooter off between bursts)  -Dtight=0.08 (pollen 3 right behind pollen 2)
- *   -Dcollide=s (pollen 4 knocks pollen 3 only within s)  -Daimed=off  -Dhead=rpm  -Dhead1=rpm  -Dslack=chance
+ *   -Dcollide=s (pollen 4 knocks pollen 3 only within s)  -Dhead1=rpm (BURST_START_HEADROOM_RPM)
  *   -Dwindow=file (start from a saved window)  -Ddebug=1  -Dall=1 (every burst, with timing)
  *   -Dtrace=n (burst n step by step)  -Dlate3=0.09 -Dlate4=0.14 (late pollen as on 17 Dec)
  *   -Dtail3=p (pollen 3 and 4 need 20-50 ms more supply running: stress test)
  *   -Dweak=f (with -Dplant=today: the motor pushes only f x what the robot's model says)
- *   -Dlead3=s -Dlead4=s (FEED_LEAD3_S / FEED_LEAD4_S)  -Dvread=0.25 (battery read every 0.25 s, as
+ *   -Dvread=0.25 (battery read every 0.25 s, as
  *   Robot.java)  -Dssagon=1 -Dssag=V (the supply's battery sag only while the supply runs)
  * Today's flywheel, 13.0 V, cold, real window (README-33541.md: seeds 900-947 x 120 bursts, last half):
  *   sh tools/physim/run.sh learn 120 900 13.0 -Dplant=today -Dcold=1 -Dlo=4320 -Dhi=4960 -Dsigma=200
@@ -92,23 +92,11 @@ public class PhySim2 {
     // -Dcold=1: shooter off between bursts (as the team shoots): A, then the trigger 0.8-2.6 s later
     // (logs: 1.55 +- 0.4 s). Default: 2 s at the target first.
     static final boolean COLD = System.getProperty("cold", "0").equals("1");
-    // -Dauto=aimed: each burst is a new Auto run (Auto33541ShootPreload, AUTO_BURST): flywheel at
+    // -Dauto=burst: each burst is a new Auto run (Auto33541ShootPreload, AUTO_BURST): flywheel at
     // rest, a new BurstController (window from the file, nothing learned), trigger held from the
     // start. -Dauto=old: the fixed-time Auto (AUTO_SPINUP_TIME of speed control, then the supply
     // runs nonstop). "trigger -> pollen 4" is then measured from Auto's start.
     static final String AUTO = System.getProperty("auto", "");
-    // -Dstrategy=16010: FTC 16010 Astra Machina's nonstop feed, run by the robot's own code
-    // (RobotConstants.BURST_NONSTOP): one speed for every pollen (-Dt16010=rpm, the A speed), the
-    // supply never stops and runs at -Dslow=f x its speed from pollen 1's hit (SUPPLY_NONSTOP_SLOW).
-    // -Dslow=1: their feed exactly, full supply speed all the way. Pollen move f x as far per
-    // second; pollen 2 still follows pollen 1 (it is already in the push wheel).
-    static final boolean S16010 = System.getProperty("strategy", "").equals("16010");
-    // -Dstrategy=fast: the fast burst (RobotConstants.BURST_FAST): no spin-up wait once the flywheel
-    // is near the A speed (-Dt16010=rpm), supply nonstop at full power (on a battery above 12 V the
-    // pollen then move volts/12 x as fast), flywheel at full power. Without it the sim runs the aimed
-    // burst (BURST_FAST off), as before. -Dgo=rpm FAST_GO_TOL_RPM, -Dfhead=rpm FAST_START_HEADROOM_RPM,
-    // -Dfullsupply=0 the supply at constant (12 V) speed.
-    static final boolean SFAST = System.getProperty("strategy", "").equals("fast");
     static double sumBurstS = 0; static int nBurstS = 0;
     static final List<Double> rtList = new ArrayList<>();   // trigger -> pollen 4 contact, s, every burst
     // -Dinertia=k: a k x heavier flywheel (k x slower to speed up and to coast, 1/k the speed lost
@@ -177,7 +165,7 @@ public class PhySim2 {
         power = !Double.isNaN(p) ? Math.max(0, Math.min(1, p))
                 : Math.max(0, Math.min(1, pid.calculate(target, meas) * 12.0 / rvolts));
         if (log != null) log.log(t, stage, power, rvolts, meas, target, feeding, burst.getLogBurst(), burst.getNextBall(),
-                burst.getLastExit(), burst.getCurrentAim(), burst.isDisturbed(t), burst.getLastHitGapMs(), feeding && supplyOn ? (burst.supplySpeed() < 1 ? 2 : 1) : 0);
+                burst.getLastExit(), burst.getCurrentAim(), burst.isDisturbed(t), burst.getLastHitGapMs(), feeding && supplyOn ? 1 : 0);
     }
 
     static double g() { return rnd.nextGaussian(); }
@@ -211,8 +199,8 @@ public class PhySim2 {
         Arrays.fill(measExit, Double.NaN);
         Arrays.fill(arrT, Double.NaN);
         Arrays.fill(detT, Double.NaN);
-        // supply at full power (fast burst): pollen move volts/12 x as fast as at the constant 12 V speed
-        double vf = burst.supplyFullPower() ? Math.max(1.0, volts / 12.0) : 1.0;
+        // supply at full power: pollen move volts/12 x as fast as at the old constant 12 V speed
+        double vf = d("fullsupply", 1) > 0 ? Math.max(1.0, volts / 12.0) : 1.0;
         double first = (F0 + FS * Math.abs(g()) + (rnd.nextDouble() < 0.05 ? 0.15 + 0.30 * rnd.nextDouble() : 0)) / vf;
         double g2 = Math.max(0.055, G2M + G2S * g()) / vf;
         double need3 = C3 + 0.008 * g(), need4 = C4 + 0.012 * g();
@@ -235,7 +223,7 @@ public class PhySim2 {
         double end = Double.NaN;
         while (Double.isNaN(end) || t < end) {
             // TeleOp order (FeedControl): the planned wait, else feed
-            boolean hold = burst.holdLastPollen();
+            boolean hold = false;                       // the supply never stops in a burst
             supplyOn = !hold;
             double dt = 0.0036;
             if (hold) {
@@ -245,7 +233,7 @@ public class PhySim2 {
             } else {
                 if (wasStopped) { lag = LAG; wasStopped = false; }
                 if (lag > 0) lag -= dt;
-                else if (next >= 1) { double f = burst.supplySpeed() * vf; prog += dt * f; prog2 += dt * f; }
+                else if (next >= 1) { double f = vf; prog += dt * f; prog2 += dt * f; }
             }
             if (C2 >= 0 && next >= 1 && Double.isNaN(commit2) && prog2 >= C2) commit2 = t;
             if (Double.isNaN(commit3) && prog >= need3) { commit3 = t; dbgCommit3 = t; dbgNeed3 = need3; }
@@ -323,31 +311,8 @@ public class PhySim2 {
         MODEL_A /= INERTIA; MODEL_B /= INERTIA; MODEL_C /= INERTIA;
         SHOOTER_NEAR_RPM = 5000;
         MODEL_CONTROL = true;
-        // Other waits (ms): -Dw3=0 -Dw4=0 = no waits at all. Default: the robot's (RobotConstants).
-        if (System.getProperty("w3") != null) { BURST_EACH_PAUSE_S = d("w3", 0) / 1000; BURST_LAST_PAUSE_S = d("w4", 0) / 1000; }
-        if (System.getProperty("caps", "on").equals("off")) LATE_CAP_RPM = new double[]{0, 0, 0, 0};
-        // -Daimed=off: the 17 Dec burst (fixed stops); -Dhead=rpm: BURST_HEADROOM_RPM (pollen 3 / 4);
-        // -Dhead1=rpm: BURST_START_HEADROOM_RPM (pollen 1)
-        BURST_AIMED = !System.getProperty("aimed", "on").equals("off");
-        BURST_HEADROOM_RPM = d("head", BURST_HEADROOM_RPM);
+        // -Dhead1=rpm: BURST_START_HEADROOM_RPM (pollen 1 at most this far below full power)
         BURST_START_HEADROOM_RPM = d("head1", BURST_START_HEADROOM_RPM);
-        BURST_AIM_SLACK = d("slack", BURST_AIM_SLACK);
-        // -Dlead3=s -Dlead4=s: FEED_LEAD3_S / FEED_LEAD4_S (supply restart -> that pollen at the flywheel)
-        FEED_LEAD3_S = d("lead3", FEED_LEAD3_S);
-        FEED_LEAD4_S = d("lead4", FEED_LEAD4_S);
-        if (System.getProperty("cap1", "on").equals("off")) LATE_CAP_RPM[1] = 0;
-        BURST_FAST = SFAST;
-        if (SFAST) {
-            SHOOTER_NEAR_RPM = d("t16010", SHOOTER_NEAR_RPM);
-            FAST_GO_TOL_RPM = d("go", FAST_GO_TOL_RPM);
-            FAST_START_HEADROOM_RPM = d("fhead", FAST_START_HEADROOM_RPM);
-            FAST_SUPPLY_FULL_POWER = d("fullsupply", 1) > 0;
-        }
-        if (S16010) {
-            BURST_NONSTOP = true;
-            SUPPLY_NONSTOP_SLOW = d("slow", SUPPLY_NONSTOP_SLOW);
-            SHOOTER_NEAR_RPM = d("t16010", SHOOTER_NEAR_RPM);
-        }
         target = SHOOTER_NEAR_RPM;
 
         model = new FlywheelModel();
@@ -359,7 +324,7 @@ public class PhySim2 {
             ShotWindow w = new ShotWindow();
             w.load();
             for (double reach : new double[]{4500, 4600, 4700, 4800, 4900, 5100}) {
-                ShotWindow.Plan pl = w.planAimed("A", reach, reach);
+                ShotWindow.Plan pl = w.plan("A", reach);
                 System.out.printf(Locale.US, "reach %4.0f: lo %.0f hi %.0f shifts %+.0f %+.0f %+.0f %+.0f off1 %.0f | aims %.0f %.0f %.0f %.0f chance %.2f %.2f %.2f %.2f%n",
                         reach, w.lo("A"), w.hi("A"), w.shift("A", 0), w.shift("A", 1), w.shift("A", 2), w.shift("A", 3), w.offset(1),
                         pl.speeds[0], pl.speeds[1], pl.speeds[2], pl.speeds[3], pl.chance[0], pl.chance[1], pl.chance[2], pl.chance[3]);
@@ -408,19 +373,19 @@ public class PhySim2 {
                         measExit[0], measExit[1], measExit[2], measExit[3], trueExit[0], trueExit[1], trueExit[2], trueExit[3],
                         1000 * (arrT[1] - arrT[0]), 1000 * (arrT[2] - arrT[1]), 1000 * (arrT[3] - arrT[2]),
                         st[0].label, st[1].label, st[2].label, st[3].label, vmin,
-                        System.getProperty("all") != null ? burst.getLastWaitInfo() + (tightNow ? " TIGHT" : "") + (lateNow ? " LATE" : "") + " [" + counted + "]"
+                        System.getProperty("all") != null ? (tightNow ? " TIGHT" : "") + (lateNow ? " LATE" : "") + " [" + counted + "]"
                                 + String.format(Locale.US, " | contact %.0f %.0f %.0f %.0f detected %.0f %.0f %.0f %.0f ms after supply start",
                                     1000 * (arrT[0] - feedStartT), 1000 * (arrT[1] - feedStartT), 1000 * (arrT[2] - feedStartT), 1000 * (arrT[3] - feedStartT),
                                     1000 * (detT[0] - feedStartT), 1000 * (detT[1] - feedStartT), 1000 * (detT[2] - feedStartT), 1000 * (detT[3] - feedStartT))
                                 : burst.getLastAction()));
         }
         if (!System.getProperty("quiet", "").equals("1")) for (String l : lines) System.out.println(l);
-        System.out.printf(Locale.US, "%s VOC %.2f dropx %.2f win %+.0f caps %s: %.2f IN/burst (last half %.2f) | p1-4 IN %.0f%% %.0f%% %.0f%% %.0f%% | seen below p1 %.0f %.0f %.0f | gaps %.0f %.0f %.0f ms | waits %.0f/%.0f ms | collisions %d%n",
-                mode, VOC, d("dropx", 1.25), d("win", 0), System.getProperty("caps", "on"), (double) totalIn / bursts, (double) lateIn / Math.max(1, nLate),
+        System.out.printf(Locale.US, "%s VOC %.2f dropx %.2f win %+.0f: %.2f IN/burst (last half %.2f) | p1-4 IN %.0f%% %.0f%% %.0f%% %.0f%% | seen below p1 %.0f %.0f %.0f | gaps %.0f %.0f %.0f ms | collisions %d%n",
+                mode, VOC, d("dropx", 1.25), d("win", 0), (double) totalIn / bursts, (double) lateIn / Math.max(1, nLate),
                 100.0 * inByPos[0] / bursts, 100.0 * inByPos[1] / bursts, 100.0 * inByPos[2] / bursts, 100.0 * inByPos[3] / bursts,
                 seenOff[1] / Math.max(1, nOff), seenOff[2] / Math.max(1, nOff), seenOff[3] / Math.max(1, nOff),
                 1000 * gaps[1] / bursts, 1000 * gaps[2] / bursts, 1000 * gaps[3] / bursts,
-                1000 * BURST_EACH_PAUSE_S, 1000 * BURST_LAST_PAUSE_S, coll);
+                coll);
         System.out.printf(Locale.US, "   4of4 %.0f%% (last half %.0f%%) | LOW %d %d %d %d HIGH %d %d %d %d | count unsure %d of %d bursts%n", 100.0 * all4 / bursts, 100.0 * all4Late / Math.max(1, nLate),
                 lowBy[0], lowBy[1], lowBy[2], lowBy[3], highBy[0], highBy[1], highBy[2], highBy[3], unsureN, bursts);
         System.out.printf(Locale.US, "   pollen 1->4 %.0f ms | seen-true %.0f %.0f %.0f %.0f%n", 1000 * sumDur / bursts,

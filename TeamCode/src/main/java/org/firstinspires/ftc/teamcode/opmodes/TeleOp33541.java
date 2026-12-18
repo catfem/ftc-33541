@@ -26,16 +26,11 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *   B                 shooter OFF
  *   dpad up / down    target RPM +/- step
  *   right trigger     hold: shooter OFF -> intake + supply forward (loading)
- *                     shooter ON  -> a burst. Aimed burst (default): the supply starts once the
- *                     flywheel holds the start speed and stops before pollen 3 and 4 (~1.5 s, the
- *                     most pollen IN; see BurstController). FAST burst: spin up with A / Y first
- *                     (it rumbles when ready), then the 4 pollen go in ~0.35 s, supply never stopping
+ *                     shooter ON  -> a burst: the supply starts once the flywheel holds the start
+ *                     speed, then runs at full power, never stopping or slowing, until released
+ *                     (all 4 pollen in ~0.3-0.45 s; see BurstController)
  *   left trigger      hold: intake + supply reverse (spit out / unjam)
  *   X                 model control ON / OFF (OFF = plain PIDF with the saved gains)
- *   dpad left         aimed burst <-> the 17 Dec burst (fixed stops); not while shooting
- *   dpad right        aimed burst -> nonstop feed (FTC 16010's way: one speed, the supply never
- *                     stops, slow after pollen 1) -> FAST burst -> aimed; not while shooting.
- *                     Every run starts aimed. Nonstop / fast reports: scored, not learned
  *
  * GAMEPAD 2 - after each burst (it rumbles), report how pollen 1-4 landed (see BallReport):
  *   A / X / Y / B = IN / LOW / HIGH / MISS, right bumper = submit, share / back = undo.
@@ -51,9 +46,6 @@ public class TeleOp33541 extends LinearOpMode {
     public void runOpMode() {
         // Statics survive between runs: an X press in the last run must not leave model control OFF.
         MODEL_CONTROL = true;
-        BURST_AIMED = BURST_AIMED_AS_BUILT;
-        BURST_NONSTOP = false;
-        BURST_FAST = false;
         Robot robot = new Robot(hardwareMap);
         BurstController burst = new BurstController();
         FeedControl feed = new FeedControl();
@@ -67,8 +59,8 @@ public class TeleOp33541 extends LinearOpMode {
         telemetry.addLine("33541 ready (intake / supply / shooter).");
         telemetry.addLine("  " + robot.shooter.model.describe());
         telemetry.addLine("  " + burst.describeWindow(SHOOTER_NEAR_RPM));
-        telemetry.addLine(String.format(Locale.US, "  A speed %.0f | Y speed %.0f | waits %.0f/%.0f ms",
-                SHOOTER_NEAR_RPM, SHOOTER_FAR_RPM, 1000 * BURST_EACH_PAUSE_S, 1000 * BURST_LAST_PAUSE_S));
+        telemetry.addLine(String.format(Locale.US, "  A speed %.0f | Y speed %.0f | supply: full power, no stops",
+                SHOOTER_NEAR_RPM, SHOOTER_FAR_RPM));
         telemetry.update();
         waitForStart();
         loopTimer.reset();
@@ -90,10 +82,6 @@ public class TeleOp33541 extends LinearOpMode {
                 MODEL_CONTROL = !MODEL_CONTROL;
                 if (!MODEL_CONTROL) ShooterGainStore.load();   // back to the saved fixed gains
             }
-            // Aimed burst <-> the 17 Dec burst (fixed stops), to compare them on the field.
-            if (gamepad1.dpad_left && !prev.dpad_left && !feed.shooting) BURST_AIMED = !BURST_AIMED;
-            // Aimed burst -> FTC 16010's nonstop feed -> fast burst (0.4 s) -> aimed burst.
-            if (gamepad1.dpad_right && !prev.dpad_right && !feed.shooting) BurstController.cycleBurstMode();
 
             // ------------------------------------------------ intake + supply + burst, report
             feed.update(gamepad1, robot, burst);
@@ -105,8 +93,8 @@ public class TeleOp33541 extends LinearOpMode {
                     feed.feeding, burst.getLogBurst(), burst.getNextBall(), burst.getLastExit(),
                     burst.getCurrentAim(), burst.isDisturbed(), burst.getLastHitGapMs(), feed.supply);
 
-            // Rumble once when the flywheel reaches speed (fast burst: close enough to fire).
-            boolean ready = robot.shooter.isReady() || burst.fastReady();
+            // Rumble once when the flywheel reaches speed.
+            boolean ready = robot.shooter.isReady();
             if (ready && !wasReady) gamepad1.rumble(200);
             wasReady = ready;
             prev.copy(gamepad1);
@@ -115,16 +103,6 @@ public class TeleOp33541 extends LinearOpMode {
             double loopMs = loopTimer.milliseconds();
             loopTimer.reset();
             if (!MODEL_CONTROL) telemetry.addLine("!! MODEL CONTROL OFF (gamepad 1 X): plain PIDF, no start-speed plan !!");
-            if (MODEL_CONTROL && BURST_FAST) {
-                telemetry.addLine(String.format(Locale.US, "!! FAST BURST (gamepad 1 dpad right = aimed): spin up, then the trigger."
-                        + " Last burst %s (trigger -> pollen 4); reports scored, not learned",
-                        burst.getLastBurstInfo()));
-            } else if (MODEL_CONTROL && BURST_NONSTOP) {
-                telemetry.addLine(String.format(Locale.US, "!! NONSTOP FEED (16010, gamepad 1 dpad right): supply %.0f%% after pollen 1,"
-                        + " no stops; dpad right = fast burst; reports scored, not learned !!", 100 * SUPPLY_NONSTOP_SLOW));
-            } else if (MODEL_CONTROL && !BURST_AIMED) {
-                telemetry.addLine("!! OLD BURST (gamepad 1 dpad left): fixed 50/40 ms stops !!");
-            }
             telemetry.addData("Shooter", robot.shooter.getStatus());
             telemetry.addData("  target / actual", "%.0f / %.0f rpm",
                     robot.shooter.getTargetRpm(), robot.shooter.getCurrentRpm());
@@ -133,11 +111,10 @@ public class TeleOp33541 extends LinearOpMode {
             telemetry.addData("Intake", "%.2f", robot.intake.getPower());
             telemetry.addData("Supply", feed.spinWait
                     ? burst.spinUpStatus(feed.sinceTrigger())
-                    : (feed.feeding ? (feed.supply == 2 ? "FEEDING slow (nonstop)" : "FEEDING")
-                                    : String.format(Locale.US, "%.2f", robot.supply.getPower())));
+                    : (feed.feeding ? "FEEDING" : String.format(Locale.US, "%.2f", robot.supply.getPower())));
             telemetry.addData("Battery", "%.2f V", robot.getVoltage());
             telemetry.addData("Start trim", burst.getStartTrimInfo());
-            telemetry.addData("Waits", burst.getLastWaitInfo());
+            telemetry.addData("Last burst", burst.getLastBurstInfo());
             telemetry.addData("Double counts", "%d ignored this run", burst.getDoubleCounts());
             telemetry.addData("Loop", "%.1f ms", loopMs);
             telemetry.addLine();

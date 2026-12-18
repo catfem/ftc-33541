@@ -18,9 +18,8 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * Starter auto (no drivetrain): spin up from rest, then shoot the preloaded pollen.
  *
  * AUTO_BURST true (default): the TeleOp burst, its right trigger held from the start
- * (FeedControl + BurstController): the aimed burst (default: speeds from the scoring window for
- * SHOOTER_AUTO_RPM's preset) or, AUTO_FAST, the fast burst (supply nonstop at full power once the
- * flywheel is near SHOOTER_AUTO_RPM). Done AFTER_LAST_S after the 4th pollen is counted, or
+ * (FeedControl + BurstController): start speed from the scoring window for SHOOTER_AUTO_RPM's
+ * preset, then the supply at full power with no stops. Done AFTER_LAST_S after the 4th pollen is counted, or
  * AUTO_FEED_TIME after the supply started (fewer preloaded, or one not counted).
  * AUTO_BURST false: fixed times, AUTO_SPINUP_TIME of spin-up, then AUTO_FEED_TIME of feeding.
  *
@@ -34,17 +33,14 @@ public class Auto33541ShootPreload extends LinearOpMode {
 
     @Override
     public void runOpMode() {
-        // Statics survive between runs: Auto always runs the burst as built.
+        // Statics survive between runs: a TeleOp X press must not leave model control OFF.
         MODEL_CONTROL = true;
-        BURST_AIMED = BURST_AIMED_AS_BUILT;
-        BURST_NONSTOP = false;
-        BURST_FAST = AUTO_FAST;                // TeleOp's dpad right never carries over
         Robot robot = new Robot(hardwareMap);
         BurstController burst = new BurstController();
         FeedControl feed = new FeedControl();
 
         telemetry.setDisplayFormat(Telemetry.DisplayFormat.MONOSPACE);
-        telemetry.addLine("33541 Auto ready: Shoot Preload, " + (AUTO_BURST ? (AUTO_FAST ? "fast burst" : "aimed burst") : "fixed times"));
+        telemetry.addLine("33541 Auto ready: Shoot Preload, " + (AUTO_BURST ? "TeleOp burst" : "fixed times"));
         telemetry.addLine("  " + robot.shooter.model.describe());
         if (AUTO_BURST) telemetry.addLine("  " + burst.describeWindow(SHOOTER_AUTO_RPM));
         telemetry.update();

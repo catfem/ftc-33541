@@ -29,8 +29,7 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *   2. HOLD              normal speed control at the A speed, 2.5 s.
  *   3. BURSTS            load pollen, hold RIGHT TRIGGER for a burst (exactly like TeleOp).
  *                        X = shooter off / on (to load), left trigger = reverse,
- *                        dpad up/down = target RPM, dpad right = nonstop feed (FTC 16010's
- *                        way) on / off. Shoot as many bursts as you like.
+ *                        dpad up/down = target RPM. Shoot as many bursts as you like.
  *                        GAMEPAD 2 after each burst: report every pollen IN / LOW / HIGH
  *                        (same as TeleOp, it is learned the same way).
  *   4. B = DONE          log closed, calibrated from it, saved. Results on screen.
@@ -48,11 +47,8 @@ public class ShooterTest33541 extends LinearOpMode {
 
     @Override
     public void runOpMode() {
-        // Statics survive between runs: the test burst is the burst as built (not TeleOp's dpad left).
+        // Statics survive between runs: a TeleOp X press must not leave model control OFF.
         MODEL_CONTROL = true;
-        BURST_AIMED = BURST_AIMED_AS_BUILT;
-        BURST_NONSTOP = false;
-        BURST_FAST = false;                    // as TeleOp: every run starts with the aimed burst
         Robot robot = new Robot(hardwareMap);
         BurstController burst = new BurstController();
         FeedControl feed = new FeedControl();
@@ -118,7 +114,6 @@ public class ShooterTest33541 extends LinearOpMode {
                         robot.shooter.adjustTargetRpm(SHOOTER_RPM_STEP);
                     if (gamepad1.dpad_down && !prev.dpad_down && robot.shooter.isEnabled())
                         robot.shooter.adjustTargetRpm(-SHOOTER_RPM_STEP);
-                    if (gamepad1.dpad_right && !prev.dpad_right && !feed.shooting) BurstController.cycleBurstMode();
 
                     feed.update(gamepad1, robot, burst);
                     report = ballReport.update(gamepad2, burst);
@@ -160,11 +155,7 @@ public class ShooterTest33541 extends LinearOpMode {
             }
             if (stage == Stage.BURST) {
                 telemetry.addData("Supply", feed.spinWait ? burst.spinUpStatus(feed.sinceTrigger())
-                        : feed.feeding ? (feed.supply == 2 ? "FEEDING slow (nonstop)" : "FEEDING") : "-");
-                if (BURST_NONSTOP) telemetry.addLine("NONSTOP FEED ON (dpad right = fast burst): reports are scored, not learned");
-                if (BURST_FAST) telemetry.addLine(String.format(Locale.US, "FAST BURST (dpad right = aimed): last burst %s"
-                        + " (trigger -> pollen 4); reports are scored, not learned",
-                        burst.getLastBurstInfo()));
+                        : feed.feeding ? "FEEDING" : "-");
                 telemetry.addLine();
                 burst.addTelemetry(telemetry, robot.shooter.model);
                 ballReport.addTelemetry(telemetry);

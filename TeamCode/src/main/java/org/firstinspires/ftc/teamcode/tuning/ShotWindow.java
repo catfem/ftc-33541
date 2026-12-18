@@ -108,14 +108,6 @@ public class ShotWindow {
      * the window edges; the burst shape moves only if all 4 speeds were seen.
      */
     public void learn(String tag, int[] status, double[] exits) {
-        learn(tag, status, exits, false);
-    }
-
-    /**
-     * aimedBurst: the burst was an AIMED burst (pollen 3 / 4 left at their own aims, not at
-     * "pollen 1 minus the burst shape"), so only pollen 2's offset is learned from it.
-     */
-    public void learn(String tag, int[] status, double[] exits, boolean aimedBurst) {
         lastAdded = 0;
         offsetsBefore = offsets.clone();
         shapeNBefore = shapeN;
@@ -125,7 +117,7 @@ public class ShotWindow {
             obs.add(new Obs(tag, status[i], exits[i], i < 4 ? i : -1));
             lastAdded++;
         }
-        if (lastAdded > 0) learnShape(exits, aimedBurst ? 1 : 3);
+        if (lastAdded > 0) learnShape(exits);
         trim(tag);
         fitTag = null;
     }
@@ -152,9 +144,9 @@ public class ShotWindow {
      * burst). At 0.1 it follows real trends (battery running down) over ~10 bursts.
      * Fresh start (no saved shape): the first bursts count fully (1, 1/2, 1/3 ...), then 0.1 -
      * the default shape was ~170 rpm off for the push wheel (17 Dec 2026).
-     * last = the last pollen whose offset is learned (aimed burst: 1, only pollen 2).
      */
-    private void learnShape(double[] exits, int last) {
+    private void learnShape(double[] exits) {
+        int last = 3;
         for (int k = 0; k <= last; k++) if (k >= exits.length || Double.isNaN(exits[k])) return;
         double rate = Math.max(SHAPE_RATE, 1.0 / (shapeN + 1));
         shapeN++;
@@ -308,38 +300,6 @@ public class ShotWindow {
         double[] sp = new double[4];
         for (int k = 0; k < 4; k++) sp[k] = bestS - offsets[k];
         return new Plan(sp, lo, hi, this, tag);
-    }
-
-    /**
-     * Plan for the AIMED burst (RobotConstants.BURST_AIMED): pollen 3 and 4 each leave at their
-     * own best speed, so only pollen 1 and 2 share the start speed (pollen 2 comes ~80 ms after
-     * pollen 1 and leaves offset(1) slower). Pollen 1 at most startMax, pollen 3 / 4 at most maxRpm
-     * (what the motor can reach and hold on this battery).
-     */
-    public Plan planAimed(String tag, double startMax, double maxRpm) {
-        if (!known(tag)) return null;
-        double lo = lo(tag), hi = hi(tag);
-        double bestS = Math.min(lo, startMax), best = -1;
-        for (double s = lo - 200; s <= startMax + 1e-6; s += 5) {
-            double sum = chanceIn(tag, s, 0) + chanceIn(tag, s - offsets[1], 1);
-            if (sum > best + 1e-6) { best = sum; bestS = s; }
-        }
-        double[] sp = {bestS, bestS - offsets[1], aimSpeed(tag, 2, maxRpm), aimSpeed(tag, 3, maxRpm)};
-        return new Plan(sp, lo, hi, this, tag);
-    }
-
-    /**
-     * Aim for pollen k: the LOWEST speed (at most maxRpm) whose chance to go IN is within
-     * RobotConstants.BURST_AIM_SLACK of the best. Near the top of the chance curve a few % of
-     * chance cost ~100 rpm, and the last 100 rpm are the slowest for the flywheel to climb.
-     */
-    private double aimSpeed(String tag, int k, double maxRpm) {
-        double from = lo(tag) - shiftOf(k) - 300, best = -1;
-        for (double s = from; s <= maxRpm + 1e-6; s += 5) best = Math.max(best, chanceIn(tag, s, k));
-        for (double s = from; s <= maxRpm + 1e-6; s += 5) {
-            if (chanceIn(tag, s, k) >= best - org.firstinspires.ftc.teamcode.RobotConstants.BURST_AIM_SLACK) return s;
-        }
-        return maxRpm;
     }
 
     public double offset(int k) { return offsets[k]; }

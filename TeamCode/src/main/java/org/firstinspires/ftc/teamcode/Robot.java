@@ -37,7 +37,6 @@ public class Robot {
 
         intake = new Intake(hw);
         supply = new Supply(hw);
-        supply.setVoltage(voltage);
         shooter = new Shooter(hw);
     }
 
@@ -49,7 +48,6 @@ public class Robot {
         if (voltageTimer.seconds() > 0.25) {
             voltage = voltageSensor.getVoltage();
             voltageTimer.reset();
-            supply.setVoltage(voltage);
         }
 
         shooter.update(voltage);
