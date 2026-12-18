@@ -81,6 +81,12 @@ public class PhySim2 {
     static final boolean TODAY = System.getProperty("plant", "dec17").equals("today");
     // -Dweak=f: the true motor pushes only f times as hard as the robot's model says (rubbing roller)
     static final double PA = 13382.54 * d("weak", 1), PB = 2823.26, PC = 112.665;
+    // -Dgear=g (with -Dplant=today): the flywheel turns g x as fast as the motor (now 1: 10T -> 10T).
+    // The motor's back-EMF part of PB (a 6000 rpm motor: PA / 6000 per rpm) shrinks by g^2, the
+    // push by g; the rest of PB and PC is flywheel friction and stays. Encoder steps grow by g.
+    // The robot's model is the geared one, as after a Shooter Test calibration.
+    static final double GEAR = d("gear", 1.0), PB_EMF = 13382.54 * 1000 / 6000;
+    static final double PAG = PA / GEAR, PBG = PB_EMF / (GEAR * GEAR) + (PB - PB_EMF);
     // -Dcold=1: shooter off between bursts (as the team shoots): A, then the trigger 0.8-2.6 s later
     // (logs: 1.55 +- 0.4 s). Default: 2 s at the target first.
     static final boolean COLD = System.getProperty("cold", "0").equals("1");
@@ -122,7 +128,7 @@ public class PhySim2 {
     static ShooterLog log;
     static double planned = Double.NaN, target = 4900;
 
-    static double top(double v) { return TODAY ? (PA * v / 12 - PC) * 1000 / PB : FREE12 * v / 12; }
+    static double top(double v) { return TODAY ? (PAG * v / 12 - PC) * 1000 / PBG : FREE12 * v / 12; }
 
     static void loop(boolean feeding, boolean held, String stage) {
         double dtLoop = 0.0036 + (rnd.nextDouble() - 0.5) * 0.0008;
@@ -130,7 +136,7 @@ public class PhySim2 {
         for (int i = 0; i < n; i++) {
             double dt = dtLoop / n;
             double acc = power <= 0.02 ? -(rpm - FLOOR) / COAST_TAU
-                    : TODAY ? PA * power * volts / 12 - PB * rpm / 1000 - PC : (top(volts) * power - rpm) / TAU;
+                    : TODAY ? PAG * power * volts / 12 - PBG * rpm / 1000 - PC : (top(volts) * power - rpm) / TAU;
             rpm += acc * dt / INERTIA;
             if (contactLeft > 0) { double dd = Math.min(contactLeft, contactRate * dt); rpm -= dd; contactLeft -= dd; }
             t += dt;
@@ -140,7 +146,7 @@ public class PhySim2 {
         if (t >= nextMeas) {
             double s = 0;
             for (double[] h : hist) s += h[1];
-            meas = Math.round(s / hist.size() / 42.857) * 42.857;
+            meas = Math.round(s / hist.size() / (42.857 * GEAR)) * (42.857 * GEAR);
             nextMeas = t + 0.010 + rnd.nextDouble() * 0.008;
         }
         volts = VOC - 1.6 * power * Math.max(0, 1 - rpm / top(VOC)) - (feeding ? SUPPLY_SAG : 0)
@@ -290,11 +296,11 @@ public class PhySim2 {
         // calibration (the robot's model then matches the true flywheel)
         MODEL_A = 14797.81; MODEL_B = 3047.357; MODEL_C = 5.0649;
         BURST_GAP_S = 0.1725; BURST_START_BOOST_RPM = 400;
-        if (TODAY) { MODEL_A = PA / d("weak", 1); MODEL_B = PB; MODEL_C = PC; BURST_GAP_S = 0.1566; }
+        if (TODAY) { MODEL_A = PAG / d("weak", 1); MODEL_B = PBG; MODEL_C = PC; BURST_GAP_S = 0.1566; }
         // -Drobotmodel=dec17|today: the robot's saved model differs from the true flywheel (stale file)
         String rm = System.getProperty("robotmodel", "");
         if (rm.equals("dec17")) { MODEL_A = 14797.81; MODEL_B = 3047.357; MODEL_C = 5.0649; }
-        if (rm.equals("today")) { MODEL_A = PA / d("weak", 1); MODEL_B = PB; MODEL_C = PC; }
+        if (rm.equals("today")) { MODEL_A = PAG / d("weak", 1); MODEL_B = PBG; MODEL_C = PC; }
         MODEL_A /= INERTIA; MODEL_B /= INERTIA; MODEL_C /= INERTIA;
         SHOOTER_NEAR_RPM = 5000;
         MODEL_CONTROL = true;

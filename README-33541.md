@@ -129,7 +129,9 @@ On our robot each pollen takes ~550 rpm off the flywheel and getting it back tak
 nonstop at full supply speed, the pollen come 70–90 ms apart: pollen 3 and 4 hit at ~3900 and
 ~3600 rpm and go LOW. So in the nonstop feed (`BURST_NONSTOP`, gamepad 1 dpad right) the
 supply slows to `SUPPLY_NONSTOP_SLOW` (12%) at pollen 1's hit and never stops: pollen 3 and 4
-come ~0.6 s apart. The aimed burst's supply stops are where pollen 4 stuck on 18 Dec.
+come ~0.6 s apart. The aimed burst's supply stops are where pollen 4 stuck on 18 Dec. The one
+speed is the aimed burst's pollen 1 start speed from the scoring window, not the A speed: on
+17 Dec pollen 1 went HIGH 21 of 28 times at 4971 rpm and more.
 
 Simulated with the robot code (48 seeds × 60 bursts, shooter off between bursts, the 17 Dec window):
 
@@ -137,20 +139,52 @@ Simulated with the robot code (48 seeds × 60 bursts, shooter off between bursts
 |---|---|---|
 | Aimed burst (default), 13.0 V | 2.79 | 1.77 s |
 | 16010 exactly: nonstop at full supply speed | 1.19 | 0.50 s |
-| Nonstop, supply 20% / 15% after pollen 1 | 2.39 / 2.72 | 1.09 / 1.35 s |
-| **Nonstop, supply 12% after pollen 1** | **2.76** | **1.60 s** |
-| Nonstop, supply 10% / 8% | 2.74 / 2.66 | 1.84 / 2.21 s |
-| 12%, 12.6 V battery (aimed: 2.66) | 2.57 | 1.62 s |
-| 12%, 13.4 V (aimed: 2.78) | 2.60 | 1.56 s |
-| 12%, flywheel model on the hub out of date (aimed: 2.78) | 2.77 | 1.64 s |
-| 12%, pollen take 20% less / more speed (aimed: 3.02 / 2.62) | 2.96 / 2.51 | 1.58 / 1.60 s |
+| **Nonstop, supply 12% after pollen 1, 13.0 V** | **2.75** | **1.64 s** |
+| Nonstop, supply 15% / 10% | 2.69 / 2.75 | 1.38 / 1.88 s |
+| 12%, 12.2 / 12.6 / 13.4 V battery (aimed: 2.08 / 2.66 / 2.78) | 1.93 / 2.54 / 2.82 | 1.6 s |
 | 16010 exactly, flywheel 2× / 3× / 4× heavier | 2.01 / 2.45 / 2.46 | 1.1 / 2.1 / 2.7 s |
 
-At 13.4 V the nonstop feed shoots pollen 1 at ~4995 rpm, above the simulator's window. The 17 Dec
-reports had pollen 1 IN at 4886–5143, so the robot may disagree. The simulator can't show the
-two things this mode is for: whether pollen 4 still sticks without the stops, and whether the
-supply moves pollen at 12% power (~0.11 at 13 V). If pollen 3 and 4 never come, raise
+About the same as the aimed burst on a charged battery, a bit worse on a tired one. The simulator
+can't show the two things this mode is for: whether pollen 4 still sticks without the stops, and
+whether the supply moves pollen at 12% power (~0.11 at 13 V). If pollen 3 and 4 never come, raise
 `SUPPLY_NONSTOP_SLOW`. Even a 4× heavier flywheel doesn't make 16010's full-speed feed work here.
+
+## What limits the shooter now (18 Dec 2026)
+
+**The speed control is not the limit.** In the 18 Dec test (10 aimed bursts) the flywheel was
+at its aim when each pollen hit, within about one encoder step (43 rpm): pollen 1 40 ± 44 rpm
+below its aim, pollen 3 13 ± 21, pollen 4 52 ± 33. But the same pollen at the same measured
+speed lands differently from shot to shot. 17 Dec reports: pollen 1 at 5143 rpm 3 IN and 3 HIGH,
+pollen 3 at 4286 rpm 5 IN and 2 LOW, pollen 4 at 4371 rpm 1 IN and 3 LOW. The simulator fits
+this as landing scatter worth ±200 rpm. No speed controller can remove it. 16010 removes it
+mechanically: every ball enters the flywheel at the same speed with no spin (squeezing
+transfer wheels), and grip tape on the hood.
+
+| Landing scatter (simulated, aimed burst) | 13.0 V | 12.6 V | Nonstop 12%, 13.0 V |
+|---|---|---|---|
+| ±200 rpm (today's fit) | 2.79 | 2.66 | 2.75 |
+| ±150 rpm | 2.98 | 2.81 | 2.95 |
+| ±100 rpm | 3.11 | 2.91 | 3.07 |
+
+Pollen 2 stays the weakest at any scatter (IN 13–45%): it comes ~80 ms after pollen 1, already
+in the push wheel, and hits ~550 rpm slower. Only a mech that holds pollen 2 back could aim it.
+
+**The battery is.** The flywheel motor turns 1:1 (10T → 10T), and 4800–4900 rpm is ~96% of its
+full-power speed (5095 rpm at 13.0 V, 4779 at 12.2 V). So on a tired battery it can't reach
+pollen 1's aim, and it climbs slowly between pollen. On 18 Dec (12.4–12.6 V) pollen 1 was held
+at ~4750 rpm, the most the battery allowed. A 1.2× step-up (for example 12T on the motor, 10T on the
+flywheel, then `SHOOTER_GEAR_RATIO = 1.2` and a Shooter Test run) leaves headroom:
+
+| Battery (simulated aimed burst) | 1:1 (now) | 1.2× | 1.4× |
+|---|---|---|---|
+| 12.2 V | 2.08 | 2.73 | 2.64 |
+| 12.4 V | 2.42 | 2.70 | 2.64 |
+| 12.6 V | 2.66 | 2.70 | 2.66 |
+| 13.0 V | 2.79 | 2.74 | 2.66 |
+
+Without a gear change: shoot on a charged battery (13 V+). TeleOp now warns `!! BATTERY` when the
+battery costs the aimed burst 0.15 IN per burst or more (the window's plan with and without the
+full-power limit).
 
 ## Auto (Shoot Preload)
 
@@ -213,7 +247,8 @@ the aims, when the supply restarted, and the report.
   runs a physics simulation of bursts with the real robot code (Git Bash). `-Daimed=off` runs the
   old burst, `-Dwindow=backups/v17dec-learned/33541_shooter_window.txt` starts from a saved
   window, `-Dauto=aimed` / `-Dauto=old` (with mode `fixed`) runs the new / old Auto,
-  `-Dstrategy=16010 -Dslow=0.12` the nonstop feed (`-Dinertia=k`: a k× heavier flywheel). See
+  `-Dstrategy=16010 -Dslow=0.12` the nonstop feed (`-Dinertia=k`: a k× heavier flywheel,
+  `-Dgear=g`: the flywheel geared g:1 up, `-Dsigma=rpm`: landing scatter). See
   `tools/physim/PhySim2.java`.
 
 Older history (all experiments, tags and stashes of 16–18 Dec 2026) is kept in the git tag

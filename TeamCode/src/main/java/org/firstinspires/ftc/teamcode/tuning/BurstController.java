@@ -129,10 +129,19 @@ public class BurstController {
         return slowFeed ? SUPPLY_NONSTOP_SLOW : 1.0;
     }
 
-    /** Nonstop feed: every pollen's speed - the A / Y target, at most BURST_START_HEADROOM_RPM below full power. */
+    /**
+     * Nonstop feed: every pollen's speed = the aimed burst's pollen 1 start speed (the scoring
+     * window's, at most BURST_START_HEADROOM_RPM below full power). Not the A speed: 17 Dec
+     * reports, pollen 1 at 4971 rpm and more went HIGH 21 of 28 times (A = 5000).
+     */
     private double nonstopAim(double target) {
-        return Math.min(target, Math.min(reachStart(), SHOOTER_MAX_RPM));
+        return startRpm(target);
     }
+
+    /** Aimed burst: IN per burst the battery costs now (full power can't reach the best aims). */
+    private double batteryCostIn = 0;
+    /** Warn the driver from this much (12.5 V on 18 Dec: the window's plan lost ~0.2). */
+    private static final double BATTERY_WARN_IN = 0.15;
 
     /**
      * Spin-up: may the supply start, this long after the trigger was pressed? Aimed burst: once
@@ -407,8 +416,12 @@ public class BurstController {
         if (!burstActive && (now - planT > 0.25 || !tagFor(target).equals(planTag))) {
             planTag = tagFor(target);
             plan = !MODEL_CONTROL ? null
-                 : aimed() ? window.planAimed(planTag, reachStart(), reach()) : window.plan(planTag, topRpm);
+                 : aimed() || nonstop() ? window.planAimed(planTag, reachStart(), reach()) : window.plan(planTag, topRpm);
             planT = now;
+            // The same plan with no battery limit: what the battery costs (driver warning).
+            ShotWindow.Plan free = aimed() && plan != null
+                    ? window.planAimed(planTag, window.hi(planTag) + 400, window.hi(planTag) + 400) : null;
+            batteryCostIn = free == null ? 0 : Math.max(0, free.expectedIn - plan.expectedIn);
         }
 
         if (!MODEL_CONTROL || !held) {
@@ -478,7 +491,7 @@ public class BurstController {
     }
 
     private double startRpm(double target) {
-        double max = aimed() ? reachStart() : SHOOTER_MAX_RPM;
+        double max = aimed() || nonstop() ? reachStart() : SHOOTER_MAX_RPM;
         return Range.clip((plan != null ? plan.start : target + BURST_START_BOOST_RPM) - startBatteryTrim(),
                 0, Math.min(max, SHOOTER_MAX_RPM));
     }
@@ -636,6 +649,10 @@ public class BurstController {
         if (aimed()) {
             t.addLine(String.format(Locale.US, "  AIMED burst: full power %.0f rpm now; pollen 1 aims up to %.0f, pollen 3/4 up to %.0f",
                     topRpm, reachStart(), reach()));
+            if (batteryCostIn >= BATTERY_WARN_IN) {
+                t.addLine(String.format(Locale.US, "  !! BATTERY %.2f V: full power can't reach the best aims - costs ~%.1f IN"
+                        + " per burst. Use a charged battery (13 V+)", startVolts, batteryCostIn));
+            }
             if (now() - stuckT < 60) {
                 t.addLine(String.format(Locale.US, "  !! FLYWHEEL WEAK: full power stopped %.0f rpm below an aim - roller rubbing"
                         + " or weak battery? Fix it, then run Shooter Test + Log", stuckShortRpm));

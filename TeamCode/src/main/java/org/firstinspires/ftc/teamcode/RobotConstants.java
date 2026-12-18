@@ -246,7 +246,8 @@ public class RobotConstants {
      * Network, 11 Nov 2026). The flywheel holds one speed with their "fusion" controller: full
      * power when far below it, feedforward (kS + kV) plus a small P near it - what the aimed burst
      * already does for pollen 1. Once the flywheel is there, the transfer feeds every pollen
-     * without stopping. Gamepad 1 dpad right switches to it in TeleOp and Shooter Test (every run
+     * without stopping. Our one speed is the aimed burst's pollen 1 start speed (from the scoring
+     * window), not the A speed: pollen 1 at 4971+ rpm went HIGH 21 of 28 times on 17 Dec. Gamepad 1 dpad right switches to it in TeleOp and Shooter Test (every run
      * starts with the aimed burst). Its reports are scored but not learned: another burst shape.
      * Our flywheel loses ~550 rpm per pollen and needs ~0.5 s to win it back. At full supply
      * speed, pollen 3 and 4 hit at ~3900 / 3600 rpm: the simulation gives 1.2 IN per burst against
