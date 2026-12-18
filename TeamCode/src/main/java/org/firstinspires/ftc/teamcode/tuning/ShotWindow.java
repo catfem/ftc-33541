@@ -25,11 +25,10 @@ import java.util.Locale;
  * burst shape (how far below pollen 1 each pollen leaves) is learned from the detected speeds of
  * each REPORTED burst with all 4 pollen seen. Saved in FIRST/settings/ (FILE_NAME).
  *
- * 19 Dec 2026 BUILD: the shot itself changed (the roller now pinches the pollen against the moving
- * front stack, so the same flywheel speed throws ~1100 rpm-worth faster), so the 16-18 Dec reports
- * say nothing about it. The window starts EMPTY in its own file (FILE_NAME); the old file
- * 33541_shooter_window.txt stays on the hub untouched. Until the first IN is reported every pollen
- * aims at the A / Y speed + its trim: set the A speed with gamepad 1 dpad up / down.
+ * 19 Dec 2026 BUILD: its own file (FILE_NAME); the old file 33541_shooter_window.txt stays on the
+ * hub but is not read. The window is ALWAYS fitted on the 26 reported bursts this build shot on
+ * 19 Dec (SEED_19DEC, preset A: window ~4280-4600 rpm true speed) PLUS the team's own reports
+ * since (FILE_NAME, the last MAX_OBS pollen). It learns only when a report is submitted.
  *
  * PER-POLLEN SHIFT: the pollen do not all land alike at the same speed. 146 reports (16 Dec 2026):
  * pollen 3 went IN 5 of 5 at 4329-4371 rpm while pollen 4 went LOW 13 of 14 at 4329-4457 (pollen 4
@@ -56,7 +55,14 @@ public class ShotWindow {
         }
     }
 
+    /** The team's own reports since this build's file was started: saved, trimmed, undoable. */
     private final List<Obs> obs = new ArrayList<>();
+    /**
+     * The analyzed reports (SEED_19DEC): ALWAYS part of the fit, never saved, trimmed or undone,
+     * so new reports add to them instead of pushing them out (team request, 19 Dec 2026: "not wipe
+     * out, but combined with the analyzed report"). Nothing is learned without a report.
+     */
+    private final List<Obs> base = new ArrayList<>();
     /** How far below pollen 1 each pollen leaves (rpm), learned per reported burst. */
     private final double[] offsets = {0, 430, 720, 940};
     /** Bursts the shape has learned from (a saved shape without a count counts as settled). */
@@ -94,16 +100,41 @@ public class ShotWindow {
     private static final double SHIFT_MAX = 600;
 
     public ShotWindow() {
-        // No seed on the 19 Dec build: the 16 Dec reports (seed()) were a different shot.
+        seed();
     }
 
-    /** The reports of 16 Dec 2026 (preset A, 4900 rpm), so it works from the first burst. */
+    /**
+     * The 19 Dec 2026 reports of THIS build (26 bursts, 19 Dec 01:47-02:04 laptop time, the 18 Dec
+     * nonstop burst, 12.1-13.3 V): 80 pollen, "speed + I/L/H + pollen 0-3", oldest first. Pollen 1
+     * went HIGH 21 of 26 at 4629-5057 (read), pollen 4 LOW 15 of 18 at 3986-4329 (never IN).
+     * The speeds are TRUE speeds: what the robot read minus how far its reading (a 50 ms average)
+     * ran ahead of the falling flywheel in that burst, 11 / 67 / 139 / 118 rpm for pollen 1-4
+     * (simulator). Per-pollen control shoots from a steady flywheel, where the reading is about
+     * the true speed. Fit (tools/physim/PhySim2.java): window 4278-4598, 27% landing at random.
+     * Always in the fit, together with the team's own reports (saved in FILE_NAME).
+     */
+    static final String SEED_19DEC = ""
+            + "4618I0 4219I1 4018H2 3868H3 4618I0 4304I1 4104I2 3868H3 4660I0 4304I1 4104H2 3953H3 "
+            + "4660H0 4262H1 4061L2 3953L3 4618H0 4304L1 4018L2 3911L3 4618H0 4219L1 4018L2 3868L3 "
+            + "4618H0 4262I1 4147L2 3953L3 4703H0 4390I1 4061L2 3953L3 4703H0 4746H0 4433I1 4190I2 "
+            + "3911L3 4618I0 4304I1 4018L2 3868L3 4618H0 4262L1 4018L2 3868L3 4660H0 4703H0 4660H0 "
+            + "4660H0 4262L1 4061L2 3868L3 4703I0 4304I1 3932I2 3868L3 5003H0 5046H0 4776L1 4404L2 "
+            + "4125L3 5046H0 5003H0 4690L1 4447L2 4211L3 4960H0 4960H0 4647I1 4361I2 4125L3 4918H0 "
+            + "4918H0 4604I1 4404I2 4168L3 4875H0 4562H1 4361L2 4082L3 ";
+    /** The burst shape of the same bursts (25 with all 4 seen, as read): pollen k this far below pollen 1. */
+    static final double[] SEED_19DEC_OFFSETS = {0, 290, 468, 674};
+
     private void seed() {
-        obs.clear();
-        double[] in = {4714, 4371, 4500}, high = {5100, 5100, 5014}, low = {4114, 4200, 4286, 4071};
-        for (double r : low) obs.add(new Obs("A", LOW, r, -1));
-        for (double r : in) obs.add(new Obs("A", IN, r, -1));
-        for (double r : high) obs.add(new Obs("A", HIGH, r, -1));
+        base.clear();
+        for (String t : SEED_19DEC.trim().split("\\s+")) {
+            int n = t.length();
+            char s = t.charAt(n - 2);
+            base.add(new Obs("A", s == 'I' ? IN : s == 'L' ? LOW : HIGH, Double.parseDouble(t.substring(0, n - 2)),
+                    t.charAt(n - 1) - '0'));
+        }
+        System.arraycopy(SEED_19DEC_OFFSETS, 0, offsets, 0, 4);
+        shapeN = 25;
+        fitTag = null;
     }
 
     // ================================================================ learning
@@ -176,7 +207,7 @@ public class ShotWindow {
     /** True when there is at least one IN for this preset. */
     public boolean known(String tag) {
         if (tag == null) return false;
-        for (Obs o : obs) if (o.tag.equals(tag) && o.status == IN) return true;
+        for (Obs o : all()) if (o.tag.equals(tag) && o.status == IN) return true;
         return false;
     }
 
@@ -231,7 +262,7 @@ public class ShotWindow {
      */
     private double fitPollenShift(String tag, int k) {
         List<Obs> mine = new ArrayList<>();
-        for (Obs o : obs) if (o.tag.equals(tag) && o.pos == k) mine.add(o);
+        for (Obs o : all()) if (o.tag.equals(tag) && o.pos == k) mine.add(o);
         if (mine.isEmpty()) return 0;
         double best = -Double.MAX_VALUE, bestS = 0;
         for (double s = -SHIFT_MAX; s <= SHIFT_MAX + 1e-6; s += 10) {
@@ -257,7 +288,7 @@ public class ShotWindow {
      */
     private double[] fitSide(String tag, int side) {
         List<Double> ins = new ArrayList<>(), out = new ArrayList<>();
-        for (Obs o : obs) {
+        for (Obs o : all()) {
             if (!o.tag.equals(tag)) continue;
             double v = o.rpm + shiftOf(o.pos);
             if (o.status == IN) ins.add(v);
@@ -339,10 +370,24 @@ public class ShotWindow {
 
     public double offset(int k) { return offsets[k]; }
 
+    /** Reported pollen the window uses for this preset: the analyzed base + the team's own. */
     public int count(String tag) {
+        int n = 0;
+        for (Obs o : all()) if (o.tag.equals(tag)) n++;
+        return n;
+    }
+
+    /** The team's own reported pollen since this build's file started (without the base). */
+    public int ownCount(String tag) {
         int n = 0;
         for (Obs o : obs) if (o.tag.equals(tag)) n++;
         return n;
+    }
+
+    private List<Obs> all() {
+        List<Obs> a = new ArrayList<>(base);
+        a.addAll(obs);
+        return a;
     }
 
     // ================================================================ file
@@ -361,7 +406,7 @@ public class ShotWindow {
         if (!ShooterGainStore.persist && simLoadFile == null) return;
         try {
             File f = simLoadFile != null ? simLoadFile : file();
-            if (!f.exists()) return;                     // keep the seed
+            if (!f.exists()) return;                     // no own reports yet
             List<Obs> read = new ArrayList<>();
             int offn = -1;
             boolean sawOff = false;
@@ -390,7 +435,7 @@ public class ShotWindow {
             }
             fitTag = null;
         } catch (RuntimeException ignored) {
-            // corrupt file: keep the seed
+            // corrupt file: the base stays, no own reports
         }
     }
 

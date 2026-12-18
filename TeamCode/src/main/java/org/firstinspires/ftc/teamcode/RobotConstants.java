@@ -111,14 +111,16 @@ public class RobotConstants {
     //  - Push wheel now DRIVEN: a 10T:10T chain from the front stack's shaft to the 30T:30T gear
     //    pair (was free). Push wheel and front stack turn at the same speed, so the supply holds
     //    or moves every pollen; nothing slips through on its own = the random-feed fix.
-    //  - THE SHOT CHANGED: the lower roller now pinches the pollen against the FRONT STACK (the
-    //    supply's top 48mm gecko wheels, 30A; the lower stacks are 15A), ~4.3mm squeeze, instead
-    //    of against the cross-bar (that one is now 0.4mm: barely touches). Two moving surfaces:
-    //    the pollen leaves at about (roller surface + front stack surface) / 2. The front stack
-    //    runs ~2.9 m/s (1150 rpm motor, 1:1 chain, 48mm) at 12 V: like ~1100 rpm more on the
-    //    roller, so the speeds that score are ~1100 rpm LOWER than on 17 Dec, rise and fall with
-    //    the supply speed (battery), and a pollen shot while the supply is stopped leaves ~1100
-    //    rpm-worth slower. It leaves ~55 deg up (was ~67). The window is re-learned from reports.
+    //  - In the CAD the lower roller pinches the pollen against the FRONT STACK (the supply's top
+    //    48mm gecko wheels, 30A; the lower stacks are 15A), ~4.3mm squeeze, instead of against the
+    //    cross-bar (now 0.4mm). If the moving front stack (~2.9 m/s at 12 V) added to the shot, the
+    //    scoring speeds would have dropped ~1100 rpm. THE LOGS SAY THEY DID NOT: the 26 bursts
+    //    reported on 19 Dec (01:47-02:04, this build) score at ~4280-4600 rpm true speed (read:
+    //    ~4330-4630), where the 18 Dec build scored from ~4320. So the stack adds little or nothing.
+    //  - Those reports: pollen 1 HIGH 21 of 26 at 4629-5057, pollen 4 LOW 15 of 18 at 3986-4329
+    //    (never IN), the flywheel losing ~674 rpm from pollen 1 to 4 in the nonstop burst. About a
+    //    quarter of the pollen land at random whatever the speed (the fit: 27%). Shooter Test
+    //    calibration 19 Dec 01:54: A 12281, B 2563, C 158.6 (full power ~4730 rpm at 12 V).
     /** Total spinning inertia at the flywheel shaft, g*cm^2. */
     public static double SHOOTER_INERTIA_GCM2 = 950;
     /** goBILDA 5203 bare motor @12V: free speed, stall torque (N*m), stall / free current (A). */
@@ -214,6 +216,10 @@ public class RobotConstants {
      * Why this works on the 19 Dec build and did not on 17 Dec: the push wheel is now driven
      * (chain from the front stack + 30T:30T gears), so a stopped supply really holds the next
      * pollen; on 17 Dec pollen 2 came ~80 ms after pollen 1 whatever the supply did.
+     * Why it is needed: the window is only ~320 rpm wide (4280-4600) and the nonstop burst loses
+     * ~674 rpm over 4 pollen. Near 4450 the motor is close to its top speed, so at full power it
+     * wins back only ~1000 rpm/s: ~70-100 rpm in the 70-97 ms between pollen, against 180-290
+     * that each pollen takes. Simulated (19 Dec fit): 2.1-2.2 IN per burst vs 1.2-1.4 nonstop.
      * false = the 18 Dec burst (supply at full power, no stops; only pollen 1's speed is chosen).
      */
     public static boolean BURST_PER_POLLEN = true;

@@ -71,26 +71,40 @@ public class PhySim2 {
     //    while the supply runs: pollen k (k >= 2) touches the roller after -Dg19 (+- -Dg19s) s of
     //    supply running after pollen k-1 touched it (column spacing; the 18 Dec nonstop logs: hits
     //    65-90 ms apart), plus LAG to restart after a stop. No "pollen 2 comes anyway", no tight.
-    //  - SHOT: the roller pinches the pollen against the front stack (30A gecko, ~2.9 m/s at 12 V),
-    //    so the pollen leaves as if the roller ran -Dstack rpm (x supply speed) faster, and only
-    //    while the supply runs as it touches. Landing = true speed + stack + SHIFT + noise vs LO..HI
-    //    (the 18 Dec window of the old shot, -Dwin moves it: the launch angle changed too).
-    //  - Flywheel, motor, sensor: unchanged (the 18 Dec "today" calibration is the default).
-    //  - The robot starts with NO window (its new empty file) and aims at -Dtarget + trims until
-    //    reports teach it (learn mode reports every burst).
+    //  - FITTED to the 19 Dec robot logs (26 reported bursts, 19 Dec 01:47-02:04, nonstop burst,
+    //    12.1-13.3 V): pollen seen 74 / 171 / 243 / 310 ms after the supply start (gaps 97 / 72 /
+    //    67 +- 9 ms: -Dg19), seen speeds dropping 290 / 178 / 206 rpm.
+    //  - LANDING (fit of the 80 reported pollen on their TRUE speed = read speed minus the reading's
+    //    lag in the nonstop burst, 11 / 67 / 139 / 118 rpm from this sim): window 4278-4598 rpm,
+    //    edges -Dsigma 117, and 27% of the pollen land at random whatever the speed (-Drandom: LOW /
+    //    IN / HIGH a third each). Fits better than on the read speed (4331-4628, sigma 68, 32%:
+    //    logL -62.7 vs -60.9) and than a plain Gaussian scatter (sigma 354, logL -69.4). Per-pollen
+    //    shifts (-Dshift=122,0,-103,-174 -Dlo=4236 -Dhi=4683 -Dsigma=148 -Drandom=0.25) fit only a
+    //    little better (logL -59.2 with 3 more numbers).
+    //  - SHOT: the CAD has the roller pinching the pollen against the front stack, which would add
+    //    ~1100 rpm-worth: the logs say NO (the window stayed where the 18 Dec one was), so -Dstack
+    //    defaults to 0 (try -Dstack=300: the window then moves with the supply speed / battery).
+    //  - FLYWHEEL (-Dplant=dec19, default): the hub's "Shooter Test + Log" calibration of 19 Dec
+    //    01:54: A 12281.39, B 2563.13, C 158.58 (full power 4730 rpm at 12 V), burst gap 0.11585;
+    //    the robot's model is the same.
+    //  - The robot starts from its 19 Dec seed window (ShotWindow: the same 26 reports).
     static final boolean B19 = !System.getProperty("build", "dec19").equals("dec17");
-    static final double STACK = d("stack", B19 ? 1100 : 0), G19 = d("g19", 0.075), G19S = d("g19s", 0.012);
+    static final double STACK = d("stack", 0), G19S = d("g19s", 0.009), RANDOM = d("random", B19 ? 0.27 : 0);
+    static final double[] G19 = Arrays.stream(System.getProperty("g19", "0.097,0.072,0.067").split(",")).mapToDouble(Double::parseDouble).toArray();
+    static final Random rnd3 = new Random(Long.getLong("seed3", 77));
     static double sumWait = 0; static int nWait = 0; static double[] sumWaitK = new double[4]; static int[] nWaitK = new int[4];
     static final boolean[] stackAt = new boolean[4];
     static final double[] vfAt = new double[4];
     static double FREE12 = d("free", 4784), TAU = d("tau", 0.319), COAST_TAU = 1.65, FLOOR = 500;
-    static double DROP = d("drop", 520) * d("dropx", 1.25), CONTACT = d("contact", 0.025);
+    // 19 Dec build: dropx 0.65 gives the logs' 674 rpm from pollen 1 to 4 in the nonstop burst.
+    static final double DROPX = d("dropx", B19 ? 0.65 : 1.25);
+    static double DROP = d("drop", 520) * DROPX, CONTACT = d("contact", 0.025);
     static double VOC = 13.1, SENSOR_AVG = 0.050;
-    static double LO = d("lo", B19 ? 4320 : 4500) + d("win", 0), HI = d("hi", B19 ? 4960 : 5180) + d("win", 0), SIGMA = d("sigma", B19 ? 200 : 310);
+    static double LO = d("lo", B19 ? 4278 : 4500) + d("win", 0), HI = d("hi", B19 ? 4598 : 5180) + d("win", 0), SIGMA = d("sigma", B19 ? 117 : 310);
     static double[] SHIFT = Arrays.stream(System.getProperty("shift", "0,0,0,0").split(",")).mapToDouble(Double::parseDouble).toArray();
     static double C3 = d("c3", 0.100), C4 = d("c4", 0.185), TRAVEL = d("travel", 0.050), LAG = d("lag", 0.022), SUPPLY_SAG = d("ssag", B19 ? 0.5 : 0.30);
     // New build (17 Dec evening): pollen 2 82 +- 13 ms after pollen 1, pollen 1 ~134 ms after the start
-    static double G2M = d("g2m", 0.065), G2S = d("g2s", 0.013), F0 = d("f0", 0.07), FS = d("fs", 0.04);
+    static double G2M = d("g2m", 0.065), G2S = d("g2s", 0.013), F0 = d("f0", B19 ? 0.022 : 0.07), FS = d("fs", B19 ? 0.007 : 0.04);
     // Landing on the TRUE exit speed + BIAS[k] (robot-seen minus true, measured with the normal waits):
     // the robot-seen speed is a 50 ms average and is wrong in a different way when pollen come closer.
     static boolean LAND_TRUE = !System.getProperty("land", "true").equals("seen");
@@ -98,14 +112,17 @@ public class PhySim2 {
     static double sumDur = 0; static double[] sumSeenTrue = new double[4]; static int nSeenTrue = 0;
     // True flywheel. -Dplant=today: the 18 Dec "Shooter Test + Log" calibration in the robot model's
     // own form dw/dt = A*u*V/12 - B*w/1000 - C (top 4937 rpm at 12.6 V); default: the 17 Dec fit.
-    static final boolean TODAY = System.getProperty("plant", B19 ? "today" : "dec17").equals("today");
+    static final String PLANT = System.getProperty("plant", B19 ? "dec19" : "dec17");
+    static final boolean P19 = PLANT.equals("dec19");
+    static final boolean TODAY = P19 || PLANT.equals("today");
     // -Dweak=f: the true motor pushes only f times as hard as the robot's model says (rubbing roller)
-    static final double PA = 13382.54 * d("weak", 1), PB = 2823.26, PC = 112.665;
+    static final double PA0 = P19 ? 12281.39 : 13382.54;
+    static final double PA = PA0 * d("weak", 1), PB = P19 ? 2563.13 : 2823.26, PC = P19 ? 158.58 : 112.665;
     // -Dgear=g (with -Dplant=today): the flywheel turns g x as fast as the motor (now 1: 10T -> 10T).
     // The motor's back-EMF part of PB (a 6000 rpm motor: PA / 6000 per rpm) shrinks by g^2, the
     // push by g; the rest of PB and PC is flywheel friction and stays. Encoder steps grow by g.
     // The robot's model is the geared one, as after a Shooter Test calibration.
-    static final double GEAR = d("gear", 1.0), PB_EMF = 13382.54 * 1000 / 6000;
+    static final double GEAR = d("gear", 1.0), PB_EMF = PA0 * 1000 / 6000;
     static final double PAG = PA / GEAR, PBG = PB_EMF / (GEAR * GEAR) + (PB - PB_EMF);
     // -Dcold=1: shooter off between bursts (as the team shoots): A, then the trigger 0.8-2.6 s later
     // (logs: 1.55 +- 0.4 s). Default: 2 s at the target first.
@@ -235,7 +252,7 @@ public class PhySim2 {
         lateNow = u1 < LATE3 || u3 < LATE4 || (!tight && u5 < TAIL3);
         double prog = 0, lag = 0, commit3 = Double.NaN, commit4 = Double.NaN;   // supply running since pollen 1
         prog19 = 0;
-        for (int k = 1; k < 4; k++) need19[k] = Math.max(0.05, G19 + G19S * g())
+        for (int k = 1; k < 4; k++) need19[k] = Math.max(0.03, G19[Math.min(k - 1, G19.length - 1)] + G19S * g())
                 + (k == 2 && u1 < LATE3 ? 0.05 + 0.13 * u2 : 0) + (k == 3 && u3 < LATE4 ? 0.05 + 0.10 * u4 : 0);
         // -Dp2hold=C2: what-if pollen 2 can be held: it is committed after C2 s of supply running
         // after pollen 1's hit (instead of always 82 ms behind pollen 1)
@@ -314,6 +331,10 @@ public class PhySim2 {
             double base = LAND_TRUE ? trueExit[k] + BIAS[k] : !Double.isNaN(measExit[k]) ? measExit[k] : trueExit[k];
             double x = base + (B19 && stackAt[k] ? STACK * vfAt[k] : 0) + SHIFT[k] + SIGMA * g();
             st[k] = x < LO ? BallReport.Status.LOW : x > HI ? BallReport.Status.HIGH : BallReport.Status.IN;
+            if (rnd3.nextDouble() < RANDOM) {                                // lands at random (19 Dec fit)
+                double u = rnd3.nextDouble();
+                st[k] = u < 1 / 3.0 ? BallReport.Status.LOW : u < 2 / 3.0 ? BallReport.Status.IN : BallReport.Status.HIGH;
+            }
             if (Double.isNaN(arrT[k])) st[k] = BallReport.Status.MISS;      // never reached the flywheel
         }
         if (trueExit[3] - trueExit[2] > 150 && arrT[3] - arrT[2] < COLLIDE_S) st[2] = BallReport.Status.LOW;   // collision in the air
@@ -332,13 +353,13 @@ public class PhySim2 {
         // calibration (the robot's model then matches the true flywheel)
         MODEL_A = 14797.81; MODEL_B = 3047.357; MODEL_C = 5.0649;
         BURST_GAP_S = 0.1725; BURST_START_BOOST_RPM = 400;
-        if (TODAY) { MODEL_A = PAG / d("weak", 1); MODEL_B = PBG; MODEL_C = PC; BURST_GAP_S = 0.1566; }
+        if (TODAY) { MODEL_A = PAG / d("weak", 1); MODEL_B = PBG; MODEL_C = PC; BURST_GAP_S = P19 ? 0.11585 : 0.1566; }
         // -Drobotmodel=dec17|today: the robot's saved model differs from the true flywheel (stale file)
         String rm = System.getProperty("robotmodel", "");
         if (rm.equals("dec17")) { MODEL_A = 14797.81; MODEL_B = 3047.357; MODEL_C = 5.0649; }
         if (rm.equals("today")) { MODEL_A = PAG / d("weak", 1); MODEL_B = PBG; MODEL_C = PC; }
         MODEL_A /= INERTIA; MODEL_B /= INERTIA; MODEL_C /= INERTIA;
-        SHOOTER_NEAR_RPM = d("target", B19 ? 3800 : 5000);
+        SHOOTER_NEAR_RPM = d("target", 5000);
         BURST_PER_POLLEN = d("perpollen", 1) > 0;          // -Dperpollen=0: the 18 Dec nonstop burst
         POLLEN_LEAD_S = d("lead", POLLEN_LEAD_S);
         POLLEN_TOL_RPM = d("tol", POLLEN_TOL_RPM);
@@ -418,7 +439,7 @@ public class PhySim2 {
         }
         if (!System.getProperty("quiet", "").equals("1")) for (String l : lines) System.out.println(l);
         System.out.printf(Locale.US, "%s VOC %.2f dropx %.2f win %+.0f: %.2f IN/burst (last half %.2f) | p1-4 IN %.0f%% %.0f%% %.0f%% %.0f%% | seen below p1 %.0f %.0f %.0f | gaps %.0f %.0f %.0f ms | collisions %d%n",
-                mode, VOC, d("dropx", 1.25), d("win", 0), (double) totalIn / bursts, (double) lateIn / Math.max(1, nLate),
+                mode, VOC, DROPX, d("win", 0), (double) totalIn / bursts, (double) lateIn / Math.max(1, nLate),
                 100.0 * inByPos[0] / bursts, 100.0 * inByPos[1] / bursts, 100.0 * inByPos[2] / bursts, 100.0 * inByPos[3] / bursts,
                 seenOff[1] / Math.max(1, nOff), seenOff[2] / Math.max(1, nOff), seenOff[3] / Math.max(1, nOff),
                 1000 * gaps[1] / bursts, 1000 * gaps[2] / bursts, 1000 * gaps[3] / bursts,

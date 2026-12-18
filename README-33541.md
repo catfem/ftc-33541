@@ -55,17 +55,35 @@ Changed to fix the wobble and the random shots. What the CAD shows (details in `
 - Solid shooter side plates (no pockets); roller 15 mm back and 26 mm lower, motor above it.
 - The push wheel is now **driven** (chain from the front stack, then 30T:30T gears), and 2 mm
   closer (~6 mm squeeze at the supply exit). A stopped supply now really holds every pollen.
-- **The shot changed:** the roller now pinches the pollen against the supply's top gecko wheels
-  (the front stack, 30A; the lower stacks are 15A) instead of the cross-bar. Both surfaces move,
-  so the pollen leaves at about (roller + front stack surface speed) / 2. The front stack runs
-  ~2.9 m/s at 12 V, worth ~1100 rpm on the roller: **the speeds that score are much lower than on
-  17–18 Dec**, they move with the supply speed (battery), and a pollen shot while the supply is
-  stopped leaves slow.
-- So the old reports don't apply: the scoring window starts **empty** in its own file
-  (`33541_shooter_window_dec19.txt`; the old `33541_shooter_window.txt` is left on the hub). Until
-  the first IN is reported, every pollen aims at the A speed + its trim. **Lower the A speed with
-  gamepad 1 dpad down first** (the saved A speed is still 5000; the simulator puts the new window
-  around 3200–3800 rpm, but the launch angle also changed, so start near 3800 and report).
+- In the CAD the roller pinches the pollen against the supply's top gecko wheels (the front stack,
+  30A; the lower stacks are 15A) instead of the cross-bar. If that moving stack added to the shot,
+  the scoring speeds would have dropped ~1100 rpm. **The logs say they didn't** (below).
+
+**What this build did on 19 Dec** (26 bursts reported 01:47–02:04, the 18 Dec nonstop burst,
+12.1–13.3 V; `tools/burst_log.py` on the hub logs):
+
+| Pollen | Speed it left at (read) | Reports |
+|---|---|---|
+| 1 | 4629–5057 | **HIGH 21 of 26**, IN 5 |
+| 2 | 4286–4843 | IN 10, LOW 6, HIGH 2 |
+| 3 | 4071–4586 | LOW 11, IN 5, HIGH 2 |
+| 4 | 3986–4329 | **LOW 15 of 18, never IN** |
+
+- The flywheel loses ~674 rpm from pollen 1 to pollen 4 (290 / 178 / 206), pollen seen 74 / 171 /
+  243 / 310 ms after the supply starts.
+- Fit of the 80 reported pollen: the window is **~4280–4600 rpm** (true speed; ~4330–4630 as read in
+  the nonstop burst), only ~320 rpm wide, and **about a quarter of the pollen (27%) land at random**
+  whatever the speed. That part is mechanical; no speed control fixes it.
+- So the first pollen is too fast and the last ones too slow, and no single start speed fits: a 674
+  rpm drop doesn't fit in a 320 rpm window. Near 4450 the motor is close to its top speed (~4730 rpm
+  at 12 V, Shooter Test calibration of 01:54), so at full power it wins back only ~1000 rpm/s:
+  ~70–100 rpm between pollen, against 180–290 that each pollen takes. Only holding the supply
+  gives the flywheel time to climb back.
+- Real result of those bursts: **1.27 IN per burst, none with all 4** (5 with 3 IN, 9 with none).
+- The scoring window has its own file (`33541_shooter_window_dec19.txt`; the old
+  `33541_shooter_window.txt` stays on the hub, unused). The 26 reports are a fixed base
+  (`ShotWindow.SEED_19DEC`) that your reports add to; from it the robot aims pollen 1-4 at
+  ~4358 / 4468 / 4448 / 4468.
 
 ## The burst: per-pollen speed control (`BURST_PER_POLLEN`, 19 Dec 2026)
 
@@ -79,19 +97,26 @@ already there, the supply doesn't stop. This only works because the push wheel i
 The Driver Station shows a table per pollen: aim, trim, last speed, how long the supply held it,
 and this run's IN / LOW / HIGH counter.
 
-Simulated on the 19 Dec build (8 seeds × 120 bursts, learning from every report, landing scatter
-±200 rpm as on 18 Dec):
+Simulated on this build, fitted to the 19 Dec logs above (8 seeds × 120 bursts, window = the
+19 Dec base, "reported" = every burst reported and learned, as an upper bound for learning):
 
 | | IN per burst | All 4 IN | Trigger → pollen 4 |
 |---|---|---|---|
-| Per-pollen, 12.5 / 12.9 / 13.4 V | 3.45 / 3.41 / 3.40 | 54 / 54 / 52% | 0.68 / 0.60 / 0.54 s |
-| 18 Dec nonstop burst, same build | 1.56 / 1.73 / 1.75 | 0 / 1 / 0% | 0.33 / 0.32 / 0.31 s |
+| Per-pollen, reported, 12.5 / 12.9 / 13.4 V | 2.64 / 2.59 / 2.49 | 20 / 18 / 15% | 1.16 / 0.85 / 0.62 s |
+| Per-pollen, nothing reported, 12.5 / 12.9 / 13.4 V | 2.54 / 2.57 / 2.51 | 16 / 19 / 15% | 1.15 / 0.87 / 0.65 s |
+| 18 Dec nonstop burst, reported | 1.18 / 1.27 / 1.39 | 0% | 0.25–0.26 s |
+| 18 Dec nonstop burst, nothing reported | 1.21 / 1.28 / 1.35 | 0–1% | 0.25–0.26 s |
+| **Real nonstop bursts, 19 Dec (26 reported)** | **1.27** | **0 of 26** | ~0.31 s (pollen 4 seen) |
 
-At 12.9 V: with less landing scatter (what the wobble fix should give) ±150 / ±120 rpm → all 4 IN
-78% / 83%. If the front stack added no speed: per-pollen still 3.43 IN (56% all 4) but ~1.5 s.
-**`POLLEN_LEAD_S` matters:** 0.06 s is a guess; off by ±0.03–0.04 s, all 4 IN falls to 29–45%.
-Measure it: the Driver Station and the pollen log show "supply restart → hit seen" per pollen; set
-`POLLEN_LEAD_S` to about that minus 40 ms (the hit is seen ~40 ms after the touch).
+Aim order (12.5 / 12.9 V, nothing reported): the aims from the base (4358 / 4468 / 4448 / 4468)
+2.54 / 2.57 IN; pollen 1 at the window's bottom and 2-4 higher (4298 / 4528 / 4508 / 4528) 2.48 /
+2.46 and 0.1-0.25 s slower; pollen 1 high and 2-4 low (4538 / 4378 ×3) 2.28 / 2.16 but 0.25 s
+faster; all at the middle (4438) 2.66 at 12.5 V.
+
+The random landings cap any controller near 2.8 IN per burst and ~24% all 4. `POLLEN_LEAD_S`
+(supply restart → touch) is a guess (0.06 s): in the simulator 0.03 s gave 2.36 IN (13% all 4,
+0.79 s) and 0.10 s gave 1.87. Measure it: the Driver Station and the pollen log show "supply
+restart → hit seen" per pollen; the hit is seen ~40 ms after the touch.
 
 ## The 18 Dec burst (`BURST_PER_POLLEN = false`: no supply stops, no slow feed)
 
@@ -194,7 +219,9 @@ Nothing changes while you drive. Settings change only when:
 
 - **A gamepad 2 report is submitted.** The reported pollen go into the scoring window
   (`tuning/ShotWindow`). The window picks each pollen's next aim (the start speed with
-  `BURST_PER_POLLEN` off).
+  `BURST_PER_POLLEN` off). The window is always fitted on the 26 analyzed bursts of 19 Dec (a fixed
+  base, never pushed out) plus your own reports since (the last 120 pollen). Nothing is learned
+  from bursts you don't report.
 - **You change a pollen's trim** (gamepad 2 dpad up / down). Saved at once. Submitting the same burst
   again replaces its report, and share/back undoes it.
 - **A calibration is run.** "Shooter Test + Log" or "Calibrate from latest log" refits the flywheel
@@ -204,8 +231,8 @@ Nothing changes while you drive. Settings change only when:
 The settings are saved on the hub in `/sdcard/FIRST/settings/`:
 
 - `33541_shooter_pidf.txt`: model, gains, speeds, per-pollen trims (`pollenTrim1`–`4`)
-- `33541_shooter_window_dec19.txt`: the reports for the 19 Dec build (`33541_shooter_window.txt`:
-  the old build's, no longer read)
+- `33541_shooter_window_dec19.txt`: your reports on the 19 Dec build (the analyzed 19 Dec base is
+  in the code, not in this file; `33541_shooter_window.txt` is the old file, no longer read)
 
 The learned state from 17 Dec is backed up in `backups/v17dec-learned/`.
 
@@ -233,8 +260,12 @@ the aims and the report (the supply-restart columns apply to logs from the aimed
 
 - `.\install-robot.ps1`: build and install over USB. It refuses while an OpMode is running.
 - `sh tools/physim/run.sh learn 120 1 12.9` runs a physics simulation of bursts on the 19 Dec build
-  with the real robot code (Git Bash): driven push wheel, the front-stack pinch (`-Dstack=1100`
-  rpm-worth at 12 V), the 18 Dec flywheel, robot starting with no window at `-Dtarget=3800`.
+  with the real robot code (Git Bash), fitted to the 19 Dec logs: driven push wheel, pollen gaps
+  97 / 72 / 67 ms of supply running (`-Dg19`), speed loss `-Ddropx=0.65`, the 01:54 Shooter Test
+  flywheel (`-Dplant=dec19`), landing window 4278–4598 true rpm (`-Dlo` / `-Dhi`, edges `-Dsigma=117`)
+  with 27% random landings (`-Drandom=0.27`), robot starting from its seed window. `-Dstack=rpm`
+  adds a front-stack push that grows with the supply speed. A mode other than `learn` (e.g.
+  `fixed`) learns nothing from the reports.
   `-Dperpollen=0` runs the 18 Dec nonstop burst, `-Dlead=s` / `-Dtol=rpm` / `-Dtrims=a,b,c,d` the
   robot's per-pollen settings, `-Dg19=s` the pollen spacing in supply-running time,
   `-Dbuild=dec17 -Dplant=today -Dcold=1 -Dlo=4320 -Dhi=4960 -Dsigma=200 -Dbias=0,0,0,-160

@@ -547,9 +547,9 @@ public class BurstController {
         ShotWindow.Plan p = perPollen()
                 ? window.planPerPollen(tag, topRpm > 0 ? reachStart() : SHOOTER_MAX_RPM, topRpm > 0 ? reach() : SHOOTER_MAX_RPM)
                 : window.plan(tag, topRpm > 0 ? reachStart() + 30 : target + 200);
-        return String.format(Locale.US, "scoring window %s: %.0f-%.0f rpm (%d reports) | pollen 2-4 leave -%.0f -%.0f -%.0f"
+        return String.format(Locale.US, "scoring window %s: %.0f-%.0f rpm (19 Dec base + %d own reported pollen) | pollen 2-4 leave -%.0f -%.0f -%.0f"
                         + " | pollen 1-4 land as if %+.0f %+.0f %+.0f %+.0f rpm%s",
-                tag, window.lo(tag), window.hi(tag), window.count(tag),
+                tag, window.lo(tag), window.hi(tag), window.ownCount(tag),
                 window.offset(1), window.offset(2), window.offset(3),
                 window.shift(tag, 0), window.shift(tag, 1), window.shift(tag, 2), window.shift(tag, 3),
                 p == null ? "" : perPollen()
