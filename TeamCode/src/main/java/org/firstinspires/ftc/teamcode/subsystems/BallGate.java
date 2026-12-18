@@ -8,8 +8,8 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
 /**
  * Servo "ballin": a brake that stops pollen from overflowing into the shooter while intaking.
  *
- * It goes to BALLIN_BRAKE (0) when the robot is initialised and stays there while the shooter is
- * off (loading with the right trigger can't push pollen through). It opens to BALLIN_OPEN (0.2)
+ * It goes to BALLIN_BRAKE (0.16, closed) when the robot is initialised and stays there while the
+ * shooter is off (loading with the right trigger can't push pollen through). It opens to BALLIN_OPEN (0)
  * whenever the shooter is on, so a burst never waits for the servo. Robot.update() sets it every loop.
  *
  * Optional: if "ballin" is missing from the configuration, the rest of the robot still works.

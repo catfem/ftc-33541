@@ -2,8 +2,8 @@
 
 Mecanum drive, intake, supply and flywheel shooter. Built on FTC SDK 12.0 (`master`).
 Motors in the Driver Station configuration: `intake`, `supply`, `shooter`, and the drive `LF`, `RF`, `LB`, `RB`.
-Servo `ballin`: the ball gate. It goes to 0 (`BALLIN_BRAKE`) at init and stays there while the shooter
-is off, so loading can't push pollen through (overflow); it opens to 0.2 (`BALLIN_OPEN`) whenever
+Servo `ballin`: the ball gate. It closes to 0.16 (`BALLIN_BRAKE`) at init and stays there while the shooter
+is off, so loading can't push pollen through (overflow); it opens to 0 (`BALLIN_OPEN`) whenever
 the shooter is on (A / Y), so a burst never waits for it.
 
 ## OpModes

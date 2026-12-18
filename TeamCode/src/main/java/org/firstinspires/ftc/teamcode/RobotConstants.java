@@ -22,10 +22,10 @@ public class RobotConstants {
     public static final String BACK_RIGHT  = "RB";
     // Ball gate servo: a brake against pollen overflowing while intaking (subsystems/BallGate).
     public static final String BALLIN = "ballin";
-    /** ballin position at init and while the shooter is off (brake). */
-    public static double BALLIN_BRAKE = 0.0;
-    /** ballin position while the shooter is on (pollen can go through). */
-    public static double BALLIN_OPEN  = 0.2;
+    /** ballin position at init and while the shooter is off (closed: the brake). */
+    public static double BALLIN_BRAKE = 0.16;
+    /** ballin position while the shooter is on (open: pollen can go through). */
+    public static double BALLIN_OPEN  = 0.0;
 
     // ---------------------------------------------------------------- motor directions
     // Flip these if a mechanism spins the wrong way.
