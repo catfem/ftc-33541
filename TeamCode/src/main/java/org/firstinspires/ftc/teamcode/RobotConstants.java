@@ -10,7 +10,7 @@ package org.firstinspires.ftc.teamcode;
 public class RobotConstants {
 
     // ---------------------------------------------------------------- hardware names
-    // These 7 motors are the ONLY devices the code uses (no IMU, no servos).
+    // These 7 motors and the servo "ballin" are the ONLY devices the code uses (no IMU, no other servos).
     // They must match the Driver Station configuration exactly (case-sensitive).
     public static final String INTAKE  = "intake";
     public static final String SUPPLY  = "supply";
@@ -20,6 +20,12 @@ public class RobotConstants {
     public static final String FRONT_RIGHT = "RF";
     public static final String BACK_LEFT   = "LB";
     public static final String BACK_RIGHT  = "RB";
+    // Ball gate servo: a brake against pollen overflowing while intaking (subsystems/BallGate).
+    public static final String BALLIN = "ballin";
+    /** ballin position at init and while the shooter is off (brake). */
+    public static double BALLIN_BRAKE = 0.0;
+    /** ballin position while the shooter is on (pollen can go through). */
+    public static double BALLIN_OPEN  = 0.45;
 
     // ---------------------------------------------------------------- motor directions
     // Flip these if a mechanism spins the wrong way.

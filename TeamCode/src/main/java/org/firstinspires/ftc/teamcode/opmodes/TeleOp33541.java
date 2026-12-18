@@ -125,6 +125,7 @@ public class TeleOp33541 extends LinearOpMode {
             if (feed.shooting) telemetry.addData("  next pollen", "%d", burst.getNextBall() + 1);
             telemetry.addData("  power", "%.2f", robot.shooter.getPower());
             telemetry.addData("Intake", "%.2f", robot.intake.getPower());
+            telemetry.addData("Ball gate", robot.gate.getStatus());
             telemetry.addData("Supply", feed.spinWait
                     ? burst.spinUpStatus(feed.sinceTrigger())
                     : (feed.feeding ? "FEEDING" : String.format(Locale.US, "%.2f", robot.supply.getPower())));
