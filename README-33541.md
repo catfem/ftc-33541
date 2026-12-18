@@ -121,6 +121,14 @@ came while the supply was holding** (70–240 ms after the one before, leaving ~
 stops only once a hit is seen, ~40 ms after the touch, and by then the next pollen is often already
 in the squeeze.
 
+**Test of 39fc055** (19 Dec ~03:07–03:17, aims from the 19 Dec base, 12.5–13.1 V): 39 bursts, 27
+reported: **2.67 IN per burst, all 4 IN in 6 (22%), 3 IN in 11, never 0** (the nonstop burst: 1.27,
+0 of 26). Trigger → pollen 4 seen: median 0.86 s (0.56–1.15). Pollen 1 at 4329–4457: IN 24 of 27.
+Pollen 2–4 the supply held: IN 66%. Pollen 2–4 that came during a hold anyway (28 of 105 seen): IN
+52%, leaving at 4114–4329. Pollen 4 wasn't seen in 12 of 39 bursts (likely right behind pollen 3,
+counted as one); reported, those went LOW 4 of 6. The reports raised pollen 4's aim from 4473 to
+~4620–4710, and in the second half pollen 4 went HIGH 4 times (once in the first half).
+
 The random landings cap any controller near 2.8 IN per burst and ~24% all 4. `POLLEN_LEAD_S`
 (supply restart → touch) is a guess (0.06 s): in the simulator 0.03 s gave 2.36 IN (13% all 4,
 0.79 s) and 0.10 s gave 1.87. Measure it: the Driver Station and the pollen log show "supply
