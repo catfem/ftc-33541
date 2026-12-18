@@ -171,6 +171,13 @@ public class RobotConstants {
     public static double BURST_READY_TOL_RPM  = 45;     // one speed step is 43 rpm
     public static double BURST_READY_SETTLE_S = 0.06;
     public static double BURST_READY_MAX_S    = 3.0;
+    /**
+     * Shooter on, trigger not held: the flywheel waits AT pollen 1's start speed (not the A / Y
+     * speed), so the supply starts the moment the trigger is pulled. 18 Dec robot log (23:50, this
+     * burst): the supply waited 134-395 ms after the trigger while the flywheel coasted down from
+     * ~4900 (A speed) to the start speed (~4750). false = hold the A / Y speed until the trigger.
+     */
+    public static boolean SHOOTER_WAIT_AT_START = true;
 
     // ---------------------------------------------------------------- shot detection
     // Pollen detection (tuning/PollenDetector): flywheel speed MISSING vs the model's prediction.

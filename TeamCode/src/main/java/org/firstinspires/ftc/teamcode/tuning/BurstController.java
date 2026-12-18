@@ -109,6 +109,18 @@ public class BurstController {
      * battery - waiting won't help), at the latest after BURST_READY_MAX_S. Otherwise after the
      * fixed BURST_SPINUP_DELAY.
      */
+    /** Shooter on, trigger not held, flywheel holding pollen 1's start speed: a burst starts at once. */
+    public boolean isStartReady() {
+        return MODEL_CONTROL && SHOOTER_WAIT_AT_START && readySince >= 0 && now() - readySince >= BURST_READY_SETTLE_S;
+    }
+
+    /** Driver's shooter line while waiting at the start speed ("" when not waiting there). */
+    public String startWaitInfo(boolean shooterOn, boolean held) {
+        if (!shooterOn || held || !MODEL_CONTROL || !SHOOTER_WAIT_AT_START || Double.isNaN(currentAim)) return "";
+        return String.format(Locale.US, "%s at start speed %.0f (A/Y %.0f)",
+                isStartReady() ? "READY" : "going to", currentAim, liveTarget);
+    }
+
     public boolean startReady(double sinceTrigger) {
         if (!MODEL_CONTROL || BALLS_PER_BURST != N) return sinceTrigger >= BURST_SPINUP_DELAY;
         double now = now(), steady = steadySince >= 0 ? now - steadySince : 0;
@@ -243,7 +255,8 @@ public class BurstController {
             batteryCostIn = free == null ? 0 : Math.max(0, free.expectedIn - plan.expectedIn);
         }
 
-        if (!MODEL_CONTROL || !held) {
+        // Trigger not held: wait at the start speed (SHOOTER_WAIT_AT_START), or plain PIDF on the target.
+        if (!MODEL_CONTROL || (!held && (!SHOOTER_WAIT_AT_START || burstActive || feeding))) {
             readySince = steadySince = -1;
             return Double.NaN;
         }

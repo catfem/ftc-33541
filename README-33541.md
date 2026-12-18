@@ -47,7 +47,13 @@ that LF / RF / LB / RB are on the right wheels.
 
 The team decided the supply never brakes and never slows during a burst:
 
-1. **Spin-up:** the supply waits until the flywheel holds pollen 1's start speed.
+1. **Spin-up:** the supply waits until the flywheel holds pollen 1's start speed. With the shooter
+   on and the trigger let go, the flywheel already waits AT that start speed, not the A / Y speed
+   (`SHOOTER_WAIT_AT_START`; the Driver Station shows "READY at start speed ..." and gamepad 1
+   rumbles), so the supply starts the moment the trigger is pulled. 18 Dec robot log: holding the
+   A speed made the supply wait 134–395 ms while the flywheel coasted down to the start speed.
+   Simulated (12 seeds × 60 bursts), trigger → pollen 4 median: 12.5 V 0.55 → 0.38 s, 13.4 V
+   0.43 → 0.36 s, pollen IN per burst unchanged (1.03 → 1.05, 1.15 → 1.19).
 2. **Feeding:** the supply then runs at full power (no battery slow-down) until the trigger is
    released. The 4 pollen go ~65–90 ms apart, and pollen 4 is out ~0.25 s after pollen 1.
 3. **Flywheel:** held at the start speed until pollen 1 hits, then full power, never above the

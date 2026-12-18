@@ -106,7 +106,7 @@ public class TeleOp33541 extends LinearOpMode {
                     burst.getCurrentAim(), burst.isDisturbed(), burst.getLastHitGapMs(), feed.supply);
 
             // Rumble once when the flywheel reaches speed.
-            boolean ready = robot.shooter.isReady();
+            boolean ready = robot.shooter.isReady() || burst.isStartReady();
             if (ready && !wasReady) gamepad1.rumble(200);
             wasReady = ready;
             prev.copy(gamepad1);
@@ -118,7 +118,8 @@ public class TeleOp33541 extends LinearOpMode {
             telemetry.addData("Drive", robot.drive.isAvailable()
                     ? (gamepad1.left_bumper ? "SLOW" : "full speed")
                     : "OFF - " + robot.drive.getMissing() + " not in the configuration");
-            telemetry.addData("Shooter", robot.shooter.getStatus());
+            String waitInfo = burst.startWaitInfo(robot.shooter.isEnabled(), feed.shooting);
+            telemetry.addData("Shooter", waitInfo.isEmpty() ? robot.shooter.getStatus() : waitInfo);
             telemetry.addData("  target / actual", "%.0f / %.0f rpm",
                     robot.shooter.getTargetRpm(), robot.shooter.getCurrentRpm());
             if (feed.shooting) telemetry.addData("  next pollen", "%d", burst.getNextBall() + 1);

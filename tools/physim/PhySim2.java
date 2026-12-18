@@ -313,6 +313,7 @@ public class PhySim2 {
         MODEL_CONTROL = true;
         // -Dhead1=rpm: BURST_START_HEADROOM_RPM (pollen 1 at most this far below full power)
         BURST_START_HEADROOM_RPM = d("head1", BURST_START_HEADROOM_RPM);
+        SHOOTER_WAIT_AT_START = d("waitstart", 1) > 0;   // -Dwaitstart=0: hold the A speed until the trigger
         target = SHOOTER_NEAR_RPM;
 
         model = new FlywheelModel();
