@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode.tuning;
 import com.qualcomm.robotcore.hardware.Gamepad;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
+import org.firstinspires.ftc.teamcode.RobotConstants;
 
 /**
  * GAMEPAD 2: report how pollen 1-4 of the last burst landed. This is the ONLY input the robot
@@ -10,6 +11,7 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
  * is ready to report.
  *
  *   dpad left / right   select pollen 1..4
+ *   dpad up / down      per-pollen control: the selected pollen's trim +/- POLLEN_TRIM_STEP rpm
  *   A                   IN    (scored)            } sets the selected pollen and
  *   X                   LOW   (short / under)     } jumps to the next one, so you
  *   Y                   HIGH  (long / over)       } can just press 4 buttons
@@ -56,6 +58,14 @@ public class BallReport {
         if (g.dpad_right && !prev.dpad_right) selected = (selected + 1) % BALLS;
         if (g.dpad_left && !prev.dpad_left)   selected = (selected + BALLS - 1) % BALLS;
 
+        if (g.dpad_up && !prev.dpad_up) {
+            burst.adjustTrim(selected, RobotConstants.POLLEN_TRIM_STEP);
+            lastAction = burst.getLastAction();
+        }
+        if (g.dpad_down && !prev.dpad_down) {
+            burst.adjustTrim(selected, -RobotConstants.POLLEN_TRIM_STEP);
+            lastAction = burst.getLastAction();
+        }
         if (g.a && !prev.a) mark(Status.IN);
         if (g.x && !prev.x) mark(Status.LOW);
         if (g.y && !prev.y) mark(Status.HIGH);
@@ -94,7 +104,7 @@ public class BallReport {
             sb.append(i == selected ? " >" : "  ").append(i + 1).append(':').append(balls[i].label);
         }
         t.addLine(sb.toString());
-        t.addLine("  A=in X=low Y=high B=miss  dpad L/R=pollen  RB=submit LB=clear  share=undo");
+        t.addLine("  A=in X=low Y=high B=miss  dpad L/R=pollen U/D=its trim  RB=submit LB=clear  share=undo");
         t.addLine("  Report: " + lastAction);
     }
 }

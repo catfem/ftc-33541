@@ -101,6 +101,24 @@ public class RobotConstants {
     //    cross-bar ~3.5mm; it leaves at roughly 60 deg up. The roller and the bar both carry the
     //    dotted anti-slip fabric, so the pollen rolls along the bar and leaves at about half the
     //    roller's surface speed, with topspin.
+    //
+    // 19 Dec 2026 CAD ("Car.step", the build that fixes the wobble and the random shots). Same
+    // roller, flywheel, motor and 10T:10T chain (model and inertia unchanged). What changed:
+    //  - Shooter roller 15mm further back and 26mm LOWER (axis y 67 / z 266 mm, was 52 / 292),
+    //    motor now ABOVE it; new solid shooter side plates (no lightening pockets) = the wobble fix.
+    //  - Push wheel 2mm closer to the front stack (centres 113mm apart, was 115): each pollen is
+    //    squeezed ~6mm at the supply exit (was ~4mm).
+    //  - Push wheel now DRIVEN: a 10T:10T chain from the front stack's shaft to the 30T:30T gear
+    //    pair (was free). Push wheel and front stack turn at the same speed, so the supply holds
+    //    or moves every pollen; nothing slips through on its own = the random-feed fix.
+    //  - THE SHOT CHANGED: the lower roller now pinches the pollen against the FRONT STACK (the
+    //    supply's top 48mm gecko wheels, 30A; the lower stacks are 15A), ~4.3mm squeeze, instead
+    //    of against the cross-bar (that one is now 0.4mm: barely touches). Two moving surfaces:
+    //    the pollen leaves at about (roller surface + front stack surface) / 2. The front stack
+    //    runs ~2.9 m/s (1150 rpm motor, 1:1 chain, 48mm) at 12 V: like ~1100 rpm more on the
+    //    roller, so the speeds that score are ~1100 rpm LOWER than on 17 Dec, rise and fall with
+    //    the supply speed (battery), and a pollen shot while the supply is stopped leaves ~1100
+    //    rpm-worth slower. It leaves ~55 deg up (was ~67). The window is re-learned from reports.
     /** Total spinning inertia at the flywheel shaft, g*cm^2. */
     public static double SHOOTER_INERTIA_GCM2 = 950;
     /** goBILDA 5203 bare motor @12V: free speed, stall torque (N*m), stall / free current (A). */
@@ -184,6 +202,39 @@ public class RobotConstants {
      * ~4900 (A speed) to the start speed (~4750). false = hold the A / Y speed until the trigger.
      */
     public static boolean SHOOTER_WAIT_AT_START = true;
+    /**
+     * PER-POLLEN SPEED CONTROL (19 Dec 2026, team request: "the start speed is too fast so pollen
+     * 2-4 can't go in"). Every pollen gets ITS OWN aim speed (the scoring window's best speed for
+     * that pollen, ShotWindow.planPerPollen, plus its trim POLLEN_TRIM_RPM; no window yet: the A /
+     * Y speed plus the trim). Pollen 1 waits at its aim as before. After each pollen's hit the
+     * supply holds the next one until the flywheel model says the flywheel will be at that
+     * pollen's aim (within POLLEN_TOL_RPM) when it touches the roller, POLLEN_LEAD_S after the
+     * supply restarts; then the supply runs until that pollen's hit. When the flywheel is already
+     * there the supply does not stop at all.
+     * Why this works on the 19 Dec build and did not on 17 Dec: the push wheel is now driven
+     * (chain from the front stack + 30T:30T gears), so a stopped supply really holds the next
+     * pollen; on 17 Dec pollen 2 came ~80 ms after pollen 1 whatever the supply did.
+     * false = the 18 Dec burst (supply at full power, no stops; only pollen 1's speed is chosen).
+     */
+    public static boolean BURST_PER_POLLEN = true;
+    /**
+     * Per-pollen trim (rpm) added to each pollen's aim: gamepad 2 dpad left / right picks the
+     * pollen, dpad up / down changes it by POLLEN_TRIM_STEP. Saved (pollenTrim1-4). It is the
+     * driver's setting, not learned: the reports still teach the scoring window with the
+     * speeds the pollen really left at.
+     */
+    public static double[] POLLEN_TRIM_RPM = {0, 0, 0, 0};
+    public static double POLLEN_TRIM_STEP = 25;
+    /** A held pollen is let go when the flywheel will be within this of its aim on arrival. */
+    public static double POLLEN_TOL_RPM = 60;
+    /** Supply restart -> the held pollen touches the roller (s). Not measured on the new build yet. */
+    public static double POLLEN_LEAD_S = 0.06;
+    /** After a hit, the speed reading (a 50 ms average) still falls this long: wait it out (s). */
+    public static double POLLEN_DROP_S = 0.03;
+    /** Never hold one pollen longer than this (s): flywheel can't get there (battery, rubbing). */
+    public static double POLLEN_WAIT_MAX_S = 0.6;
+    /** Pollen 2-4 aim at most this far below the full-power speed now, so the flywheel gets there. */
+    public static double POLLEN_HEADROOM_RPM = 200;
 
     // ---------------------------------------------------------------- shot detection
     // Pollen detection (tuning/PollenDetector): flywheel speed MISSING vs the model's prediction.

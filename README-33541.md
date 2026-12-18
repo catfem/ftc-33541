@@ -1,6 +1,6 @@
 # FTC 33541 robot code
 
-Mecanum drive, intake, supply and flywheel shooter. Built on FTC SDK 12.0 (`master`).
+Mecanum drive, intake, supply and flywheel shooter, for the 19 Dec 2026 build. Built on FTC SDK 12.0 (`master`).
 Motors in the Driver Station configuration: `intake`, `supply`, `shooter`, and the drive `LF`, `RF`, `LB`, `RB`.
 Servo `ballin`: the ball gate. It closes to 0.16 (`BALLIN_BRAKE`) at init and stays there while the shooter
 is off, so loading can't push pollen through (overflow); it opens to 0 (`BALLIN_OPEN`) whenever
@@ -42,13 +42,60 @@ that LF / RF / LB / RB are on the right wheels.
 | Button | Action |
 |---|---|
 | A / X / Y / B | Pollen 1→4 is IN / LOW / HIGH / MISS |
+| dpad left / right | Pick a pollen (the same one the report marks) |
+| dpad up / down | That pollen's trim ±25 rpm (`POLLEN_TRIM_RPM`, saved) |
 | Right bumper | Submit |
 | Left bumper | Clear |
 | share / back | Undo |
 
-## The burst (no supply stops, no slow feed, 18 Dec 2026)
+## The 19 Dec 2026 build ("Car.step")
 
-The team decided the supply never brakes and never slows during a burst:
+Changed to fix the wobble and the random shots. What the CAD shows (details in `RobotConstants`):
+
+- Solid shooter side plates (no pockets); roller 15 mm back and 26 mm lower, motor above it.
+- The push wheel is now **driven** (chain from the front stack, then 30T:30T gears), and 2 mm
+  closer (~6 mm squeeze at the supply exit). A stopped supply now really holds every pollen.
+- **The shot changed:** the roller now pinches the pollen against the supply's top gecko wheels
+  (the front stack, 30A; the lower stacks are 15A) instead of the cross-bar. Both surfaces move,
+  so the pollen leaves at about (roller + front stack surface speed) / 2. The front stack runs
+  ~2.9 m/s at 12 V, worth ~1100 rpm on the roller: **the speeds that score are much lower than on
+  17–18 Dec**, they move with the supply speed (battery), and a pollen shot while the supply is
+  stopped leaves slow.
+- So the old reports don't apply: the scoring window starts **empty** in its own file
+  (`33541_shooter_window_dec19.txt`; the old `33541_shooter_window.txt` is left on the hub). Until
+  the first IN is reported, every pollen aims at the A speed + its trim. **Lower the A speed with
+  gamepad 1 dpad down first** (the saved A speed is still 5000; the simulator puts the new window
+  around 3200–3800 rpm, but the launch angle also changed, so start near 3800 and report).
+
+## The burst: per-pollen speed control (`BURST_PER_POLLEN`, 19 Dec 2026)
+
+Every pollen has its own aim speed: the scoring window's best speed for that pollen
+(`ShotWindow.planPerPollen`) plus its trim. Pollen 1 waits at its aim before the supply starts.
+After each pollen's hit, the supply holds the next one until the flywheel model says the flywheel
+will be at that pollen's aim when it touches the roller (`POLLEN_LEAD_S` after the supply
+restarts, within `POLLEN_TOL_RPM`); then it runs until that pollen's hit. When the flywheel is
+already there, the supply doesn't stop. This only works because the push wheel is now driven.
+
+The Driver Station shows a table per pollen: aim, trim, last speed, how long the supply held it,
+and this run's IN / LOW / HIGH counter.
+
+Simulated on the 19 Dec build (8 seeds × 120 bursts, learning from every report, landing scatter
+±200 rpm as on 18 Dec):
+
+| | IN per burst | All 4 IN | Trigger → pollen 4 |
+|---|---|---|---|
+| Per-pollen, 12.5 / 12.9 / 13.4 V | 3.45 / 3.41 / 3.40 | 54 / 54 / 52% | 0.68 / 0.60 / 0.54 s |
+| 18 Dec nonstop burst, same build | 1.56 / 1.73 / 1.75 | 0 / 1 / 0% | 0.33 / 0.32 / 0.31 s |
+
+At 12.9 V: with less landing scatter (what the wobble fix should give) ±150 / ±120 rpm → all 4 IN
+78% / 83%. If the front stack added no speed: per-pollen still 3.43 IN (56% all 4) but ~1.5 s.
+**`POLLEN_LEAD_S` matters:** 0.06 s is a guess; off by ±0.03–0.04 s, all 4 IN falls to 29–45%.
+Measure it: the Driver Station and the pollen log show "supply restart → hit seen" per pollen; set
+`POLLEN_LEAD_S` to about that minus 40 ms (the hit is seen ~40 ms after the touch).
+
+## The 18 Dec burst (`BURST_PER_POLLEN = false`: no supply stops, no slow feed)
+
+The team decided on 18 Dec that the supply never brakes and never slows during a burst:
 
 1. **Spin-up:** the supply waits until the flywheel holds pollen 1's start speed. With the shooter
    on and the trigger let go, the flywheel already waits AT that start speed, not the A / Y speed
@@ -146,7 +193,9 @@ Simulated (8 seeds × 120 Auto runs per battery, the 17 Dec window, nothing lear
 Nothing changes while you drive. Settings change only when:
 
 - **A gamepad 2 report is submitted.** The reported pollen go into the scoring window
-  (`tuning/ShotWindow`). The window picks the next burst's start speed. Submitting the same burst
+  (`tuning/ShotWindow`). The window picks each pollen's next aim (the start speed with
+  `BURST_PER_POLLEN` off).
+- **You change a pollen's trim** (gamepad 2 dpad up / down). Saved at once. Submitting the same burst
   again replaces its report, and share/back undoes it.
 - **A calibration is run.** "Shooter Test + Log" or "Calibrate from latest log" refits the flywheel
   model (`control/FlywheelModel`, which sets the PIDF gains) and the burst gap. Run one after
@@ -154,8 +203,9 @@ Nothing changes while you drive. Settings change only when:
 
 The settings are saved on the hub in `/sdcard/FIRST/settings/`:
 
-- `33541_shooter_pidf.txt`: model, gains, speeds
-- `33541_shooter_window.txt`: the reports
+- `33541_shooter_pidf.txt`: model, gains, speeds, per-pollen trims (`pollenTrim1`–`4`)
+- `33541_shooter_window_dec19.txt`: the reports for the 19 Dec build (`33541_shooter_window.txt`:
+  the old build's, no longer read)
 
 The learned state from 17 Dec is backed up in `backups/v17dec-learned/`.
 
@@ -166,18 +216,29 @@ The learned state from 17 Dec is backed up in `backups/v17dec-learned/`.
 | `RobotConstants.java` | Every name and number, with the reason behind it |
 | `subsystems/` | Intake, Supply (full power), Shooter (PIDF + battery compensation) |
 | `control/` | `FlywheelModel` (motor + flywheel physics), `PIDFController` |
-| `tuning/` | `BurstController` (one burst: start speed, spin-up, flywheel power, counting, reports), `PollenDetector`, `ShotWindow`, `BallReport`, `ShooterCalibrator`, `ShooterGainStore`, `ShooterLog` |
+| `tuning/` | `BurstController` (one burst: per-pollen aims, supply hold, spin-up, flywheel power, counting, reports, counters), `PollenDetector`, `ShotWindow`, `BallReport`, `ShooterCalibrator`, `ShooterGainStore`, `ShooterLog`, `PollenLog` |
 | `opmodes/` | The OpModes above; `FeedControl` = the trigger logic shared by TeleOp, the test and Auto |
 
-Every run logs each loop to `/sdcard/FIRST/data/33541_shooter_<time>.csv`.
+Every run logs each loop to `/sdcard/FIRST/data/33541_shooter_<time>.csv`, and one row per pollen
+(aim, trim, speed, gap, supply hold, restart → hit) plus every report to
+`/sdcard/FIRST/data/33541_pollen_<time>.csv`.
+
+**Live watch:** `python tools/live_watch.py` follows the newest pollen log on the hub over adb while
+you drive: each burst as it ends, each report, a running per-pollen counter (IN / LOW / HIGH and
+the speeds that went IN) and the measured lead. `--file <pulled csv>` replays a file.
 `python tools/burst_log.py <log>` prints one line per burst: when each pollen was seen, its speed,
 the aims and the report (the supply-restart columns apply to logs from the aimed burst only).
 
 ## Install and simulate
 
 - `.\install-robot.ps1`: build and install over USB. It refuses while an OpMode is running.
-- `sh tools/physim/run.sh learn 40 1 13.0 -Dplant=today -Dcold=1 -Dlo=4320 -Dhi=4960 -Dsigma=200 -Dbias=0,0,0,-160 -Dcollide=0.35 -Dtight=0.08`
-  runs a physics simulation of bursts with the real robot code (Git Bash).
+- `sh tools/physim/run.sh learn 120 1 12.9` runs a physics simulation of bursts on the 19 Dec build
+  with the real robot code (Git Bash): driven push wheel, the front-stack pinch (`-Dstack=1100`
+  rpm-worth at 12 V), the 18 Dec flywheel, robot starting with no window at `-Dtarget=3800`.
+  `-Dperpollen=0` runs the 18 Dec nonstop burst, `-Dlead=s` / `-Dtol=rpm` / `-Dtrims=a,b,c,d` the
+  robot's per-pollen settings, `-Dg19=s` the pollen spacing in supply-running time,
+  `-Dbuild=dec17 -Dplant=today -Dcold=1 -Dlo=4320 -Dhi=4960 -Dsigma=200 -Dbias=0,0,0,-160
+  -Dcollide=0.35 -Dtight=0.08` the 17 Dec build as calibrated on 18 Dec.
   `-Dwindow=backups/v17dec-learned/33541_shooter_window.txt` starts from a saved window,
   `-Dauto=burst` / `-Dauto=old` runs Auto with the TeleOp burst / the fixed times,
   `-Dinertia=k` a k× heavier flywheel, `-Dgear=g` the flywheel geared g:1 up, `-Dsigma=rpm` the

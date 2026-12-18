@@ -65,12 +65,30 @@ import java.util.*;
  *      -Dwindow=backups/v17dec-learned/33541_shooter_window.txt
  */
 public class PhySim2 {
+    // ------------------------------------------------------------ 19 Dec 2026 build (default)
+    // -Dbuild=dec19 (default) | dec17. CAD "Car.step" (RobotConstants, shooter physics notes):
+    //  - FEED: the push wheel is driven (chain from the front stack), so EVERY pollen moves only
+    //    while the supply runs: pollen k (k >= 2) touches the roller after -Dg19 (+- -Dg19s) s of
+    //    supply running after pollen k-1 touched it (column spacing; the 18 Dec nonstop logs: hits
+    //    65-90 ms apart), plus LAG to restart after a stop. No "pollen 2 comes anyway", no tight.
+    //  - SHOT: the roller pinches the pollen against the front stack (30A gecko, ~2.9 m/s at 12 V),
+    //    so the pollen leaves as if the roller ran -Dstack rpm (x supply speed) faster, and only
+    //    while the supply runs as it touches. Landing = true speed + stack + SHIFT + noise vs LO..HI
+    //    (the 18 Dec window of the old shot, -Dwin moves it: the launch angle changed too).
+    //  - Flywheel, motor, sensor: unchanged (the 18 Dec "today" calibration is the default).
+    //  - The robot starts with NO window (its new empty file) and aims at -Dtarget + trims until
+    //    reports teach it (learn mode reports every burst).
+    static final boolean B19 = !System.getProperty("build", "dec19").equals("dec17");
+    static final double STACK = d("stack", B19 ? 1100 : 0), G19 = d("g19", 0.075), G19S = d("g19s", 0.012);
+    static double sumWait = 0; static int nWait = 0; static double[] sumWaitK = new double[4]; static int[] nWaitK = new int[4];
+    static final boolean[] stackAt = new boolean[4];
+    static final double[] vfAt = new double[4];
     static double FREE12 = d("free", 4784), TAU = d("tau", 0.319), COAST_TAU = 1.65, FLOOR = 500;
     static double DROP = d("drop", 520) * d("dropx", 1.25), CONTACT = d("contact", 0.025);
     static double VOC = 13.1, SENSOR_AVG = 0.050;
-    static double LO = d("lo", 4500) + d("win", 0), HI = d("hi", 5180) + d("win", 0), SIGMA = d("sigma", 310);
+    static double LO = d("lo", B19 ? 4320 : 4500) + d("win", 0), HI = d("hi", B19 ? 4960 : 5180) + d("win", 0), SIGMA = d("sigma", B19 ? 200 : 310);
     static double[] SHIFT = Arrays.stream(System.getProperty("shift", "0,0,0,0").split(",")).mapToDouble(Double::parseDouble).toArray();
-    static double C3 = d("c3", 0.100), C4 = d("c4", 0.185), TRAVEL = d("travel", 0.050), LAG = d("lag", 0.022), SUPPLY_SAG = d("ssag", 0.30);
+    static double C3 = d("c3", 0.100), C4 = d("c4", 0.185), TRAVEL = d("travel", 0.050), LAG = d("lag", 0.022), SUPPLY_SAG = d("ssag", B19 ? 0.5 : 0.30);
     // New build (17 Dec evening): pollen 2 82 +- 13 ms after pollen 1, pollen 1 ~134 ms after the start
     static double G2M = d("g2m", 0.065), G2S = d("g2s", 0.013), F0 = d("f0", 0.07), FS = d("fs", 0.04);
     // Landing on the TRUE exit speed + BIAS[k] (robot-seen minus true, measured with the normal waits):
@@ -80,7 +98,7 @@ public class PhySim2 {
     static double sumDur = 0; static double[] sumSeenTrue = new double[4]; static int nSeenTrue = 0;
     // True flywheel. -Dplant=today: the 18 Dec "Shooter Test + Log" calibration in the robot model's
     // own form dw/dt = A*u*V/12 - B*w/1000 - C (top 4937 rpm at 12.6 V); default: the 17 Dec fit.
-    static final boolean TODAY = System.getProperty("plant", "dec17").equals("today");
+    static final boolean TODAY = System.getProperty("plant", B19 ? "today" : "dec17").equals("today");
     // -Dweak=f: the true motor pushes only f times as hard as the robot's model says (rubbing roller)
     static final double PA = 13382.54 * d("weak", 1), PB = 2823.26, PC = 112.665;
     // -Dgear=g (with -Dplant=today): the flywheel turns g x as fast as the motor (now 1: 10T -> 10T).
@@ -129,6 +147,7 @@ public class PhySim2 {
     static FlywheelModel model;
     static BurstController burst;
     static ShooterLog log;
+    static PollenLog pollenLog;
     static double planned = Double.NaN, target = 4900;
 
     static double top(double v) { return TODAY ? (PAG * v / 12 - PC) * 1000 / PBG : FREE12 * v / 12; }
@@ -175,7 +194,8 @@ public class PhySim2 {
     static final List<double[]> detRows = new ArrayList<>();
     static double feedStartT, dbgNeed3, dbgCommit3;
     // -Dc3=, -Dc4=, -Dtravel=: supply running after pollen 1 that commits pollen 3 / 4, then travel time
-    static double vmin, eachHeld, lastHeld;
+    static double vmin, eachHeld, lastHeld, prog19;
+    static final double[] need19 = new double[4];
     static boolean tightNow, lateNow, supplyOn;
     static int burstNo = 0;
 
@@ -205,7 +225,7 @@ public class PhySim2 {
         double g2 = Math.max(0.055, G2M + G2S * g()) / vf;
         double need3 = C3 + 0.008 * g(), need4 = C4 + 0.012 * g();
         // tight: pollen 3 pressed against pollen 2, arrives 50 +- 10 ms after it (17 Dec logs)
-        boolean tight = rnd.nextDouble() < TIGHT;
+        boolean tight = rnd.nextDouble() < TIGHT && !B19;
         tightNow = tight;
         double tightGap = 0.05 + 0.01 * g();
         if (tight) { need3 = 0.0; need4 = (C4 - C3) + 0.012 * g(); }
@@ -214,6 +234,9 @@ public class PhySim2 {
         double travel3 = (TRAVEL + (u1 < LATE3 ? 0.05 + 0.13 * u2 : 0)) / vf, travel4 = (TRAVEL + (u3 < LATE4 ? 0.05 + 0.10 * u4 : 0)) / vf;
         lateNow = u1 < LATE3 || u3 < LATE4 || (!tight && u5 < TAIL3);
         double prog = 0, lag = 0, commit3 = Double.NaN, commit4 = Double.NaN;   // supply running since pollen 1
+        prog19 = 0;
+        for (int k = 1; k < 4; k++) need19[k] = Math.max(0.05, G19 + G19S * g())
+                + (k == 2 && u1 < LATE3 ? 0.05 + 0.13 * u2 : 0) + (k == 3 && u3 < LATE4 ? 0.05 + 0.10 * u4 : 0);
         // -Dp2hold=C2: what-if pollen 2 can be held: it is committed after C2 s of supply running
         // after pollen 1's hit (instead of always 82 ms behind pollen 1)
         double C2 = d("p2hold", -1), prog2 = 0, commit2 = Double.NaN;
@@ -223,7 +246,7 @@ public class PhySim2 {
         double end = Double.NaN;
         while (Double.isNaN(end) || t < end) {
             // TeleOp order (FeedControl): the planned wait, else feed
-            boolean hold = false;                       // the supply never stops in a burst
+            boolean hold = burst.holdSupply();          // per-pollen control (FeedControl's order)
             supplyOn = !hold;
             double dt = 0.0036;
             if (hold) {
@@ -239,13 +262,19 @@ public class PhySim2 {
             if (Double.isNaN(commit3) && prog >= need3) { commit3 = t; dbgCommit3 = t; dbgNeed3 = need3; }
             if (Double.isNaN(commit4) && prog >= need4) commit4 = t;
             boolean due = false;
-            if (next == 0 && t >= feedStart + first) due = true;
+            if (B19) {
+                if (next >= 1 && !hold && lag <= 0) prog19 += dt * vf;
+                if (next == 0 && t >= feedStart + first) due = true;
+                else if (next >= 1 && next < 4 && prog19 >= need19[next]) due = true;
+            }
+            else if (next == 0 && t >= feedStart + first) due = true;
             else if (next == 1 && C2 < 0 && t >= arrT[0] + g2) due = true;
             else if (next == 1 && C2 >= 0 && !Double.isNaN(commit2) && t >= commit2 + Math.max(0.03, g2 - C2)) due = true;
             else if (next == 2 && tight && t >= arrT[1] + tightGap) due = true;
             else if (next == 2 && !tight && !Double.isNaN(commit3) && t >= commit3 + travel3) due = true;
             else if (next == 3 && !Double.isNaN(commit4) && t >= commit4 + travel4 && t >= arrT[2] + 0.05) due = true;
             if (due) {
+                if (B19) { prog19 = 0; stackAt[next] = !hold; vfAt[next] = vf; }
                 arrT[next] = t;
                 trueExit[next] = rpm;
                 double dd = DROP * (0.9 + 0.2 * rnd.nextDouble()) / INERTIA;
@@ -283,7 +312,7 @@ public class PhySim2 {
         BallReport.Status[] st = new BallReport.Status[4];
         for (int k = 0; k < 4; k++) {
             double base = LAND_TRUE ? trueExit[k] + BIAS[k] : !Double.isNaN(measExit[k]) ? measExit[k] : trueExit[k];
-            double x = base + SHIFT[k] + SIGMA * g();
+            double x = base + (B19 && stackAt[k] ? STACK * vfAt[k] : 0) + SHIFT[k] + SIGMA * g();
             st[k] = x < LO ? BallReport.Status.LOW : x > HI ? BallReport.Status.HIGH : BallReport.Status.IN;
             if (Double.isNaN(arrT[k])) st[k] = BallReport.Status.MISS;      // never reached the flywheel
         }
@@ -309,7 +338,12 @@ public class PhySim2 {
         if (rm.equals("dec17")) { MODEL_A = 14797.81; MODEL_B = 3047.357; MODEL_C = 5.0649; }
         if (rm.equals("today")) { MODEL_A = PAG / d("weak", 1); MODEL_B = PBG; MODEL_C = PC; }
         MODEL_A /= INERTIA; MODEL_B /= INERTIA; MODEL_C /= INERTIA;
-        SHOOTER_NEAR_RPM = 5000;
+        SHOOTER_NEAR_RPM = d("target", B19 ? 3800 : 5000);
+        BURST_PER_POLLEN = d("perpollen", 1) > 0;          // -Dperpollen=0: the 18 Dec nonstop burst
+        POLLEN_LEAD_S = d("lead", POLLEN_LEAD_S);
+        POLLEN_TOL_RPM = d("tol", POLLEN_TOL_RPM);
+        String tr = System.getProperty("trims");           // -Dtrims=a,b,c,d (per-pollen trims)
+        if (tr != null) { String[] q = tr.split(","); for (int k = 0; k < 4; k++) POLLEN_TRIM_RPM[k] = Double.parseDouble(q[k]); }
         MODEL_CONTROL = true;
         // -Dhead1=rpm: BURST_START_HEADROOM_RPM (pollen 1 at most this far below full power)
         BURST_START_HEADROOM_RPM = d("head1", BURST_START_HEADROOM_RPM);
@@ -336,7 +370,7 @@ public class PhySim2 {
         pid.setOutputRange(0, 1);
         pid.setIntegralLimit(0.15);
         pid.setDerivativeFilter(0.8);
-        if (a.length > 4) log = new ShooterLog(new File(a[4]));
+        if (a.length > 4) { log = new ShooterLog(new File(a[4])); pollenLog = new PollenLog(new File(a[4])); burst.setPollenLog(pollenLog); }
         while (t < 3) loop(false, false, "TELEOP");
 
         int[] inByPos = new int[4];
@@ -351,6 +385,8 @@ public class PhySim2 {
             double bs = burst.getLastBurstS();
             if (!Double.isNaN(bs) && burst.getLastBurstInfo().endsWith("4")) { sumBurstS += bs; nBurstS++; }
             BallReport.Status[] st = land();
+            double[] wms = burst.getLastWaitMs();
+            for (int k = 0; k < 4; k++) if (!Double.isNaN(wms[k])) { sumWaitK[k] += wms[k]; nWaitK[k]++; }
             if (trueExit[3] - trueExit[2] > 150 && arrT[3] - arrT[2] < COLLIDE_S) coll++;
             int in = 0;
             for (int k = 0; k < 4; k++) if (st[k] == BallReport.Status.IN) { in++; inByPos[k]++; }
@@ -418,6 +454,10 @@ public class PhySim2 {
         }
         System.out.printf(Locale.US, "   detected after contact %.0f %.0f %.0f %.0f ms%n", 1000 * sumDet[0] / Math.max(1, nDet[0]),
                 1000 * sumDet[1] / Math.max(1, nDet[1]), 1000 * sumDet[2] / Math.max(1, nDet[2]), 1000 * sumDet[3] / Math.max(1, nDet[3]));
+        System.out.printf(Locale.US, "   supply held before pollen 2/3/4: %.0f / %.0f / %.0f ms (avg) | per-pollen %s | aims last burst %.0f %.0f %.0f %.0f%n",
+                sumWaitK[1] / Math.max(1, nWaitK[1]), sumWaitK[2] / Math.max(1, nWaitK[2]), sumWaitK[3] / Math.max(1, nWaitK[3]),
+                BurstController.perPollen() ? "ON" : "off", burst.getAims()[0], burst.getAims()[1], burst.getAims()[2], burst.getAims()[3]);
         if (log != null) log.close();
+        if (pollenLog != null) pollenLog.close();
     }
 }

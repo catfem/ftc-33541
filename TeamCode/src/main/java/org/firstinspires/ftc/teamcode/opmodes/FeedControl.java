@@ -14,7 +14,9 @@ import org.firstinspires.ftc.teamcode.tuning.BurstController;
  *                  shooter ON: a burst - the spin-up wait (supply off) until BurstController.startReady
  *                  (the flywheel holds the start speed; model control off: a fixed BURST_SPINUP_DELAY),
  *                  then ONLY the supply runs (intake off, so the supply and shooter get the power),
- *                  at full power, never stopping or slowing, until the trigger is released.
+ *                  at full power until the trigger is released. Per-pollen control
+ *                  (BURST_PER_POLLEN): the supply stops while BurstController.holdSupply() (the
+ *                  flywheel is not at the next pollen's aim yet), else it never stops or slows.
  *   left trigger   intake + supply reverse (spit out / unjam).
  */
 public class FeedControl {
@@ -51,9 +53,13 @@ public class FeedControl {
             robot.intake.stop();
             robot.supply.stop();
             supply = 0;
+        } else if (feeding && burst.holdSupply()) {
+            robot.intake.stop();
+            robot.supply.stop();              // per-pollen: hold the next pollen for its aim
+            supply = 0;
         } else if (feeding) {
             robot.intake.stop();
-            robot.supply.feed();              // full power, no stops, until the trigger is released
+            robot.supply.feed();              // full power until the trigger is released
             supply = 1;
         } else if (forwardHeld) {
             robot.intake.in();            // loading (shooter off)

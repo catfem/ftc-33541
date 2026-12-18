@@ -16,6 +16,14 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
 /**
  * One burst of 4 pollen, and the gamepad 2 reports that teach it.
  *
+ * PER-POLLEN SPEED CONTROL (RobotConstants.BURST_PER_POLLEN, default since 19 Dec 2026): every
+ * pollen has its own aim (scoring window per pollen + its trim, gamepad 2 dpad up / down). Pollen 1
+ * waits at its aim before the supply starts; after each hit the supply holds the next pollen
+ * (holdSupply) until the flywheel model says the flywheel will be at that pollen's aim as it
+ * touches the roller, then runs until its hit. No stop when the flywheel is already there. Each
+ * pollen's aim, speed, wait and IN / LOW / HIGH count show on the Driver Station and go to the
+ * pollen log (PollenLog). With BURST_PER_POLLEN off, the 18 Dec burst below:
+ *
  * The supply never stops and never slows during a burst (18 Dec 2026, team decision): once it
  * starts it runs at full power until the trigger is released. The only free choice is how fast
  * pollen 1 leaves (the START SPEED); pollen 2-4 follow ~65-90 ms apart, each leaving slower than
@@ -86,6 +94,22 @@ public class BurstController {
     private double lastTarget = 0;
     private boolean lastUnsure = false;
 
+    // ---- per-pollen control (BURST_PER_POLLEN): the supply may bring the next pollen
+    private boolean released = true;
+    private double holdSince = Double.NaN;
+    /** ms the supply held each pollen before letting it go (pollen 1: NaN, it waits at the start). */
+    private final double[] waitMs = nan();
+    /** Supply let pollen k go at releaseT[k]; its hit was seen leadMs[k] later (POLLEN_LEAD_S + ~40 ms). */
+    private final double[] releaseT = nan(), leadMs = nan();
+    private double[] lastLeadMs = nan();
+    private double sumLeadMs = 0;
+    private int nLead = 0;
+    private double[] lastWaitMs = nan(), lastAims = nan();
+    /** This run's reports per pollen: IN / LOW / HIGH counts (the per-pollen counter). */
+    private final int[] inN = new int[N], lowN = new int[N], highN = new int[N];
+    private int[] countedCodes = null;
+    private PollenLog pollenLog = null;
+
     // ---- score + status
     private int lastIn = -1, lastReported = 0, perfectStreak = 0, bestStreak = 0;
     private String lastAction = "Spin up (A), hold right trigger: a burst";
@@ -96,6 +120,31 @@ public class BurstController {
 
     public BurstController() {
         window.load();
+    }
+
+    /** Per-pollen speed control on (RobotConstants.BURST_PER_POLLEN, needs MODEL_CONTROL). */
+    public static boolean perPollen() {
+        return MODEL_CONTROL && BURST_PER_POLLEN && BALLS_PER_BURST == N;
+    }
+
+    /** Writes one row per pollen per burst, and the reports (null = none). */
+    public void setPollenLog(PollenLog log) { pollenLog = log; }
+
+    /**
+     * Per-pollen control: true while the supply must hold the next pollen (the flywheel is not
+     * at its aim yet). Call before setting the supply (FeedControl).
+     */
+    public boolean holdSupply() {
+        return perPollen() && burstActive && !released && hits >= 1 && hits < N;
+    }
+
+    /** Gamepad 2 dpad up / down: pollen k's trim (saved). Not while a burst is live. */
+    public void adjustTrim(int k, double delta) {
+        if (k < 0 || k >= N || burstActive) return;
+        POLLEN_TRIM_RPM[k] = Range.clip(POLLEN_TRIM_RPM[k] + delta, -1500, 1500);
+        ShooterGainStore.save();
+        planT = -10;                                         // re-plan now
+        lastAction = String.format(Locale.US, "Pollen %d trim %+.0f rpm (saved)", k + 1, POLLEN_TRIM_RPM[k]);
     }
 
     // ================================================================ spin-up
@@ -209,8 +258,14 @@ public class BurstController {
             lastExitRpm = Double.NaN;
             readySince = steadySince = -1;
             startAim = startRpm(target);
-            for (int k = 0; k < N; k++) aims[k] = plan != null ? startAim - window.offset(k) : Double.NaN;
+            for (int k = 0; k < N; k++) aims[k] = perPollen() ? pollenAim(k, target)
+                    : plan != null ? startAim - window.offset(k) : Double.NaN;
             aims[0] = startAim;
+            released = true;
+            holdSince = Double.NaN;
+            Arrays.fill(waitMs, Double.NaN);
+            Arrays.fill(releaseT, Double.NaN);
+            Arrays.fill(leadMs, Double.NaN);
         }
         wasFeeding = feeding;
 
@@ -225,6 +280,11 @@ public class BurstController {
         if (burstActive && newHit) {
             lastHitGapMs = 1000 * (now - (hits == 0 ? feedStart : lastHit));
             if (hits < N) {
+                if (!Double.isNaN(releaseT[hits])) {
+                    leadMs[hits] = 1000 * (now - releaseT[hits]);
+                    sumLeadMs += leadMs[hits];
+                    nLead++;
+                }
                 gapMs[hits] = lastHitGapMs;
                 exits[hits] = detector.getLastImpactRpm();
                 lastExitRpm = exits[hits];
@@ -233,6 +293,28 @@ public class BurstController {
             lastHit = now;
             lastBurstS = now - triggerT;
             lastBurstHits = hits;
+            if (hits < N) {                                  // per-pollen: hold the next one
+                released = false;
+                holdSince = now;
+            }
+        }
+
+        // Per-pollen: let the held pollen go once the flywheel will be at its aim on arrival.
+        if (perPollen() && burstActive && !released && hits >= 1 && hits < N) {
+            double aim = aims[hits];
+            boolean go = false;
+            if (now - lastHit >= POLLEN_DROP_S) {
+                double u = rpm < aim - 15 ? 1.0 : hold(model, aim, rpm, voltage);
+                double at = model.predict(rpm, u, POLLEN_LEAD_S, voltage);
+                go = Math.abs(at - aim) <= POLLEN_TOL_RPM
+                        || now - holdSince >= POLLEN_WAIT_MAX_S
+                        || stuckBelow(aim);
+            }
+            if (go) {
+                released = true;
+                waitMs[hits] = 1000 * (now - holdSince);
+                releaseT[hits] = now;
+            }
         }
 
         // Burst over: all pollen out, or trigger released.
@@ -248,10 +330,14 @@ public class BurstController {
         topRpm = topRpm <= 0 ? top : 0.9 * topRpm + 0.1 * top;
         if (!burstActive && (now - planT > 0.25 || !tagFor(target).equals(planTag))) {
             planTag = tagFor(target);
-            plan = MODEL_CONTROL ? window.plan(planTag, reachStart() + 30) : null;   // plan: at most top - 30
+            plan = !MODEL_CONTROL ? null
+                    : perPollen() ? window.planPerPollen(planTag, reachStart(), reach())
+                    : window.plan(planTag, reachStart() + 30);   // plan: at most top - 30
             planT = now;
             // The same plan with no battery limit: what the battery costs (driver warning).
-            ShotWindow.Plan free = plan != null ? window.plan(planTag, SHOOTER_MAX_RPM) : null;
+            ShotWindow.Plan free = plan == null ? null
+                    : perPollen() ? window.planPerPollen(planTag, SHOOTER_MAX_RPM, SHOOTER_MAX_RPM)
+                    : window.plan(planTag, SHOOTER_MAX_RPM);
             batteryCostIn = free == null ? 0 : Math.max(0, free.expectedIn - plan.expectedIn);
         }
 
@@ -280,6 +366,12 @@ public class BurstController {
             // lacks is missing for pollen 2-4 too: FULL power up to the start speed, then hold it.
             return rpm < startAim - 15 ? 1.0 : hold(model, startAim, rpm, voltage);
         }
+        if (perPollen()) {
+            // Each pollen its own aim: full power up to it, then hold it (above it: let it coast).
+            currentAim = aims[Math.min(hits, N - 1)];
+            fullPower = rpm < currentAim - 15;
+            return fullPower ? 1.0 : hold(model, currentAim, rpm, voltage);
+        }
         double u;
         if (plan != null) {
             u = 1.0;                                        // the plan counts on full power
@@ -302,8 +394,24 @@ public class BurstController {
 
     private double startRpm(double target) {
         double max = MODEL_CONTROL ? reachStart() : SHOOTER_MAX_RPM;
+        if (perPollen()) return pollenAim(0, target);
         return Range.clip((plan != null ? plan.start : target + BURST_START_BOOST_RPM) - startBatteryTrim(),
                 0, Math.min(max, SHOOTER_MAX_RPM));
+    }
+
+    /** Per-pollen: the most pollen 2-4 may aim for, POLLEN_HEADROOM_RPM below full power now. */
+    private double reach() {
+        return topRpm > 0 ? topRpm - POLLEN_HEADROOM_RPM : SHOOTER_MAX_RPM;
+    }
+
+    /**
+     * Per-pollen aim of pollen k: the window's best speed for it (no window yet: the A / Y speed),
+     * plus its trim, minus the high-battery trim; at most what the flywheel can reach.
+     */
+    private double pollenAim(int k, double target) {
+        double base = plan != null ? plan.speeds[k] : target;
+        double max = k == 0 ? reachStart() : reach();
+        return Range.clip(base + POLLEN_TRIM_RPM[k] - startBatteryTrim(), 0, Math.min(max, SHOOTER_MAX_RPM));
     }
 
     private static double hold(FlywheelModel model, double aim, double rpm, double voltage) {
@@ -327,6 +435,15 @@ public class BurstController {
         }
         bursts++;
         lastExits = exits.clone();
+        lastAims = aims.clone();
+        lastWaitMs = waitMs.clone();
+        lastLeadMs = leadMs.clone();
+        if (pollenLog != null) {
+            for (int k = 0; k < N; k++) {
+                pollenLog.pollen(now(), bursts, k + 1, aims[k], perPollen() ? POLLEN_TRIM_RPM[k] : Double.NaN,
+                        exits[k], gapMs[k], waitMs[k], leadMs[k], startVolts, target);
+            }
+        }
         // Fewer than 4 counted: two pollen close together may have looked like one hit (then the
         // later speeds belong to the wrong pollen), or fewer were loaded: learn pollen 1 only.
         lastUnsure = got < N;
@@ -364,7 +481,12 @@ public class BurstController {
             scoredBurst = bursts;
             perfectStreak = reported == N && in == N ? perfectStreak + 1 : 0;
             bestStreak = Math.max(bestStreak, perfectStreak);
+        } else if (countedCodes != null) {
+            count(countedCodes, -1);                         // a re-report replaces the counts
         }
+        count(codes, +1);
+        countedCodes = codes.clone();
+        if (pollenLog != null) pollenLog.report(now(), bursts, st);
 
         String tag = tagFor(lastTarget);
         if (learnedBurst == bursts) window.undoLast();       // replaces this burst's earlier report
@@ -372,11 +494,24 @@ public class BurstController {
         learnedBurst = bursts;
         window.save();
         planT = -10;                                         // re-plan now
-        ShotWindow.Plan p = window.plan(tag, reachStart() + 30);
+        ShotWindow.Plan p = perPollen() ? window.planPerPollen(tag, reachStart(), reach()) : window.plan(tag, reachStart() + 30);
         lastAction = p == null
                 ? String.format(Locale.US, "Report %d/%d IN learned - window %s needs an IN first", in, reported, tag)
+                : perPollen()
+                ? String.format(Locale.US, "Report %d/%d IN learned%s. Window %.0f-%.0f -> next aims %.0f %.0f %.0f %.0f (+trims), expect %.1f IN",
+                        in, reported, lastUnsure ? " (pollen 1 only: count unsure)" : "", p.lo, p.hi,
+                        p.speeds[0], p.speeds[1], p.speeds[2], p.speeds[3], p.expectedIn)
                 : String.format(Locale.US, "Report %d/%d IN learned%s. Window %.0f-%.0f -> next start %.0f, expect %.1f IN",
                         in, reported, lastUnsure ? " (pollen 1 only: count unsure)" : "", p.lo, p.hi, p.start, p.expectedIn);
+    }
+
+    /** Per-pollen counter: adds (+1) or takes back (-1) one report's IN / LOW / HIGH per pollen. */
+    private void count(int[] codes, int d) {
+        for (int k = 0; k < N; k++) {
+            if (codes[k] == ShotWindow.IN) inN[k] += d;
+            else if (codes[k] == ShotWindow.LOW) lowN[k] += d;
+            else if (codes[k] == ShotWindow.HIGH) highN[k] += d;
+        }
     }
 
     /** Undoes the last learned report. */
@@ -385,6 +520,11 @@ public class BurstController {
             lastAction = "Nothing to undo";
             return;
         }
+        if (countedCodes != null && scoredBurst == learnedBurst) {
+            count(countedCodes, -1);
+            countedCodes = null;
+        }
+        if (pollenLog != null) pollenLog.undo(now(), learnedBurst);
         window.undoLast();
         window.save();
         learnedBurst = -1;
@@ -404,19 +544,43 @@ public class BurstController {
         String tag = tagFor(target);
         if (!window.known(tag)) return "scoring window " + tag + ": no IN reported yet (start = target "
                 + String.format(Locale.US, "%+.0f)", BURST_START_BOOST_RPM);
-        ShotWindow.Plan p = window.plan(tag, topRpm > 0 ? reachStart() + 30 : target + 200);
+        ShotWindow.Plan p = perPollen()
+                ? window.planPerPollen(tag, topRpm > 0 ? reachStart() : SHOOTER_MAX_RPM, topRpm > 0 ? reach() : SHOOTER_MAX_RPM)
+                : window.plan(tag, topRpm > 0 ? reachStart() + 30 : target + 200);
         return String.format(Locale.US, "scoring window %s: %.0f-%.0f rpm (%d reports) | pollen 2-4 leave -%.0f -%.0f -%.0f"
                         + " | pollen 1-4 land as if %+.0f %+.0f %+.0f %+.0f rpm%s",
                 tag, window.lo(tag), window.hi(tag), window.count(tag),
                 window.offset(1), window.offset(2), window.offset(3),
                 window.shift(tag, 0), window.shift(tag, 1), window.shift(tag, 2), window.shift(tag, 3),
-                p == null ? "" : String.format(Locale.US, " | start %.0f", p.start));
+                p == null ? "" : perPollen()
+                        ? String.format(Locale.US, " | aims %.0f %.0f %.0f %.0f (+trims)", p.speeds[0], p.speeds[1], p.speeds[2], p.speeds[3])
+                        : String.format(Locale.US, " | start %.0f", p.start));
     }
 
     public void addTelemetry(Telemetry t, FlywheelModel model) {
         t.addLine(String.format(Locale.US, "MODEL CONTROL %s | %s", MODEL_CONTROL ? "ON" : "OFF (gp1 X)", model.describe()));
         t.addLine(String.format(Locale.US, "  gains kF %.7f kP %.6f kS %.3f", SHOOTER_KF, SHOOTER_KP, SHOOTER_KS));
-        if (plan != null) {
+        if (perPollen()) {
+            t.addLine(plan != null
+                    ? String.format(Locale.US, "  PER-POLLEN | WINDOW %s %.0f-%.0f | top speed now %.0f | %.1f of 4 expected IN",
+                            planTag, plan.lo, plan.hi, topRpm, plan.expectedIn)
+                    : String.format(Locale.US, "  PER-POLLEN | no window for %s yet: aims = target + trim | top speed now %.0f",
+                            planTag, topRpm));
+            t.addLine("  pollen   aim  trim  last  wait   IN/LOW/HIGH");
+            for (int k = 0; k < N; k++) {
+                t.addLine(String.format(Locale.US, "    %d    %5.0f %+5.0f %5s %5s   %3d/%3d/%3d", k + 1,
+                        pollenAim(k, liveTarget), POLLEN_TRIM_RPM[k],
+                        Double.isNaN(lastExits[k]) ? "--" : String.format(Locale.US, "%.0f", lastExits[k]),
+                        Double.isNaN(lastWaitMs[k]) ? "--" : String.format(Locale.US, "%.0f", lastWaitMs[k]),
+                        inN[k], lowN[k], highN[k]));
+            }
+            t.addLine("  (gp2 dpad L/R = pollen, U/D = its trim) | last burst " + getLastBurstInfo());
+            if (nLead > 0) {
+                t.addLine(String.format(Locale.US, "  supply restart -> hit seen: avg %.0f ms over %d pollen (last %s %s %s)"
+                                + " | POLLEN_LEAD_S %.3f should be ~this - 40 ms",
+                        sumLeadMs / nLead, nLead, ms(lastLeadMs[1]), ms(lastLeadMs[2]), ms(lastLeadMs[3]), POLLEN_LEAD_S));
+            }
+        } else if (plan != null) {
             StringBuilder sp = new StringBuilder();
             for (int k = 0; k < N; k++) sp.append(String.format(Locale.US, " %.0f(%2.0f%%)", plan.speeds[k], 100 * plan.chance[k]));
             t.addLine(String.format(Locale.US, "  WINDOW %s %.0f-%.0f | top speed now %.0f | supply nonstop, full power",
@@ -466,11 +630,20 @@ public class BurstController {
     public double getLastHitGapMs() { return lastHitGapMs; }
     /** The last burst's planned speed per pollen (rpm, as the robot sees it; NaN without a window). */
     public double[] getAims() { return aims.clone(); }
+    /** The last finished burst: ms the supply held each pollen (NaN: not held / pollen 1). */
+    public double[] getLastWaitMs() { return lastWaitMs.clone(); }
+    /** This run's per-pollen report counts: {IN, LOW, HIGH} for pollen k. */
+    public int[] getCounts(int k) { return new int[]{inN[k], lowN[k], highN[k]}; }
     /** Planned speed for the next pollen, NaN when not planning. */
     public double getCurrentAim() { return currentAim; }
     public String getLastAction() { return lastAction; }
     /** 0-based index of the next pollen in the current burst. */
     public int getNextBall() { return Math.min(hits, N); }
+
+    private static String ms(double v) { return Double.isNaN(v) ? "--" : String.format(Locale.US, "%.0f", v); }
+
+    /** Average ms from a supply restart to the held pollen's hit being seen, this run (NaN: none). */
+    public double getAvgLeadMs() { return nLead > 0 ? sumLeadMs / nLead : Double.NaN; }
 
     private static double[] nan() {
         double[] a = new double[N];

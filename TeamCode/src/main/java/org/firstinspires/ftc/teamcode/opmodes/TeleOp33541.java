@@ -11,6 +11,7 @@ import org.firstinspires.ftc.teamcode.Robot;
 import org.firstinspires.ftc.teamcode.tuning.BallReport;
 import org.firstinspires.ftc.teamcode.tuning.BurstController;
 import org.firstinspires.ftc.teamcode.tuning.ShooterGainStore;
+import org.firstinspires.ftc.teamcode.tuning.PollenLog;
 import org.firstinspires.ftc.teamcode.tuning.ShooterLog;
 
 import java.util.Locale;
@@ -29,18 +30,20 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *   B                 shooter OFF
  *   dpad up / down    target RPM +/- step
  *   right trigger     hold: shooter OFF -> intake + supply forward (loading)
- *                     shooter ON  -> a burst: the supply starts once the flywheel holds the start
- *                     speed, then runs at full power, never stopping or slowing, until released
- *                     (all 4 pollen in ~0.3-0.45 s; see BurstController)
+ *                     shooter ON  -> a burst: the supply starts once the flywheel holds pollen 1's
+ *                     aim; per-pollen control (BURST_PER_POLLEN) then holds each next pollen until
+ *                     the flywheel is at ITS aim (see BurstController), until released
  *   left trigger      hold: intake + supply reverse (spit out / unjam)
  *   X                 model control ON / OFF (OFF = plain PIDF with the saved gains)
  *
  * GAMEPAD 2 - after each burst (it rumbles), report how pollen 1-4 landed (see BallReport):
- *   A / X / Y / B = IN / LOW / HIGH / MISS, right bumper = submit, share / back = undo.
+ *   A / X / Y / B = IN / LOW / HIGH / MISS, right bumper = submit, share / back = undo,
+ *   dpad left / right = pollen, dpad up / down = that pollen's trim (per-pollen control).
  *   This is the ONLY thing the robot learns from: the scoring window, which plans the next
  *   burst's start speed. Nothing else changes while you drive.
  *
- * Every run writes /sdcard/FIRST/data/33541_shooter_<time>.csv (every loop + every report).
+ * Every run writes /sdcard/FIRST/data/33541_shooter_<time>.csv (every loop + every report) and
+ * 33541_pollen_<time>.csv (one row per pollen + every report; tools/live_watch.py follows it).
  */
 @TeleOp(name = "33541 TeleOp", group = "33541")
 public class TeleOp33541 extends LinearOpMode {
@@ -64,13 +67,18 @@ public class TeleOp33541 extends LinearOpMode {
             telemetry.addLine("  !! NO DRIVING: " + robot.drive.getMissing() + " not in the robot configuration !!");
         telemetry.addLine("  " + robot.shooter.model.describe());
         telemetry.addLine("  " + burst.describeWindow(SHOOTER_NEAR_RPM));
-        telemetry.addLine(String.format(Locale.US, "  A speed %.0f | Y speed %.0f | supply: full power, no stops",
-                SHOOTER_NEAR_RPM, SHOOTER_FAR_RPM));
+        telemetry.addLine(String.format(Locale.US, "  A speed %.0f | Y speed %.0f | %s",
+                SHOOTER_NEAR_RPM, SHOOTER_FAR_RPM, BurstController.perPollen()
+                        ? String.format(Locale.US, "PER-POLLEN control, trims %+.0f %+.0f %+.0f %+.0f",
+                            POLLEN_TRIM_RPM[0], POLLEN_TRIM_RPM[1], POLLEN_TRIM_RPM[2], POLLEN_TRIM_RPM[3])
+                        : "supply: full power, no stops"));
         telemetry.update();
         waitForStart();
         loopTimer.reset();
         runClock.reset();
         ShooterLog log = new ShooterLog(AppUtil.ROBOT_DATA_DIR);
+        PollenLog pollenLog = new PollenLog(AppUtil.ROBOT_DATA_DIR);
+        burst.setPollenLog(pollenLog);
 
         while (opModeIsActive()) {
             robot.update();
@@ -143,6 +151,7 @@ public class TeleOp33541 extends LinearOpMode {
 
         robot.stopAll();
         log.close();
+        pollenLog.close();
     }
 
     private static double deadband(double v) {

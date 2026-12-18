@@ -23,7 +23,13 @@ import java.util.Locale;
  * Every report adds observations (speed, IN / LOW / HIGH, pollen 1-4) per preset (A or Y: they
  * are different shots). The edges are the thresholds that best separate LOW|IN and IN|HIGH. The
  * burst shape (how far below pollen 1 each pollen leaves) is learned from the detected speeds of
- * each REPORTED burst with all 4 pollen seen. Saved in FIRST/settings/33541_shooter_window.txt.
+ * each REPORTED burst with all 4 pollen seen. Saved in FIRST/settings/ (FILE_NAME).
+ *
+ * 19 Dec 2026 BUILD: the shot itself changed (the roller now pinches the pollen against the moving
+ * front stack, so the same flywheel speed throws ~1100 rpm-worth faster), so the 16-18 Dec reports
+ * say nothing about it. The window starts EMPTY in its own file (FILE_NAME); the old file
+ * 33541_shooter_window.txt stays on the hub untouched. Until the first IN is reported every pollen
+ * aims at the A / Y speed + its trim: set the A speed with gamepad 1 dpad up / down.
  *
  * PER-POLLEN SHIFT: the pollen do not all land alike at the same speed. 146 reports (16 Dec 2026):
  * pollen 3 went IN 5 of 5 at 4329-4371 rpm while pollen 4 went LOW 13 of 14 at 4329-4457 (pollen 4
@@ -88,7 +94,7 @@ public class ShotWindow {
     private static final double SHIFT_MAX = 600;
 
     public ShotWindow() {
-        seed();
+        // No seed on the 19 Dec build: the 16 Dec reports (seed()) were a different shot.
     }
 
     /** The reports of 16 Dec 2026 (preset A, 4900 rpm), so it works from the first burst. */
@@ -302,6 +308,35 @@ public class ShotWindow {
         return new Plan(sp, lo, hi, this, tag);
     }
 
+    /**
+     * PER-POLLEN plan (RobotConstants.BURST_PER_POLLEN): every pollen gets ITS OWN best speed, the
+     * middle of the speeds where its chance to go IN (with its own shift) is highest, at most
+     * maxStart for pollen 1 and maxRest for pollen 2-4 (what the flywheel can reach in time).
+     */
+    public Plan planPerPollen(String tag, double maxStart, double maxRest) {
+        if (!known(tag)) return null;
+        double[] sp = new double[4];
+        for (int k = 0; k < 4; k++) sp[k] = bestSpeed(tag, k, k == 0 ? maxStart : maxRest);
+        return new Plan(sp, lo(tag), hi(tag), this, tag);
+    }
+
+    /** Pollen k's best speed: the middle of the plateau of its highest chance IN, at most maxRpm. */
+    public double bestSpeed(String tag, int k, double maxRpm) {
+        double lo = lo(tag), hi = hi(tag), s = shiftOf(k);
+        double from = lo - s - 300, to = Math.min(hi - s + 300, maxRpm);
+        if (to < from) return to;
+        double best = -1;
+        for (double v = from; v <= to + 1e-6; v += 5) best = Math.max(best, chanceIn(tag, v, k));
+        double a = Double.NaN, b = Double.NaN;
+        for (double v = from; v <= to + 1e-6; v += 5) {
+            if (chanceIn(tag, v, k) >= best - 0.005) {
+                if (Double.isNaN(a)) a = v;
+                b = v;
+            }
+        }
+        return Double.isNaN(a) ? to : (a + b) / 2;
+    }
+
     public double offset(int k) { return offsets[k]; }
 
     public int count(String tag) {
@@ -313,10 +348,13 @@ public class ShotWindow {
     // ================================================================ file
 
     /** PC simulation only: start from this saved window file (null on the robot). */
+    /** The 19 Dec build's own window file (the old one, 33541_shooter_window.txt, is not read). */
+    public static final String FILE_NAME = "33541_shooter_window_dec19.txt";
+
     public static File simLoadFile = null;
 
     private static File file() {
-        return AppUtil.getInstance().getSettingsFile("33541_shooter_window.txt");
+        return AppUtil.getInstance().getSettingsFile(FILE_NAME);
     }
 
     public void load() {

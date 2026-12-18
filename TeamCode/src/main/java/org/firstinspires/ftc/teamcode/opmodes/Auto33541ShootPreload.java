@@ -8,6 +8,7 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.robotcore.internal.system.AppUtil;
 import org.firstinspires.ftc.teamcode.Robot;
 import org.firstinspires.ftc.teamcode.tuning.BurstController;
+import org.firstinspires.ftc.teamcode.tuning.PollenLog;
 import org.firstinspires.ftc.teamcode.tuning.ShooterLog;
 
 import java.util.Locale;
@@ -48,6 +49,8 @@ public class Auto33541ShootPreload extends LinearOpMode {
 
         ElapsedTime clock = new ElapsedTime();
         ShooterLog log = new ShooterLog(AppUtil.ROBOT_DATA_DIR);
+        PollenLog pollenLog = new PollenLog(AppUtil.ROBOT_DATA_DIR);
+        burst.setPollenLog(pollenLog);
         robot.shooter.setTargetRpm(SHOOTER_AUTO_RPM);
         double feedStart = -1, allCounted = -1, t = 0;
         boolean done = false;
@@ -92,6 +95,7 @@ public class Auto33541ShootPreload extends LinearOpMode {
 
         robot.stopAll();
         log.close();
+        pollenLog.close();
         if (!done) return;                     // stopped from the Driver Station
         // Keep the result on the screen until Auto ends.
         String result = AUTO_BURST

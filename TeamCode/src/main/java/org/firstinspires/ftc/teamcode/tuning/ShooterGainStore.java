@@ -10,8 +10,9 @@ import java.util.Locale;
 
 /**
  * Saved shooter settings on the Robot Controller (FIRST/settings/33541_shooter_pidf.txt):
- * flywheel model, PIDF gains, A / Y speeds, start boost and burst gap.
- * Read when the robot starts; written ONLY by the shooter calibration (ShooterCalibrator.apply).
+ * flywheel model, PIDF gains, A / Y speeds, start boost, burst gap and the per-pollen trims.
+ * Read when the robot starts; written by the shooter calibration (ShooterCalibrator.apply) and
+ * when the driver changes a pollen's trim (gamepad 2 dpad up / down).
  * Keys from older versions (trims, corrections, timing, waits ...) are ignored.
  */
 public final class ShooterGainStore {
@@ -57,6 +58,10 @@ public final class ShooterGainStore {
                     case "modelC": RobotConstants.MODEL_C = v; break;
                     case "startBoost": RobotConstants.BURST_START_BOOST_RPM = v; break;
                     case "gap": RobotConstants.BURST_GAP_S = v; break;
+                    case "pollenTrim1": RobotConstants.POLLEN_TRIM_RPM[0] = v; break;
+                    case "pollenTrim2": RobotConstants.POLLEN_TRIM_RPM[1] = v; break;
+                    case "pollenTrim3": RobotConstants.POLLEN_TRIM_RPM[2] = v; break;
+                    case "pollenTrim4": RobotConstants.POLLEN_TRIM_RPM[3] = v; break;
                     default: continue;   // old / unknown key
                 }
                 any = true;
@@ -72,12 +77,15 @@ public final class ShooterGainStore {
         try {
             ReadWriteFile.writeFile(file(), String.format(Locale.US,
                     "kP=%s\nkI=%s\nkD=%s\nkF=%s\nkS=%s\nnearRpm=%s\nfarRpm=%s\n"
-                            + "modelA=%s\nmodelB=%s\nmodelC=%s\nstartBoost=%s\ngap=%s\n",
+                            + "modelA=%s\nmodelB=%s\nmodelC=%s\nstartBoost=%s\ngap=%s\n"
+                            + "pollenTrim1=%s\npollenTrim2=%s\npollenTrim3=%s\npollenTrim4=%s\n",
                     RobotConstants.SHOOTER_KP, RobotConstants.SHOOTER_KI, RobotConstants.SHOOTER_KD,
                     RobotConstants.SHOOTER_KF, RobotConstants.SHOOTER_KS,
                     RobotConstants.SHOOTER_NEAR_RPM, RobotConstants.SHOOTER_FAR_RPM,
                     RobotConstants.MODEL_A, RobotConstants.MODEL_B, RobotConstants.MODEL_C,
-                    RobotConstants.BURST_START_BOOST_RPM, RobotConstants.BURST_GAP_S));
+                    RobotConstants.BURST_START_BOOST_RPM, RobotConstants.BURST_GAP_S,
+                    RobotConstants.POLLEN_TRIM_RPM[0], RobotConstants.POLLEN_TRIM_RPM[1],
+                    RobotConstants.POLLEN_TRIM_RPM[2], RobotConstants.POLLEN_TRIM_RPM[3]));
             return true;
         } catch (RuntimeException e) {
             return false;

@@ -11,6 +11,7 @@ import org.firstinspires.ftc.teamcode.Robot;
 import org.firstinspires.ftc.teamcode.tuning.BallReport;
 import org.firstinspires.ftc.teamcode.tuning.BurstController;
 import org.firstinspires.ftc.teamcode.tuning.ShooterCalibrator;
+import org.firstinspires.ftc.teamcode.tuning.PollenLog;
 import org.firstinspires.ftc.teamcode.tuning.ShooterLog;
 
 import java.io.File;
@@ -59,6 +60,7 @@ public class ShooterTest33541 extends LinearOpMode {
         Stage stage = Stage.WAIT;
         int step = 0;
         ShooterLog log = null;
+        PollenLog pollenLog = null;
         ShooterCalibrator.Result result = null;
         String applied = "";
 
@@ -79,6 +81,8 @@ public class ShooterTest33541 extends LinearOpMode {
                 case WAIT:
                     if (gamepad1.a && !prev.a) {
                         log = new ShooterLog(AppUtil.ROBOT_DATA_DIR);
+                        pollenLog = new PollenLog(AppUtil.ROBOT_DATA_DIR);
+                        burst.setPollenLog(pollenLog);
                         robot.shooter.setTargetRpm(SHOOTER_NEAR_RPM);
                         stage = Stage.STEP;
                         step = 0;
@@ -121,6 +125,7 @@ public class ShooterTest33541 extends LinearOpMode {
                     if (gamepad1.b && !prev.b) {
                         robot.stopAll();
                         if (log != null) log.close();
+                        if (pollenLog != null) pollenLog.close();
                         result = finish(log);
                         applied = result != null && result.error == null ? ShooterCalibrator.apply(result) : "";
                         robot.shooter.model.reload();
@@ -173,6 +178,7 @@ public class ShooterTest33541 extends LinearOpMode {
 
         // Stopped early: keep the data anyway.
         robot.stopAll();
+        if (pollenLog != null) pollenLog.close();
         if (log != null && stage != Stage.DONE) {
             log.close();
             ShooterCalibrator.Result r = finish(log);
