@@ -127,7 +127,7 @@ This mech is FTC 16010 Astra Machina's. Their "Behind the Bot" video (FUN Roboti
 
 On our robot each pollen takes ~550 rpm off the flywheel and getting it back takes ~0.5 s. Fed
 nonstop at full supply speed, the pollen come 70–90 ms apart: pollen 3 and 4 hit at ~3900 and
-~3600 rpm and go LOW. So in the nonstop feed (`BURST_NONSTOP`, gamepad 1 dpad right) the
+~3600 rpm and go LOW. So in the nonstop feed (`BURST_NONSTOP`, gamepad 1 dpad right once) the
 supply slows to `SUPPLY_NONSTOP_SLOW` (12%) at pollen 1's hit and never stops: pollen 3 and 4
 come ~0.6 s apart. The aimed burst's supply stops are where pollen 4 stuck on 18 Dec. The one
 speed is the aimed burst's pollen 1 start speed from the scoring window, not the A speed: on
@@ -148,6 +148,36 @@ About the same as the aimed burst on a charged battery, a bit worse on a tired o
 can't show the two things this mode is for: whether pollen 4 still sticks without the stops, and
 whether the supply moves pollen at 12% power (~0.11 at 13 V). If pollen 3 and 4 never come, raise
 `SUPPLY_NONSTOP_SLOW`. Even a 4× heavier flywheel doesn't make 16010's full-speed feed work here.
+
+## Fast burst, and looking for time (18 Dec 2026)
+
+Gamepad 1 dpad right cycles **aimed burst → nonstop feed → fast burst → aimed burst** (not while
+shooting). Every TeleOp, Shooter Test and Auto run starts with the aimed burst. The fast burst
+(`BURST_FAST`, Auto: `AUTO_FAST`) spins up with A / Y first, then on the trigger runs the supply at
+full power with no stops: all 4 pollen are out in ~0.35 s.
+
+Goal: all 4 pollen IN; a shorter burst is better but not required. Simulated with the robot code
+(today's flywheel, shooter off between bursts, the 17 Dec window, 8 seeds × 120 bursts each,
+trigger → pollen 4 median). Seed-to-seed noise is about ±2 points on "all 4 IN":
+
+| Case | All 4 IN, 12.4 / 12.8 / 13.4 V | IN per burst (avg) | Trigger → pollen 4 (avg) |
+|---|---|---|---|
+| **Aimed burst (default)** | 7% / 18% / 20% | 2.64 | 1.69 s |
+| Nonstop feed (12% after pollen 1) | 5% / 22% / 23% | 2.62 | 1.60 s |
+| Fast burst | 0% / 0% / 0% | 1.15 | 0.34 s |
+| Aimed, `BURST_HEADROOM_RPM` 200 / 400 / 500 | 16% / 14% / 11% (avg) | 2.75 / 2.54 / 2.35 | 1.92 / 1.50 / 1.34 s |
+| Aimed, `BURST_START_HEADROOM_RPM` 50 / 250 | 14% / 13% (avg) | 2.63 / 2.59 | 1.68 / 1.70 s |
+| Aimed, `FEED_LEAD3_S`/`FEED_LEAD4_S` 0.12/0.16 | 16% (avg) | 2.67 | 1.60 s |
+
+No setting saves time for free. Lower aims (more headroom) save time and lose pollen. Longer
+feed leads look free in the simulator (−90 ms), but the 17 Dec logs show pollen 3 touching the
+flywheel ~85 ms after the supply restarts and pollen 4 100–140 ms after, which is what the current
+leads (0.08 / 0.12 s) match; longer leads would send pollen 3 and 4 in before the flywheel is
+back. They stay as they are. What limits "all 4 IN" is pollen 2: it always comes ~70 ms behind
+pollen 1, ~550 rpm slower, and the scoring window (~640 rpm wide, ±200 rpm landing spread) can't
+hold both well. Only hardware moves this: a heavier flywheel, a step-up gear (more speed in hand
+on a tired battery), or 16010's squeezing transfer and grip tape on the hood.
+
 
 ## What limits the shooter now (18 Dec 2026)
 

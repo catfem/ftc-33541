@@ -133,6 +133,16 @@ public class BurstController {
         return MODEL_CONTROL && BURST_FAST && BALLS_PER_BURST == N;
     }
 
+    /**
+     * Gamepad 1 dpad right (TeleOp, Shooter Test): aimed burst -> nonstop feed -> fast burst ->
+     * aimed burst. Only one of BURST_NONSTOP / BURST_FAST is ever on. Not while shooting.
+     */
+    public static void cycleBurstMode() {
+        if (BURST_FAST) { BURST_FAST = false; BURST_NONSTOP = false; }
+        else if (BURST_NONSTOP) { BURST_NONSTOP = false; BURST_FAST = true; }
+        else BURST_NONSTOP = true;
+    }
+
     /** Fast burst: the supply runs at full power (no battery slow-down, FAST_SUPPLY_FULL_POWER). */
     public boolean supplyFullPower() {
         return fast() && FAST_SUPPLY_FULL_POWER;

@@ -18,9 +18,9 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * Starter auto (no drivetrain): spin up from rest, then shoot the preloaded pollen.
  *
  * AUTO_BURST true (default): the TeleOp burst, its right trigger held from the start
- * (FeedControl + BurstController): the fast burst (AUTO_FAST, default: supply nonstop at full
- * power once the flywheel is near SHOOTER_AUTO_RPM) or the aimed burst (speeds from the scoring
- * window for SHOOTER_AUTO_RPM's preset). Done AFTER_LAST_S after the 4th pollen is counted, or
+ * (FeedControl + BurstController): the aimed burst (default: speeds from the scoring window for
+ * SHOOTER_AUTO_RPM's preset) or, AUTO_FAST, the fast burst (supply nonstop at full power once the
+ * flywheel is near SHOOTER_AUTO_RPM). Done AFTER_LAST_S after the 4th pollen is counted, or
  * AUTO_FEED_TIME after the supply started (fewer preloaded, or one not counted).
  * AUTO_BURST false: fixed times, AUTO_SPINUP_TIME of spin-up, then AUTO_FEED_TIME of feeding.
  *

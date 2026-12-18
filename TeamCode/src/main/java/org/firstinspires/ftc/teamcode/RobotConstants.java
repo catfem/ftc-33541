@@ -271,15 +271,16 @@ public class RobotConstants {
      * FAST_START_HEADROOM_RPM below full power on this battery. The price: each pollen takes ~550
      * rpm and the flywheel wins back only ~100 rpm in the ~80 ms to the next, so pollen 2-4 leave
      * slower than pollen 1 (README-33541.md, "Fast burst"). Its reports are scored, not learned
-     * (another burst shape). Gamepad 1 dpad right: fast <-> aimed burst. Every TeleOp run starts fast.
+     * (another burst shape). Gamepad 1 dpad right: aimed -> nonstop -> fast -> aimed. Every TeleOp run
+     * starts aimed: simulated, the fast burst gets all 4 IN in ~0% of bursts (aimed: 7-20%).
      */
-    public static boolean BURST_FAST = true;
+    public static boolean BURST_FAST = false;
     public static double FAST_START_HEADROOM_RPM = 60;
     public static double FAST_GO_TOL_RPM = 120;
     /** Fast burst: the supply at full power, without SUPPLY_CONST_VOLTS's slow-down on a charged battery. */
     public static boolean FAST_SUPPLY_FULL_POWER = true;
     /** Auto shoots its preload with the fast burst (false: the aimed burst). */
-    public static boolean AUTO_FAST = true;
+    public static boolean AUTO_FAST = false;
 
     // ---------------------------------------------------------------- shot detection
     // Pollen detection (tuning/PollenDetector): flywheel speed MISSING vs the model's prediction.

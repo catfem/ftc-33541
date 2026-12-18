@@ -52,7 +52,7 @@ public class ShooterTest33541 extends LinearOpMode {
         MODEL_CONTROL = true;
         BURST_AIMED = BURST_AIMED_AS_BUILT;
         BURST_NONSTOP = false;
-        BURST_FAST = true;                     // as TeleOp: every run starts with the fast burst
+        BURST_FAST = false;                    // as TeleOp: every run starts with the aimed burst
         Robot robot = new Robot(hardwareMap);
         BurstController burst = new BurstController();
         FeedControl feed = new FeedControl();
@@ -118,7 +118,7 @@ public class ShooterTest33541 extends LinearOpMode {
                         robot.shooter.adjustTargetRpm(SHOOTER_RPM_STEP);
                     if (gamepad1.dpad_down && !prev.dpad_down && robot.shooter.isEnabled())
                         robot.shooter.adjustTargetRpm(-SHOOTER_RPM_STEP);
-                    if (gamepad1.dpad_right && !prev.dpad_right && !feed.shooting) BURST_FAST = !BURST_FAST;
+                    if (gamepad1.dpad_right && !prev.dpad_right && !feed.shooting) BurstController.cycleBurstMode();
 
                     feed.update(gamepad1, robot, burst);
                     report = ballReport.update(gamepad2, burst);
@@ -161,6 +161,7 @@ public class ShooterTest33541 extends LinearOpMode {
             if (stage == Stage.BURST) {
                 telemetry.addData("Supply", feed.spinWait ? burst.spinUpStatus(feed.sinceTrigger())
                         : feed.feeding ? (feed.supply == 2 ? "FEEDING slow (nonstop)" : "FEEDING") : "-");
+                if (BURST_NONSTOP) telemetry.addLine("NONSTOP FEED ON (dpad right = fast burst): reports are scored, not learned");
                 if (BURST_FAST) telemetry.addLine(String.format(Locale.US, "FAST BURST (dpad right = aimed): last burst %s"
                         + " (trigger -> pollen 4); reports are scored, not learned",
                         burst.getLastBurstInfo()));
