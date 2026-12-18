@@ -25,7 +25,9 @@ public class Supply {
     }
 
     /** Feeds at constant speed: full power scaled down on a high battery (SUPPLY_CONST_VOLTS). */
-    public void feed()    { setPower(constantSpeedPower(SUPPLY_FEED_POWER)); }
+    public void feed()    { feed(1.0); }
+    /** Feeds at f x that speed (the nonstop feed's slow part). */
+    public void feed(double f) { setPower(constantSpeedPower(SUPPLY_FEED_POWER * f)); }
     public void reverse() { setPower(SUPPLY_REVERSE_POWER); }
     public void stop()    { setPower(0); }
 

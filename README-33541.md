@@ -25,6 +25,7 @@ Motors in the Driver Station configuration: `intake`, `supply`, `shooter`.
 | Left trigger | Reverse (unjam) |
 | X | Model control on/off (off = plain PIDF) |
 | dpad left | Aimed burst on/off (off = the 17 Dec burst with fixed stops), for this run only |
+| dpad right | Nonstop feed (FTC 16010's way, below) on/off, for this run only. Its reports are scored, not learned |
 
 **Gamepad 2 (after each burst it rumbles):**
 
@@ -110,6 +111,47 @@ the default takes 1.3 s. Trading IN for speed (13.0 V, each change ±0.02):
 runs each): 12.6 V 2.64 against 2.49 IN per burst (pollen 2 IN 25% against 10%), 13.0 V and 13.4 V
 +0.02, an out-of-date flywheel model or a weak flywheel ±0, the same burst time.
 
+## Nonstop feed (FTC 16010's way, 18 Dec 2026)
+
+This mech is FTC 16010 Astra Machina's. Their "Behind the Bot" video (FUN Robotics Network, 11 Nov
+2026, https://www.youtube.com/watch?v=FqK4_qYN9fA) describes how they shoot with it:
+
+- **Flywheel:** one fixed speed, held by a "fusion" controller: full power (bang-bang) when the
+  error is over 80 ticks/s, else feedforward (kS + kV × target) plus a small P. Our aimed burst
+  already does this for pollen 1 (full power up to 15 rpm below the aim, then `hold`).
+- **Transfer:** a servo gate stops early shots. Behind it, two sets of squeezing wheels act as a
+  "secondary shooter": every ball enters the flywheel at the same speed with no spin. They call
+  that the key to consistency. The 4 pollen go through without stopping.
+- **Shooter:** top spin, low compression, grip tape on the hood (same path and contact time every
+  shot), fixed angle.
+
+On our robot each pollen takes ~550 rpm off the flywheel and getting it back takes ~0.5 s. Fed
+nonstop at full supply speed, the pollen come 70–90 ms apart: pollen 3 and 4 hit at ~3900 and
+~3600 rpm and go LOW. So in the nonstop feed (`BURST_NONSTOP`, gamepad 1 dpad right) the
+supply slows to `SUPPLY_NONSTOP_SLOW` (12%) at pollen 1's hit and never stops: pollen 3 and 4
+come ~0.6 s apart. The aimed burst's supply stops are where pollen 4 stuck on 18 Dec.
+
+Simulated with the robot code (48 seeds × 60 bursts, shooter off between bursts, the 17 Dec window):
+
+| Case | IN per burst | Trigger → pollen 4 |
+|---|---|---|
+| Aimed burst (default), 13.0 V | 2.79 | 1.77 s |
+| 16010 exactly: nonstop at full supply speed | 1.19 | 0.50 s |
+| Nonstop, supply 20% / 15% after pollen 1 | 2.39 / 2.72 | 1.09 / 1.35 s |
+| **Nonstop, supply 12% after pollen 1** | **2.76** | **1.60 s** |
+| Nonstop, supply 10% / 8% | 2.74 / 2.66 | 1.84 / 2.21 s |
+| 12%, 12.6 V battery (aimed: 2.66) | 2.57 | 1.62 s |
+| 12%, 13.4 V (aimed: 2.78) | 2.60 | 1.56 s |
+| 12%, flywheel model on the hub out of date (aimed: 2.78) | 2.77 | 1.64 s |
+| 12%, pollen take 20% less / more speed (aimed: 3.02 / 2.62) | 2.96 / 2.51 | 1.58 / 1.60 s |
+| 16010 exactly, flywheel 2× / 3× / 4× heavier | 2.01 / 2.45 / 2.46 | 1.1 / 2.1 / 2.7 s |
+
+At 13.4 V the nonstop feed shoots pollen 1 at ~4995 rpm, above the simulator's window. The 17 Dec
+reports had pollen 1 IN at 4886–5143, so the robot may disagree. The simulator can't show the
+two things this mode is for: whether pollen 4 still sticks without the stops, and whether the
+supply moves pollen at 12% power (~0.11 at 13 V). If pollen 3 and 4 never come, raise
+`SUPPLY_NONSTOP_SLOW`. Even a 4× heavier flywheel doesn't make 16010's full-speed feed work here.
+
 ## Auto (Shoot Preload)
 
 Auto runs the TeleOp burst with the right trigger held from the start: the flywheel spins up from
@@ -157,7 +199,7 @@ The learned state from 17 Dec is backed up in `backups/v17dec-learned/`.
 | `RobotConstants.java` | Every name and number, with the reason behind it |
 | `subsystems/` | Intake, Supply (constant speed), Shooter (PIDF + battery compensation) |
 | `control/` | `FlywheelModel` (motor + flywheel physics), `PIDFController` |
-| `tuning/` | `BurstController` (one burst: aims, spin-up, supply stops), `PollenDetector`, `ShotWindow`, `BallReport`, `ShooterCalibrator`, `ShooterGainStore`, `ShooterLog` |
+| `tuning/` | `BurstController` (one burst: aims, spin-up, supply stops or the nonstop feed), `PollenDetector`, `ShotWindow`, `BallReport`, `ShooterCalibrator`, `ShooterGainStore`, `ShooterLog` |
 | `opmodes/` | The OpModes above; `FeedControl` = the trigger logic shared by TeleOp, the test and Auto |
 
 Every run logs each loop to `/sdcard/FIRST/data/33541_shooter_<time>.csv`.
@@ -170,7 +212,8 @@ the aims, when the supply restarted, and the report.
 - `sh tools/physim/run.sh learn 40 1 13.0 -Dplant=today -Dcold=1 -Dlo=4320 -Dhi=4960 -Dsigma=200 -Dbias=0,0,0,-160 -Dcollide=0.35 -Dtight=0.08`
   runs a physics simulation of bursts with the real robot code (Git Bash). `-Daimed=off` runs the
   old burst, `-Dwindow=backups/v17dec-learned/33541_shooter_window.txt` starts from a saved
-  window, `-Dauto=aimed` / `-Dauto=old` (with mode `fixed`) runs the new / old Auto. See
+  window, `-Dauto=aimed` / `-Dauto=old` (with mode `fixed`) runs the new / old Auto,
+  `-Dstrategy=16010 -Dslow=0.12` the nonstop feed (`-Dinertia=k`: a k× heavier flywheel). See
   `tools/physim/PhySim2.java`.
 
 Older history (all experiments, tags and stashes of 16–18 Dec 2026) is kept in the git tag

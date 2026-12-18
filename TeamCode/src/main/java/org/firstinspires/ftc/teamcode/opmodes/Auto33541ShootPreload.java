@@ -36,6 +36,7 @@ public class Auto33541ShootPreload extends LinearOpMode {
         // Statics survive between runs: Auto always runs the burst as built.
         MODEL_CONTROL = true;
         BURST_AIMED = BURST_AIMED_AS_BUILT;
+        BURST_NONSTOP = false;                 // Auto shoots the aimed burst (TeleOp's dpad right never carries over)
         Robot robot = new Robot(hardwareMap);
         BurstController burst = new BurstController();
         FeedControl feed = new FeedControl();

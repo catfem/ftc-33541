@@ -241,6 +241,24 @@ public class RobotConstants {
     public static double BURST_P3_PUSH_S       = 0.04;
     public static double BURST_P3_MISSING_S    = 0.45;
 
+    /**
+     * NONSTOP FEED: how FTC 16010 Astra Machina runs this mech (Behind the Bot, FUN Robotics
+     * Network, 11 Nov 2026). The flywheel holds one speed with their "fusion" controller: full
+     * power when far below it, feedforward (kS + kV) plus a small P near it - what the aimed burst
+     * already does for pollen 1. Once the flywheel is there, the transfer feeds every pollen
+     * without stopping. Gamepad 1 dpad right switches to it in TeleOp and Shooter Test (every run
+     * starts with the aimed burst). Its reports are scored but not learned: another burst shape.
+     * Our flywheel loses ~550 rpm per pollen and needs ~0.5 s to win it back. At full supply
+     * speed, pollen 3 and 4 hit at ~3900 / 3600 rpm: the simulation gives 1.2 IN per burst against
+     * 2.8 for the aimed burst. So the supply slows to SUPPLY_NONSTOP_SLOW x its speed at pollen 1's
+     * hit and never stops; pollen 3 and 4 come ~0.6 s apart. The aimed burst's supply stops are
+     * where pollen 4 stuck on 18 Dec (4 of 10 bursts). It needs a supply that still moves pollen
+     * this slowly. Simulation (README-33541.md, 13.0 V): 12% gives 2.76 IN per burst against 2.79
+     * and reaches pollen 4 0.17 s sooner; 20% 2.39, 15% 2.72, 10% 2.74, 8% 2.66.
+     */
+    public static boolean BURST_NONSTOP = false;
+    public static double SUPPLY_NONSTOP_SLOW = 0.12;
+
     // ---------------------------------------------------------------- shot detection
     // Pollen detection (tuning/PollenDetector): flywheel speed MISSING vs the model's prediction.
     // Measured 16 Dec 2026: one pollen takes ~350-450 rpm, pollen come ~75 ms apart.

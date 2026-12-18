@@ -89,6 +89,15 @@ public class PhySim2 {
     // start. -Dauto=old: the fixed-time Auto (AUTO_SPINUP_TIME of speed control, then the supply
     // runs nonstop). "trigger -> pollen 4" is then measured from Auto's start.
     static final String AUTO = System.getProperty("auto", "");
+    // -Dstrategy=16010: FTC 16010 Astra Machina's nonstop feed, run by the robot's own code
+    // (RobotConstants.BURST_NONSTOP): one speed for every pollen (-Dt16010=rpm, the A speed), the
+    // supply never stops and runs at -Dslow=f x its speed from pollen 1's hit (SUPPLY_NONSTOP_SLOW).
+    // -Dslow=1: their feed exactly, full supply speed all the way. Pollen move f x as far per
+    // second; pollen 2 still follows pollen 1 (it is already in the push wheel).
+    static final boolean S16010 = System.getProperty("strategy", "").equals("16010");
+    // -Dinertia=k: a k x heavier flywheel (k x slower to speed up and to coast, 1/k the speed lost
+    // per pollen). The robot's model is scaled to match, as after a Shooter Test calibration.
+    static final double INERTIA = d("inertia", 1.0);
     // -Dtight=p: share of bursts where pollen 3 sits right behind pollen 2 (logs: ~8%, 55-60 ms gap)
     static final double TIGHT = d("tight", 0);
     // Late pollen (17 Dec logs, old burst): pollen 3 came 50-180 ms later than usual in 5 of 53
@@ -122,7 +131,7 @@ public class PhySim2 {
             double dt = dtLoop / n;
             double acc = power <= 0.02 ? -(rpm - FLOOR) / COAST_TAU
                     : TODAY ? PA * power * volts / 12 - PB * rpm / 1000 - PC : (top(volts) * power - rpm) / TAU;
-            rpm += acc * dt;
+            rpm += acc * dt / INERTIA;
             if (contactLeft > 0) { double dd = Math.min(contactLeft, contactRate * dt); rpm -= dd; contactLeft -= dd; }
             t += dt;
             hist.addLast(new double[]{t, rpm});
@@ -145,7 +154,7 @@ public class PhySim2 {
         power = !Double.isNaN(p) ? Math.max(0, Math.min(1, p))
                 : Math.max(0, Math.min(1, pid.calculate(target, meas) * 12.0 / volts));
         if (log != null) log.log(t, stage, power, volts, meas, target, feeding, burst.getLogBurst(), burst.getNextBall(),
-                burst.getLastExit(), burst.getCurrentAim(), burst.isDisturbed(t), burst.getLastHitGapMs(), feeding && supplyOn ? 1 : 0);
+                burst.getLastExit(), burst.getCurrentAim(), burst.isDisturbed(t), burst.getLastHitGapMs(), feeding && supplyOn ? (burst.supplySpeed() < 1 ? 2 : 1) : 0);
     }
 
     static double g() { return rnd.nextGaussian(); }
@@ -211,7 +220,7 @@ public class PhySim2 {
             } else {
                 if (wasStopped) { lag = LAG; wasStopped = false; }
                 if (lag > 0) lag -= dt;
-                else if (next >= 1) { prog += dt; prog2 += dt; }
+                else if (next >= 1) { double f = burst.supplySpeed(); prog += dt * f; prog2 += dt * f; }
             }
             if (C2 >= 0 && next >= 1 && Double.isNaN(commit2) && prog2 >= C2) commit2 = t;
             if (Double.isNaN(commit3) && prog >= need3) { commit3 = t; dbgCommit3 = t; dbgNeed3 = need3; }
@@ -226,7 +235,7 @@ public class PhySim2 {
             if (due) {
                 arrT[next] = t;
                 trueExit[next] = rpm;
-                double dd = DROP * (0.9 + 0.2 * rnd.nextDouble());
+                double dd = DROP * (0.9 + 0.2 * rnd.nextDouble()) / INERTIA;
                 contactLeft = dd; contactRate = dd / CONTACT;
                 next++;
                 if (next == 4) { end = t + 0.25; rtToLast += t - t0; nRt++; }
@@ -263,6 +272,7 @@ public class PhySim2 {
             double base = LAND_TRUE ? trueExit[k] + BIAS[k] : !Double.isNaN(measExit[k]) ? measExit[k] : trueExit[k];
             double x = base + SHIFT[k] + SIGMA * g();
             st[k] = x < LO ? BallReport.Status.LOW : x > HI ? BallReport.Status.HIGH : BallReport.Status.IN;
+            if (Double.isNaN(arrT[k])) st[k] = BallReport.Status.MISS;      // never reached the flywheel
         }
         if (trueExit[3] - trueExit[2] > 150 && arrT[3] - arrT[2] < COLLIDE_S) st[2] = BallReport.Status.LOW;   // collision in the air
         return st;
@@ -285,6 +295,7 @@ public class PhySim2 {
         String rm = System.getProperty("robotmodel", "");
         if (rm.equals("dec17")) { MODEL_A = 14797.81; MODEL_B = 3047.357; MODEL_C = 5.0649; }
         if (rm.equals("today")) { MODEL_A = PA / d("weak", 1); MODEL_B = PB; MODEL_C = PC; }
+        MODEL_A /= INERTIA; MODEL_B /= INERTIA; MODEL_C /= INERTIA;
         SHOOTER_NEAR_RPM = 5000;
         MODEL_CONTROL = true;
         // Other waits (ms): -Dw3=0 -Dw4=0 = no waits at all. Default: the robot's (RobotConstants).
@@ -297,6 +308,11 @@ public class PhySim2 {
         BURST_START_HEADROOM_RPM = d("head1", BURST_START_HEADROOM_RPM);
         BURST_AIM_SLACK = d("slack", BURST_AIM_SLACK);
         if (System.getProperty("cap1", "on").equals("off")) LATE_CAP_RPM[1] = 0;
+        if (S16010) {
+            BURST_NONSTOP = true;
+            SUPPLY_NONSTOP_SLOW = d("slow", SUPPLY_NONSTOP_SLOW);
+            SHOOTER_NEAR_RPM = d("t16010", SHOOTER_NEAR_RPM);
+        }
         target = SHOOTER_NEAR_RPM;
 
         model = new FlywheelModel();
