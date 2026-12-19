@@ -245,6 +245,49 @@ The random landings cap any controller near 2.8 IN per burst and ~24% all 4. `PO
 0.79 s) and 0.10 s gave 1.87. Measure it: the Driver Station and the pollen log show "supply
 restart → hit seen" per pollen; the hit is seen ~40 ms after the touch.
 
+### Where the burst time goes (19 Dec evening, old cross-bar, 4/4 tune)
+
+From the 17:50 log (14 bursts with all 4 seen): pollen 1 → pollen 4 seen takes **~800 ms**
+(640–944). Pollen 2–4 each, median:
+
+| | Pollen 2 | Pollen 3 | Pollen 4 |
+|---|---|---|---|
+| Hit seen → supply restart (the hold) | 144 ms | 124 | 170 |
+| Restart → touch (touch = hit seen − 45 ms) | 91 | 51 | 125 |
+| Restart → flywheel at its aim | 56 | 24 | 57 |
+| Flywheel already at its aim before the touch | 42 | 46 | 65 |
+
+- Most of it is the flywheel winning back the ~300 rpm (reading) each pollen takes. Near 4330
+  rpm at full power it climbs only **~980 rpm/s**: the aims sit ~250–300 rpm under the motor's
+  full-power speed.
+- `POLLEN_LEAD_S` (0.06 s for all) is shorter than the real travel for pollen 2 and 4.
+- The hub's saved flywheel model (Shooter Test 16:53, new bar on) says **496 rpm/s** there
+  (the 01:54 one: 861). The robot holds each pollen until that pessimistic model says the
+  flywheel will make it. The 4/4 window was learned with that model in the loop.
+
+Simulator calibrated to that log (`-Dg19=0.115,0.080,0.148 -Dcontact=0.05 -Ddropx=1.05
+-Drobotmodel=12009.6,2467.38,669.75`, VOC 13.6, fresh window file, no random landings, scatter σ
+60 rpm; 8 seeds × 120 bursts). It matches the log: holds 148 / 148 / 148 ms, travel 87 / 50 /
+108, pollen 1 → 4 839 ms.
+
+| Option | Pollen 1 → 4 | IN / burst | All 4 |
+|---|---|---|---|
+| Now | 838 ms | 3.56 | 62% |
+| **Per-pollen travel `POLLEN_LEAD_S = {0, 0.08, 0.045, 0.10}`** | **774** | **3.57** | **64%** |
+| Same + `POLLEN_TOL_RPM` 30 (more exact, slower) | 854 | 3.81 | 82% |
+| New Shooter Test (correct model), nothing else | 806 | 3.41 | 53% |
+| New model + per-pollen travel | 738 | 3.16 | 39% |
+| New model + per-pollen travel + tolerance 90 | 710 | 2.81 | 23% |
+| Pollen 2–4 trims −50 | 780 | 2.92 | 23% |
+
+With scatter σ 117 the order is the same (now 854 ms / 40%, per-pollen travel 794 / 36%). Only
+the per-pollen travel saves time (~60 ms, 8%) without costing pollen. Everything faster
+lands pollen 2–4 slower, below their aims. A big cut needs more flywheel power near 4400 rpm
+(a second motor or a faster gear: the simulator's holds drop from 123–167 to 43–56 ms with 2
+motors, but its burst then needs a retuned PIDF). A new Shooter Test changes how the 4/4
+window's aims come out (simulated: 4/4 62% → 53% until the window re-learns), so keep the
+current calibration while the window is tuned to it.
+
 ## The 18 Dec burst (`BURST_PER_POLLEN = false`: no supply stops, no slow feed)
 
 The team decided on 18 Dec that the supply never brakes and never slows during a burst:

@@ -22,7 +22,7 @@ import java.util.Locale;
  *   gap_ms   ms since the pollen before it (pollen 1: since the supply started)
  *   wait_ms  ms the supply held it so the flywheel could get to its aim (NaN: not held)
  *   lead_ms  ms from the supply letting it go to its hit being seen (~40 ms after it touched the
- *            roller): set RobotConstants.POLLEN_LEAD_S to about the typical lead_ms - 40 ms
+ *            roller): set RobotConstants.POLLEN_LEAD_S (per pollen) to about the typical lead_ms - 40 ms
  *   early_ms ms the supply stopped before this pollen's hit was sure, on a likely touch
  *            (RobotConstants.POLLEN_EARLY_STOP; NaN: no early stop, pollen 4 never has one)
  */

@@ -50,7 +50,7 @@ import java.util.*;
  * usage: PhySim2 mode bursts seed VOC [logFile]     mode = learn (every burst reported) | calib | win
  *   -Dland=seen: land on the robot-seen speed (old)
  *   -Ddropx=1.25 -Dwin=0 -Dquiet=1
- *   -Dplant=today (18 Dec calibration) -Drobotmodel=dec17|today (robot's saved model, if stale)
+ *   -Dplant=today (18 Dec calibration) -Drobotmodel=dec17|today|A,B,C (robot's saved model, if stale)
  *   -Dcold=1 (shooter off between bursts)  -Dtight=0.08 (pollen 3 right behind pollen 2)
  *   -Dcollide=s (pollen 4 knocks pollen 3 only within s)  -Dhead1=rpm (BURST_START_HEADROOM_RPM)
  *   -Dwindow=file (start from a saved window)  -Ddebug=1  -Dall=1 (every burst, with timing)
@@ -104,6 +104,9 @@ public class PhySim2 {
     static final boolean FC_SAME = d("fcsame", 1) > 0;
     static int slipHold = 0, slipRun = 0, nNext = 0;
     static final List<Double> touchStop = new ArrayList<>();
+    // supply restart -> contact, pollen 2-4 (k = 1..3): compare with the robot log (touch = hit seen - 45 ms)
+    static final double[] restartT = new double[4];
+    static final List<List<Double>> travelK = Arrays.asList(new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
     static final boolean[] stackAt = new boolean[4];
     static final double[] vfAt = new double[4];
     static double FREE12 = d("free", 4784), TAU = d("tau", 0.319), COAST_TAU = 1.65, FLOOR = 500;
@@ -250,6 +253,7 @@ public class PhySim2 {
         feedStartT = t;
         Arrays.fill(measExit, Double.NaN);
         Arrays.fill(arrT, Double.NaN);
+        Arrays.fill(restartT, Double.NaN);
         Arrays.fill(detT, Double.NaN);
         // supply at full power: pollen move volts/12 x as fast as at the old constant 12 V speed
         double vf = d("fullsupply", 1) > 0 ? Math.max(1.0, volts / 12.0) : 1.0;
@@ -284,6 +288,7 @@ public class PhySim2 {
                 holdStart = t;
                 if (next >= 1 && next <= 3 && !Double.isNaN(arrT[next - 1])) touchStop.add(t - arrT[next - 1]);
             }
+            if (!hold && wasHold && next >= 1 && next <= 3) restartT[next] = t;
             wasHold = hold;
             // the stack still moving just after the stop (coast, and the old one-loop delay)
             boolean coasting = hold && t - holdStart < COAST + (FC_SAME ? 0 : FC_DELAY);
@@ -322,6 +327,7 @@ public class PhySim2 {
                 if (B19) { prog19 = 0; stackAt[next] = !hold; vfAt[next] = vf; }
                 arrT[next] = t;
                 trueExit[next] = rpm;
+                if (next >= 1 && !Double.isNaN(restartT[next])) travelK.get(next).add(t - restartT[next]);
                 double dd = DROP * (0.9 + 0.2 * rnd.nextDouble()) / INERTIA;
                 contactLeft = dd; contactRate = dd / CONTACT;
                 next++;
@@ -386,10 +392,14 @@ public class PhySim2 {
         String rm = System.getProperty("robotmodel", "");
         if (rm.equals("dec17")) { MODEL_A = 14797.81; MODEL_B = 3047.357; MODEL_C = 5.0649; }
         if (rm.equals("today")) { MODEL_A = PAG / d("weak", 1); MODEL_B = PBG; MODEL_C = PC; }
+        // -Drobotmodel=A,B,C: the robot's saved model (33541_shooter_pidf.txt modelA / modelB / modelC)
+        if (rm.contains(",")) { String[] q = rm.split(","); MODEL_A = Double.parseDouble(q[0]); MODEL_B = Double.parseDouble(q[1]); MODEL_C = Double.parseDouble(q[2]); }
         MODEL_A /= INERTIA; MODEL_B /= INERTIA; MODEL_C /= INERTIA;
         SHOOTER_NEAR_RPM = d("target", 5000);
         BURST_PER_POLLEN = d("perpollen", 1) > 0;          // -Dperpollen=0: the 18 Dec nonstop burst
-        POLLEN_LEAD_S = d("lead", POLLEN_LEAD_S);
+        // -Dlead=s (all pollen) or -Dleads=s2,s3,s4 (POLLEN_LEAD_S per pollen)
+        if (System.getProperty("lead") != null) Arrays.fill(POLLEN_LEAD_S, 1, POLLEN_LEAD_S.length, d("lead", 0.06));
+        if (System.getProperty("leads") != null) { String[] q = System.getProperty("leads").split(","); for (int k = 0; k < 3; k++) POLLEN_LEAD_S[k + 1] = Double.parseDouble(q[k]); }
         POLLEN_EARLY_STOP = d("early", POLLEN_EARLY_STOP ? 1 : 0) > 0;   // -Dearly=0: stop only on the sure hit
         POLLEN_TOL_RPM = d("tol", POLLEN_TOL_RPM);
         BATTERY_START_RPM_PER_V = d("battrim", BATTERY_START_RPM_PER_V);   // -Dbattrim=0: no high-battery trim
@@ -515,6 +525,10 @@ public class PhySim2 {
         System.out.printf(Locale.US, "   supply held before pollen 2/3/4: %.0f / %.0f / %.0f ms (avg) | per-pollen %s | aims last burst %.0f %.0f %.0f %.0f%n",
                 sumWaitK[1] / Math.max(1, nWaitK[1]), sumWaitK[2] / Math.max(1, nWaitK[2]), sumWaitK[3] / Math.max(1, nWaitK[3]),
                 BurstController.perPollen() ? "ON" : "off", burst.getAims()[0], burst.getAims()[1], burst.getAims()[2], burst.getAims()[3]);
+        double[] trv = new double[4];
+        for (int k = 1; k <= 3; k++) { List<Double> l = new ArrayList<>(travelK.get(k)); Collections.sort(l); trv[k] = l.isEmpty() ? Double.NaN : 1000 * l.get(l.size() / 2); }
+        System.out.printf(Locale.US, "   restart -> contact pollen 2/3/4: median %.0f / %.0f / %.0f ms (held pollen) | POLLEN_LEAD_S %.3f %.3f %.3f%n",
+                trv[1], trv[2], trv[3], POLLEN_LEAD_S[1], POLLEN_LEAD_S[2], POLLEN_LEAD_S[3]);
         if (log != null) log.close();
         if (pollenLog != null) pollenLog.close();
     }

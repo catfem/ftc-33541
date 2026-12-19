@@ -333,7 +333,7 @@ public class BurstController {
             boolean go = false;
             if (now - lastHit >= POLLEN_DROP_S) {
                 double u = rpm < aim - 15 ? 1.0 : hold(model, aim, rpm, voltage);
-                double at = model.predict(rpm, u, POLLEN_LEAD_S, voltage);
+                double at = model.predict(rpm, u, POLLEN_LEAD_S[Math.min(hits, POLLEN_LEAD_S.length - 1)], voltage);
                 go = Math.abs(at - aim) <= POLLEN_TOL_RPM
                         || now - holdSince >= POLLEN_WAIT_MAX_S
                         || stuckBelow(aim);
@@ -606,8 +606,9 @@ public class BurstController {
             t.addLine("  (gp2 dpad L/R = pollen, U/D = its trim) | last burst " + getLastBurstInfo());
             if (nLead > 0) {
                 t.addLine(String.format(Locale.US, "  supply restart -> hit seen: avg %.0f ms over %d pollen (last %s %s %s)"
-                                + " | POLLEN_LEAD_S %.3f should be ~this - 40 ms",
-                        sumLeadMs / nLead, nLead, ms(lastLeadMs[1]), ms(lastLeadMs[2]), ms(lastLeadMs[3]), POLLEN_LEAD_S));
+                                + " | POLLEN_LEAD_S %.3f %.3f %.3f should be ~these - 40 ms",
+                        sumLeadMs / nLead, nLead, ms(lastLeadMs[1]), ms(lastLeadMs[2]), ms(lastLeadMs[3]),
+                        POLLEN_LEAD_S[1], POLLEN_LEAD_S[2], POLLEN_LEAD_S[3]));
             }
             if (POLLEN_EARLY_STOP && earlyChances > 0) {
                 t.addLine(String.format(Locale.US, "  supply stopped early (likely touch): %d of %d pollen 1-3, avg %s before the hit"

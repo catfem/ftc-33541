@@ -258,8 +258,14 @@ public class RobotConstants {
      * robot-works4of4-dec19b, hub settings *.works4of4_dec19b.
      */
     public static String SHOT_WINDOW_BUILD = "dec19b";
-    /** Supply restart -> the held pollen touches the roller (s). Not measured on the new build yet. */
-    public static double POLLEN_LEAD_S = 0.06;
+    /**
+     * Supply restart -> the held pollen touches the roller (s), per pollen: [1] = pollen 2, [2] =
+     * pollen 3, [3] = pollen 4 ([0] unused). The hold ends when the flywheel will be at the aim
+     * this long after the restart. Measured 19 Dec 2026 17:50 (old cross-bar, 4/4 tune, touch =
+     * hit seen - 45 ms): median 91 / 51 / 125 ms, and the flywheel sat at its aim a median 42 /
+     * 46 / 65 ms before the touch (~150 ms per burst of waiting at the aim).
+     */
+    public static double[] POLLEN_LEAD_S = {0, 0.06, 0.06, 0.06};
     /** After a hit, the speed reading (a 50 ms average) still falls this long: wait it out (s). */
     public static double POLLEN_DROP_S = 0.03;
     /** Never hold one pollen longer than this (s): flywheel can't get there (battery, rubbing). */
