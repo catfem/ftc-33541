@@ -1,16 +1,15 @@
 package org.firstinspires.ftc.teamcode.opmodes;
 
-import com.qualcomm.hardware.lynx.LynxModule;
-import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
+import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.Gamepad;
-import com.qualcomm.robotcore.hardware.IMU;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
-import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.UnnormalizedAngleUnit;
 import org.firstinspires.ftc.teamcode.subsystems.Drivetrain;
 import org.firstinspires.ftc.teamcode.subsystems.Localizer;
 import org.firstinspires.ftc.teamcode.tuning.OdometryStore;
@@ -20,89 +19,107 @@ import java.util.Locale;
 import static org.firstinspires.ftc.teamcode.RobotConstants.*;
 
 /**
- * 33541 ODOMETRY SETUP - run once (and again if a pod is re-plugged or moved).
+ * 33541 ODOMETRY SETUP - run once (and again if a pod is re-plugged, moved, or the Pinpoint is
+ * re-mounted).
  *
- * The two odometry pods are plugged into the encoder plugs of two drive ports. This finds
- * which, which way they count, checks the IMU, and measures where the pods sit by spinning
- * the robot. Saved in FIRST/settings/33541_odometry.txt (only when you press Y at the end).
+ * The two pods plug into a goBILDA Pinpoint (X port = forward pod, Y port = sideways pod), the
+ * Pinpoint into an I2C port. This checks the plugs, finds which way each pod counts, checks the
+ * Pinpoint's gyro, and measures where the pods sit by spinning the robot. Saved in
+ * FIRST/settings/33541_odometry.txt (only when you press Y at the end).
  *
- *   1. PUSH the robot FORWARD by hand ~2 ft, press A      -> the forward pod's port + sign
- *   2. PUSH the robot LEFT (sideways) ~2 ft, press A      -> the sideways pod's port + sign
- *   3. TURN the robot LEFT (counter-clockwise) ~90 deg by hand, press A -> IMU direction
+ *   1. PUSH the robot FORWARD by hand ~2 ft, press A      -> X pod plugged right? which way it counts
+ *   2. PUSH the robot LEFT (sideways) ~2 ft, press A      -> same for the Y pod
+ *   3. TURN the robot LEFT (counter-clockwise) ~90 deg by hand, press A -> gyro direction
  *   4. Clear ~1 m around it. HOLD A: the robot spins left in place (let go = stop at once),
  *      5 turns -> where the pods sit. Or press X to keep the CAD numbers.
- *   5. Press Y to SAVE (B = start again).
- * The drive motors coast (no brake) in steps 1-3 so the robot can be pushed.
+ *   5. Optional check: HOLD A again, 2 turns with the new numbers: the position must stay put.
+ *      Y = SAVE (B = start again).
+ * The drive motors coast (no brake) in steps 1-3 so the robot can be pushed. Keep the robot
+ * still at INIT and after B: the Pinpoint's gyro calibrates then.
  */
 @TeleOp(name = "33541 Odometry Setup", group = "33541")
 public class OdometrySetup33541 extends LinearOpMode {
 
-    private static final String[] PORTS = {FRONT_LEFT, FRONT_RIGHT, BACK_LEFT, BACK_RIGHT};
     private static final double SPIN_POWER = 0.4;
     private static final double SPIN_TURNS = 5;
+    private static final double CHECK_TURNS = 2;
+    private static final int MIN_COUNTS = 2000;           // ~10 cm of pod travel
 
-    private final DcMotorEx[] enc = new DcMotorEx[4];
-    private final int[] start = new int[4];
-    private IMU imu;
-    private double yaw = 0, lastRaw = Double.NaN;
+    private GoBildaPinpointDriver pp;
+    private int x0, y0;
 
     @Override
     public void runOpMode() {
-        for (LynxModule hub : hardwareMap.getAll(LynxModule.class)) hub.setBulkCachingMode(LynxModule.BulkCachingMode.MANUAL);
         Drivetrain drive = new Drivetrain(hardwareMap);
-        for (int i = 0; i < 4; i++) enc[i] = Localizer.drivePort(hardwareMap, PORTS[i]);
-        imu = hardwareMap.tryGet(IMU.class, IMU_NAME);
-        if (imu != null) {
-            imu.initialize(new IMU.Parameters(new RevHubOrientationOnRobot(
-                    IMU_LOGO_UP ? RevHubOrientationOnRobot.LogoFacingDirection.UP
-                                : RevHubOrientationOnRobot.LogoFacingDirection.DOWN,
-                    RevHubOrientationOnRobot.UsbFacingDirection.FORWARD)));
-            imu.resetYaw();
-        }
-        setCoast(true);
+        pp = Localizer.findPinpoint(hardwareMap);
         telemetry.setDisplayFormat(Telemetry.DisplayFormat.MONOSPACE);
+
+        if (pp == null) {
+            telemetry.addLine("!! No goBILDA Pinpoint in the robot configuration.");
+            telemetry.addLine("A pod plugged straight into an I2C port can't be read. Plug both pods into a");
+            telemetry.addLine("goBILDA Pinpoint (forward pod -> X, sideways pod -> Y), the Pinpoint into an I2C");
+            telemetry.addLine("port, and add it to the configuration on that port as");
+            telemetry.addLine("'goBILDA Pinpoint Odometry Computer' (any name).");
+            telemetry.update();
+            waitForStart();
+            return;
+        }
+        String name = Localizer.nameOf(hardwareMap, pp);
+        restart();
+        setCoast(true);
+
+        while (opModeInInit()) {
+            pp.update();
+            telemetry.addLine("33541 Odometry Setup. Keep the robot STILL, then press START.");
+            telemetry.addData("Pinpoint", "'%s': %s", name, pp.getDeviceStatus());
+            telemetry.update();
+        }
 
         Gamepad prev = new Gamepad();
         int step = 1;
-        int fwdPort = -1, sidePort = -1;
-        double fwdSign = 1, sideSign = 1, imuSign = IMU_SIGN;
+        double fwdSign = 1, sideSign = 1;
         double leftMm = ODO_FORWARD_LEFT_MM, aheadMm = ODO_SIDEWAYS_AHEAD_MM;
-        double yawStart = 0;
-        int spinF0 = 0, spinS0 = 0;
-        String result = "", warn = "";
+        double h0 = 0, cx0 = 0, cy0 = 0;
+        int spinX0 = 0, spinY0 = 0;
+        boolean checking = false;
+        String result = "", warn = "", check = "";
         boolean saved = false;
-
-        telemetry.addLine("33541 Odometry Setup. Press START, then follow the steps.");
-        telemetry.addLine(imu == null ? "!! no IMU '" + IMU_NAME + "' in the configuration: steps 3-4 can't run !!" : "IMU found.");
-        for (int i = 0; i < 4; i++) if (enc[i] == null) telemetry.addLine("!! " + PORTS[i] + " not in the configuration");
-        telemetry.update();
-        waitForStart();
         mark();
 
         while (opModeIsActive()) {
-            for (LynxModule hub : hardwareMap.getAll(LynxModule.class)) hub.clearBulkCache();
-            readYaw();
-            int[] d = deltas();
+            pp.update();
+            GoBildaPinpointDriver.DeviceStatus st = pp.getDeviceStatus();
+            int dX = pp.getEncoderX() - x0, dY = pp.getEncoderY() - y0;
+            double h = pp.getHeading(UnnormalizedAngleUnit.RADIANS);
             boolean a = gamepad1.a && !prev.a, b = gamepad1.b && !prev.b, x = gamepad1.x && !prev.x, y = gamepad1.y && !prev.y;
 
-            if (b) {   // start again
-                step = 1; fwdPort = -1; sidePort = -1; result = ""; warn = ""; saved = false;
-                setCoast(true);
+            if (b) {   // start again (robot still: the gyro calibrates)
                 drive.stop();
+                step = 1; fwdSign = 1; sideSign = 1; leftMm = ODO_FORWARD_LEFT_MM; aheadMm = ODO_SIDEWAYS_AHEAD_MM;
+                result = ""; warn = ""; check = ""; saved = false; checking = false;
+                restart();
+                setCoast(true);
+                sleep(300);
+                pp.update();
                 mark();
+                prev.copy(gamepad1);
+                continue;
             }
 
             switch (step) {
                 case 1:
                     telemetry.addLine("STEP 1/5: PUSH the robot FORWARD by hand ~2 ft (60 cm), then press A.");
                     if (a) {
-                        int k = biggest(d, -1);
-                        if (k < 0 || Math.abs(d[k]) < 2000 || !clearWinner(d, k, -1)) {
-                            warn = "Not clear which port moved (biggest " + (k < 0 ? 0 : Math.abs(d[k])) + " counts, need 2000+). Push further and press A again.";
+                        if (Math.abs(dY) >= MIN_COUNTS && Math.abs(dY) > Math.abs(dX)) {
+                            warn = "Pushing FORWARD turned the Y pod: the pod plugs are swapped on the Pinpoint"
+                                    + " (forward pod must be in X). Swap them, then B.";
+                        } else if (Math.abs(dX) < MIN_COUNTS || Math.abs(dX) < 3 * Math.abs(dY)) {
+                            warn = "X pod counted " + dX + " (need " + MIN_COUNTS + "+, and 3x the Y pod). Push straight"
+                                    + " forward, further, and press A again.";
                         } else {
-                            fwdPort = k; fwdSign = Math.signum(d[k]); warn = "";
-                            result = String.format(Locale.US, "Forward pod: %s (%+d counts = %.0f mm)", PORTS[k], d[k],
-                                    Math.abs(d[k]) / ODO_TICKS_PER_MM);
+                            fwdSign = Math.signum(dX); warn = "";
+                            result = String.format(Locale.US, "Forward (X) pod: %+d counts = %.0f mm%s", dX,
+                                    Math.abs(dX) / ODO_TICKS_PER_MM, fwdSign > 0 ? "" : " (counts backwards - fixed)");
                             step = 2;
                             mark();
                         }
@@ -111,31 +128,32 @@ public class OdometrySetup33541 extends LinearOpMode {
                 case 2:
                     telemetry.addLine("STEP 2/5: PUSH the robot LEFT (sideways, not turning) ~2 ft, then press A.");
                     if (a) {
-                        int k = biggest(d, fwdPort);
-                        if (k < 0 || Math.abs(d[k]) < 2000 || !clearWinner(d, k, fwdPort)) {
-                            warn = "Not clear which port moved (biggest " + (k < 0 ? 0 : Math.abs(d[k])) + " counts). Push further and press A again.";
+                        if (Math.abs(dY) < MIN_COUNTS || Math.abs(dY) < 3 * Math.abs(dX)) {
+                            warn = "Y pod counted " + dY + " (need " + MIN_COUNTS + "+, and 3x the X pod). Push straight"
+                                    + " left, further, and press A again.";
                         } else {
-                            sidePort = k; sideSign = Math.signum(d[k]); warn = "";
-                            result += String.format(Locale.US, "\nSideways pod: %s (%+d counts = %.0f mm)", PORTS[k], d[k],
-                                    Math.abs(d[k]) / ODO_TICKS_PER_MM);
-                            step = imu == null ? 5 : 3;
+                            sideSign = Math.signum(dY); warn = "";
+                            result += String.format(Locale.US, "\nSideways (Y) pod: %+d counts = %.0f mm%s", dY,
+                                    Math.abs(dY) / ODO_TICKS_PER_MM, sideSign > 0 ? "" : " (counts backwards - fixed)");
+                            step = 3;
                             mark();
-                            yawStart = yaw;
+                            h0 = h;
                         }
                     }
                     break;
                 case 3:
                     telemetry.addLine("STEP 3/5: TURN the robot LEFT (counter-clockwise seen from above) ~90 deg by hand, then press A.");
-                    telemetry.addData("  IMU turned", "%.0f deg", Math.toDegrees(yaw - yawStart));
+                    telemetry.addData("  gyro turned", "%.0f deg", Math.toDegrees(h - h0));
                     if (a) {
-                        double turned = yaw - yawStart;
-                        if (Math.abs(turned) < Math.toRadians(30)) {
-                            warn = "IMU turned only " + Math.round(Math.toDegrees(turned)) + " deg. Turn more (or check the IMU), press A again.";
+                        double turned = h - h0;
+                        if (turned <= -Math.toRadians(30)) {
+                            warn = "The Pinpoint's heading went DOWN on a LEFT turn: it is mounted upside down."
+                                    + " Flip it over, then B = again.";
+                        } else if (turned < Math.toRadians(30)) {
+                            warn = "Gyro turned only " + Math.round(Math.toDegrees(turned)) + " deg. Turn more, press A again.";
                         } else {
-                            imuSign = IMU_SIGN * Math.signum(turned);
                             warn = "";
-                            result += String.format(Locale.US, "\nIMU: %s (turned %.0f deg)", imuSign == IMU_SIGN ? "direction OK" : "REVERSED - fixed",
-                                    Math.toDegrees(turned));
+                            result += String.format(Locale.US, "\nGyro: direction OK (turned %.0f deg)", Math.toDegrees(turned));
                             step = 4;
                             setCoast(false);
                         }
@@ -146,51 +164,63 @@ public class OdometrySetup33541 extends LinearOpMode {
                     telemetry.addLine("          Let go of A = it stops. X = skip, keep the CAD pod positions.");
                     if (x) {
                         drive.stop();
+                        Localizer.configure(pp, fwdSign, sideSign, leftMm, aheadMm);
                         result += String.format(Locale.US, "\nPod positions: CAD (%.0f mm left, %.0f mm ahead)", leftMm, aheadMm);
                         step = 5;
                         break;
                     }
-                    if (gamepad1.a && !prev.a) {   // a new hold starts the count again
-                        yawStart = yaw;
-                        spinF0 = enc[fwdPort].getCurrentPosition();
-                        spinS0 = enc[sidePort].getCurrentPosition();
+                    if (a) {   // a new hold starts the count again
+                        h0 = h;
+                        spinX0 = pp.getEncoderX();
+                        spinY0 = pp.getEncoderY();
                     }
-                    double spun = imuSign / IMU_SIGN * (yaw - yawStart);
+                    double spun = h - h0;
                     if (spun < -0.5) {
                         drive.stop();
                         warn = "The robot turned RIGHT on a left-turn command: a drive motor direction"
                                 + " (REVERSE_LEFT/RIGHT_DRIVE) is wrong. Fix it, then B = again.";
                         break;
                     }
-                    if (gamepad1.a && spun < SPIN_TURNS * 2 * Math.PI) {
-                        drive.driveRobotCentric(0, 0, -SPIN_POWER);           // - = counter-clockwise
-                    } else {
-                        drive.stop();
-                    }
+                    if (gamepad1.a && spun < SPIN_TURNS * 2 * Math.PI) drive.driveRobotCentric(0, 0, -SPIN_POWER);   // - = counter-clockwise
+                    else drive.stop();
                     telemetry.addData("  spun", "%.2f of %.0f turns", spun / (2 * Math.PI), SPIN_TURNS);
                     if (spun >= SPIN_TURNS * 2 * Math.PI) {
                         drive.stop();
-                        double dPar = fwdSign * (enc[fwdPort].getCurrentPosition() - spinF0) / ODO_TICKS_PER_MM;
-                        double dPerp = sideSign * (enc[sidePort].getCurrentPosition() - spinS0) / ODO_TICKS_PER_MM;
+                        double dPar = fwdSign * (pp.getEncoderX() - spinX0) / ODO_TICKS_PER_MM;
+                        double dPerp = sideSign * (pp.getEncoderY() - spinY0) / ODO_TICKS_PER_MM;
                         leftMm = -dPar / spun;
                         aheadMm = dPerp / spun;
+                        Localizer.configure(pp, fwdSign, sideSign, leftMm, aheadMm);
                         result += String.format(Locale.US, "\nPod positions (spin): forward pod %.1f mm LEFT of centre,"
                                 + " sideways pod %.1f mm AHEAD (CAD: |53|, |142.5|)", leftMm, aheadMm);
-                        if (Math.abs(Math.abs(leftMm) - 53) > 40 || Math.abs(Math.abs(aheadMm) - 142.5) > 40)
-                            warn = "Far from the CAD numbers: check the pods touch the floor (B = again).";
+                        warn = Math.abs(Math.abs(leftMm) - 53) > 40 || Math.abs(Math.abs(aheadMm) - 142.5) > 40
+                                ? "Far from the CAD numbers: check the pods touch the floor (B = again)." : "";
                         step = 5;
                     }
                     break;
                 default:
-                    telemetry.addLine(saved ? "SAVED. TeleOp uses it from its next start." : "STEP 5/5: Y = SAVE, B = start again.");
-                    if (y && fwdPort >= 0 && sidePort >= 0) {
-                        ODO_FORWARD_PORT = PORTS[fwdPort];
-                        ODO_SIDEWAYS_PORT = PORTS[sidePort];
+                    if (saved) telemetry.addLine("SAVED. TeleOp uses it from its next start.");
+                    else telemetry.addLine("STEP 5/5: HOLD A = 2-turn check with the new numbers (optional). Y = SAVE, B = start again.");
+                    double px = pp.getPosX(DistanceUnit.INCH), py = pp.getPosY(DistanceUnit.INCH);
+                    if (a) { checking = true; h0 = h; cx0 = px; cy0 = py; check = ""; }
+                    double turnedC = h - h0, moved = Math.hypot(px - cx0, py - cy0);
+                    if (checking && gamepad1.a && turnedC < CHECK_TURNS * 2 * Math.PI) {
+                        drive.driveRobotCentric(0, 0, -SPIN_POWER);
+                        telemetry.addData("  check", "%.2f of %.0f turns, moved %.2f in", turnedC / (2 * Math.PI), CHECK_TURNS, moved);
+                    } else {
+                        drive.stop();
+                        if (checking && turnedC >= CHECK_TURNS * 2 * Math.PI) {
+                            check = String.format(Locale.US, "Check: the turning centre moved %.2f in over %.0f turns - %s", moved, CHECK_TURNS,
+                                    moved < 1.0 ? "GOOD" : "TOO MUCH: pods touching the floor? B = again");
+                            checking = false;
+                        }
+                    }
+                    if (y) {
+                        drive.stop();
                         ODO_FORWARD_SIGN = fwdSign;
                         ODO_SIDEWAYS_SIGN = sideSign;
                         ODO_FORWARD_LEFT_MM = leftMm;
                         ODO_SIDEWAYS_AHEAD_MM = aheadMm;
-                        IMU_SIGN = imuSign;
                         saved = OdometryStore.save();
                         if (!saved) warn = "Could not write the settings file.";
                     }
@@ -199,57 +229,46 @@ public class OdometrySetup33541 extends LinearOpMode {
 
             telemetry.addLine();
             if (!result.isEmpty()) telemetry.addLine(result);
+            if (!check.isEmpty()) telemetry.addLine(check);
             if (!warn.isEmpty()) telemetry.addLine("!! " + warn);
+            String fault = faultText(st);
+            if (fault != null) telemetry.addLine("!! " + fault);
             telemetry.addLine();
-            telemetry.addLine("Counts since the last step:");
-            for (int i = 0; i < 4; i++)
-                telemetry.addData("  " + PORTS[i], enc[i] == null ? "not configured" : String.format(Locale.US, "%+d", d[i]));
-            telemetry.addData("  IMU heading", imu == null ? "none" : String.format(Locale.US, "%.1f deg", Math.toDegrees(yaw)));
+            telemetry.addData("Pinpoint", "'%s': %s", name, st);
+            telemetry.addData("  X pod (forward)", "%+d counts since the last step", dX);
+            telemetry.addData("  Y pod (sideways)", "%+d counts since the last step", dY);
+            telemetry.addData("  gyro heading", "%.1f deg", Math.toDegrees(h));
             telemetry.update();
             prev.copy(gamepad1);
         }
         drive.stop();
     }
 
-    private void setCoast(boolean coast) {
-        for (DcMotorEx m : new DcMotorEx[]{hw(FRONT_LEFT), hw(FRONT_RIGHT), hw(BACK_LEFT), hw(BACK_RIGHT)})
-            if (m != null) m.setZeroPowerBehavior(coast ? DcMotor.ZeroPowerBehavior.FLOAT : DcMotor.ZeroPowerBehavior.BRAKE);
+    /** Directions +, CAD offsets, zero the counts and calibrate the gyro (robot still). */
+    private void restart() {
+        Localizer.configure(pp, 1, 1, ODO_FORWARD_LEFT_MM, ODO_SIDEWAYS_AHEAD_MM);
+        pp.resetPosAndIMU();
     }
-
-    private DcMotorEx hw(String name) { return hardwareMap.tryGet(DcMotorEx.class, name); }
 
     private void mark() {
-        for (int i = 0; i < 4; i++) if (enc[i] != null) start[i] = enc[i].getCurrentPosition();
+        x0 = pp.getEncoderX();
+        y0 = pp.getEncoderY();
     }
 
-    private int[] deltas() {
-        int[] d = new int[4];
-        for (int i = 0; i < 4; i++) if (enc[i] != null) d[i] = enc[i].getCurrentPosition() - start[i];
-        return d;
-    }
-
-    private static int biggest(int[] d, int skip) {
-        int best = -1;
-        for (int i = 0; i < d.length; i++) {
-            if (i == skip) continue;
-            if (best < 0 || Math.abs(d[i]) > Math.abs(d[best])) best = i;
+    private static String faultText(GoBildaPinpointDriver.DeviceStatus st) {
+        switch (st) {
+            case FAULT_X_POD_NOT_DETECTED: return "X pod not detected: check the forward pod's plug in the Pinpoint's X port.";
+            case FAULT_Y_POD_NOT_DETECTED: return "Y pod not detected: check the sideways pod's plug in the Pinpoint's Y port.";
+            case FAULT_NO_PODS_DETECTED:   return "No pods detected: plug both pods into the Pinpoint (X and Y ports).";
+            case FAULT_IMU_RUNAWAY:        return "Pinpoint gyro fault: keep the robot still and press B.";
+            default: return null;
         }
-        return best;
     }
 
-    /** The winner moved at least 3x more than any other port (a pod counts ~17x a drive motor's own encoder). */
-    private static boolean clearWinner(int[] d, int k, int skip) {
-        for (int i = 0; i < d.length; i++)
-            if (i != k && i != skip && Math.abs(d[i]) * 3 > Math.abs(d[k])) return false;
-        return true;
-    }
-
-    private void readYaw() {
-        if (imu == null) return;
-        double raw = imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS);
-        if (Double.isNaN(raw)) return;
-        if (Double.isNaN(lastRaw)) lastRaw = raw;
-        yaw += IMU_SIGN * Localizer.wrap(raw - lastRaw);
-        lastRaw = raw;
+    private void setCoast(boolean coast) {
+        for (String n : new String[]{FRONT_LEFT, FRONT_RIGHT, BACK_LEFT, BACK_RIGHT}) {
+            DcMotorEx m = hardwareMap.tryGet(DcMotorEx.class, n);
+            if (m != null) m.setZeroPowerBehavior(coast ? DcMotor.ZeroPowerBehavior.FLOAT : DcMotor.ZeroPowerBehavior.BRAKE);
+        }
     }
 }

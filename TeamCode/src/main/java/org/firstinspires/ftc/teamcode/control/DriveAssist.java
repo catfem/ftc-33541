@@ -46,7 +46,7 @@ public class DriveAssist {
      */
     public void drive(double forward, double strafe, double turn, boolean shooting,
                       Localizer loc, Drivetrain drive) {
-        boolean imu = loc.hasImu();
+        boolean imu = loc.hasHeading();
         boolean moving = forward != 0 || strafe != 0;
         boolean turning = turn != 0;
 
@@ -112,9 +112,9 @@ public class DriveAssist {
 
     public void addTelemetry(Telemetry t, Localizer loc, Drivetrain drive) {
         t.addData("Drive mode", "%s%s | heading hold %s | counter hit %s",
-                FIELD_CENTRIC && loc.hasImu() ? "FIELD-centric" : "robot-centric",
-                FIELD_CENTRIC && !loc.hasImu() ? " (no IMU)" : "",
-                HEADING_HOLD && loc.hasImu() ? "on" : "off",
+                FIELD_CENTRIC && loc.hasHeading() ? "FIELD-centric" : "robot-centric",
+                FIELD_CENTRIC && !loc.hasHeading() ? " (no heading: Pinpoint setup not run, or no gyro)" : "",
+                HEADING_HOLD && loc.hasHeading() ? "on" : "off",
                 POSITION_HOLD && loc.hasPose() ? "on" : (POSITION_HOLD ? "off (no pose)" : "off"));
         t.addData("  now", "%s%s", state, drive.getCapped() > 0
                 ? String.format(Locale.US, " | reversal cap on %d motor%s", drive.getCapped(), drive.getCapped() == 1 ? "" : "s") : "");

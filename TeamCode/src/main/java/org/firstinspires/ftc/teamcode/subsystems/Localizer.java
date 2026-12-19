@@ -1,9 +1,10 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
+import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
-import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.HardwareDevice;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.IMU;
 import com.qualcomm.robotcore.util.ElapsedTime;
@@ -12,24 +13,30 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
+import org.firstinspires.ftc.robotcore.external.navigation.UnnormalizedAngleUnit;
 import org.firstinspires.ftc.teamcode.tuning.OdometryStore;
 
+import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 import static org.firstinspires.ftc.teamcode.RobotConstants.*;
 
 /**
- * Where the robot is: 2 dead-wheel pods + IMU, corrected by an optional Limelight 3A.
+ * Where the robot is: 2 goBILDA 4-bar pods on a goBILDA Pinpoint (I2C), corrected by an
+ * optional Limelight 3A.
  *
- * Odometry (inches, radians, counter-clockwise +): every loop the two pods' counts (free: they
- * come in the bulk read) and the IMU heading give the move of the turning centre,
- *     forward = forward pod + turn x ODO_FORWARD_LEFT_MM
- *     left    = sideways pod - turn x ODO_SIDEWAYS_AHEAD_MM
- * turned onto the field with the arc formula. The IMU is an I2C read (~2 ms), so it is read
- * every IMU_PERIOD_S and the heading is carried on with the last turn rate in between.
+ * The Pinpoint reads both pods and its own gyro ~1500 times a second and works out the pose of
+ * the turning centre itself (it needs the pods' offsets and directions: the "33541 Odometry
+ * Setup" OpMode measures them). Reading it is an I2C read (~1-2 ms), so it is read every
+ * ODO_PERIOD_S and the pose is carried on with the last speeds in between. The Pinpoint is found
+ * by its TYPE in the configuration, whatever its name.
+ *
+ * No Pinpoint in the configuration: heading only, from the Control Hub IMU "imu" (field-centric
+ * and heading hold still work, no position, no counter hit).
  *
  * Frames:
- *  - odometry frame: (0, 0, 0) = where the robot started, facing +x. Smooth, never jumps:
+ *  - odometry frame: (0, 0, 0) = where the robot was at init, facing +x. Smooth, never jumps:
  *    the position hold and the heading hold use it.
  *  - field frame: the odometry frame moved / turned onto the field by Limelight AprilTag fixes
  *    (FTC field coordinates, centre = 0, inches). Without a Limelight it IS the odometry frame.
@@ -43,22 +50,28 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  */
 public class Localizer {
 
+    private final GoBildaPinpointDriver pinpoint;
+    private final String pinpointName;
     private final IMU imu;
     private final Limelight3A limelight;
-    private final DcMotorEx fwdPod, sidePod;
     private final ElapsedTime clock = new ElapsedTime();
     private final boolean setUp;
 
-    // IMU
+    // Pinpoint: last read (odometry frame) and the speeds from consecutive reads
+    private double ppX = 0, ppY = 0, ppH = 0, ppReadT = -1;
+    private double ppVx = 0, ppVy = 0, ppW = 0;          // field (odometry) frame, in/s and rad/s
+    private GoBildaPinpointDriver.DeviceStatus ppStatus = GoBildaPinpointDriver.DeviceStatus.NOT_READY;
+    private boolean ppReady = false;
+    private int ppFailures = 0;
+
+    // hub IMU (only without a Pinpoint)
     private double imuYaw = 0, imuRate = 0, imuReadT = -1, lastRawYaw = Double.NaN;
-    private double heading = 0, lastHeading = 0;
     private int imuFailures = 0;
 
-    // odometry pose (odometry frame) and robot-frame speeds
+    // pose now (odometry frame) and robot-frame speeds
+    private double heading = 0;
     private double ox = 0, oy = 0;
     private double vx = 0, vy = 0, omega = 0;
-    private int lastFwd, lastSide;
-    private double lastT = 0;
 
     // field frame = rotate(odometry, fieldRot) + (fx, fy)
     private double fieldRot = 0, fx = 0, fy = 0;
@@ -78,7 +91,19 @@ public class Localizer {
     public Localizer(HardwareMap hw) {
         setUp = OdometryStore.load();
 
-        IMU i = hw.tryGet(IMU.class, IMU_NAME);
+        GoBildaPinpointDriver pp = findPinpoint(hw);
+        if (pp != null) {
+            try {
+                configure(pp, ODO_FORWARD_SIGN, ODO_SIDEWAYS_SIGN, ODO_FORWARD_LEFT_MM, ODO_SIDEWAYS_AHEAD_MM);
+                pp.resetPosAndIMU();          // robot still for ~0.25 s at init: the gyro calibrates
+            } catch (RuntimeException e) {
+                pp = null;
+            }
+        }
+        pinpoint = pp;
+        pinpointName = pp != null ? nameOf(hw, pp) : "";
+
+        IMU i = pinpoint == null ? hw.tryGet(IMU.class, IMU_NAME) : null;   // the Pinpoint has its own gyro
         if (i != null) {
             try {
                 i.initialize(new IMU.Parameters(new RevHubOrientationOnRobot(
@@ -91,13 +116,6 @@ public class Localizer {
             }
         }
         imu = i;
-
-        fwdPod = setUp ? drivePort(hw, ODO_FORWARD_PORT) : null;
-        sidePod = setUp ? drivePort(hw, ODO_SIDEWAYS_PORT) : null;
-        if (fwdPod != null && sidePod != null) {
-            lastFwd = fwdPod.getCurrentPosition();
-            lastSide = sidePod.getCurrentPosition();
-        }
 
         Limelight3A ll = hw.tryGet(Limelight3A.class, LIMELIGHT_NAME);
         if (ll != null) {
@@ -113,11 +131,24 @@ public class Localizer {
         clock.reset();
     }
 
-    /** Only the 4 drive motor names (they are in the configuration) can carry a pod. */
-    public static DcMotorEx drivePort(HardwareMap hw, String name) {
-        if (!(FRONT_LEFT.equals(name) || FRONT_RIGHT.equals(name) || BACK_LEFT.equals(name) || BACK_RIGHT.equals(name)))
-            return null;
-        return hw.tryGet(DcMotorEx.class, name);
+    /** The configuration's goBILDA Pinpoint, found by type (any name), or null. */
+    public static GoBildaPinpointDriver findPinpoint(HardwareMap hw) {
+        List<GoBildaPinpointDriver> all = hw.getAll(GoBildaPinpointDriver.class);
+        return all.isEmpty() ? null : all.get(0);
+    }
+
+    public static String nameOf(HardwareMap hw, HardwareDevice d) {
+        Set<String> names = hw.getNamesOf(d);
+        return names.isEmpty() ? "?" : names.iterator().next();
+    }
+
+    /** Pods: goBILDA 4-bar; X port = forward pod, Y port = sideways pod. Offsets in mm (left +, ahead +). */
+    public static void configure(GoBildaPinpointDriver pp, double fwdSign, double sideSign, double leftMm, double aheadMm) {
+        pp.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
+        pp.setEncoderDirections(
+                fwdSign >= 0 ? GoBildaPinpointDriver.EncoderDirection.FORWARD : GoBildaPinpointDriver.EncoderDirection.REVERSED,
+                sideSign >= 0 ? GoBildaPinpointDriver.EncoderDirection.FORWARD : GoBildaPinpointDriver.EncoderDirection.REVERSED);
+        pp.setOffsets(leftMm, aheadMm, DistanceUnit.MM);
     }
 
     // ------------------------------------------------------------------ loop
@@ -125,41 +156,54 @@ public class Localizer {
     /** Call once per loop, after the bulk cache has been cleared. */
     public void update() {
         double now = clock.seconds();
-        double dt = now - lastT;
-        lastT = now;
 
-        // ---------------- heading
-        if (imu != null && (imuReadT < 0 || now - imuReadT >= IMU_PERIOD_S)) readImu(now);
-        if (imuReadT >= 0) heading = imuYaw + imuRate * Math.min(now - imuReadT, 0.1);
-        double dTh = heading - lastHeading;
-        lastHeading = heading;
-        omega = imuRate;
-
-        // ---------------- odometry
-        if (hasOdometry()) {
-            int f = fwdPod.getCurrentPosition(), s = sidePod.getCurrentPosition();
-            double dPar = ODO_FORWARD_SIGN * (f - lastFwd) / ODO_TICKS_PER_MM / 25.4;
-            double dPerp = ODO_SIDEWAYS_SIGN * (s - lastSide) / ODO_TICKS_PER_MM / 25.4;
-            lastFwd = f;
-            lastSide = s;
-            double dx = dPar + dTh * ODO_FORWARD_LEFT_MM / 25.4;     // robot frame, turning centre
-            double dy = dPerp - dTh * ODO_SIDEWAYS_AHEAD_MM / 25.4;
-            double a, b;                                             // arc (pose exponential)
-            if (Math.abs(dTh) < 1e-6) { a = 1 - dTh * dTh / 6; b = dTh / 2; }
-            else { a = Math.sin(dTh) / dTh; b = (1 - Math.cos(dTh)) / dTh; }
-            double fx_ = a * dx - b * dy, fy_ = b * dx + a * dy;
-            double h0 = heading - dTh, c = Math.cos(h0), sn = Math.sin(h0);
-            ox += fx_ * c - fy_ * sn;
-            oy += fx_ * sn + fy_ * c;
-            if (dt > 1e-4 && dt < 0.2) {
-                vx += 0.5 * (dx / dt - vx);
-                vy += 0.5 * (dy / dt - vy);
+        if (pinpoint != null) {
+            if (ppReadT < 0 || now - ppReadT >= ODO_PERIOD_S) readPinpoint(now);
+            if (ppReadT >= 0) {
+                double age = Math.min(now - ppReadT, 0.1);     // carried on with the last speeds
+                heading = ppH + ppW * age;
+                ox = ppX + ppVx * age;
+                oy = ppY + ppVy * age;
+                omega = ppW;
+                double c = Math.cos(heading), sn = Math.sin(heading);
+                vx = ppVx * c + ppVy * sn;                       // robot frame: forward, left
+                vy = -ppVx * sn + ppVy * c;
+                if (hasOdometry()) remember(now);
             }
-            remember(now);
+        } else if (imu != null) {
+            if (imuReadT < 0 || now - imuReadT >= IMU_PERIOD_S) readImu(now);
+            if (imuReadT >= 0) heading = imuYaw + imuRate * Math.min(now - imuReadT, 0.1);
+            omega = imuRate;
         }
 
-        // ---------------- Limelight
         if (limelight != null) useLimelight(now);
+    }
+
+    private void readPinpoint(double now) {
+        double x, y, h;
+        try {
+            pinpoint.update();
+            ppStatus = pinpoint.getDeviceStatus();
+            x = pinpoint.getPosX(DistanceUnit.INCH);
+            y = pinpoint.getPosY(DistanceUnit.INCH);
+            h = pinpoint.getHeading(UnnormalizedAngleUnit.RADIANS);
+        } catch (RuntimeException e) {
+            ppFailures++;
+            return;
+        }
+        if (ppStatus == GoBildaPinpointDriver.DeviceStatus.FAULT_BAD_READ) { ppFailures++; return; }
+        ppReady = ppStatus == GoBildaPinpointDriver.DeviceStatus.READY;
+        if (Double.isNaN(x) || Double.isNaN(y) || Double.isNaN(h)) { ppFailures++; return; }
+        if (ppReadT >= 0) {
+            double dt = now - ppReadT;
+            if (dt > 1e-3 && dt < 0.2) {                         // speeds from the pose change
+                ppVx += 0.6 * ((x - ppX) / dt - ppVx);
+                ppVy += 0.6 * ((y - ppY) / dt - ppVy);
+                ppW  += 0.6 * ((h - ppH) / dt - ppW);
+            }
+        }
+        ppX = x; ppY = y; ppH = h;
+        ppReadT = now;
     }
 
     private void readImu(double now) {
@@ -261,10 +305,15 @@ public class Localizer {
 
     // ------------------------------------------------------------------ state
 
-    public boolean hasImu()       { return imu != null && imuReadT >= 0; }
-    public boolean hasOdometry()  { return fwdPod != null && sidePod != null; }
-    /** Position AND heading known (pods set up + IMU working): the position hold needs this. */
-    public boolean hasPose()      { return hasOdometry() && hasImu(); }
+    /**
+     * Heading known: the Pinpoint's gyro (after the setup checked it turns the right way) or the
+     * hub IMU. Field-centric and the heading hold need this.
+     */
+    public boolean hasHeading()   { return pinpoint != null ? setUp && ppReady : imu != null && imuReadT >= 0; }
+    /** Position known: Pinpoint working, pods found and the setup saved (directions checked). */
+    public boolean hasOdometry()  { return pinpoint != null && setUp && ppReady; }
+    /** Position AND heading known: the position hold needs this. */
+    public boolean hasPose()      { return hasOdometry() && hasHeading(); }
     public boolean hasLimelight() { return limelight != null; }
     public boolean isOnField()    { return onField; }
     public boolean isSetUp()      { return setUp; }
@@ -286,21 +335,27 @@ public class Localizer {
     public double getSpeed() { return Math.hypot(vx, vy); }
 
     public String describe() {
-        String odo = hasOdometry()
-                ? String.format(Locale.US, "pods %s (fwd) + %s (side)", ODO_FORWARD_PORT, ODO_SIDEWAYS_PORT)
-                : (setUp ? "pods: port names not drive motors" : "NO POSITION: run '33541 Odometry Setup'");
-        String gyro = imu != null ? "IMU ok" : "NO IMU '" + IMU_NAME + "' in config: no field-centric";
-        String ll = limelight != null ? "Limelight on" : "no Limelight";
-        return odo + " | " + gyro + " | " + ll;
+        String odo;
+        if (pinpoint == null)
+            odo = "NO POSITION: no goBILDA Pinpoint in the configuration (pods can't be read from an I2C port without one)";
+        else if (!setUp)
+            odo = "Pinpoint '" + pinpointName + "' found - NO POSITION until '33541 Odometry Setup' is run";
+        else
+            odo = "Pinpoint '" + pinpointName + "' (pods + gyro)";
+        String gyro = pinpoint != null ? "" : (imu != null ? " | heading: hub IMU" : " | NO IMU '" + IMU_NAME + "': no field-centric");
+        String ll = limelight != null ? " | Limelight on" : " | no Limelight";
+        return odo + gyro + ll;
     }
 
     public void addTelemetry(Telemetry t) {
         t.addData("Pose", hasOdometry()
                 ? String.format(Locale.US, "x %.1f  y %.1f in  heading %.1f deg  %s", getX(), getY(),
                         Math.toDegrees(getHeading()), onField ? "(FIELD)" : "(from start)")
-                : String.format(Locale.US, "heading %.1f deg (no position: pods not set up)",
-                        Math.toDegrees(getHeading())));
+                : String.format(Locale.US, "heading %.1f deg (no position)", Math.toDegrees(getHeading())));
+        if (pinpoint != null && !ppReady) t.addData("Pinpoint", "%s%s", ppStatus,
+                setUp ? "" : " (setup not run)");
         if (limelight != null) t.addData("Limelight", llInfo);
+        if (ppFailures > 0) t.addData("Pinpoint", "%d failed reads", ppFailures);
         if (imuFailures > 0) t.addData("IMU", "%d failed reads", imuFailures);
     }
 

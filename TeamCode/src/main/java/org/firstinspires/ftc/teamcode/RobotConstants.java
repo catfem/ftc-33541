@@ -10,9 +10,9 @@ package org.firstinspires.ftc.teamcode;
 public class RobotConstants {
 
     // ---------------------------------------------------------------- hardware names
-    // These 7 motors, the servo "ballin" and the IMU "imu" (plus an optional Limelight
-    // "limelight") are the ONLY devices the code uses. The 2 odometry pods are read through the
-    // encoder plugs of two drive ports, so they have no names of their own.
+    // These 7 motors, the servo "ballin", a goBILDA Pinpoint (found by its type, any name) and
+    // the IMU "imu" (only used when there is no Pinpoint), plus an optional Limelight
+    // "limelight", are the ONLY devices the code uses.
     // They must match the Driver Station configuration exactly (case-sensitive).
     public static final String INTAKE  = "intake";
     public static final String SUPPLY  = "supply";
@@ -46,35 +46,37 @@ public class RobotConstants {
 
     // ---------------------------------------------------------------- localization (20 Dec 2026)
     // CAD "Car (1).step": 2 x goBILDA 4-bar odometry pod 3110-0001-0002 (32 mm omni, 2000
-    // counts/rev), one rolling forward and one rolling sideways, plugged into the ENCODER plugs
-    // of two drive motor ports (team, 20 Dec). Which two, and which way they count, is found by
-    // the "33541 Odometry Setup" OpMode and saved in FIRST/settings/33541_odometry.txt
-    // (tuning/OdometryStore). Until then the robot has heading (IMU) but no position.
-    /** The Control Hub's IMU in the configuration (team: "use imu for now"). Missing = no field-centric. */
+    // counts/rev), one rolling forward and one rolling sideways. They plug into a goBILDA
+    // Pinpoint odometry computer (X port = forward pod, Y port = sideways pod), the Pinpoint into
+    // an I2C port (team, 20 Dec: "plugged into I2C"). A pod plugged straight into an I2C port
+    // can't be read. Add the Pinpoint to the configuration as "goBILDA Pinpoint Odometry
+    // Computer" (any name). Which way the pods count and where they sit is found by the
+    // "33541 Odometry Setup" OpMode and saved in FIRST/settings/33541_odometry.txt
+    // (tuning/OdometryStore). Until then: no position, no field-centric, no counter hit.
+    /** The Control Hub's IMU, used ONLY when there is no Pinpoint (heading, no position). */
     public static final String IMU_NAME = "imu";
-    /** Optional Limelight 3A. Missing from the configuration = odometry + IMU only. */
+    /** Optional Limelight 3A. Missing from the configuration = odometry only. */
     public static final String LIMELIGHT_NAME = "limelight";
     /** Limelight pipeline with the AprilTag field map (MegaTag). */
     public static int LIMELIGHT_PIPELINE = 0;
     /** Control Hub lies flat, REV logo up (team, 20 Dec 2026). false = logo down. */
     public static boolean IMU_LOGO_UP = true;
-    /** goBILDA 4-bar pod: 2000 counts per rev of a 32 mm wheel. */
+    /** goBILDA 4-bar pod: 2000 counts per rev of a 32 mm wheel (the Pinpoint's 19.894 ticks/mm). */
     public static double ODO_TICKS_PER_MM = 2000.0 / (32.0 * Math.PI);
-    /** Drive port whose encoder plug has the forward-rolling pod ("" = not set up yet). Saved by the setup. */
-    public static String ODO_FORWARD_PORT = "";
-    /** Drive port whose encoder plug has the sideways-rolling pod ("" = not set up yet). */
-    public static String ODO_SIDEWAYS_PORT = "";
-    /** +1 / -1 so that forward counts + and LEFT counts +. Saved by the setup. */
+    /** +1 / -1 so that the X (forward) pod counts + going forward, the Y pod + going LEFT. Saved by the setup. */
     public static double ODO_FORWARD_SIGN = 1, ODO_SIDEWAYS_SIGN = 1;
     /**
      * Forward pod's distance to the LEFT of the turning centre (mm) and the sideways pod's
-     * distance AHEAD of it. CAD: forward pod 53 mm to one side, sideways pod 142.5 mm from the
-     * middle of the 4 wheels (front assumed = +y in the CAD). The setup's spin measures both.
+     * distance AHEAD of it (the Pinpoint's X and Y offsets). CAD: forward pod 53 mm to one side,
+     * sideways pod 142.5 mm from the middle of the 4 wheels (front assumed = +y in the CAD).
+     * The setup's spin measures both.
      */
     public static double ODO_FORWARD_LEFT_MM = 53, ODO_SIDEWAYS_AHEAD_MM = 142.5;
-    /** +1 = the IMU's yaw goes up when the robot turns LEFT (counter-clockwise). Checked by the setup. */
+    /** Read the Pinpoint (an I2C read, ~1-2 ms) at most this often; the pose is carried on in between. */
+    public static double ODO_PERIOD_S = 0.02;
+    /** +1 = the hub IMU's yaw goes up when the robot turns LEFT (counter-clockwise). */
     public static double IMU_SIGN = 1;
-    /** Read the IMU (an I2C read, ~2 ms) at most this often; heading is carried on in between. */
+    /** Read the hub IMU (an I2C read, ~2 ms) at most this often; heading is carried on in between. */
     public static double IMU_PERIOD_S = 0.02;
     /** Limelight fix accepted only below this speed (in/s) and turn rate (rad/s): blur. */
     public static double LL_MAX_SPEED_IPS = 30, LL_MAX_TURN_RADPS = 1.0;

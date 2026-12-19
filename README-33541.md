@@ -14,7 +14,7 @@ the shooter is on (A / Y), so a burst never waits for it.
 | **33541 Shooter Test + Log** | Step test + bursts, then calibrates the flywheel model from its log |
 | **33541 Calibrate from latest log** | Calibrates from the newest log on the hub; START applies it, STOP cancels |
 | **33541 Auto: Shoot Preload** | Spins up from rest and shoots the preload with the TeleOp burst (see Auto below) |
-| **33541 Odometry Setup** | Once: finds which drive ports carry the 2 odometry pods, checks the IMU, measures the pods by a spin, saves (see "Drive, position and battery" below) |
+| **33541 Odometry Setup** | Once: checks the 2 odometry pods on the Pinpoint (plugs, directions), checks its gyro, measures the pods by a spin, saves (see "Drive, position and battery" below) |
 
 ## Controls (TeleOp)
 
@@ -22,7 +22,7 @@ the shooter is on (A / Y), so a burst never waits for it.
 
 | Button | Action |
 |---|---|
-| Left stick | Move. **Field-centric** (needs the IMU): up = away from the driver, whichever way the robot faces |
+| Left stick | Move. **Field-centric** (needs the Pinpoint setup, or the hub IMU without a Pinpoint): up = away from the driver, whichever way the robot faces |
 | Right stick (left-right) | Turn. Let go: the robot holds its heading |
 | back (share) | "Forward here": field-centric forward = the way the robot faces now |
 | dpad left | Field-centric on / off (off = robot-centric, as before) |
@@ -460,13 +460,29 @@ working-tree diff); on the hub, the `*.before_leads` copies of the pidf and dec1
 files are identical to the files in use (md5 checked 19 Dec, after the last install).
 
 **Position.** Two goBILDA 4-bar odometry pods (32 mm, 2000 counts/rev; CAD part 3110-0001-0002)
-are plugged into the encoder plugs of two drive ports. Heading comes from the Control Hub IMU
-(`imu`, hub flat, logo up). `subsystems/Localizer` adds them up every loop. Checked against a known
-curvy path: 0.03 in off after 6 s. The pods come free with the bulk read. The IMU is an I2C read,
-so it is read every 20 ms (`IMU_PERIOD_S`) and the heading is carried on with the turn rate in
-between. **Before the first use, run "33541 Odometry Setup"** (push forward, push left, turn left
-by hand, then hold A for a 5-turn spin, Y saves). Until then there is heading but no position:
-field-centric and heading hold work, the counter hit does not.
+plug into a **goBILDA Pinpoint** odometry computer (forward pod → X port, sideways pod → Y port),
+and the Pinpoint into an I2C port (team, 20 Dec). A pod plugged straight into an I2C port can't be
+read: the plug fits, but an I2C port talks a different signal. Add the Pinpoint to the
+configuration on its I2C port as "goBILDA Pinpoint Odometry Computer" (any name: the code finds it
+by type). The Pinpoint reads both pods and its own gyro ~1500 times a second and keeps the pose
+itself. `subsystems/Localizer` reads it every 20 ms (`ODO_PERIOD_S`, an I2C read of ~1–2 ms, the
+same cost as the hub IMU before) and carries the pose on with the last speeds in between. With
+the Pinpoint there, the hub IMU is not used. Without one, the heading comes from the hub IMU
+`imu` (no position).
+
+**Before the first use, run "33541 Odometry Setup":**
+1. Push the robot forward ~2 ft and press A. This checks the X plug (it says if the plugs are
+   swapped) and which way it counts.
+2. Push it left ~2 ft and press A: the same for the Y pod.
+3. Turn it left ~90° by hand and press A. This checks the gyro (it says if the Pinpoint is upside
+   down).
+4. Hold A for a 5-turn spin, which measures where the pods sit.
+5. Optional: hold A again for a 2-turn check (the turning centre must stay within 1 in).
+   Y saves.
+
+Until it is saved there is no position, no field-centric and no counter hit: driving is plain
+robot-centric, like before. That way a pod that counts the wrong way can never push the robot
+off.
 
 **Limelight (optional).** If a Limelight 3A named `limelight` is in the configuration, its AprilTag
 pose (MegaTag 1 for the first fix with 2+ tags, then MegaTag 2) corrects the position. Only fixes
@@ -541,8 +557,8 @@ Nothing changes while you drive. Settings change only when:
   the new cross-bar was on) starts a fresh window in its own file, without the base.
 - **You change a pollen's trim** (gamepad 2 dpad up / down). Saved at once. Submitting the same burst
   again replaces its report, and share/back undoes it.
-- **The odometry setup is run** ("33541 Odometry Setup", Y to save): pod ports, signs, positions,
-  IMU direction in `33541_odometry.txt`. Nothing else writes it.
+- **The odometry setup is run** ("33541 Odometry Setup", Y to save): pod directions and positions
+  in `33541_odometry.txt`. Nothing else writes it.
 - **A calibration is run.** "Shooter Test + Log" or "Calibrate from latest log" refits the flywheel
   model (`control/FlywheelModel`, which sets the PIDF gains) and the burst gap. Run one after
   anything on the shooter changes (roller, chain, motor, friction).
@@ -562,7 +578,7 @@ The learned state from 17 Dec is backed up in `backups/v17dec-learned/`.
 | Path | Contents |
 |---|---|
 | `RobotConstants.java` | Every name and number, with the reason behind it |
-| `subsystems/` | Intake, Supply (full power), Shooter (PIDF + battery compensation), Drivetrain (+ reversal cap), Localizer (pods + IMU + Limelight, map) |
+| `subsystems/` | Intake, Supply (full power), Shooter (PIDF + battery compensation), Drivetrain (+ reversal cap), Localizer (Pinpoint pods + gyro, or hub IMU; Limelight; map) |
 | `control/` | `FlywheelModel` (motor + flywheel physics), `PIDFController`, `DriveAssist` (field-centric, heading hold, counter hit) |
 | `tuning/` | `BurstController` (one burst: per-pollen aims, supply hold, spin-up, flywheel power, counting, reports, counters), `PollenDetector`, `ShotWindow`, `BallReport`, `ShooterCalibrator`, `ShooterGainStore`, `ShooterLog`, `PollenLog` |
 | `opmodes/` | The OpModes above; `FeedControl` = the trigger logic shared by TeleOp, the test and Auto |

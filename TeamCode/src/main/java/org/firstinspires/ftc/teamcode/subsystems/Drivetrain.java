@@ -55,8 +55,7 @@ public class Drivetrain {
         br.setDirection(right);
         for (DcMotorEx m : new DcMotorEx[]{fl, fr, bl, br}) {
             m.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-            // RUN_WITHOUT_ENCODER only stops the hub's own speed control: the encoder plugs still
-            // count, and two of them carry the odometry pods.
+            // RUN_WITHOUT_ENCODER: no hub speed control (the odometry pods are on the Pinpoint).
             m.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
             m.setPower(0);
         }

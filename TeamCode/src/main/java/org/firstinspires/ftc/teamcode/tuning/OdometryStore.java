@@ -9,10 +9,10 @@ import java.io.File;
 import java.util.Locale;
 
 /**
- * Saved odometry setup on the Robot Controller (FIRST/settings/33541_odometry.txt): which drive
- * ports' encoder plugs have the two pods, which way they count, where they sit, and the IMU's
- * sign. Written ONLY by the "33541 Odometry Setup" OpMode (the team runs it on purpose); read
- * when the robot starts. Nothing else changes it.
+ * Saved odometry setup on the Robot Controller (FIRST/settings/33541_odometry.txt): which way
+ * the two pods on the goBILDA Pinpoint count and where they sit. Written ONLY by the "33541
+ * Odometry Setup" OpMode (the team runs it on purpose); read when the robot starts. Nothing else
+ * changes it.
  */
 public final class OdometryStore {
 
@@ -33,13 +33,12 @@ public final class OdometryStore {
         try {
             File f = file();
             if (!f.exists()) return false;
-            boolean ports = false;
+            boolean pinpoint = false;
             for (String line : ReadWriteFile.readFile(f).split("\n")) {
                 String[] kv = line.trim().split("=");
                 if (kv.length != 2) continue;
                 String k = kv[0].trim(), s = kv[1].trim();
-                if (k.equals("forwardPort"))  { RobotConstants.ODO_FORWARD_PORT = s; ports = true; continue; }
-                if (k.equals("sidewaysPort")) { RobotConstants.ODO_SIDEWAYS_PORT = s; continue; }
+                if (k.equals("setup")) { pinpoint = s.equals("pinpoint"); continue; }
                 double v;
                 try {
                     v = Double.parseDouble(s);
@@ -52,11 +51,10 @@ public final class OdometryStore {
                     case "sidewaysSign":    RobotConstants.ODO_SIDEWAYS_SIGN = Math.signum(v); break;
                     case "forwardLeftMm":   RobotConstants.ODO_FORWARD_LEFT_MM = v; break;
                     case "sidewaysAheadMm": RobotConstants.ODO_SIDEWAYS_AHEAD_MM = v; break;
-                    case "imuSign":         RobotConstants.IMU_SIGN = Math.signum(v); break;
                     default: break;
                 }
             }
-            return ports;
+            return pinpoint;
         } catch (RuntimeException e) {
             return false;
         }
@@ -66,12 +64,9 @@ public final class OdometryStore {
         if (!persist) return true;
         try {
             ReadWriteFile.writeFile(file(), String.format(Locale.US,
-                    "forwardPort=%s\nsidewaysPort=%s\nforwardSign=%s\nsidewaysSign=%s\n"
-                            + "forwardLeftMm=%s\nsidewaysAheadMm=%s\nimuSign=%s\n",
-                    RobotConstants.ODO_FORWARD_PORT, RobotConstants.ODO_SIDEWAYS_PORT,
+                    "setup=pinpoint\nforwardSign=%s\nsidewaysSign=%s\nforwardLeftMm=%s\nsidewaysAheadMm=%s\n",
                     RobotConstants.ODO_FORWARD_SIGN, RobotConstants.ODO_SIDEWAYS_SIGN,
-                    RobotConstants.ODO_FORWARD_LEFT_MM, RobotConstants.ODO_SIDEWAYS_AHEAD_MM,
-                    RobotConstants.IMU_SIGN));
+                    RobotConstants.ODO_FORWARD_LEFT_MM, RobotConstants.ODO_SIDEWAYS_AHEAD_MM));
             return true;
         } catch (RuntimeException e) {
             return false;
