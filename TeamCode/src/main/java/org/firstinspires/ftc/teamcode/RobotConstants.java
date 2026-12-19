@@ -264,6 +264,9 @@ public class RobotConstants {
      * this long after the restart. Measured 19 Dec 2026 17:50 (old cross-bar, 4/4 tune, touch =
      * hit seen - 45 ms): median 91 / 51 / 125 ms, and the flywheel sat at its aim a median 42 /
      * 46 / 65 ms before the touch (~150 ms per burst of waiting at the aim).
+     * 19 Dec 18:23 (new Shooter Test, screws fixed): 104 / 41 / 124 ms, at its aim 27 / 9 / 36 ms
+     * before the touch. Simulated {0, 0.095, 0.037, 0.11}: 41-94 ms shorter burst, IN per burst
+     * -0.11 to +0.15 depending on how much the travel varies (README "Where the burst time goes").
      */
     public static double[] POLLEN_LEAD_S = {0, 0.06, 0.06, 0.06};
     /** After a hit, the speed reading (a 50 ms average) still falls this long: wait it out (s). */

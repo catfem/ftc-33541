@@ -265,28 +265,46 @@ From the 17:50 log (14 bursts with all 4 seen): pollen 1 → pollen 4 seen takes
   (the 01:54 one: 861). The robot holds each pollen until that pessimistic model says the
   flywheel will make it. The 4/4 window was learned with that model in the loop.
 
-Simulator calibrated to that log (`-Dg19=0.115,0.080,0.148 -Dcontact=0.05 -Ddropx=1.05
--Drobotmodel=12009.6,2467.38,669.75`, VOC 13.6, fresh window file, no random landings, scatter σ
-60 rpm; 8 seeds × 120 bursts). It matches the log: holds 148 / 148 / 148 ms, travel 87 / 50 /
-108, pollen 1 → 4 839 ms.
+**Since then (18:00–18:42):** the screws that let the shooter move were tightened (no random
+landings left: fitted 0%) and a new Shooter Test (18:22) saved A 13272.8, B 2781.9, C 104.6. That
+model is right: 956 rpm/s near 4330 rpm, measured 980 (the 16:53 one said 496). With it the robot
+lets each pollen go sooner: 18:23–18:42, 42 bursts (35 reported), pollen 1 → 4 seen **718 ms**,
+gaps 260 / 207 / 268 ms. But pollen 3 and 4 left slower (~4329 rpm) and went LOW 10 and 13 times
+of 35: 2.94 IN per burst, 8 of 35 all 4. The window is raising their aims (pollen 4: 4347 → 4450
+by the end), which also makes the burst longer again.
 
-| Option | Pollen 1 → 4 | IN / burst | All 4 |
-|---|---|---|---|
-| Now | 838 ms | 3.56 | 62% |
-| **Per-pollen travel `POLLEN_LEAD_S = {0, 0.08, 0.045, 0.10}`** | **774** | **3.57** | **64%** |
-| Same + `POLLEN_TOL_RPM` 30 (more exact, slower) | 854 | 3.81 | 82% |
-| New Shooter Test (correct model), nothing else | 806 | 3.41 | 53% |
-| New model + per-pollen travel | 738 | 3.16 | 39% |
-| New model + per-pollen travel + tolerance 90 | 710 | 2.81 | 23% |
-| Pollen 2–4 trims −50 | 780 | 2.92 | 23% |
+That run, per pollen 2 / 3 / 4: hold 99 / 123 / 135 ms, restart → touch 104 / 41 / 124 ms
+(quartiles 74–147, 31–83, 54–143: the travel varies a lot), flywheel at its aim 27 / 9 / 36 ms
+before the touch.
 
-With scatter σ 117 the order is the same (now 854 ms / 40%, per-pollen travel 794 / 36%). Only
-the per-pollen travel saves time (~60 ms, 8%) without costing pollen. Everything faster
-lands pollen 2–4 slower, below their aims. A big cut needs more flywheel power near 4400 rpm
-(a second motor or a faster gear: the simulator's holds drop from 123–167 to 43–56 ms with 2
-motors, but its burst then needs a retuned PIDF). A new Shooter Test changes how the 4/4
-window's aims come out (simulated: 4/4 62% → 53% until the window re-learns), so keep the
-current calibration while the window is tuned to it.
+Scoring window fitted to its 128 reported pollen (`tools/physim/winfit.py`; timing: `tools/burst_timing.py`):
+random 0%, scatter 100–250 rpm (all fit about equally; 50 is clearly worse). At scatter 100 the
+IN band (seen speed) is pollen 1 4243–4533, pollen 2 64 rpm lower, pollen 3 the same, pollen 4
+**71 rpm higher**; at 150: 4169–4590, +51 / −45 / −117. Pollen 4 needs ~100–140 rpm more than
+pollen 2 in every fit.
+
+Simulator calibrated to that run (`-Dpa=13272.8 -Dpb=2781.9 -Dpc=104.6
+-Drobotmodel=13272.8,2781.9,104.6 -Dg19=0.132,0.071,0.164 -Dcontact=0.05 -Ddropx=0.95
+-Dcollide=0`, the fitted window, VOC 13.45, the hub's window file; 8 seeds × 120 bursts; it
+matches holds within ~10 ms and travel within 5 ms). The window keeps learning in it, so these
+are the numbers once pollen 3 / 4 are aimed right. Travel spread 20 ms (the middle case):
+
+| Option | Scatter 100: pollen 1 → 4 | IN / burst | All 4 | Scatter 150: pollen 1 → 4 | IN / burst | All 4 |
+|---|---|---|---|---|---|---|
+| Now | 832 ms | 3.12 | 36% | 857 ms | 3.12 | 35% |
+| **`POLLEN_LEAD_S = {0, 0.095, 0.037, 0.11}`** | **764** | **3.22** | **43%** | **773** | **3.13** | **37%** |
+| Same + `POLLEN_TOL_RPM` 30 | 808 | 3.15 | 40% | 831 | 3.19 | 40% |
+| Same + `POLLEN_TOL_RPM` 90 | 749 | 3.02 | 31% | 757 | 3.04 | 33% |
+| `POLLEN_TOL_RPM` 30 only | 895 | 3.19 | 39% | 917 | 3.19 | 41% |
+
+The per-pollen travel against now, for the three travel spreads tried (9 / 20 / 40 ms):
+**41–94 ms shorter**, IN per burst −0.11 to +0.15 (−0.05 / −0.11 at 40 ms, +0.10 / +0.01 at 20,
++0.15 / −0.01 at 9). How much it is worth depends on how much the travel really varies: the logs
+can't tell that apart from the detection's own timing noise. Pollen 3's speed is the loose one
+in every case (± 90–170 rpm in the simulator, ± ~55 seen on the robot).
+
+What would cut more: a pollen held at the same spot every time (less travel spread lets the
+lead be exact), or more flywheel power near 4400 rpm (second motor, faster gear).
 
 ## The 18 Dec burst (`BURST_PER_POLLEN = false`: no supply stops, no slow feed)
 

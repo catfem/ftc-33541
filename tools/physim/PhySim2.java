@@ -133,9 +133,10 @@ public class PhySim2 {
     // -Dmotors=n: n shooter motors on the roller (the push and the motors' back-EMF drag grow n x;
     // flywheel friction and inertia stay). The robot's model matches, as after a Shooter Test.
     static final double MOTORS = d("motors", 1);
-    static final double PA1 = P19 ? 12281.39 : 13382.54, PA0 = PA1 * MOTORS;
+    // -Dpa= -Dpb= -Dpc=: the true flywheel from a Shooter Test (e.g. 19 Dec 18:22: 13272.8 2781.9 104.6)
+    static final double PA1 = d("pa", P19 ? 12281.39 : 13382.54), PA0 = PA1 * MOTORS;
     static final double PA = PA0 * d("weak", 1),
-            PB = (P19 ? 2563.13 : 2823.26) + (MOTORS - 1) * PA1 * 1000 / 6000, PC = P19 ? 158.58 : 112.665;
+            PB = d("pb", P19 ? 2563.13 : 2823.26) + (MOTORS - 1) * PA1 * 1000 / 6000, PC = d("pc", P19 ? 158.58 : 112.665);
     // -Dgear=g (with -Dplant=today): the flywheel turns g x as fast as the motor (now 1: 10T -> 10T).
     // The motor's back-EMF part of PB (a 6000 rpm motor: PA / 6000 per rpm) shrinks by g^2, the
     // push by g; the rest of PB and PC is flywheel friction and stays. Encoder steps grow by g.
