@@ -130,7 +130,7 @@ public class RobotConstants {
     // model (tools/physim/exit2d.py, 54 sets of pollen / grip unknowns) says the pollen now leaves
     // pressed between the roller and the bar: launch ~16 deg steeper (median 68 -> 84 deg, steeper
     // in every case), ~6% faster at the same roller speed, ~23 rpm more lost per pollen. So the
-    // 19 Dec scoring window probably moved: see SHOT_WINDOW_BUILD and README "The new cross-bar".
+    // 19 Dec scoring window probably moved: SHOT_WINDOW_BUILD "dec19b" = a fresh window (README).
     /** Total spinning inertia at the flywheel shaft, g*cm^2. */
     public static double SHOOTER_INERTIA_GCM2 = 950;
     /** goBILDA 5203 bare motor @12V: free speed, stall torque (N*m), stall / free current (A). */
@@ -248,10 +248,13 @@ public class RobotConstants {
      * saved in FIRST/settings/33541_shooter_window_<build>.txt. "dec19" = the 19 Dec build: the 26
      * analyzed bursts of 19 Dec (SEED_19DEC) plus the team's reports. Any other name starts a
      * FRESH window from that build's own reports only (no seed; until there are reports each
-     * pollen aims at the A / Y speed plus its trim). Change it when the shot itself changes
-     * (e.g. the 19 Dec evening cross-bar, README "The new cross-bar"); the old file stays on the hub.
+     * pollen aims at the A / Y speed plus its trim, until the first reported IN). Change it when
+     * the shot itself changes; the old file stays on the hub.
+     * "dec19b" since 19 Dec 2026 evening (team request "switch to fresh now"): the new cross-bar
+     * (README "The new cross-bar") makes the launch ~16 deg steeper, so the 19 Dec window and its
+     * seed no longer apply. Reports go to 33541_shooter_window_dec19b.txt.
      */
-    public static String SHOT_WINDOW_BUILD = "dec19";
+    public static String SHOT_WINDOW_BUILD = "dec19b";
     /** Supply restart -> the held pollen touches the roller (s). Not measured on the new build yet. */
     public static double POLLEN_LEAD_S = 0.06;
     /** After a hit, the speed reading (a 50 ms average) still falls this long: wait it out (s). */
