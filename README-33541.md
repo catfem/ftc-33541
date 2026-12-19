@@ -475,7 +475,8 @@ robot-centric and the heading hold and counter hit stop. Delete `gyro` from the 
 the code no longer asks for it.
 
 **Configuration.** The Pinpoint is on Control Hub I2C bus 1 and answers (since 20 Dec, ~13:30
-hub time); `color` was removed from the configuration at 14:39. Each physical I2C port is its own
+hub time). `color` (Control Hub bus 0) is still configured and has initialised without errors since
+13:28. Each physical I2C port is its own
 bus (port 0 = bus 0, port 1 = bus 1, ...): the configuration's bus must be the port the device is
 plugged into. Bus 0 is shared with the hub's built-in IMU (BHI260AP, address 0x28), which is fine
 for devices with other addresses.
