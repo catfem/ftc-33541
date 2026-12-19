@@ -145,11 +145,24 @@ burst. The seed is worth keeping only if the scoring speeds didn't move.
   and 368 vs 305 rpm, p < 0.001), as the model predicts for the new bar.
 - HIGH at the lower speeds and LOW at the higher ones can't both be right from one spot.
 
-The team then put the **old cross-bar back**, and `SHOT_WINDOW_BUILD` is `"dec19"` again: the 19 Dec
-window with its base. The new bar's one report stays in `33541_shooter_window_dec19b.txt`. The
-16:57 HIGH reports went into the 19 Dec file; they lower pollen 2–4's aims by 27–47 rpm (4513 /
-4513 / 4623 → 4486 / 4466 / 4576). The 16:53 calibration was made with the new bar on: run
-"Shooter Test + Log" once with the old bar back.
+The team then put the **old cross-bar back** and kept the fresh window (`"dec19b"`). From the
+team's reports (17:50–17:54, 16 bursts, 5 reported) it settled within ~10 bursts, and the team
+says **4/4 every time** now:
+
+| Burst | Aims, pollen 1 / 2 / 3 / 4 | Speeds read | Report |
+|---|---|---|---|
+| 4 | 4600 / 4550 / 4550 / 4550 | 4629 / 4457 / 4500 / 4500 | HIGH ×4 |
+| 9 | 4428 / 4448 / 4448 / 4458 | 4457 ×4 | IN / HIGH ×3 |
+| 14 | 4477 / 4460 / 4447 / 4455 | 4543 / 4457 / 4457 / 4457 | IN ×4 |
+| 15 | 4407 / 4357 / 4347 / 4357 | 4457 / 4371 / 4414 / – | IN ×4 |
+
+The 19 Dec window would aim pollen 2–4 at 4486 / 4466 / 4576, where these reports say HIGH, so
+the robot stays on `"dec19b"`. The window file still holds the new bar's first 4 LOW reports
+(4629–4714); they sit above every speed the window uses now. That working state is backed up:
+git tag `robot-works4of4-dec19b` (the code), and on the hub
+`FIRST/settings/*.works4of4_dec19b` (window files and `33541_shooter_pidf.txt`). To go back:
+copy those over the files without the suffix. The 16:53 flywheel calibration was made with the
+new bar on; a "Shooter Test + Log" with the old bar would replace it.
 
 ## The burst: per-pollen speed control (`BURST_PER_POLLEN`, 19 Dec 2026)
 

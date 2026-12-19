@@ -131,7 +131,7 @@ public class RobotConstants {
     // pressed between the roller and the bar: launch ~16 deg steeper (median 68 -> 84 deg, steeper
     // in every case), ~6% faster at the same roller speed, ~23 rpm more lost per pollen. So the
     // 19 Dec scoring window probably moved. Tried 19 Dec 17:34 (all LOW at full power); the team
-    // then put the old cross-bar back (SHOT_WINDOW_BUILD "dec19" again).
+    // then put the old cross-bar back and kept the fresh window ("dec19b", 4/4).
     /** Total spinning inertia at the flywheel shaft, g*cm^2. */
     public static double SHOOTER_INERTIA_GCM2 = 950;
     /** goBILDA 5203 bare motor @12V: free speed, stall torque (N*m), stall / free current (A). */
@@ -251,11 +251,13 @@ public class RobotConstants {
      * FRESH window from that build's own reports only (no seed; until there are reports each
      * pollen aims at the A / Y speed plus its trim, until the first reported IN). Change it when
      * the shot itself changes; the old file stays on the hub.
-     * 19 Dec 2026 evening: "dec19b" (a fresh window) while the new cross-bar was on; the team then
-     * put the OLD cross-bar back ("I switch back to old mech"), so "dec19" again: the 19 Dec seed
-     * plus 33541_shooter_window_dec19.txt. The new bar's reports stay in ..._dec19b.txt.
+     * "dec19b" since 19 Dec 2026 evening: a fresh window, made for the new cross-bar. The team then
+     * put the OLD cross-bar back and kept this window: tuned from their reports it scores 4/4
+     * every time (team, 19 Dec ~18:00; log: aims 4407 / 4357 / 4347 / 4357, the 19 Dec window
+     * would aim pollen 2-4 at 4486 / 4466 / 4576). Backup of that state: git tag
+     * robot-works4of4-dec19b, hub settings *.works4of4_dec19b.
      */
-    public static String SHOT_WINDOW_BUILD = "dec19";
+    public static String SHOT_WINDOW_BUILD = "dec19b";
     /** Supply restart -> the held pollen touches the roller (s). Not measured on the new build yet. */
     public static double POLLEN_LEAD_S = 0.06;
     /** After a hit, the speed reading (a 50 ms average) still falls this long: wait it out (s). */
