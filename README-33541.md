@@ -456,7 +456,8 @@ Simulated (8 seeds × 120 Auto runs per battery, the 17 Dec window, nothing lear
 
 **Backup before this:** git tag `robot-leads-before-odo` (6b65383, POLLEN_LEAD_S 0.095 / 0.037 /
 0.11 installed) and `ftc33541-backups/20261220_leads_before_odo/` on the laptop (APK, settings,
-working-tree diff); on the hub `*.before_odo` copies of the pidf and dec19b window files.
+working-tree diff); on the hub, the `*.before_leads` copies of the pidf and dec19b window
+files are identical to the files in use (md5 checked 19 Dec, after the last install).
 
 **Position.** Two goBILDA 4-bar odometry pods (32 mm, 2000 counts/rev; CAD part 3110-0001-0002)
 are plugged into the encoder plugs of two drive ports. Heading comes from the Control Hub IMU
