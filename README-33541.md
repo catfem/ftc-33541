@@ -292,7 +292,7 @@ are the numbers once pollen 3 / 4 are aimed right. Travel spread 20 ms (the midd
 | Option | Scatter 100: pollen 1 → 4 | IN / burst | All 4 | Scatter 150: pollen 1 → 4 | IN / burst | All 4 |
 |---|---|---|---|---|---|---|
 | Now | 832 ms | 3.12 | 36% | 857 ms | 3.12 | 35% |
-| **`POLLEN_LEAD_S = {0, 0.095, 0.037, 0.11}`** | **764** | **3.22** | **43%** | **773** | **3.13** | **37%** |
+| **`POLLEN_LEAD_S = {0, 0.095, 0.037, 0.11}` (on the robot since 19 Dec evening)** | **764** | **3.22** | **43%** | **773** | **3.13** | **37%** |
 | Same + `POLLEN_TOL_RPM` 30 | 808 | 3.15 | 40% | 831 | 3.19 | 40% |
 | Same + `POLLEN_TOL_RPM` 90 | 749 | 3.02 | 31% | 757 | 3.04 | 33% |
 | `POLLEN_TOL_RPM` 30 only | 895 | 3.19 | 39% | 917 | 3.19 | 41% |
