@@ -481,6 +481,14 @@ the bus of the port each one is plugged into. The hub log also showed `color` fa
 initialise and being retried ~8 times a second. If it isn't plugged in, delete it from the
 configuration, because those retries take time on the bus the Pinpoint uses.
 
+**A silent I2C device can hang the hub.** On 19 Dec (13:22 hub time) the Pinpoint didn't answer
+on its configured bus. The setup's start screen read it in a tight loop, and after a burst of
+failed reads the Control Hub stopped answering, taking the Expansion Hub with it. Restarting the
+robot app cleared it. Now the Pinpoint and the navX are each checked once at init (device /
+firmware version). A silent one is reported with its hub and bus, then left alone for the rest
+of the run. The setup's loops are paced, and TeleOp drops to one read a second if the Pinpoint
+stops answering.
+
 **Before the first use, run "33541 Odometry Setup":**
 1. Push the robot forward ~2 ft and press A. This checks the X plug (it says if the plugs are
    swapped) and which way it counts.
