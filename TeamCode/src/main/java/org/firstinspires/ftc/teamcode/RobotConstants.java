@@ -121,6 +121,16 @@ public class RobotConstants {
     //    (never IN), the flywheel losing ~674 rpm from pollen 1 to 4 in the nonstop burst. About a
     //    quarter of the pollen land at random whatever the speed (the fit: 27%). Shooter Test
     //    calibration 19 Dec 01:54: A 12281, B 2563, C 158.6 (full power ~4730 rpm at 12 V).
+    //
+    // 19 Dec 2026 evening CAD ("Car (1).step", 17:01): ONLY the shooter's front cross-bar ("Part 4")
+    // changed (a sprocket and a bearing just turned on their shafts). Its face toward the roller now
+    // stands 13 deg from vertical (was 30), 1mm closer at the bottom and 8mm at the top: a pollen
+    // presses on it over ~30mm of its path, up to 2.3mm squeeze (was 8mm at 0.4mm, a kiss). The
+    // roller, flywheel, motor and chain are unchanged (model and inertia unchanged). The 2D contact
+    // model (tools/physim/exit2d.py, 54 sets of pollen / grip unknowns) says the pollen now leaves
+    // pressed between the roller and the bar: launch ~16 deg steeper (median 68 -> 84 deg, steeper
+    // in every case), ~6% faster at the same roller speed, ~23 rpm more lost per pollen. So the
+    // 19 Dec scoring window probably moved: see SHOT_WINDOW_BUILD and README "The new cross-bar".
     /** Total spinning inertia at the flywheel shaft, g*cm^2. */
     public static double SHOOTER_INERTIA_GCM2 = 950;
     /** goBILDA 5203 bare motor @12V: free speed, stall torque (N*m), stall / free current (A). */
@@ -233,6 +243,15 @@ public class RobotConstants {
     public static double POLLEN_TRIM_STEP = 25;
     /** A held pollen is let go when the flywheel will be within this of its aim on arrival. */
     public static double POLLEN_TOL_RPM = 60;
+    /**
+     * Which build's scoring window the robot learns and aims with (ShotWindow). Its reports are
+     * saved in FIRST/settings/33541_shooter_window_<build>.txt. "dec19" = the 19 Dec build: the 26
+     * analyzed bursts of 19 Dec (SEED_19DEC) plus the team's reports. Any other name starts a
+     * FRESH window from that build's own reports only (no seed; until there are reports each
+     * pollen aims at the A / Y speed plus its trim). Change it when the shot itself changes
+     * (e.g. the 19 Dec evening cross-bar, README "The new cross-bar"); the old file stays on the hub.
+     */
+    public static String SHOT_WINDOW_BUILD = "dec19";
     /** Supply restart -> the held pollen touches the roller (s). Not measured on the new build yet. */
     public static double POLLEN_LEAD_S = 0.06;
     /** After a hit, the speed reading (a 50 ms average) still falls this long: wait it out (s). */

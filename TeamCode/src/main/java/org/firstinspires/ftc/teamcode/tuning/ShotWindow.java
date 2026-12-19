@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode.tuning;
 import com.qualcomm.robotcore.util.ReadWriteFile;
 
 import org.firstinspires.ftc.robotcore.internal.system.AppUtil;
+import org.firstinspires.ftc.teamcode.RobotConstants;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -23,12 +24,13 @@ import java.util.Locale;
  * Every report adds observations (speed, IN / LOW / HIGH, pollen 1-4) per preset (A or Y: they
  * are different shots). The edges are the thresholds that best separate LOW|IN and IN|HIGH. The
  * burst shape (how far below pollen 1 each pollen leaves) is learned from the detected speeds of
- * each REPORTED burst with all 4 pollen seen. Saved in FIRST/settings/ (FILE_NAME).
+ * each REPORTED burst with all 4 pollen seen. Saved in FIRST/settings/ (fileName()).
  *
- * 19 Dec 2026 BUILD: its own file (FILE_NAME); the old file 33541_shooter_window.txt stays on the
+ * 19 Dec 2026 BUILD: its own file (fileName()); the old file 33541_shooter_window.txt stays on the
  * hub but is not read. The window is ALWAYS fitted on the 26 reported bursts this build shot on
  * 19 Dec (SEED_19DEC, preset A: window ~4280-4600 rpm true speed) PLUS the team's own reports
- * since (FILE_NAME, the last MAX_OBS pollen). It learns only when a report is submitted.
+ * since (fileName(), the last MAX_OBS pollen). It learns only when a report is submitted.
+ * RobotConstants.SHOT_WINDOW_BUILD other than "dec19": a fresh window and file, no seed.
  *
  * PER-POLLEN SHIFT: the pollen do not all land alike at the same speed. 146 reports (16 Dec 2026):
  * pollen 3 went IN 5 of 5 at 4329-4371 rpm while pollen 4 went LOW 13 of 14 at 4329-4457 (pollen 4
@@ -111,7 +113,8 @@ public class ShotWindow {
      * ran ahead of the falling flywheel in that burst, 11 / 67 / 139 / 118 rpm for pollen 1-4
      * (simulator). Per-pollen control shoots from a steady flywheel, where the reading is about
      * the true speed. Fit (tools/physim/PhySim2.java): window 4278-4598, 27% landing at random.
-     * Always in the fit, together with the team's own reports (saved in FILE_NAME).
+     * Always in the fit, together with the team's own reports (saved in fileName()), while
+     * RobotConstants.SHOT_WINDOW_BUILD is "dec19".
      */
     static final String SEED_19DEC = ""
             + "4618I0 4219I1 4018H2 3868H3 4618I0 4304I1 4104I2 3868H3 4660I0 4304I1 4104H2 3953H3 "
@@ -126,6 +129,12 @@ public class ShotWindow {
 
     private void seed() {
         base.clear();
+        if (!SEED_BUILD.equals(RobotConstants.SHOT_WINDOW_BUILD)) {
+            // Another build (the shot itself changed): a fresh window from its own reports only.
+            shapeN = 0;
+            fitTag = null;
+            return;
+        }
         for (String t : SEED_19DEC.trim().split("\\s+")) {
             int n = t.length();
             char s = t.charAt(n - 2);
@@ -392,14 +401,22 @@ public class ShotWindow {
 
     // ================================================================ file
 
-    /** PC simulation only: start from this saved window file (null on the robot). */
-    /** The 19 Dec build's own window file (the old one, 33541_shooter_window.txt, is not read). */
-    public static final String FILE_NAME = "33541_shooter_window_dec19.txt";
+    /** The build SEED_19DEC was shot on: only this build's window starts from it. */
+    static final String SEED_BUILD = "dec19";
 
+    /**
+     * Each build's own window file: 33541_shooter_window_<RobotConstants.SHOT_WINDOW_BUILD>.txt
+     * (19 Dec build: 33541_shooter_window_dec19.txt; the old 33541_shooter_window.txt is not read).
+     */
+    public static String fileName() {
+        return "33541_shooter_window_" + RobotConstants.SHOT_WINDOW_BUILD + ".txt";
+    }
+
+    /** PC simulation only: start from this saved window file (null on the robot). */
     public static File simLoadFile = null;
 
     private static File file() {
-        return AppUtil.getInstance().getSettingsFile(FILE_NAME);
+        return AppUtil.getInstance().getSettingsFile(fileName());
     }
 
     public void load() {

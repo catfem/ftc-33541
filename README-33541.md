@@ -85,6 +85,62 @@ Changed to fix the wobble and the random shots. What the CAD shows (details in `
   (`ShotWindow.SEED_19DEC`) that your reports add to; from it the robot aims pollen 1-4 at
   ~4358 / 4468 / 4448 / 4468.
 
+## The new cross-bar (19 Dec evening, "Car (1).step")
+
+Compared with the Car.step of 02:18, only the shooter's front cross-bar ("Part 4") changed. A
+sprocket and a bearing just turned on their shafts.
+
+| Cross-bar | Face toward the roller | A pollen presses on it over | Most squeeze |
+|---|---|---|---|
+| Car.step (02:18) | 30° from vertical | 8 mm of its path | 0.4 mm (a kiss) |
+| Car (1).step (17:01) | 13° from vertical, 1 mm closer at the bottom, 8 mm at the top | ~30 mm | 2.3 mm |
+
+The front stack still squeezes each pollen 4.4 mm before the bar. The roller, flywheel, motor and
+chain are the same, so the flywheel model and calibration still hold.
+
+**What the physics says.** A 2D contact model of one pollen through the exit, on the CAD geometry
+([`tools/physim/exit2d.py`](tools/physim/exit2d.py), math in [§21](SHOOTER-MATH-33541.md)). Pollen
+stiffness, bounce, grip and stack speed are unknown, so it runs 54 combinations of them:
+
+| At the same roller speed | Old bar | New bar | New − old |
+|---|---|---|---|
+| Launch angle (median) | 68° | 84° | **+16°**, steeper in all 54 |
+| Exit speed (median) | 3.99 m/s | 4.31 m/s | +6%, faster in 39 of 54 |
+| Speed lost per pollen (median) | 162 rpm | 191 rpm | +23 rpm, more in 49 of 54 |
+| Exit speed change for ±10% grip | 107 rpm-worth | 104 rpm-worth | the same |
+
+![Side view: old path orange, new path green](tools/physim/exit_old_new.png)
+
+*Roller red, front stack and push wheel blue, old bar dashed grey, new bar black. The lines show
+the pollen centre and its launch direction; the dotted circle is the pollen when it lets go.*
+
+The pollen used to bounce off the roller and leave off the old bar's slanted face. Now the roller
+presses it against the steep new bar and it leaves straight up off the roller. In the model the
+new bar doesn't make the exit speed any steadier (the grip still matters as much). What it
+changes is the direction.
+
+**So the 19 Dec scoring speeds (4278–4598) probably don't hold anymore.** How far they moved
+depends on where the hive is, which isn't in the CAD. The simulator (per-pollen, 12.9 V, last 60
+of 120 reported bursts, 8 seeds, the new bar's speed loss `-Ddropx=0.77`; old bar: 2.65 IN, 20% all
+4, 0.86 s):
+
+| Scoring speeds moved by | Keep the 19 Dec seed | Fresh window (`-Dwbuild=dec19b`) |
+|---|---|---|
+| 0 | 2.65 IN, 18% all 4, 0.96 s | 2.29, 13%, 0.81 s |
+| +300 rpm | 1.97, 6%, 1.35 s | 2.23, 10%, 1.37 s |
+| −300 rpm | 2.32, 10%, 0.74 s | 2.43, 13%, 0.61 s |
+| +600 rpm (past full power) | 0.57, 0% | 1.10, 0% |
+
+Without the window moving, the new bar's extra speed loss costs nothing in IN, only ~100 ms per
+burst. The seed is worth keeping only if the scoring speeds didn't move.
+
+**What to do.** Shoot ~10 bursts with reports. The robot still uses the 19 Dec window
+(`SHOT_WINDOW_BUILD = "dec19"`), so the reports show at once whether pollen now go HIGH or LOW at
+speeds that used to score. If they moved, set `SHOT_WINDOW_BUILD` to a new name (e.g. `"dec19b"`).
+The robot then starts a fresh window file (`33541_shooter_window_dec19b.txt`) with no seed, and
+aims at the A speed plus the trims until reports come in. A side video of a few shots (the 4×
+slow motion works) shows the real launch angle.
+
 ## The burst: per-pollen speed control (`BURST_PER_POLLEN`, 19 Dec 2026)
 
 Every pollen has its own aim speed: the scoring window's best speed for that pollen
@@ -203,8 +259,8 @@ Per-pollen control got 2.67 and 22% on the robot (19 Dec test).
 **Mechanical options, sized (19 Dec).** Each pollen takes ~1 J out of the ~10 J the flywheel stores
 at 4450 rpm (≈5% of its speed). The model says the roller tops out at ~4730 rpm at 12 V, where a
 bare 6000 rpm motor would not. At 4450 rpm, about 60% of what the motor can still add is lost to
-drag in the drive and roller (the 10T:10T chain runs ~4700 rpm; in the CAD the cross-bar sits 0.4 mm
-from the roller). Simple flywheel model, 12.9 V, nonstop, best start speed:
+drag in the drive and roller (the 10T:10T chain runs ~4700 rpm). Simple flywheel model, 12.9 V,
+nonstop, best start speed:
 
 | Change | Speed gained per second at 4450 | Pollen 1 → 4 | IN per burst | All 4 IN |
 |---|---|---|---|---|
@@ -316,7 +372,8 @@ Nothing changes while you drive. Settings change only when:
   (`tuning/ShotWindow`). The window picks each pollen's next aim (the start speed with
   `BURST_PER_POLLEN` off). The window is always fitted on the 26 analyzed bursts of 19 Dec (a fixed
   base, never pushed out) plus your own reports since (the last 120 pollen). Nothing is learned
-  from bursts you don't report.
+  from bursts you don't report. `SHOT_WINDOW_BUILD` other than `"dec19"`: a fresh window from
+  that build's own reports only (its own file, no 19 Dec base).
 - **You change a pollen's trim** (gamepad 2 dpad up / down). Saved at once. Submitting the same burst
   again replaces its report, and share/back undoes it.
 - **A calibration is run.** "Shooter Test + Log" or "Calibrate from latest log" refits the flywheel
@@ -328,6 +385,7 @@ The settings are saved on the hub in `/sdcard/FIRST/settings/`:
 - `33541_shooter_pidf.txt`: model, gains, speeds, per-pollen trims (`pollenTrim1`–`4`)
 - `33541_shooter_window_dec19.txt`: your reports on the 19 Dec build (the analyzed 19 Dec base is
   in the code, not in this file; `33541_shooter_window.txt` is the old file, no longer read)
+- `33541_shooter_window_<build>.txt`: the same for another `SHOT_WINDOW_BUILD` (no base)
 
 The learned state from 17 Dec is backed up in `backups/v17dec-learned/`.
 
@@ -366,7 +424,7 @@ plugged in, is in [`SHOOTER-MATH-33541.md`](SHOOTER-MATH-33541.md).
   `fixed`) learns nothing from the reports.
   `-Dperpollen=0` runs the 18 Dec nonstop burst, `-Dlead=s` / `-Dtol=rpm` / `-Dtrims=a,b,c,d` the
   robot's per-pollen settings, `-Dg19=s` the pollen spacing in supply-running time,
-  `-Dmotors=n` puts n shooter motors on the roller, `-Dbattrim=0` turns off the high-battery trim, `-Dearly=0` stops the supply only on the sure hit, `-Dfcsame=0` one loop (`-Dfcdelay=0.010`) late
+  `-Dmotors=n` puts n shooter motors on the roller, `-Dbattrim=0` turns off the high-battery trim, `-Dwbuild=dec19b` starts from a fresh window (no 19 Dec seed), `-Dwin=rpm` moves the true window, `-Dearly=0` stops the supply only on the sure hit, `-Dfcsame=0` one loop (`-Dfcdelay=0.010`) late
   (both = the code before the early stop), `-Dcoast=s` how long the stack still moves after a stop
   (0.005, fitted to the robot's 27%),
   `-Dbuild=dec17 -Dplant=today -Dcold=1 -Dlo=4320 -Dhi=4960 -Dsigma=200 -Dbias=0,0,0,-160

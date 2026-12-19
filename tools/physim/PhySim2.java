@@ -58,6 +58,7 @@ import java.util.*;
  *   -Dtail3=p (pollen 3 and 4 need 20-50 ms more supply running: stress test)
  *   -Dweak=f (with -Dplant=today: the motor pushes only f x what the robot's model says)
  *   -Dbattrim=rpm (BATTERY_START_RPM_PER_V; 0 = no high-battery trim)
+ *   -Dwbuild=name (SHOT_WINDOW_BUILD; not dec19 = a fresh window, no 19 Dec seed)
  *   -Dvread=0.25 (battery read every 0.25 s, as
  *   Robot.java)  -Dssagon=1 -Dssag=V (the supply's battery sag only while the supply runs)
  * Today's flywheel, 13.0 V, cold, real window (README-33541.md: seeds 900-947 x 120 bursts, last half):
@@ -392,6 +393,7 @@ public class PhySim2 {
         POLLEN_EARLY_STOP = d("early", POLLEN_EARLY_STOP ? 1 : 0) > 0;   // -Dearly=0: stop only on the sure hit
         POLLEN_TOL_RPM = d("tol", POLLEN_TOL_RPM);
         BATTERY_START_RPM_PER_V = d("battrim", BATTERY_START_RPM_PER_V);   // -Dbattrim=0: no high-battery trim
+        SHOT_WINDOW_BUILD = System.getProperty("wbuild", SHOT_WINDOW_BUILD);   // -Dwbuild=dec19b: fresh window
         String tr = System.getProperty("trims");           // -Dtrims=a,b,c,d (per-pollen trims)
         if (tr != null) { String[] q = tr.split(","); for (int k = 0; k < 4; k++) POLLEN_TRIM_RPM[k] = Double.parseDouble(q[k]); }
         MODEL_CONTROL = true;

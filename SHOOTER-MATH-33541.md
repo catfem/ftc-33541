@@ -9,6 +9,8 @@ calculate, with the values plugged in. Speeds are flywheel rpm, accelerations rp
   is squeezed and gripped, the rubber compounds and the fabric, the flight, the feed, the whole
   chain with its scatter budget, the statistics of the tests, and the simulator step by step.
 - Section 20: the battery, measured in the logs, and what it does to the shots.
+- Section 21: the exit, the new cross-bar of the 19 Dec evening CAD ("Car (1).step"), in a 2D
+  contact model of one pollen (`python tools/physim/exit2d.py`).
   Where a number is an estimate (not measured on this robot) it is marked **(est.)**.
   Script for sections 11–18 and 20: `python tools/physim/physics.py`.
 
@@ -837,3 +839,101 @@ HIGH either way. The battery changes the time: simulated per-pollen bursts (8 ×
 The simulator also sees more trouble on a fresh battery: the supply runs V/12 faster, so at
 13.9 V pollen 2 reaches the roller 6–10 ms sooner. Next pollen coming in during a hold: 9% (1% at
 12.9 V); false early stops: 213 in ~2870 (11). There's no robot data above 13.1 V yet.
+
+---
+
+## 21. The exit: the new cross-bar (`tools/physim/exit2d.py`)
+
+The 19 Dec evening CAD ("Car (1).step", 17:01) differs from the Car.step of 02:18 in one part: the
+shooter's front cross-bar ("Part 4"). A sprocket and a bearing only turned on their shafts.
+
+**Geometry** (side view from the STEP files, mm: y back + / front −, z up):
+
+```
+roller        r 25    axis (67, 266)    turns clockwise: drives the pollen up and to the front
+front stack   r 24    axis (−28, 200)   top 48 mm gecko wheel, 30A
+push wheel    r 24    axis (85, 200)    driven, same speed as the stack
+pollen        R 35.56, comes up between the stack and the push wheel (centre y ≈ 28.5)
+cross-bar     old face (−23.6, 235.1) → (−35.0, 254.8): 30° from vertical
+              new face (−22.4, 236.1) → (−26.6, 254.7): 13° from vertical (1 mm closer at the bottom, 8 mm at the top)
+```
+
+**Squeeze along the path.** Put the pollen centre on a ray from the roller axis at angle φ (180° =
+level with the axis, 270° = straight below) and push it out until it touches the backing at ρ_touch:
+
+```
+squeeze(φ) = (r + R) − ρ_touch(φ)        path length = Δφ · (r + R) = Δφ · 60.6 mm
+```
+
+| Backing | Squeezed from → to | Path at the pollen centre | Most squeeze |
+|---|---|---|---|
+| Front stack | 230° → 199.5° | 32 mm | 4.44 mm |
+| Old bar | 202.5° → 195° | 8 mm | 0.39 mm |
+| New bar | 207° → 178.5° | 30 mm | 2.33 mm |
+
+**Model.** The pollen moves freely in the side plane; every body it overlaps pushes on it:
+
+```
+overlap      δ_i = r_i + R − |c − a_i|  (wheels, roller)       δ_bar = R − dist(c, bar outline)
+normal       N_i = max(0, k_i·δ_i − 2ζ·√(k_i·m)·v_n)            ζ = −ln e / √(π² + ln²e)   (e = restitution)
+slip         u_i = (body surface velocity − pollen surface velocity) · tangent
+friction     F_i = μ_i·N_i·tanh(u_i / 0.05 m/s)
+pollen       m·dv/dt = Σ (N_i·n_i + F_i·t_i) − m·g               I·dω/dt = Σ r_i × F_i
+roller       J·dω_r/dt = −Σ (contact point − axis) × (force on the pollen)    (motor ignored over ~15 ms)
+launch       angle of v above horizontal, toward the front, when the last contact ends
+```
+
+Base values: k = 6000 N/m at the roller and the bar, 4020 N/m at the stack and push wheel (§14);
+e 0.5; μ 0.8 (stack 0.9); stack 2.9 m/s; entry 1.0 m/s; roller 4438 rpm; step 4 µs.
+
+| Base case | Exit | × v_s/2 (rolling) | Launch | Speed lost | Last touch | Contact with the roller |
+|---|---|---|---|---|---|---|
+| Old bar | 4.04 m/s | 0.72 | 71° | 144 rpm | bar (y 3, z 260) | 6.9 ms |
+| New bar | 4.42 m/s | 0.79 | 86° | 172 rpm | roller (y 7, z 272) | 10.9 ms |
+
+The roller first knocks the pollen toward the front; it hits the stack and the bar and comes back.
+With the old bar it slid up the bar's 60°-steep face, away from the roller. With the new bar it
+is pressed between the roller and the steep bar a second time, and leaves straight up off the
+roller.
+
+**The unknowns, swept** (54 cases: e 0.3 / 0.5 / 0.7, μ 0.6 / 0.8 / 1.0, stack 1.0 / 2.9 m/s,
+stiffness × 0.5 / 1 / 2):
+
+| | Old bar | New bar | New − old (median) |
+|---|---|---|---|
+| Launch | 65–81° (median 68°) | 80–101° (84°) | **+16°**, steeper in all 54 |
+| Exit speed | 2.07–5.76 m/s (3.99) | 2.48–5.49 (4.31) | +0.24 m/s (+6%), faster in 39 |
+| Share of rolling | 0.37–1.04 (0.71) | 0.44–0.99 (0.78) | +0.05 |
+| Speed lost per pollen | 82–271 rpm (162) | 101–284 (191) | +23 rpm, more in 49 |
+| ±10% grip moves the exit by | 107 rpm-worth | 104 rpm-worth | the same |
+
+Read the differences, not the absolute values. The model's speed loss on the old bar (median 162)
+is a bit below the 178–290 rpm measured (§13), so the real pollen grips harder than the median
+case. The pollen doesn't reach full rolling (§13's v = v_s/2) in most cases, because it bounces off
+the roller first.
+
+**What it does to the flight** (§15's model, drag and topspin, both at 4.31 m/s):
+
+```
+68°: peak 0.77 m above the exit, back at exit height 1.25 m in front
+84°: peak 0.89 m above the exit, back at exit height 0.43 m in front
+```
+
+So at the same speed the pollen goes ~12 cm higher and about a third as far. The new scoring speeds
+depend on where the hive is from the shooting spot, which isn't in the CAD. Simulator, per-pollen
+burst at 12.9 V, last 60 of 120 reported bursts, 8 seeds, new bar's loss
+`-Ddropx=0.77` (0.65 × 191/162):
+
+| Scoring window moved by (`-Dwin`) | Keep the 19 Dec seed | Fresh window (`-Dwbuild=dec19b`) |
+|---|---|---|
+| 0 | 2.65 IN, 18% all 4, 963 ms | 2.29, 13%, 810 ms |
+| +300 rpm | 1.97, 6%, 1345 ms | 2.23, 10%, 1371 ms |
+| −300 rpm | 2.32, 10%, 738 ms | 2.43, 13%, 613 ms |
+| +600 rpm (past full power at 12.9 V) | 0.57, 0% | 1.10, 0% |
+| Old bar for comparison (`-Ddropx=0.65`, seed) | 2.65, 20%, 862 ms | |
+
+(With `-Ddropx=0.73`, +12%: the same within 0.05 IN.) The extra speed loss alone costs no IN,
+~100 ms per burst (each held pollen waits longer). The seed
+(80 pollen, always in the fit) pulls the aims toward the old window: it pays only if the window
+didn't move.
+
