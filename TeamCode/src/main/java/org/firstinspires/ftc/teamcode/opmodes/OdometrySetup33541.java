@@ -55,6 +55,7 @@ public class OdometrySetup33541 extends LinearOpMode {
     private int x0, y0;
     private double navYaw = 0, navLast = Double.NaN;
     private boolean navCalibrating = false;
+    private String navSilent = null;
 
     @Override
     public void runOpMode() {
@@ -62,6 +63,22 @@ public class OdometrySetup33541 extends LinearOpMode {
         pp = Localizer.findPinpoint(hardwareMap);
         nav = hardwareMap.tryGet(NavxMicroNavigationSensor.class, GYRO_NAME);
         telemetry.setDisplayFormat(Telemetry.DisplayFormat.MONOSPACE);
+        // A silent I2C device is checked ONCE and then left alone: reading it over and over hung
+        // the Control Hub (19 Dec 13:22 hub time).
+        if (nav != null && !Localizer.navxAnswers(nav)) {
+            navSilent = nav.getConnectionInfo();
+            nav = null;
+        }
+        if (pp != null && !Localizer.pinpointAnswers(pp)) {
+            telemetry.addLine("!! The Pinpoint '" + Localizer.nameOf(hardwareMap, pp) + "' does NOT ANSWER.");
+            telemetry.addLine("   Configured on: " + pp.getConnectionInfo());
+            telemetry.addLine("   Check: is it plugged into THAT hub's I2C port with THAT number (I2C ports, not");
+            telemetry.addLine("   the digital/analog/encoder ports that look the same)? Is its light on?");
+            telemetry.addLine("   Fix the plug or the configuration, then run this again.");
+            telemetry.update();
+            while (!isStopRequested()) sleep(100);
+            return;
+        }
 
         if (pp == null) {
             telemetry.addLine("!! No goBILDA Pinpoint in the robot configuration.");
@@ -84,6 +101,7 @@ public class OdometrySetup33541 extends LinearOpMode {
             telemetry.addData("Pinpoint", "'%s': %s", name, pp.getDeviceStatus());
             telemetry.addData("navX", navText());
             telemetry.update();
+            sleep(20);
         }
 
         Gamepad prev = new Gamepad();
@@ -269,6 +287,8 @@ public class OdometrySetup33541 extends LinearOpMode {
             telemetry.addData("  navX", navText());
             telemetry.update();
             prev.copy(gamepad1);
+            // 100 reads a second at most; 2 a second if the Pinpoint stopped answering
+            sleep(st == GoBildaPinpointDriver.DeviceStatus.NOT_READY ? 500 : 10);
         }
         drive.stop();
     }
@@ -295,6 +315,7 @@ public class OdometrySetup33541 extends LinearOpMode {
     }
 
     private String navText() {
+        if (navSilent != null) return "'" + GYRO_NAME + "' does NOT ANSWER (" + navSilent + "): not used";
         if (nav == null) return "'" + GYRO_NAME + "' not in the configuration";
         if (navCalibrating) return "calibrating - keep still";
         return String.format(Locale.US, "%.1f deg", Math.toDegrees(navYaw));

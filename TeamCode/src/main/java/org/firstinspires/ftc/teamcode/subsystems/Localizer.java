@@ -6,6 +6,7 @@ import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.hardware.HardwareDevice;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.hardware.usb.RobotUsbDevice;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
@@ -56,13 +57,15 @@ public class Localizer {
 
     private final GoBildaPinpointDriver pinpoint;
     private final String pinpointName;
+    /** Configured but nothing answered on its I2C bus at init: not touched again this run. */
+    private final String pinpointSilent, gyroSilent;
     private final NavxMicroNavigationSensor gyro;
     private final Limelight3A limelight;
     private final ElapsedTime clock = new ElapsedTime();
     private final boolean setUp;
 
     // Pinpoint: last read (odometry frame) and the speeds from consecutive reads
-    private double ppX = 0, ppY = 0, ppH = 0, ppReadT = -1;
+    private double ppX = 0, ppY = 0, ppH = 0, ppReadT = -1, ppTryT = -1;
     private double ppVx = 0, ppVy = 0, ppW = 0;          // field (odometry) frame, in/s and rad/s
     private GoBildaPinpointDriver.DeviceStatus ppStatus = GoBildaPinpointDriver.DeviceStatus.NOT_READY;
     private boolean ppReady = false;
@@ -99,7 +102,15 @@ public class Localizer {
     public Localizer(HardwareMap hw) {
         setUp = OdometryStore.load();
 
+        // A configured I2C device that doesn't answer is checked ONCE here and then left alone:
+        // reading a silent device over and over hung the Control Hub (19 Dec 13:22 hub time).
         GoBildaPinpointDriver pp = findPinpoint(hw);
+        String silent = null;
+        if (pp != null && !pinpointAnswers(pp)) {
+            silent = "'" + nameOf(hw, pp) + "' (" + pp.getConnectionInfo() + ")";
+            pp = null;
+        }
+        pinpointSilent = silent;
         if (pp != null) {
             try {
                 configure(pp, ODO_FORWARD_SIGN, ODO_SIDEWAYS_SIGN, ODO_FORWARD_LEFT_MM, ODO_SIDEWAYS_AHEAD_MM);
@@ -111,7 +122,9 @@ public class Localizer {
         pinpoint = pp;
         pinpointName = pp != null ? nameOf(hw, pp) : "";
 
-        gyro = hw.tryGet(NavxMicroNavigationSensor.class, GYRO_NAME);
+        NavxMicroNavigationSensor g = hw.tryGet(NavxMicroNavigationSensor.class, GYRO_NAME);
+        gyroSilent = g != null && !navxAnswers(g) ? "'" + GYRO_NAME + "' (" + g.getConnectionInfo() + ")" : null;
+        gyro = gyroSilent == null ? g : null;
 
         Limelight3A ll = hw.tryGet(Limelight3A.class, LIMELIGHT_NAME);
         if (ll != null) {
@@ -131,6 +144,25 @@ public class Localizer {
     public static GoBildaPinpointDriver findPinpoint(HardwareMap hw) {
         List<GoBildaPinpointDriver> all = hw.getAll(GoBildaPinpointDriver.class);
         return all.isEmpty() ? null : all.get(0);
+    }
+
+    /** One read: does the Pinpoint answer? (version 0 = nothing answered on its I2C bus) */
+    public static boolean pinpointAnswers(GoBildaPinpointDriver pp) {
+        try {
+            return pp.getDeviceVersion() != 0;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    /** One read: does the navX answer? (firmware 0.0 = nothing answered on its I2C bus) */
+    public static boolean navxAnswers(NavxMicroNavigationSensor g) {
+        try {
+            RobotUsbDevice.FirmwareVersion v = g.getFirmwareVersion();
+            return v.majorVersion != 0 || v.minorVersion != 0;
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     public static String nameOf(HardwareMap hw, HardwareDevice d) {
@@ -154,7 +186,9 @@ public class Localizer {
         double now = clock.seconds();
 
         if (pinpoint != null) {
-            if (ppReadT < 0 || now - ppReadT >= ODO_PERIOD_S) readPinpoint(now);
+            // stopped answering (cable out?): back off to 1 read a second instead of 50
+            double period = ppReady || now < 2.0 ? ODO_PERIOD_S : 1.0;
+            if (ppTryT < 0 || now - ppTryT >= period) readPinpoint(now);
             ppOk = ppReady && ppReadT >= 0 && now - ppReadT < 0.25;
         }
         gyroFresh = false;
@@ -190,6 +224,7 @@ public class Localizer {
 
     private void readPinpoint(double now) {
         double x, y, h;
+        ppTryT = now;
         try {
             pinpoint.update();
             ppStatus = pinpoint.getDeviceStatus();
@@ -360,13 +395,16 @@ public class Localizer {
 
     public String describe() {
         String odo;
-        if (pinpoint == null)
+        if (pinpointSilent != null)
+            odo = "NO POSITION: Pinpoint " + pinpointSilent + " does NOT ANSWER - check its plug and that the configuration has the hub and I2C bus it is plugged into";
+        else if (pinpoint == null)
             odo = "NO POSITION: no goBILDA Pinpoint in the configuration (pods can't be read from an I2C port without one)";
         else if (!setUp)
             odo = "Pinpoint '" + pinpointName + "' found - NO POSITION until '33541 Odometry Setup' is run";
         else
             odo = "Pinpoint '" + pinpointName + "' (pods + gyro)";
-        String g = gyro == null ? " | no navX '" + GYRO_NAME + "'"
+        String g = gyroSilent != null ? " | navX " + gyroSilent + " does NOT ANSWER (plug / hub / I2C bus)"
+                : gyro == null ? " | no navX '" + GYRO_NAME + "'"
                 : (GYRO_SIGN != 0 && setUp ? " | navX '" + GYRO_NAME + "' backup" : " | navX '" + GYRO_NAME + "' not used (setup didn't pass it)");
         String ll = limelight != null ? " | Limelight on" : " | no Limelight";
         return odo + g + ll;
