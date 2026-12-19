@@ -23,9 +23,9 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * FTC 33541 TeleOp - mecanum drive + intake / supply / shooter.
  *
  * GAMEPAD 1
- *   left stick        move. FIELD-CENTRIC (with the IMU): up = away from the driver, whichever
- *                     way the robot faces ("forward" = how it faced at start / at back)
- *   right stick X     turn; released, the robot holds its heading (IMU)
+ *   left stick        move. FIELD-CENTRIC (Pinpoint gyro, no setup needed): up = away from the
+ *                     driver, whichever way the robot faces ("forward" = how it faced at START / at back)
+ *   right stick X     turn; released, the robot holds its heading (Pinpoint gyro)
  *   back (share)      "forward here": field-centric forward = the way the robot faces now
  *   dpad left         field-centric ON / OFF (OFF = robot-centric, as before)
  *   dpad right        counter hit (position hold) ON / OFF: sticks released and stopped, the
@@ -85,6 +85,8 @@ public class TeleOp33541 extends LinearOpMode {
                         : "supply: full power, no stops"));
         telemetry.update();
         waitForStart();
+        // field-centric "forward" = the way the robot faces NOW (it may have been turned since INIT)
+        robot.localizer.update();
         robot.localizer.resetDriverForward();
         loopTimer.reset();
         runClock.reset();

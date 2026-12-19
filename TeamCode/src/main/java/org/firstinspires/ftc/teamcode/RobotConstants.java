@@ -52,7 +52,8 @@ public class RobotConstants {
     // can't be read. Add the Pinpoint to the configuration as "goBILDA Pinpoint Odometry
     // Computer" (any name). Which way the pods count and where they sit is found by the
     // "33541 Odometry Setup" OpMode and saved in FIRST/settings/33541_odometry.txt
-    // (tuning/OdometryStore). Until then: no position, no field-centric, no counter hit.
+    // (tuning/OdometryStore). Until then: no position, no counter hit (field-centric and the
+    // heading hold need only the Pinpoint's gyro and work anyway).
     // Each physical I2C port is its own bus: the configuration's bus must match the port used.
     /** Optional Limelight 3A. Missing from the configuration = odometry only. */
     public static final String LIMELIGHT_NAME = "limelight";

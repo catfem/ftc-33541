@@ -30,8 +30,9 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * ODO_PERIOD_S and the pose is carried on with the last speeds in between. The Pinpoint is found
  * by its TYPE in the configuration, whatever its name.
  *
- * Heading = the Pinpoint's own gyro (no other gyro is used). If the Pinpoint stops answering,
- * the heading is lost too: field-centric falls back to robot-centric and the holds stop.
+ * Heading = the Pinpoint's own gyro (no other gyro is used). It works without the setup (the
+ * gyro zeroes itself at INIT, robot still); the position needs the setup. If the Pinpoint stops
+ * answering, the heading is lost too: field-centric falls back to robot-centric and the holds stop.
  *
  * Frames:
  *  - odometry frame: (0, 0, 0) = where the robot was at init, facing +x. Smooth, never jumps:
@@ -294,10 +295,11 @@ public class Localizer {
     // ------------------------------------------------------------------ state
 
     /**
-     * Heading known (after the setup): the Pinpoint's gyro, Pinpoint answering and READY.
-     * Field-centric and the heading hold need this.
+     * Heading known: the Pinpoint's gyro, Pinpoint answering and READY. Needs no setup (the gyro
+     * zeroes itself at INIT); field-centric and the heading hold use it. An upside-down Pinpoint
+     * (heading backwards, normally caught by the setup) is caught by DriveAssist's guard.
      */
-    public boolean hasHeading()   { return setUp && ppOk; }
+    public boolean hasHeading()   { return ppOk; }
     /** Position known: Pinpoint answering and READY, and the setup saved (directions checked). */
     public boolean hasOdometry()  { return pinpoint != null && setUp && ppOk; }
     /** Position AND heading known: the position hold needs this. */
@@ -329,7 +331,7 @@ public class Localizer {
         else if (pinpoint == null)
             odo = "NO POSITION: no goBILDA Pinpoint in the configuration (pods can't be read from an I2C port without one)";
         else if (!setUp)
-            odo = "Pinpoint '" + pinpointName + "' found - NO POSITION until '33541 Odometry Setup' is run";
+            odo = "Pinpoint '" + pinpointName + "': heading OK - NO POSITION / counter hit until '33541 Odometry Setup' is run";
         else
             odo = "Pinpoint '" + pinpointName + "' (pods + gyro)";
         String ll = limelight != null ? " | Limelight on" : " | no Limelight";

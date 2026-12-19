@@ -22,7 +22,7 @@ the shooter is on (A / Y), so a burst never waits for it.
 
 | Button | Action |
 |---|---|
-| Left stick | Move. **Field-centric** (needs the Pinpoint setup): up = away from the driver, whichever way the robot faces |
+| Left stick | Move. **Field-centric** (Pinpoint gyro, works without the setup): up = away from the driver, whichever way the robot faces |
 | Right stick (left-right) | Turn. Let go: the robot holds its heading |
 | back (share) | "Forward here": field-centric forward = the way the robot faces now |
 | dpad left | Field-centric on / off (off = robot-centric, as before) |
@@ -500,9 +500,19 @@ stops answering.
 3. Y saves. Optional first: hold A and the robot spins 2 turns itself; its position must stay
    within 1 in. The screen also shows how far the robot moved (forward / left) if you push it.
 
-Until it is saved there is no position, no field-centric and no counter hit: driving is plain
-robot-centric, like before. That way a pod that counts the wrong way can never push the robot
-off.
+Until it is saved there is no position and no counter hit, so a pod that counts the wrong way
+can never push the robot off. Field-centric and the heading hold work without it (20 Dec): they
+need only the Pinpoint's gyro, which zeroes itself at INIT (keep the robot still then).
+Field-centric "forward" is the way the robot faces when START is pressed (or at gamepad 1 back).
+
+**Backwards-heading guard.** Without the setup nobody has checked that the Pinpoint is the right
+way up; upside down its heading runs backwards, and the heading hold would keep turning the
+robot the wrong way. If the hold pushes hard one way (≥ 0.4) while the gyro says the robot turns
+fast (≥ 1.5 rad/s) the other way for 0.3 s, and the turn isn't slowing down, the heading is taken
+as backwards: heading hold, field-centric and counter hit switch off for the rest of the run,
+telemetry says so and the hub log gets a line. In a simulation with a normal gyro it never
+tripped (fast turns, hits); with a backwards gyro it tripped after the robot had turned about
+90-110° the wrong way and stopped it within half a turn.
 
 **Limelight (optional).** If a Limelight 3A named `limelight` is in the configuration, its AprilTag
 pose (MegaTag 1 for the first fix with 2+ tags, then MegaTag 2) corrects the position. Only fixes
