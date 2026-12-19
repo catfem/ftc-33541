@@ -124,7 +124,7 @@ depends on where the hive is, which isn't in the CAD. The simulator (per-pollen,
 of 120 reported bursts, 8 seeds, the new bar's speed loss `-Ddropx=0.77`; old bar: 2.65 IN, 20% all
 4, 0.86 s):
 
-| Scoring speeds moved by | Keep the 19 Dec seed (`-Dwbuild=dec19`) | Fresh window (robot now) |
+| Scoring speeds moved by | Keep the 19 Dec seed | Fresh window (`-Dwbuild=dec19b`) |
 |---|---|---|
 | 0 | 2.65 IN, 18% all 4, 0.96 s | 2.29, 13%, 0.81 s |
 | +300 rpm | 1.97, 6%, 1.35 s | 2.23, 10%, 1.37 s |
@@ -134,19 +134,22 @@ of 120 reported bursts, 8 seeds, the new bar's speed loss `-Ddropx=0.77`; old ba
 Without the window moving, the new bar's extra speed loss costs nothing in IN, only ~100 ms per
 burst. The seed is worth keeping only if the scoring speeds didn't move.
 
-**What the robot does now** (`SHOT_WINDOW_BUILD = "dec19b"`, team's choice, 19 Dec evening): a
-fresh scoring window in its own file (`33541_shooter_window_dec19b.txt`), without the 19 Dec base.
-Until the first reported IN, every pollen aims at the **A / Y speed plus its trim** (pollen 1 at
-most 150 rpm under full power, pollen 2–4 200). So:
+**What happened on the robot (19 Dec evening).** Logs 16:53–17:38 laptop time:
 
-1. Set the A speed (gamepad 1 dpad up / down, ±50 rpm) where the pollen look closest to the
-   hive. The old per-pollen trims still add to it: check them on the Driver Station and set them
-   back to 0 (gamepad 2 dpad) if you don't want them.
-2. Report every burst on gamepad 2 (IN / LOW / HIGH). From the first IN on, the window places each
-   pollen's aim from your reports only; the more LOW and HIGH it sees, the better it knows the edges.
-3. `SHOT_WINDOW_BUILD = "dec19"` goes back to the 19 Dec window and its file (both kept).
+- 16:53 Shooter Test with the new bar. New flywheel calibration: A 12009, B 2467, C 670 (it says
+  full power ~4600 rpm at 12 V, was 4730). Full power at 13.3 V settled at ~4900 rpm.
+- 16:53–16:57, still on the 19 Dec window: 7 bursts, 3 reported, **12 of 12 HIGH** at 4243–4671.
+- 17:34–17:38, fresh window (`"dec19b"`): 14 bursts at nearly full power (A speed 5000, no IN yet),
+  only the first reported: **4 of 4 LOW** at 4629–4714.
+- Each pollen took ~50–60 rpm more out of the flywheel than on the old bar that morning (dip 355
+  and 368 vs 305 rpm, p < 0.001), as the model predicts for the new bar.
+- HIGH at the lower speeds and LOW at the higher ones can't both be right from one spot.
 
-A side video of a few shots (the 4× slow motion works) shows the real launch angle.
+The team then put the **old cross-bar back**, and `SHOT_WINDOW_BUILD` is `"dec19"` again: the 19 Dec
+window with its base. The new bar's one report stays in `33541_shooter_window_dec19b.txt`. The
+16:57 HIGH reports went into the 19 Dec file; they lower pollen 2–4's aims by 27–47 rpm (4513 /
+4513 / 4623 → 4486 / 4466 / 4576). The 16:53 calibration was made with the new bar on: run
+"Shooter Test + Log" once with the old bar back.
 
 ## The burst: per-pollen speed control (`BURST_PER_POLLEN`, 19 Dec 2026)
 
@@ -377,10 +380,10 @@ Nothing changes while you drive. Settings change only when:
 
 - **A gamepad 2 report is submitted.** The reported pollen go into the scoring window
   (`tuning/ShotWindow`). The window picks each pollen's next aim (the start speed with
-  `BURST_PER_POLLEN` off). The window is fitted on your reports (the last 120 pollen). Nothing is
-  learned from bursts you don't report. Before the new cross-bar (`SHOT_WINDOW_BUILD = "dec19"`) it
-  also kept the 26 analyzed bursts of 19 Dec as a fixed base; since then (`"dec19b"`) it starts
-  fresh, in its own file.
+  `BURST_PER_POLLEN` off). The window is fitted on the 26 analyzed bursts of 19 Dec (a fixed base,
+  never pushed out) plus your own reports since (the last 120 pollen). Nothing is learned from
+  bursts you don't report. `SHOT_WINDOW_BUILD` other than `"dec19"` (e.g. `"dec19b"`, used while
+  the new cross-bar was on) starts a fresh window in its own file, without the base.
 - **You change a pollen's trim** (gamepad 2 dpad up / down). Saved at once. Submitting the same burst
   again replaces its report, and share/back undoes it.
 - **A calibration is run.** "Shooter Test + Log" or "Calibrate from latest log" refits the flywheel
@@ -392,7 +395,7 @@ The settings are saved on the hub in `/sdcard/FIRST/settings/`:
 - `33541_shooter_pidf.txt`: model, gains, speeds, per-pollen trims (`pollenTrim1`–`4`)
 - `33541_shooter_window_dec19.txt`: your reports on the 19 Dec build (the analyzed 19 Dec base is
   in the code, not in this file; `33541_shooter_window.txt` is the old file, no longer read)
-- `33541_shooter_window_dec19b.txt`: your reports since the new cross-bar (`SHOT_WINDOW_BUILD`, no base)
+- `33541_shooter_window_dec19b.txt`: the reports made with the new cross-bar (`SHOT_WINDOW_BUILD = "dec19b"`)
 
 The learned state from 17 Dec is backed up in `backups/v17dec-learned/`.
 
@@ -426,8 +429,8 @@ plugged in, is in [`SHOOTER-MATH-33541.md`](SHOOTER-MATH-33541.md).
   with the real robot code (Git Bash), fitted to the 19 Dec logs: driven push wheel, pollen gaps
   97 / 72 / 67 ms of supply running (`-Dg19`), speed loss `-Ddropx=0.65`, the 01:54 Shooter Test
   flywheel (`-Dplant=dec19`), landing window 4278–4598 true rpm (`-Dlo` / `-Dhi`, edges `-Dsigma=117`)
-  with 27% random landings (`-Drandom=0.27`), robot starting from a fresh window (`-Dwbuild=dec19`:
-  from the 19 Dec seed, as before the new cross-bar). `-Dstack=rpm`
+  with 27% random landings (`-Drandom=0.27`), robot starting from its seed window
+  (`-Dwbuild=dec19b`: a fresh window). `-Dstack=rpm`
   adds a front-stack push that grows with the supply speed. A mode other than `learn` (e.g.
   `fixed`) learns nothing from the reports.
   `-Dperpollen=0` runs the 18 Dec nonstop burst, `-Dlead=s` / `-Dtol=rpm` / `-Dtrims=a,b,c,d` the

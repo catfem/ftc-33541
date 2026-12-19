@@ -924,16 +924,30 @@ depend on where the hive is from the shooting spot, which isn't in the CAD. Simu
 burst at 12.9 V, last 60 of 120 reported bursts, 8 seeds, new bar's loss
 `-Ddropx=0.77` (0.65 × 191/162):
 
-| Scoring window moved by (`-Dwin`) | Keep the 19 Dec seed (`-Dwbuild=dec19`) | Fresh window (`dec19b`, the robot since 19 Dec evening) |
+| Scoring window moved by (`-Dwin`) | Keep the 19 Dec seed | Fresh window (`-Dwbuild=dec19b`) |
 |---|---|---|
 | 0 | 2.65 IN, 18% all 4, 963 ms | 2.29, 13%, 810 ms |
 | +300 rpm | 1.97, 6%, 1345 ms | 2.23, 10%, 1371 ms |
 | −300 rpm | 2.32, 10%, 738 ms | 2.43, 13%, 613 ms |
 | +600 rpm (past full power at 12.9 V) | 0.57, 0% | 1.10, 0% |
-| Old bar for comparison (`-Ddropx=0.65 -Dwbuild=dec19`) | 2.65, 20%, 862 ms | |
+| Old bar for comparison (`-Ddropx=0.65`, seed) | 2.65, 20%, 862 ms | |
 
 (With `-Ddropx=0.73`, +12%: the same within 0.05 IN.) The extra speed loss alone costs no IN,
 ~100 ms per burst (each held pollen waits longer). The seed
 (80 pollen, always in the fit) pulls the aims toward the old window: it pays only if the window
 didn't move.
+
+**On the robot (19 Dec, 16:53–17:38 laptop time, new bar).** Each pollen's dip in the speed reading
+(highest reading 40–100 ms before the hit minus the lowest within 120 ms after):
+
+| Run | Pollen | Dip, mean (median) | Speed before | Recovery after the dip |
+|---|---|---|---|---|
+| Old bar, 19 Dec 03:07 + 03:32 | 162 | 305 (300) rpm | 4414 | 2027 rpm/s |
+| New bar, 16:57 (19 Dec window) | 28 | 355 (343) | 4457 | 2051 |
+| New bar, 17:34 (fresh window, near full power) | 54 | 368 (386) | 4629 | 1504 |
+
+The 16:57 run is at the same speed and recovery as the old bar: +50 rpm per pollen (one-sided
+permutation p = 0.0008), against the model's +23–29. Reports: 16:57, 12 of 12 HIGH at 4243–4671;
+17:34, 4 of 4 LOW at 4629–4714 (one burst). A faster pollen is always higher at a given distance,
+so those two can't come from the same spot. The team put the old bar back after this.
 

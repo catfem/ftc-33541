@@ -58,7 +58,7 @@ import java.util.*;
  *   -Dtail3=p (pollen 3 and 4 need 20-50 ms more supply running: stress test)
  *   -Dweak=f (with -Dplant=today: the motor pushes only f x what the robot's model says)
  *   -Dbattrim=rpm (BATTERY_START_RPM_PER_V; 0 = no high-battery trim)
- *   -Dwbuild=name (SHOT_WINDOW_BUILD, robot default dec19b = a fresh window; dec19 = the 19 Dec seed)
+ *   -Dwbuild=name (SHOT_WINDOW_BUILD; not dec19 = a fresh window, no 19 Dec seed)
  *   -Dvread=0.25 (battery read every 0.25 s, as
  *   Robot.java)  -Dssagon=1 -Dssag=V (the supply's battery sag only while the supply runs)
  * Today's flywheel, 13.0 V, cold, real window (README-33541.md: seeds 900-947 x 120 bursts, last half):
