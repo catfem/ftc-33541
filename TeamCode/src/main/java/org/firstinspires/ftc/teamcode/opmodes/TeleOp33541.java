@@ -8,6 +8,7 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.robotcore.internal.system.AppUtil;
 import org.firstinspires.ftc.teamcode.Robot;
+import org.firstinspires.ftc.teamcode.control.DriveAssist;
 import org.firstinspires.ftc.teamcode.tuning.BallReport;
 import org.firstinspires.ftc.teamcode.tuning.BurstController;
 import org.firstinspires.ftc.teamcode.tuning.ShooterGainStore;
@@ -22,8 +23,14 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * FTC 33541 TeleOp - mecanum drive + intake / supply / shooter.
  *
  * GAMEPAD 1
- *   left stick        drive (up = forward) / strafe (left-right)
- *   right stick X     turn
+ *   left stick        move. FIELD-CENTRIC (with the IMU): up = away from the driver, whichever
+ *                     way the robot faces ("forward" = how it faced at start / at back)
+ *   right stick X     turn; released, the robot holds its heading (IMU)
+ *   back (share)      "forward here": field-centric forward = the way the robot faces now
+ *   dpad left         field-centric ON / OFF (OFF = robot-centric, as before)
+ *   dpad right        counter hit (position hold) ON / OFF: sticks released and stopped, the
+ *                     robot locks its spot and drives back if it is pushed (needs the pods:
+ *                     run "33541 Odometry Setup" once). Gentle while a burst shoots.
  *   left bumper       hold: slow drive (DRIVE_SLOW_SCALE), for lining up a shot
  *   A                 shooter ON - A speed (SHOOTER_NEAR_RPM)
  *   Y                 shooter ON - Y speed (SHOOTER_FAR_RPM)
@@ -52,9 +59,12 @@ public class TeleOp33541 extends LinearOpMode {
     public void runOpMode() {
         // Statics survive between runs: an X press in the last run must not leave model control OFF.
         MODEL_CONTROL = true;
+        FIELD_CENTRIC = true;
+        POSITION_HOLD = true;
         Robot robot = new Robot(hardwareMap);
         BurstController burst = new BurstController();
         FeedControl feed = new FeedControl();
+        DriveAssist assist = new DriveAssist();
         BallReport ballReport = new BallReport();
         Gamepad prev = new Gamepad();
         boolean wasReady = false;
@@ -65,6 +75,7 @@ public class TeleOp33541 extends LinearOpMode {
         telemetry.addLine("33541 ready (drive / intake / supply / shooter).");
         if (!robot.drive.isAvailable())
             telemetry.addLine("  !! NO DRIVING: " + robot.drive.getMissing() + " not in the robot configuration !!");
+        telemetry.addLine("  " + robot.localizer.describe());
         telemetry.addLine("  " + robot.shooter.model.describe());
         telemetry.addLine("  " + burst.describeWindow(SHOOTER_NEAR_RPM));
         telemetry.addLine(String.format(Locale.US, "  A speed %.0f | Y speed %.0f | %s",
@@ -74,6 +85,7 @@ public class TeleOp33541 extends LinearOpMode {
                         : "supply: full power, no stops"));
         telemetry.update();
         waitForStart();
+        robot.localizer.resetDriverForward();
         loopTimer.reset();
         runClock.reset();
         ShooterLog log = new ShooterLog(AppUtil.ROBOT_DATA_DIR);
@@ -84,11 +96,18 @@ public class TeleOp33541 extends LinearOpMode {
             robot.update();
 
             // ------------------------------------------------ drive
+            if (gamepad1.back && !prev.back) {
+                robot.localizer.resetDriverForward();
+                assist.reset();
+            }
+            if (gamepad1.dpad_left && !prev.dpad_left) FIELD_CENTRIC = !FIELD_CENTRIC;
+            if (gamepad1.dpad_right && !prev.dpad_right) POSITION_HOLD = !POSITION_HOLD;
             double driveScale = gamepad1.left_bumper ? DRIVE_SLOW_SCALE : 1.0;
-            robot.drive.driveRobotCentric(
+            assist.drive(
                     driveScale * deadband(-gamepad1.left_stick_y),
                     driveScale * deadband(gamepad1.left_stick_x),
-                    driveScale * deadband(gamepad1.right_stick_x));
+                    driveScale * deadband(gamepad1.right_stick_x),
+                    feed.shooting, robot.localizer, robot.drive);
 
             // ------------------------------------------------ shooter
             if (gamepad1.a && !prev.a) robot.shooter.setTargetRpm(SHOOTER_NEAR_RPM);
@@ -107,6 +126,8 @@ public class TeleOp33541 extends LinearOpMode {
             feed.update(gamepad1, robot, burst);
             String report = ballReport.update(gamepad2, burst);
 
+            log.setExtra(robot.getVoltageRead(), robot.getKnownAmps(), robot.localizer.getX(),
+                    robot.localizer.getY(), Math.toDegrees(robot.localizer.getHeading()), assist.getState());
             log.log(runClock.seconds(), report != null ? report : "TELEOP",
                     robot.shooter.getPower(), robot.getVoltage(),
                     robot.shooter.getCurrentRpm(), robot.shooter.isEnabled() ? robot.shooter.getTargetRpm() : 0,
@@ -126,6 +147,8 @@ public class TeleOp33541 extends LinearOpMode {
             telemetry.addData("Drive", robot.drive.isAvailable()
                     ? (gamepad1.left_bumper ? "SLOW" : "full speed")
                     : "OFF - " + robot.drive.getMissing() + " not in the configuration");
+            assist.addTelemetry(telemetry, robot.localizer, robot.drive);
+            robot.localizer.addTelemetry(telemetry);
             String waitInfo = burst.startWaitInfo(robot.shooter.isEnabled(), feed.shooting);
             telemetry.addData("Shooter", waitInfo.isEmpty() ? robot.shooter.getStatus() : waitInfo);
             telemetry.addData("  target / actual", "%.0f / %.0f rpm",
@@ -137,7 +160,8 @@ public class TeleOp33541 extends LinearOpMode {
             telemetry.addData("Supply", feed.spinWait
                     ? burst.spinUpStatus(feed.sinceTrigger())
                     : (feed.feeding ? "FEEDING" : String.format(Locale.US, "%.2f", robot.supply.getPower())));
-            telemetry.addData("Battery", "%.2f V", robot.getVoltage());
+            telemetry.addData("Battery", "%.2f V (read %.2f, motors %.1f A)", robot.getVoltage(),
+                    robot.getVoltageRead(), robot.getKnownAmps());
             telemetry.addData("Start trim", burst.getStartTrimInfo());
             telemetry.addData("Last burst", burst.getLastBurstInfo());
             telemetry.addData("Double counts", "%d ignored this run", burst.getDoubleCounts());
@@ -146,6 +170,8 @@ public class TeleOp33541 extends LinearOpMode {
             burst.addTelemetry(telemetry, robot.shooter.model);
             telemetry.addLine();
             ballReport.addTelemetry(telemetry);
+            telemetry.addLine();
+            robot.localizer.addMap(telemetry);
             telemetry.update();
         }
 

@@ -14,6 +14,7 @@ the shooter is on (A / Y), so a burst never waits for it.
 | **33541 Shooter Test + Log** | Step test + bursts, then calibrates the flywheel model from its log |
 | **33541 Calibrate from latest log** | Calibrates from the newest log on the hub; START applies it, STOP cancels |
 | **33541 Auto: Shoot Preload** | Spins up from rest and shoots the preload with the TeleOp burst (see Auto below) |
+| **33541 Odometry Setup** | Once: finds which drive ports carry the 2 odometry pods, checks the IMU, measures the pods by a spin, saves (see "Drive, position and battery" below) |
 
 ## Controls (TeleOp)
 
@@ -21,8 +22,11 @@ the shooter is on (A / Y), so a burst never waits for it.
 
 | Button | Action |
 |---|---|
-| Left stick | Drive (up = forward) and strafe |
-| Right stick (left-right) | Turn |
+| Left stick | Move. **Field-centric** (needs the IMU): up = away from the driver, whichever way the robot faces |
+| Right stick (left-right) | Turn. Let go: the robot holds its heading |
+| back (share) | "Forward here": field-centric forward = the way the robot faces now |
+| dpad left | Field-centric on / off (off = robot-centric, as before) |
+| dpad right | Counter hit (position hold) on / off |
 | Left bumper (hold) | Slow drive (`DRIVE_SLOW_SCALE` 35%), for lining up a shot |
 | A / Y | Shooter on at the A / Y speed |
 | B | Shooter off |
@@ -31,7 +35,7 @@ the shooter is on (A / Y), so a burst never waits for it.
 | Left trigger | Reverse (unjam) |
 | X | Model control on/off (off = plain PIDF) |
 
-**Drive motors:** `LF`, `RF`, `LB`, `RB` (mecanum, robot-centric, brake when the sticks are let go).
+**Drive motors:** `LF`, `RF`, `LB`, `RB` (mecanum, brake when the sticks are let go).
 They must all be in the robot configuration. If one is missing, TeleOp still starts, shows
 "NO DRIVING: ... not in the robot configuration" and only the mechanism works. If a side drives
 backwards, flip `REVERSE_LEFT_DRIVE` / `REVERSE_RIGHT_DRIVE`; if strafing goes the wrong way, check
@@ -448,6 +452,82 @@ spin-up, then 3 s of feeding.
 Simulated (8 seeds × 120 Auto runs per battery, the 17 Dec window, nothing learned): 1.03 / 1.10 /
 1.19 IN of 4 at 12.4 / 12.8 / 13.4 V, Auto start → pollen 4 ~1.7 s (mostly spin-up from rest).
 
+## Drive, position and battery (20 Dec 2026)
+
+**Backup before this:** git tag `robot-leads-before-odo` (6b65383, POLLEN_LEAD_S 0.095 / 0.037 /
+0.11 installed) and `ftc33541-backups/20261220_leads_before_odo/` on the laptop (APK, settings,
+working-tree diff); on the hub `*.before_odo` copies of the pidf and dec19b window files.
+
+**Position.** Two goBILDA 4-bar odometry pods (32 mm, 2000 counts/rev; CAD part 3110-0001-0002)
+are plugged into the encoder plugs of two drive ports. Heading comes from the Control Hub IMU
+(`imu`, hub flat, logo up). `subsystems/Localizer` adds them up every loop. Checked against a known
+curvy path: 0.03 in off after 6 s. The pods come free with the bulk read. The IMU is an I2C read,
+so it is read every 20 ms (`IMU_PERIOD_S`) and the heading is carried on with the turn rate in
+between. **Before the first use, run "33541 Odometry Setup"** (push forward, push left, turn left
+by hand, then hold A for a 5-turn spin, Y saves). Until then there is heading but no position:
+field-centric and heading hold work, the counter hit does not.
+
+**Limelight (optional).** If a Limelight 3A named `limelight` is in the configuration, its AprilTag
+pose (MegaTag 1 for the first fix with 2+ tags, then MegaTag 2) corrects the position. Only fixes
+taken below 30 in/s and 1 rad/s are used. Each one is compared with the odometry at the moment the
+picture was taken, and 10% (1 tag) / 30% (2+ tags) of the difference is applied. Then the
+telemetry map shows the robot on the real field. Without it, the map starts at (0, 0) where the
+robot started. Untested on a robot: there is no Limelight yet.
+
+**Driving (control/DriveAssist).**
+- **Field-centric.** A full stick is still full speed. At 45° to its own axes a mecanum can only do
+  1/√2 of it, which is the wheels, not the code.
+- **Heading hold.** PD (1.2 power/rad, 0.08 per rad/s) + 0.04 to break static friction; it does
+  nothing within 0.5°.
+- **Counter hit.** Sticks let go and the robot slower than 2 in/s: the spot is locked. If pushed
+  off it, the robot drives back (0.30 power/in, 0.04 per in/s, 0.06 to start; still within 0.15 in).
+  While a burst shoots, the hold may use only 0.3 power, so a hit doesn't pull the flywheel's
+  battery down.
+- **Taking over.** Any stick input takes over at once, unscaled.
+
+Simulated (`tools/physim/drivesim.py`, 14 kg, μ 1):
+
+| Hit while standing still | Moved | Back within 1 cm | Flywheel |
+|---|---|---|---|
+| bump 100 N × 0.1 s, hold power 1.0 | 2.8 cm | 244 ms | −76 rpm |
+| same, hold power 0.3 (shooting) | 4.1 cm | 348 ms | −11 rpm |
+| shove 150 N × 0.3 s (more than the tiles hold) | 45 cm (slides) | 867 ms | −585 rpm |
+
+**Battery.** The 19 Dec logs give the battery + switch + fuse + wiring resistance: **0.166 Ω**
+(2481 readings vs the shooter's current: 12.58 V at 0–1 A, 11.99 V at 3–4 A, 11.09 V at 8–9 A).
+That is about twice a healthy battery and wiring (~0.08 Ω): every 10 A costs 1.7 V. Three changes:
+
+1. **Reading:** every 20 ms while the shooter is on (was every 0.25 s), every 0.25 s otherwise.
+2. **Between readings:** the reading is moved by 0.166 Ω × the change in the current the robot can
+   see (drive motors from the odometry, flywheel from its speed). A drive-caused sag reaches the
+   shooter's PIDF, the burst's hold and the hit detector in the same loop.
+3. **Reversal cap** (`DRIVE_REVERSAL_CAP`). Stick full forward → full back at full speed: each
+   motor gets (battery + back-EMF) / 1.3 Ω, up to twice its stall current, and the battery falls to
+   ~5 V. While a motor brakes, the cap holds it at 9.2 A (its 12 V stall current). It never touches
+   a motor that is speeding its wheel up.
+   - **Why it is not slower:** 4 motors at 9.2 A push 141 N, but mecanum on tiles slips above
+     μ·m·g/√2 (97 N at 14 kg).
+   - **Why the sag goes away:** a motor braking at a small duty draws little from the battery.
+
+| Full forward 1 s, then full back (14 kg) | Lowest battery | Stopped | Full speed back | Flywheel at 4330 |
+|---|---|---|---|---|
+| before (cap off) | 5.17 V | 378 ms | 1068 ms | −673 rpm |
+| reversal cap | 8.63 V | 378 ms | 1066 ms | −506 rpm |
+| reversal cap, battery + wiring 0.08 Ω | 10.57 V | 399 ms* | 1034 ms | −61 rpm |
+
+\* faster top speed on the better battery, so a longer stop.
+
+At 11 kg / μ 0.8 and 18 kg / μ 1.2 the cap is never slower either (stop 487 vs 487 ms, 316 vs 319 ms).
+
+**What can't be fixed without slowing the robot:** the dip of a full-power start from standing
+(~8.6 V). It is the current a traction-limited start needs: about 25 A × 0.166 Ω. The real fix is
+hardware. Use a fresh battery, then check the main switch, the fuse holder, the connectors (no warm
+or loose ones) and short, thick power wires. That takes the full reversal from −506 to −61 rpm
+on the flywheel.
+
+New log columns in `33541_shooter_*.csv`: `vread` (last real reading; `volts` is now the corrected
+value), `amps` (current the robot can see), `x`, `y`, `heading`, `drive` (drive state).
+
 ## What the robot learns, and when
 
 Nothing changes while you drive. Settings change only when:
@@ -460,6 +540,8 @@ Nothing changes while you drive. Settings change only when:
   the new cross-bar was on) starts a fresh window in its own file, without the base.
 - **You change a pollen's trim** (gamepad 2 dpad up / down). Saved at once. Submitting the same burst
   again replaces its report, and share/back undoes it.
+- **The odometry setup is run** ("33541 Odometry Setup", Y to save): pod ports, signs, positions,
+  IMU direction in `33541_odometry.txt`. Nothing else writes it.
 - **A calibration is run.** "Shooter Test + Log" or "Calibrate from latest log" refits the flywheel
   model (`control/FlywheelModel`, which sets the PIDF gains) and the burst gap. Run one after
   anything on the shooter changes (roller, chain, motor, friction).
@@ -470,6 +552,7 @@ The settings are saved on the hub in `/sdcard/FIRST/settings/`:
 - `33541_shooter_window_dec19.txt`: your reports on the 19 Dec build (the analyzed 19 Dec base is
   in the code, not in this file; `33541_shooter_window.txt` is the old file, no longer read)
 - `33541_shooter_window_dec19b.txt`: the reports made with the new cross-bar (`SHOT_WINDOW_BUILD = "dec19b"`)
+- `33541_odometry.txt`: the odometry setup
 
 The learned state from 17 Dec is backed up in `backups/v17dec-learned/`.
 
@@ -478,8 +561,8 @@ The learned state from 17 Dec is backed up in `backups/v17dec-learned/`.
 | Path | Contents |
 |---|---|
 | `RobotConstants.java` | Every name and number, with the reason behind it |
-| `subsystems/` | Intake, Supply (full power), Shooter (PIDF + battery compensation) |
-| `control/` | `FlywheelModel` (motor + flywheel physics), `PIDFController` |
+| `subsystems/` | Intake, Supply (full power), Shooter (PIDF + battery compensation), Drivetrain (+ reversal cap), Localizer (pods + IMU + Limelight, map) |
+| `control/` | `FlywheelModel` (motor + flywheel physics), `PIDFController`, `DriveAssist` (field-centric, heading hold, counter hit) |
 | `tuning/` | `BurstController` (one burst: per-pollen aims, supply hold, spin-up, flywheel power, counting, reports, counters), `PollenDetector`, `ShotWindow`, `BallReport`, `ShooterCalibrator`, `ShooterGainStore`, `ShooterLog`, `PollenLog` |
 | `opmodes/` | The OpModes above; `FeedControl` = the trigger logic shared by TeleOp, the test and Auto |
 

@@ -142,6 +142,18 @@ public class Shooter {
         return String.format(java.util.Locale.US, "too fast (%.0f above)", -err);
     }
 
+    /**
+     * Battery current of the shooter motor (A) at its last power: u x (u V - back-EMF) / R,
+     * goBILDA 6000 rpm datasheet (MOTOR_*). Used to correct the battery reading between reads.
+     */
+    public double batteryAmps(double batteryVolts) {
+        double r = NOMINAL_VOLTAGE / MOTOR_STALL_AMPS;
+        double wFree = MOTOR_FREE_RPM * 2 * Math.PI / 60;
+        double ke = (NOMINAL_VOLTAGE - MOTOR_FREE_AMPS * r) / wFree;
+        double w = currentRpm / SHOOTER_GEAR_RATIO * 2 * Math.PI / 60;
+        return power * (power * batteryVolts - ke * w) / r;
+    }
+
     public boolean isEnabled()      { return enabled; }
     public double getTargetRpm()    { return targetRpm; }
     public double getCurrentRpm()   { return currentRpm; }

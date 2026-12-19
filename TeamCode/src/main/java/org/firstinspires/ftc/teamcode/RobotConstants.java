@@ -10,7 +10,9 @@ package org.firstinspires.ftc.teamcode;
 public class RobotConstants {
 
     // ---------------------------------------------------------------- hardware names
-    // These 7 motors and the servo "ballin" are the ONLY devices the code uses (no IMU, no other servos).
+    // These 7 motors, the servo "ballin" and the IMU "imu" (plus an optional Limelight
+    // "limelight") are the ONLY devices the code uses. The 2 odometry pods are read through the
+    // encoder plugs of two drive ports, so they have no names of their own.
     // They must match the Driver Station configuration exactly (case-sensitive).
     public static final String INTAKE  = "intake";
     public static final String SUPPLY  = "supply";
@@ -41,6 +43,109 @@ public class RobotConstants {
     public static double DRIVE_SLOW_SCALE = 0.35;
     /** Stick values smaller than this count as 0 (worn sticks don't creep the robot). */
     public static double STICK_DEADBAND   = 0.05;
+
+    // ---------------------------------------------------------------- localization (20 Dec 2026)
+    // CAD "Car (1).step": 2 x goBILDA 4-bar odometry pod 3110-0001-0002 (32 mm omni, 2000
+    // counts/rev), one rolling forward and one rolling sideways, plugged into the ENCODER plugs
+    // of two drive motor ports (team, 20 Dec). Which two, and which way they count, is found by
+    // the "33541 Odometry Setup" OpMode and saved in FIRST/settings/33541_odometry.txt
+    // (tuning/OdometryStore). Until then the robot has heading (IMU) but no position.
+    /** The Control Hub's IMU in the configuration (team: "use imu for now"). Missing = no field-centric. */
+    public static final String IMU_NAME = "imu";
+    /** Optional Limelight 3A. Missing from the configuration = odometry + IMU only. */
+    public static final String LIMELIGHT_NAME = "limelight";
+    /** Limelight pipeline with the AprilTag field map (MegaTag). */
+    public static int LIMELIGHT_PIPELINE = 0;
+    /** Control Hub lies flat, REV logo up (team, 20 Dec 2026). false = logo down. */
+    public static boolean IMU_LOGO_UP = true;
+    /** goBILDA 4-bar pod: 2000 counts per rev of a 32 mm wheel. */
+    public static double ODO_TICKS_PER_MM = 2000.0 / (32.0 * Math.PI);
+    /** Drive port whose encoder plug has the forward-rolling pod ("" = not set up yet). Saved by the setup. */
+    public static String ODO_FORWARD_PORT = "";
+    /** Drive port whose encoder plug has the sideways-rolling pod ("" = not set up yet). */
+    public static String ODO_SIDEWAYS_PORT = "";
+    /** +1 / -1 so that forward counts + and LEFT counts +. Saved by the setup. */
+    public static double ODO_FORWARD_SIGN = 1, ODO_SIDEWAYS_SIGN = 1;
+    /**
+     * Forward pod's distance to the LEFT of the turning centre (mm) and the sideways pod's
+     * distance AHEAD of it. CAD: forward pod 53 mm to one side, sideways pod 142.5 mm from the
+     * middle of the 4 wheels (front assumed = +y in the CAD). The setup's spin measures both.
+     */
+    public static double ODO_FORWARD_LEFT_MM = 53, ODO_SIDEWAYS_AHEAD_MM = 142.5;
+    /** +1 = the IMU's yaw goes up when the robot turns LEFT (counter-clockwise). Checked by the setup. */
+    public static double IMU_SIGN = 1;
+    /** Read the IMU (an I2C read, ~2 ms) at most this often; heading is carried on in between. */
+    public static double IMU_PERIOD_S = 0.02;
+    /** Limelight fix accepted only below this speed (in/s) and turn rate (rad/s): blur. */
+    public static double LL_MAX_SPEED_IPS = 30, LL_MAX_TURN_RADPS = 1.0;
+    /** Share of the Limelight-vs-odometry difference taken per frame (1 tag / 2+ tags). */
+    public static double LL_GAIN_ONE_TAG = 0.10, LL_GAIN_MULTI_TAG = 0.30;
+    /** Share of the heading difference taken per frame (2+ tags only; MegaTag1 yaw). */
+    public static double LL_HEADING_GAIN = 0.05;
+
+    // ---------------------------------------------------------------- field-centric drive + holds
+    /** Gamepad 1 left stick moves the robot on the FIELD (away from the driver = forward). */
+    public static boolean FIELD_CENTRIC = true;
+    /** Right stick released: hold the heading (IMU). */
+    public static boolean HEADING_HOLD = true;
+    /** Turn power per radian of heading error, and per rad/s of turn rate (damping). */
+    public static double HEADING_KP = 1.2, HEADING_KD = 0.08;
+    /** Turn power added to start a small correction (wheels stick below ~0.05), and the
+     *  heading error (rad) below which the hold does nothing (0.5 deg: no buzzing). */
+    public static double HEADING_KS = 0.04, HEADING_DEADBAND_RAD = 0.009;
+    /** Turn the heading hold on this long after the right stick is released, or once the turn has stopped. */
+    public static double HEADING_HOLD_DELAY_S = 0.25;
+    /** Counter hit: sticks released and the robot stopped -> lock the spot and come back to it if pushed. */
+    public static boolean POSITION_HOLD = true;
+    /** Drive power per inch of position error, per in/s of speed (damping), and to start moving. */
+    public static double HOLD_KP_PER_IN = 0.30, HOLD_KD_PER_IPS = 0.04, HOLD_KS = 0.06;
+    /** Closer than this (in) counts as "in place": no power (no buzzing). */
+    public static double HOLD_DEADBAND_IN = 0.15;
+    /** Lock the spot once the robot is slower than this (in/s) after the sticks are released. */
+    public static double HOLD_ENGAGE_SPEED_IPS = 2.0;
+    /**
+     * Most drive power the position hold may use. While a burst is shooting it is held to 0.3:
+     * simulated bump (100 N for 0.1 s, 14 kg robot): back in 244 ms at 1.0 but the flywheel
+     * loses 76 rpm; at 0.3 back in 348 ms and the flywheel loses 11 rpm (tools/physim/drivesim.py).
+     * The heading hold is never limited (aim matters most, and turning in place draws little).
+     */
+    public static double HOLD_MAX_POWER = 1.0, HOLD_MAX_POWER_SHOOTING = 0.3;
+
+    // ---------------------------------------------------------------- drive motors + battery
+    // CAD: 4 x goBILDA 5203-2402-0014 (435 rpm, 13.7:1) on 104 mm mecanum 3625-0202-0104.
+    // Datasheet at 12 V: stall 9.2 A, free 0.25 A -> 1.30 ohm.
+    public static double DRIVE_FREE_RPM = 435;
+    public static double DRIVE_WHEEL_RADIUS_MM = 52;
+    /** Half wheelbase + half track (mm): the wheel speed of a turn = this x turn rate. CAD: 107.5 + ~145. */
+    public static double DRIVE_TURN_ARM_MM = 252;
+    public static double DRIVE_MOTOR_OHMS = 12.0 / 9.2;
+    /**
+     * Reversal cap: while a drive motor BRAKES its wheel (stick reversed), keep its current at or
+     * below DRIVE_BRAKE_CAP_V / DRIVE_MOTOR_OHMS (12 V = 9.2 A, its 12 V stall current). It never
+     * touches a motor that is speeding its wheel up.
+     * Why it is not slower: 4 motors at 9.2 A push 141 N; mecanum on tiles slips above
+     * mu * m * g / sqrt(2) (97 N for 14 kg at mu 1), so braking is already as hard as the
+     * tiles allow. Without the cap, full reverse at full speed drives (V + back-EMF) / 1.3 ohm
+     * through each motor - up to 2x stall - and the battery (0.166 ohm, see BATTERY_OHMS) drops
+     * to ~5 V. Simulated (drivesim.py): lowest battery 5.2 V -> 8.6 V; stop 378 ms -> 378 ms;
+     * full speed backwards 1068 ms -> 1066 ms (11-18 kg, mu 0.8-1.2: never slower).
+     */
+    public static boolean DRIVE_REVERSAL_CAP = true;
+    public static double DRIVE_BRAKE_CAP_V = 12.0;
+    /**
+     * Battery + switch + fuse + wiring resistance (ohm). Fitted on the 19 Dec logs: 2481 volt
+     * readings vs the shooter's current: 12.58 V at 0-1 A, 11.99 V at 3-4 A, 11.09 V at 8-9 A.
+     * (A healthy battery and wiring is ~0.08 ohm: this one loses 1.7 V per 10 A.)
+     */
+    public static double BATTERY_OHMS = 0.166;
+    /** Read the battery every this many seconds while the shooter is on / otherwise. */
+    public static double VOLT_PERIOD_SHOOTING_S = 0.02, VOLT_PERIOD_S = 0.25;
+    /**
+     * Between readings, move the last reading by BATTERY_OHMS x the change in the current the
+     * robot can see (drive from odometry + flywheel): the shooter sees a drive-caused sag in the
+     * same loop instead of up to 0.25 s later.
+     */
+    public static boolean VOLT_PREDICT = true;
 
     // ---------------------------------------------------------------- intake / supply
     public static double INTAKE_POWER  = 1.0;
