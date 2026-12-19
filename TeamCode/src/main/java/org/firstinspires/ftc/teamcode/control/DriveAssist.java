@@ -113,7 +113,7 @@ public class DriveAssist {
     public void addTelemetry(Telemetry t, Localizer loc, Drivetrain drive) {
         t.addData("Drive mode", "%s%s | heading hold %s | counter hit %s",
                 FIELD_CENTRIC && loc.hasHeading() ? "FIELD-centric" : "robot-centric",
-                FIELD_CENTRIC && !loc.hasHeading() ? " (no heading: Pinpoint setup not run, or no gyro)" : "",
+                FIELD_CENTRIC && !loc.hasHeading() ? " (no heading: Pinpoint setup not run, or Pinpoint not answering)" : "",
                 HEADING_HOLD && loc.hasHeading() ? "on" : "off",
                 POSITION_HOLD && loc.hasPose() ? "on" : (POSITION_HOLD ? "off (no pose)" : "off"));
         t.addData("  now", "%s%s", state, drive.getCapped() > 0

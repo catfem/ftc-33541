@@ -20,7 +20,7 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
 /**
  * FTC 33541 robot: mecanum drive + intake + supply + PIDF flywheel shooter + localization.
  * Uses only the motors "intake", "supply", "shooter", "LF" / "RF" / "LB" / "RB", the servo
- * "ballin" (gate), the goBILDA Pinpoint "pinpoint", the navX "gyro" and an optional Limelight
+ * "ballin" (gate), the goBILDA Pinpoint "pinpoint" (pods + heading) and an optional Limelight
  * "limelight". The drive is
  * optional (Drivetrain.isAvailable): without its 4 motors in the configuration the robot still
  * starts, it just can't drive.
