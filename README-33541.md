@@ -14,7 +14,7 @@ the shooter is on (A / Y), so a burst never waits for it.
 | **33541 Shooter Test + Log** | Step test + bursts, then calibrates the flywheel model from its log |
 | **33541 Calibrate from latest log** | Calibrates from the newest log on the hub; START applies it, STOP cancels |
 | **33541 Auto: Shoot Preload** | Spins up from rest and shoots the preload with the TeleOp burst (see Auto below) |
-| **33541 Odometry Setup** | Once: checks the 2 odometry pods on the Pinpoint (plugs, directions), checks its gyro, measures the pods by a spin, saves (see "Drive, position and battery" below) |
+| **33541 Odometry Setup** | Once: checks the 2 odometry pods on the Pinpoint (plugs, directions), checks its gyro, measures the pods from 5 turns by hand, saves (see "Drive, position and battery" below) |
 
 ## Controls (TeleOp)
 
@@ -489,14 +489,16 @@ silent it is reported with its hub and bus, then left alone for the rest of the 
 stops answering.
 
 **Before the first use, run "33541 Odometry Setup":**
-1. Push the robot forward ~2 ft and press A. This checks the X plug (it says if the plugs are
-   swapped) and which way it counts.
-2. Push it left ~2 ft and press A: the same for the Y pod.
-3. Turn it left ~90° by hand and press A. This checks the Pinpoint's gyro (it says if the
-   Pinpoint is upside down).
-4. Hold A for a 5-turn spin, which measures where the pods sit.
-5. Optional: hold A again for a 2-turn check (the turning centre must stay within 1 in).
-   Y saves.
+1. Turn the robot LEFT by hand, 5 full turns, keeping its middle on the same spot, and press A
+   (the screen counts the turns from the Pinpoint's own angle). How far each pod rolled per turn
+   is how far it sits from the middle. It also says if the pod plugs are swapped or the Pinpoint
+   is upside down.
+2. Push it straight forward a little (~10 cm) and press A. A turn alone can't tell "forward pod
+   on the left, counting forwards" from "on the right, counting backwards"; this push settles
+   it. The sideways pod's side follows from the CAD (ahead of the middle when the forward pod is
+   on the left).
+3. Y saves. Optional first: hold A and the robot spins 2 turns itself; its position must stay
+   within 1 in. The screen also shows how far the robot moved (forward / left) if you push it.
 
 Until it is saved there is no position, no field-centric and no counter hit: driving is plain
 robot-centric, like before. That way a pod that counts the wrong way can never push the robot

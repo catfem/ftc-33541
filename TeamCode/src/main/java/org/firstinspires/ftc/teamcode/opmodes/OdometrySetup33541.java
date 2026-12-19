@@ -23,27 +23,31 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * re-mounted).
  *
  * The two pods plug into a goBILDA Pinpoint (X port = forward pod, Y port = sideways pod), the
- * Pinpoint into an I2C port. This checks the plugs, finds which way each pod counts, checks the
- * Pinpoint's gyro, and measures where the pods sit by spinning the robot. Saved in
- * FIRST/settings/33541_odometry.txt (only when you press Y at the end).
+ * Pinpoint into an I2C port. Saved in FIRST/settings/33541_odometry.txt (only when you press Y).
  *
- *   1. PUSH the robot FORWARD by hand ~2 ft, press A      -> X pod plugged right? which way it counts
- *   2. PUSH the robot LEFT (sideways) ~2 ft, press A      -> same for the Y pod
- *   3. TURN the robot LEFT (counter-clockwise) ~90 deg by hand, press A -> Pinpoint gyro direction
- *   4. Clear ~1 m around it. HOLD A: the robot spins left in place (let go = stop at once),
- *      5 turns -> where the pods sit. Or press X to keep the CAD numbers.
- *   5. Optional check: HOLD A again, 2 turns with the new numbers: the position must stay put.
- *      Y = SAVE (B = start again).
- * The drive motors coast (no brake) in steps 1-3 so the robot can be pushed. Keep the robot
- * still at INIT and after B: the Pinpoint's gyro calibrates then.
+ *   1. TURN the robot LEFT (counter-clockwise seen from above) BY HAND, 5 full turns, its middle
+ *      staying on the same spot, press A. The Pinpoint's own angle counts the turns. How far each
+ *      pod rolled per turn = how far it sits from the middle; it also shows swapped pod plugs and
+ *      an upside-down Pinpoint.
+ *   2. PUSH the robot FORWARD a little (~10 cm), press A: which way the pods count.
+ *   3. Y = SAVE. Optional first: HOLD A, the robot spins 2 turns itself and its position must
+ *      stay put. B = start again (any step).
+ * The drive motors coast in steps 1-2 so the robot can be turned and pushed by hand. Keep the
+ * robot still at INIT and after B: the Pinpoint's gyro calibrates then.
+ *
+ * Why step 2: a turn alone can't tell "forward pod on the left, counting forwards" from "on the
+ * right, counting backwards": both read the same while turning, but the second would make the
+ * position run backwards (and the counter hit push the wrong way). One short push settles it.
+ * The sideways pod's side then follows from the CAD: it sits AHEAD of the middle when the forward
+ * pod is on the LEFT (CAD: 53 mm left, 142.5 mm ahead), and both flip together otherwise.
  */
 @TeleOp(name = "33541 Odometry Setup", group = "33541")
 public class OdometrySetup33541 extends LinearOpMode {
 
-    private static final double SPIN_POWER = 0.4;
-    private static final double SPIN_TURNS = 5;
+    private static final double SPIN_POWER = 0.4;          // the optional 2-turn check only
+    private static final double SPIN_TURNS = 5;            // turned by hand in step 1
     private static final double CHECK_TURNS = 2;
-    private static final int MIN_COUNTS = 2000;           // ~10 cm of pod travel
+    private static final int MIN_COUNTS = 2000;            // ~10 cm of pod travel
 
     private GoBildaPinpointDriver pp;
     private int x0, y0;
@@ -92,11 +96,13 @@ public class OdometrySetup33541 extends LinearOpMode {
         int step = 1;
         double fwdSign = 1, sideSign = 1;
         double leftMm = ODO_FORWARD_LEFT_MM, aheadMm = ODO_SIDEWAYS_AHEAD_MM;
-        double h0 = 0, cx0 = 0, cy0 = 0;
-        int spinX0 = 0, spinY0 = 0;
+        double rx = 0, ry = 0;          // step 1: mm each pod rolled per radian of turn, as counted (signed)
+        double cx0 = 0, cy0 = 0, px0 = 0, py0 = 0;
         boolean checking = false;
         String result = "", warn = "", check = "";
         boolean saved = false;
+        pp.update();
+        double h0 = pp.getHeading(UnnormalizedAngleUnit.RADIANS);
         mark();
 
         while (opModeIsActive()) {
@@ -104,7 +110,7 @@ public class OdometrySetup33541 extends LinearOpMode {
             GoBildaPinpointDriver.DeviceStatus st = pp.getDeviceStatus();
             int dX = pp.getEncoderX() - x0, dY = pp.getEncoderY() - y0;
             double h = pp.getHeading(UnnormalizedAngleUnit.RADIANS);
-            boolean a = gamepad1.a && !prev.a, b = gamepad1.b && !prev.b, x = gamepad1.x && !prev.x, y = gamepad1.y && !prev.y;
+            boolean a = gamepad1.a && !prev.a, b = gamepad1.b && !prev.b, y = gamepad1.y && !prev.y;
 
             if (b) {   // start again (robot still: the gyro calibrates)
                 drive.stop();
@@ -114,117 +120,99 @@ public class OdometrySetup33541 extends LinearOpMode {
                 setCoast(true);
                 sleep(300);
                 pp.update();
+                h0 = pp.getHeading(UnnormalizedAngleUnit.RADIANS);
                 mark();
                 prev.copy(gamepad1);
                 continue;
             }
 
             switch (step) {
-                case 1:
-                    telemetry.addLine("STEP 1/5: PUSH the robot FORWARD by hand ~2 ft (60 cm), then press A.");
+                case 1: {
+                    double turned = h - h0, turns = turned / (2 * Math.PI);
+                    telemetry.addLine("STEP 1/2: TURN the robot LEFT (counter-clockwise seen from above) BY HAND,");
+                    telemetry.addLine("          5 FULL TURNS, its middle staying on the same spot. Press A at 5.0.");
+                    telemetry.addData("  turns (Pinpoint angle)", "%.2f of %.0f", turns, SPIN_TURNS);
                     if (a) {
-                        if (Math.abs(dY) >= MIN_COUNTS && Math.abs(dY) > Math.abs(dX)) {
-                            warn = "Pushing FORWARD turned the Y pod: the pod plugs are swapped on the Pinpoint"
-                                    + " (forward pod must be in X). Swap them, then B.";
-                        } else if (Math.abs(dX) < MIN_COUNTS || Math.abs(dX) < 3 * Math.abs(dY)) {
-                            warn = "X pod counted " + dX + " (need " + MIN_COUNTS + "+, and 3x the Y pod). Push straight"
-                                    + " forward, further, and press A again.";
+                        if (turns <= -0.5) {
+                            warn = "The Pinpoint's angle went DOWN: you turned it RIGHT, or the Pinpoint is upside"
+                                    + " down (flip it). B = again, then turn LEFT.";
+                        } else if (turns < SPIN_TURNS) {
+                            warn = String.format(Locale.US, "Only %.2f turns: keep turning LEFT, press A at %.1f or more.",
+                                    turns, SPIN_TURNS);
                         } else {
-                            fwdSign = Math.signum(dX); warn = "";
-                            result = String.format(Locale.US, "Forward (X) pod: %+d counts = %.0f mm%s", dX,
-                                    Math.abs(dX) / ODO_TICKS_PER_MM, fwdSign > 0 ? "" : " (counts backwards - fixed)");
-                            step = 2;
-                            mark();
+                            rx = dX / ODO_TICKS_PER_MM / turned;
+                            ry = dY / ODO_TICKS_PER_MM / turned;
+                            if (Math.abs(rx) > Math.abs(ry)) {
+                                warn = String.format(Locale.US, "The X pod rolled %.0f mm per radian, the Y pod %.0f: the pod"
+                                        + " plugs are swapped on the Pinpoint (forward pod -> X, sideways pod -> Y)."
+                                        + " Swap them, B = again.", Math.abs(rx), Math.abs(ry));
+                            } else if (Math.abs(rx) < 10) {
+                                warn = String.format(Locale.US, "The forward pod hardly rolled (%.0f mm per radian): is it"
+                                        + " touching the floor? B = again.", Math.abs(rx));
+                            } else {
+                                warn = Math.abs(Math.abs(rx) - 53) > 40 || Math.abs(Math.abs(ry) - 142.5) > 40
+                                        ? "Far from the CAD (53 / 142.5 mm): pods touching the floor? turned about the"
+                                          + " middle? (B = again)" : "";
+                                result = String.format(Locale.US, "Turned %.2f turns LEFT: Pinpoint gyro OK. From the middle:"
+                                        + " forward pod %.1f mm, sideways pod %.1f mm (CAD 53 / 142.5).",
+                                        turns, Math.abs(rx), Math.abs(ry));
+                                step = 2;
+                                mark();
+                            }
                         }
                     }
                     break;
+                }
                 case 2:
-                    telemetry.addLine("STEP 2/5: PUSH the robot LEFT (sideways, not turning) ~2 ft, then press A.");
+                    telemetry.addLine("STEP 2/2: PUSH the robot straight FORWARD a little (~10 cm), then press A.");
                     if (a) {
-                        if (Math.abs(dY) < MIN_COUNTS || Math.abs(dY) < 3 * Math.abs(dX)) {
-                            warn = "Y pod counted " + dY + " (need " + MIN_COUNTS + "+, and 3x the X pod). Push straight"
-                                    + " left, further, and press A again.";
+                        if (Math.abs(dX) < MIN_COUNTS || Math.abs(dX) < 3 * Math.abs(dY)) {
+                            warn = "X pod counted " + dX + ", Y pod " + dY + " (need " + MIN_COUNTS + "+ on X, 3x the Y pod)."
+                                    + " Push straight forward a bit further, press A again.";
                         } else {
-                            sideSign = Math.signum(dY); warn = "";
-                            result += String.format(Locale.US, "\nSideways (Y) pod: %+d counts = %.0f mm%s", dY,
-                                    Math.abs(dY) / ODO_TICKS_PER_MM, sideSign > 0 ? "" : " (counts backwards - fixed)");
-                            step = 3;
-                            mark();
-                            h0 = h;
-                        }
-                    }
-                    break;
-                case 3:
-                    telemetry.addLine("STEP 3/5: TURN the robot LEFT (counter-clockwise seen from above) ~90 deg by hand, then press A.");
-                    telemetry.addData("  gyro turned", "%.0f deg", Math.toDegrees(h - h0));
-                    if (a) {
-                        double turned = h - h0;
-                        if (turned <= -Math.toRadians(30)) {
-                            warn = "The Pinpoint's heading went DOWN on a LEFT turn: it is mounted upside down."
-                                    + " Flip it over, then B = again.";
-                        } else if (turned < Math.toRadians(30)) {
-                            warn = "Gyro turned only " + Math.round(Math.toDegrees(turned)) + " deg. Turn more, press A again.";
-                        } else {
+                            fwdSign = Math.signum(dX);
+                            leftMm = -fwdSign * rx;                              // turning left, a pod on the LEFT rolls backwards
+                            aheadMm = Math.signum(leftMm) * Math.abs(ry);        // CAD: sideways pod ahead when the forward pod is left
+                            sideSign = Math.signum(aheadMm) * Math.signum(ry);   // turning left, a pod AHEAD rolls left (+)
+                            Localizer.configure(pp, fwdSign, sideSign, leftMm, aheadMm);
                             warn = "";
-                            result += String.format(Locale.US, "\nPinpoint gyro: direction OK (turned %.0f deg)", Math.toDegrees(turned));
-                            step = 4;
+                            result += String.format(Locale.US, "\nForward pod: %.1f mm %s of the middle, %s."
+                                            + "\nSideways pod: %.1f mm %s of the middle, %s.",
+                                    Math.abs(leftMm), leftMm > 0 ? "LEFT" : "RIGHT",
+                                    fwdSign > 0 ? "counts the normal way" : "counts backwards (fixed)",
+                                    Math.abs(aheadMm), aheadMm > 0 ? "AHEAD" : "BEHIND",
+                                    sideSign > 0 ? "counts the normal way" : "counts backwards (fixed)");
+                            step = 3;
                             setCoast(false);
+                            pp.update();
+                            px0 = pp.getPosX(DistanceUnit.INCH);
+                            py0 = pp.getPosY(DistanceUnit.INCH);
                         }
                     }
                     break;
-                case 4:
-                    telemetry.addLine("STEP 4/5: clear ~1 m around the robot. HOLD A: it spins LEFT in place, 5 turns.");
-                    telemetry.addLine("          Let go of A = it stops. X = skip, keep the CAD pod positions.");
-                    if (x) {
-                        drive.stop();
-                        Localizer.configure(pp, fwdSign, sideSign, leftMm, aheadMm);
-                        result += String.format(Locale.US, "\nPod positions: CAD (%.0f mm left, %.0f mm ahead)", leftMm, aheadMm);
-                        step = 5;
-                        break;
-                    }
-                    if (a) {   // a new hold starts the count again
-                        h0 = h;
-                        spinX0 = pp.getEncoderX();
-                        spinY0 = pp.getEncoderY();
-                    }
-                    double spun = h - h0;
-                    if (spun < -0.5) {
-                        drive.stop();
-                        warn = "The robot turned RIGHT on a left-turn command: a drive motor direction"
-                                + " (REVERSE_LEFT/RIGHT_DRIVE) is wrong. Fix it, then B = again.";
-                        break;
-                    }
-                    if (gamepad1.a && spun < SPIN_TURNS * 2 * Math.PI) drive.driveRobotCentric(0, 0, -SPIN_POWER);   // - = counter-clockwise
-                    else drive.stop();
-                    telemetry.addData("  spun", "%.2f of %.0f turns", spun / (2 * Math.PI), SPIN_TURNS);
-                    if (spun >= SPIN_TURNS * 2 * Math.PI) {
-                        drive.stop();
-                        double dPar = fwdSign * (pp.getEncoderX() - spinX0) / ODO_TICKS_PER_MM;
-                        double dPerp = sideSign * (pp.getEncoderY() - spinY0) / ODO_TICKS_PER_MM;
-                        leftMm = -dPar / spun;
-                        aheadMm = dPerp / spun;
-                        Localizer.configure(pp, fwdSign, sideSign, leftMm, aheadMm);
-                        result += String.format(Locale.US, "\nPod positions (spin): forward pod %.1f mm LEFT of centre,"
-                                + " sideways pod %.1f mm AHEAD (CAD: |53|, |142.5|)", leftMm, aheadMm);
-                        warn = Math.abs(Math.abs(leftMm) - 53) > 40 || Math.abs(Math.abs(aheadMm) - 142.5) > 40
-                                ? "Far from the CAD numbers: check the pods touch the floor (B = again)." : "";
-                        step = 5;
-                    }
-                    break;
-                default:
+                default: {
                     if (saved) telemetry.addLine("SAVED. TeleOp uses it from its next start.");
-                    else telemetry.addLine("STEP 5/5: HOLD A = 2-turn check with the new numbers (optional). Y = SAVE, B = start again.");
+                    else telemetry.addLine("DONE: Y = SAVE. Optional first: HOLD A = the robot spins 2 turns itself and its"
+                            + " position must stay put. B = start again.");
                     double px = pp.getPosX(DistanceUnit.INCH), py = pp.getPosY(DistanceUnit.INCH);
+                    double ex = px - px0, ey = py - py0, c = Math.cos(h), s = Math.sin(h);
+                    telemetry.addData("  moved since step 2", "forward %+.1f in, left %+.1f in (push it to see)",
+                            ex * c + ey * s, -ex * s + ey * c);
                     if (a) { checking = true; h0 = h; cx0 = px; cy0 = py; check = ""; }
                     double turnedC = h - h0, moved = Math.hypot(px - cx0, py - cy0);
-                    if (checking && gamepad1.a && turnedC < CHECK_TURNS * 2 * Math.PI) {
-                        drive.driveRobotCentric(0, 0, -SPIN_POWER);
+                    if (checking && turnedC < -0.5) {
+                        drive.stop();
+                        checking = false;
+                        check = "The robot turned RIGHT on a left-turn command: a drive motor direction"
+                                + " (REVERSE_LEFT/RIGHT_DRIVE) is wrong. The pod numbers are still fine: Y saves them.";
+                    } else if (checking && gamepad1.a && turnedC < CHECK_TURNS * 2 * Math.PI) {
+                        drive.driveRobotCentric(0, 0, -SPIN_POWER);   // - = counter-clockwise
                         telemetry.addData("  check", "%.2f of %.0f turns, moved %.2f in", turnedC / (2 * Math.PI), CHECK_TURNS, moved);
                     } else {
                         drive.stop();
                         if (checking && turnedC >= CHECK_TURNS * 2 * Math.PI) {
-                            check = String.format(Locale.US, "Check: the turning centre moved %.2f in over %.0f turns - %s", moved, CHECK_TURNS,
-                                    moved < 1.0 ? "GOOD" : "TOO MUCH: pods touching the floor? B = again");
+                            check = String.format(Locale.US, "Check: the position moved %.2f in over %.0f turns - %s", moved, CHECK_TURNS,
+                                    moved < 1.0 ? "GOOD" : "TOO MUCH: pods touching the floor? turn more steadily about the middle, B = again");
                             checking = false;
                         }
                     }
@@ -238,6 +226,7 @@ public class OdometrySetup33541 extends LinearOpMode {
                         if (!saved) warn = "Could not write the settings file.";
                     }
                     break;
+                }
             }
 
             telemetry.addLine();
