@@ -22,7 +22,7 @@ the shooter is on (A / Y), so a burst never waits for it.
 
 | Button | Action |
 |---|---|
-| Left stick | Move. **Field-centric** (needs the Pinpoint setup, or the hub IMU without a Pinpoint): up = away from the driver, whichever way the robot faces |
+| Left stick | Move. **Field-centric** (needs the Pinpoint setup): up = away from the driver, whichever way the robot faces |
 | Right stick (left-right) | Turn. Let go: the robot holds its heading |
 | back (share) | "Forward here": field-centric forward = the way the robot faces now |
 | dpad left | Field-centric on / off (off = robot-centric, as before) |
@@ -466,16 +466,28 @@ read: the plug fits, but an I2C port talks a different signal. Add the Pinpoint 
 configuration on its I2C port as "goBILDA Pinpoint Odometry Computer" (any name: the code finds it
 by type). The Pinpoint reads both pods and its own gyro ~1500 times a second and keeps the pose
 itself. `subsystems/Localizer` reads it every 20 ms (`ODO_PERIOD_S`, an I2C read of ~1–2 ms, the
-same cost as the hub IMU before) and carries the pose on with the last speeds in between. With
-the Pinpoint there, the hub IMU is not used. Without one, the heading comes from the hub IMU
-`imu` (no position).
+same cost as the hub IMU before) and carries the pose on with the last speeds in between.
+
+**Backup gyro.** The navX Micro `gyro` is read every 0.1 s and kept lined up with the
+Pinpoint's heading. Telemetry warns if the two drift more than 5° apart. If the Pinpoint stops
+answering or its gyro faults, the heading comes from the navX (read every 20 ms). Field-centric
+and the heading hold keep working, but the position and the counter hit stop. The navX is used
+only after the setup's step 3 has checked which way it turns.
+
+**Configuration (read 19 Dec 13:06 hub time).** Control Hub I2C bus 0 has `color`, `pinpoint`
+and `gyro`; there is no `imu` any more. Each physical I2C port is its own bus (port 0 = bus 0,
+port 1 = bus 1, ...). All three must really be on port 0, or the configuration must be moved to
+the bus of the port each one is plugged into. The hub log also showed `color` failing to
+initialise and being retried ~8 times a second. If it isn't plugged in, delete it from the
+configuration, because those retries take time on the bus the Pinpoint uses.
 
 **Before the first use, run "33541 Odometry Setup":**
 1. Push the robot forward ~2 ft and press A. This checks the X plug (it says if the plugs are
    swapped) and which way it counts.
 2. Push it left ~2 ft and press A: the same for the Y pod.
-3. Turn it left ~90° by hand and press A. This checks the gyro (it says if the Pinpoint is upside
-   down).
+3. Turn it left ~90° by hand and press A. This checks the Pinpoint's gyro (it says if the
+   Pinpoint is upside down). It also checks the navX against it: which way it counts, or not
+   used if it disagrees by more than 20%.
 4. Hold A for a 5-turn spin, which measures where the pods sit.
 5. Optional: hold A again for a 2-turn check (the turning centre must stay within 1 in).
    Y saves.
@@ -557,8 +569,8 @@ Nothing changes while you drive. Settings change only when:
   the new cross-bar was on) starts a fresh window in its own file, without the base.
 - **You change a pollen's trim** (gamepad 2 dpad up / down). Saved at once. Submitting the same burst
   again replaces its report, and share/back undoes it.
-- **The odometry setup is run** ("33541 Odometry Setup", Y to save): pod directions and positions
-  in `33541_odometry.txt`. Nothing else writes it.
+- **The odometry setup is run** ("33541 Odometry Setup", Y to save): pod directions and positions,
+  and the navX direction, in `33541_odometry.txt`. Nothing else writes it.
 - **A calibration is run.** "Shooter Test + Log" or "Calibrate from latest log" refits the flywheel
   model (`control/FlywheelModel`, which sets the PIDF gains) and the burst gap. Run one after
   anything on the shooter changes (roller, chain, motor, friction).
@@ -578,7 +590,7 @@ The learned state from 17 Dec is backed up in `backups/v17dec-learned/`.
 | Path | Contents |
 |---|---|
 | `RobotConstants.java` | Every name and number, with the reason behind it |
-| `subsystems/` | Intake, Supply (full power), Shooter (PIDF + battery compensation), Drivetrain (+ reversal cap), Localizer (Pinpoint pods + gyro, or hub IMU; Limelight; map) |
+| `subsystems/` | Intake, Supply (full power), Shooter (PIDF + battery compensation), Drivetrain (+ reversal cap), Localizer (Pinpoint pods + gyro, navX backup gyro, Limelight, map) |
 | `control/` | `FlywheelModel` (motor + flywheel physics), `PIDFController`, `DriveAssist` (field-centric, heading hold, counter hit) |
 | `tuning/` | `BurstController` (one burst: per-pollen aims, supply hold, spin-up, flywheel power, counting, reports, counters), `PollenDetector`, `ShotWindow`, `BallReport`, `ShooterCalibrator`, `ShooterGainStore`, `ShooterLog`, `PollenLog` |
 | `opmodes/` | The OpModes above; `FeedControl` = the trigger logic shared by TeleOp, the test and Auto |

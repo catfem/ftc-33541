@@ -10,9 +10,10 @@ package org.firstinspires.ftc.teamcode;
 public class RobotConstants {
 
     // ---------------------------------------------------------------- hardware names
-    // These 7 motors, the servo "ballin", a goBILDA Pinpoint (found by its type, any name) and
-    // the IMU "imu" (only used when there is no Pinpoint), plus an optional Limelight
-    // "limelight", are the ONLY devices the code uses.
+    // These 7 motors, the servo "ballin", the goBILDA Pinpoint (found by its type; configured as
+    // "pinpoint"), the navX Micro "gyro", plus an optional Limelight "limelight", are the ONLY
+    // devices the code uses (configuration read 19 Dec 13:06 hub time: Control Hub I2C bus 0 has
+    // color, pinpoint, gyro; there is no "imu" any more).
     // They must match the Driver Station configuration exactly (case-sensitive).
     public static final String INTAKE  = "intake";
     public static final String SUPPLY  = "supply";
@@ -53,14 +54,13 @@ public class RobotConstants {
     // Computer" (any name). Which way the pods count and where they sit is found by the
     // "33541 Odometry Setup" OpMode and saved in FIRST/settings/33541_odometry.txt
     // (tuning/OdometryStore). Until then: no position, no field-centric, no counter hit.
-    /** The Control Hub's IMU, used ONLY when there is no Pinpoint (heading, no position). */
-    public static final String IMU_NAME = "imu";
+    // Each physical I2C port is its own bus: the configuration's bus must match the port used.
+    /** Kauai Labs navX Micro: backup gyro (heading when the Pinpoint is down) and cross-check. */
+    public static final String GYRO_NAME = "gyro";
     /** Optional Limelight 3A. Missing from the configuration = odometry only. */
     public static final String LIMELIGHT_NAME = "limelight";
     /** Limelight pipeline with the AprilTag field map (MegaTag). */
     public static int LIMELIGHT_PIPELINE = 0;
-    /** Control Hub lies flat, REV logo up (team, 20 Dec 2026). false = logo down. */
-    public static boolean IMU_LOGO_UP = true;
     /** goBILDA 4-bar pod: 2000 counts per rev of a 32 mm wheel (the Pinpoint's 19.894 ticks/mm). */
     public static double ODO_TICKS_PER_MM = 2000.0 / (32.0 * Math.PI);
     /** +1 / -1 so that the X (forward) pod counts + going forward, the Y pod + going LEFT. Saved by the setup. */
@@ -74,10 +74,18 @@ public class RobotConstants {
     public static double ODO_FORWARD_LEFT_MM = 53, ODO_SIDEWAYS_AHEAD_MM = 142.5;
     /** Read the Pinpoint (an I2C read, ~1-2 ms) at most this often; the pose is carried on in between. */
     public static double ODO_PERIOD_S = 0.02;
-    /** +1 = the hub IMU's yaw goes up when the robot turns LEFT (counter-clockwise). */
-    public static double IMU_SIGN = 1;
-    /** Read the hub IMU (an I2C read, ~2 ms) at most this often; heading is carried on in between. */
-    public static double IMU_PERIOD_S = 0.02;
+    /**
+     * +1 / -1 = which way the navX's yaw goes on a LEFT turn, 0 = not checked or failed the check
+     * (then the navX is not used). Saved by the setup's step 3.
+     */
+    public static double GYRO_SIGN = 0;
+    /**
+     * navX reads (I2C, ~1 ms): this often while it is the heading, this often as a cross-check
+     * (0.1 s: even a full-speed spin, ~9 rad/s, turns less than half a turn between reads).
+     */
+    public static double GYRO_PERIOD_S = 0.02, GYRO_CHECK_PERIOD_S = 0.1;
+    /** Telemetry warns when the Pinpoint's and the navX's headings drift further apart than this. */
+    public static double GYRO_WARN_DEG = 5;
     /** Limelight fix accepted only below this speed (in/s) and turn rate (rad/s): blur. */
     public static double LL_MAX_SPEED_IPS = 30, LL_MAX_TURN_RADPS = 1.0;
     /** Share of the Limelight-vs-odometry difference taken per frame (1 tag / 2+ tags). */

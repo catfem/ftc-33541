@@ -10,7 +10,7 @@ import java.util.Locale;
 
 /**
  * Saved odometry setup on the Robot Controller (FIRST/settings/33541_odometry.txt): which way
- * the two pods on the goBILDA Pinpoint count and where they sit. Written ONLY by the "33541
+ * the two pods on the goBILDA Pinpoint count, where they sit, and which way the navX turns. Written ONLY by the "33541
  * Odometry Setup" OpMode (the team runs it on purpose); read when the robot starts. Nothing else
  * changes it.
  */
@@ -51,6 +51,7 @@ public final class OdometryStore {
                     case "sidewaysSign":    RobotConstants.ODO_SIDEWAYS_SIGN = Math.signum(v); break;
                     case "forwardLeftMm":   RobotConstants.ODO_FORWARD_LEFT_MM = v; break;
                     case "sidewaysAheadMm": RobotConstants.ODO_SIDEWAYS_AHEAD_MM = v; break;
+                    case "gyroSign":        RobotConstants.GYRO_SIGN = Math.signum(v); break;
                     default: break;
                 }
             }
@@ -64,9 +65,10 @@ public final class OdometryStore {
         if (!persist) return true;
         try {
             ReadWriteFile.writeFile(file(), String.format(Locale.US,
-                    "setup=pinpoint\nforwardSign=%s\nsidewaysSign=%s\nforwardLeftMm=%s\nsidewaysAheadMm=%s\n",
+                    "setup=pinpoint\nforwardSign=%s\nsidewaysSign=%s\nforwardLeftMm=%s\nsidewaysAheadMm=%s\ngyroSign=%s\n",
                     RobotConstants.ODO_FORWARD_SIGN, RobotConstants.ODO_SIDEWAYS_SIGN,
-                    RobotConstants.ODO_FORWARD_LEFT_MM, RobotConstants.ODO_SIDEWAYS_AHEAD_MM));
+                    RobotConstants.ODO_FORWARD_LEFT_MM, RobotConstants.ODO_SIDEWAYS_AHEAD_MM,
+                    RobotConstants.GYRO_SIGN));
             return true;
         } catch (RuntimeException e) {
             return false;

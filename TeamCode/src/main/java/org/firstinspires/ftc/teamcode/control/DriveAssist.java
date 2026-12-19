@@ -46,13 +46,13 @@ public class DriveAssist {
      */
     public void drive(double forward, double strafe, double turn, boolean shooting,
                       Localizer loc, Drivetrain drive) {
-        boolean imu = loc.hasHeading();
+        boolean headingOk = loc.hasHeading();
         boolean moving = forward != 0 || strafe != 0;
         boolean turning = turn != 0;
 
         // ---------------- heading hold
         double turnOut = turn;
-        if (turning || !HEADING_HOLD || !imu) {
+        if (turning || !HEADING_HOLD || !headingOk) {
             headingLocked = false;
             turnIdle.reset();
         } else {
@@ -70,7 +70,7 @@ public class DriveAssist {
 
         // ---------------- field-centric
         double f = forward, s = strafe;
-        if (FIELD_CENTRIC && imu && moving) {
+        if (FIELD_CENTRIC && headingOk && moving) {
             double th = loc.getDriverHeading();      // robot's heading from the driver's forward, CCW +
             double c = Math.cos(th), sn = Math.sin(th);
             f = forward * c - strafe * sn;

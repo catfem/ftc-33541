@@ -1,16 +1,17 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
+import com.qualcomm.hardware.kauailabs.NavxMicroNavigationSensor;
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
-import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.robotcore.hardware.HardwareDevice;
 import com.qualcomm.robotcore.hardware.HardwareMap;
-import com.qualcomm.robotcore.hardware.IMU;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.AxesOrder;
+import org.firstinspires.ftc.robotcore.external.navigation.AxesReference;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
 import org.firstinspires.ftc.robotcore.external.navigation.UnnormalizedAngleUnit;
@@ -32,8 +33,11 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * ODO_PERIOD_S and the pose is carried on with the last speeds in between. The Pinpoint is found
  * by its TYPE in the configuration, whatever its name.
  *
- * No Pinpoint in the configuration: heading only, from the Control Hub IMU "imu" (field-centric
- * and heading hold still work, no position, no counter hit).
+ * Backup gyro: the navX Micro "gyro". While the Pinpoint works it is read every
+ * GYRO_CHECK_PERIOD_S and kept lined up with the Pinpoint's heading (telemetry warns if the two
+ * drift apart). If the Pinpoint stops answering or its gyro faults, the heading comes from the
+ * navX (read every GYRO_PERIOD_S): field-centric and the heading hold keep working, the position
+ * and counter hit stop. The navX is used only after the setup checked which way it turns.
  *
  * Frames:
  *  - odometry frame: (0, 0, 0) = where the robot was at init, facing +x. Smooth, never jumps:
@@ -52,7 +56,7 @@ public class Localizer {
 
     private final GoBildaPinpointDriver pinpoint;
     private final String pinpointName;
-    private final IMU imu;
+    private final NavxMicroNavigationSensor gyro;
     private final Limelight3A limelight;
     private final ElapsedTime clock = new ElapsedTime();
     private final boolean setUp;
@@ -64,9 +68,13 @@ public class Localizer {
     private boolean ppReady = false;
     private int ppFailures = 0;
 
-    // hub IMU (only without a Pinpoint)
-    private double imuYaw = 0, imuRate = 0, imuReadT = -1, lastRawYaw = Double.NaN;
-    private int imuFailures = 0;
+    private boolean ppOk = false;                        // read recently, READY
+
+    // navX backup gyro: gyroYaw + gyroOffset = odometry-frame heading
+    private double gyroYaw = 0, gyroRate = 0, gyroReadT = -1, gyroTryT = -1, gyroLastRaw = Double.NaN;
+    private double gyroOffset = 0, gyroOffset0 = Double.NaN;
+    private boolean gyroCalDone = false, gyroFresh = false;
+    private int gyroFailures = 0;
 
     // pose now (odometry frame) and robot-frame speeds
     private double heading = 0;
@@ -103,19 +111,7 @@ public class Localizer {
         pinpoint = pp;
         pinpointName = pp != null ? nameOf(hw, pp) : "";
 
-        IMU i = pinpoint == null ? hw.tryGet(IMU.class, IMU_NAME) : null;   // the Pinpoint has its own gyro
-        if (i != null) {
-            try {
-                i.initialize(new IMU.Parameters(new RevHubOrientationOnRobot(
-                        IMU_LOGO_UP ? RevHubOrientationOnRobot.LogoFacingDirection.UP
-                                    : RevHubOrientationOnRobot.LogoFacingDirection.DOWN,
-                        RevHubOrientationOnRobot.UsbFacingDirection.FORWARD)));
-                i.resetYaw();
-            } catch (RuntimeException e) {
-                i = null;
-            }
-        }
-        imu = i;
+        gyro = hw.tryGet(NavxMicroNavigationSensor.class, GYRO_NAME);
 
         Limelight3A ll = hw.tryGet(Limelight3A.class, LIMELIGHT_NAME);
         if (ll != null) {
@@ -159,21 +155,34 @@ public class Localizer {
 
         if (pinpoint != null) {
             if (ppReadT < 0 || now - ppReadT >= ODO_PERIOD_S) readPinpoint(now);
-            if (ppReadT >= 0) {
-                double age = Math.min(now - ppReadT, 0.1);     // carried on with the last speeds
-                heading = ppH + ppW * age;
-                ox = ppX + ppVx * age;
-                oy = ppY + ppVy * age;
-                omega = ppW;
-                double c = Math.cos(heading), sn = Math.sin(heading);
-                vx = ppVx * c + ppVy * sn;                       // robot frame: forward, left
-                vy = -ppVx * sn + ppVy * c;
-                if (hasOdometry()) remember(now);
+            ppOk = ppReady && ppReadT >= 0 && now - ppReadT < 0.25;
+        }
+        gyroFresh = false;
+        if (gyroUsable()) {
+            double period = ppOk ? GYRO_CHECK_PERIOD_S : GYRO_PERIOD_S;
+            if (gyroTryT < 0 || now - gyroTryT >= period) readGyro(now);
+        }
+
+        if (ppOk) {
+            double age = Math.min(now - ppReadT, 0.1);         // carried on with the last speeds
+            heading = ppH + ppW * age;
+            ox = ppX + ppVx * age;
+            oy = ppY + ppVy * age;
+            omega = ppW;
+            double c = Math.cos(heading), sn = Math.sin(heading);
+            vx = ppVx * c + ppVy * sn;                           // robot frame: forward, left
+            vy = -ppVx * sn + ppVy * c;
+            if (hasOdometry()) remember(now);
+            // keep the navX lined up (only when turning slowly: the two reads are a few ms apart)
+            if (gyroFresh && Math.abs(omega) < 0.5) {
+                gyroOffset = heading - gyroYaw;
+                if (Double.isNaN(gyroOffset0)) gyroOffset0 = gyroOffset;
             }
-        } else if (imu != null) {
-            if (imuReadT < 0 || now - imuReadT >= IMU_PERIOD_S) readImu(now);
-            if (imuReadT >= 0) heading = imuYaw + imuRate * Math.min(now - imuReadT, 0.1);
-            omega = imuRate;
+        } else if (gyroReadT >= 0) {                             // Pinpoint down: navX heading
+            heading = gyroYaw + gyroOffset + gyroRate * Math.min(now - gyroReadT, 0.1);
+            omega = gyroRate;
+            vx = 0;
+            vy = 0;
         }
 
         if (limelight != null) useLimelight(now);
@@ -206,21 +215,36 @@ public class Localizer {
         ppReadT = now;
     }
 
-    private void readImu(double now) {
+    /** The navX is in the configuration and the setup checked which way it turns. */
+    private boolean gyroUsable() { return gyro != null && setUp && GYRO_SIGN != 0; }
+
+    private void readGyro(double now) {
         double raw;
+        gyroTryT = now;
         try {
-            raw = imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS);
+            if (!gyroCalDone) {                                  // navX calibrates after power-up
+                if (gyro.isCalibrating()) { gyroReadT = -1; return; }
+                gyroCalDone = true;
+            }
+            raw = gyro.getAngularOrientation(AxesReference.INTRINSIC, AxesOrder.ZYX, AngleUnit.RADIANS).firstAngle;
         } catch (RuntimeException e) {
-            imuFailures++;
+            gyroFailures++;
             return;
         }
-        if (Double.isNaN(raw)) { imuFailures++; return; }
-        if (Double.isNaN(lastRawYaw)) lastRawYaw = raw;
-        double prevYaw = imuYaw, prevT = imuReadT;
-        imuYaw += IMU_SIGN * wrap(raw - lastRawYaw);
-        lastRawYaw = raw;
-        imuReadT = now;
-        if (prevT >= 0 && now - prevT > 1e-3) imuRate += 0.6 * ((imuYaw - prevYaw) / (now - prevT) - imuRate);
+        if (Double.isNaN(raw)) { gyroFailures++; return; }
+        if (Double.isNaN(gyroLastRaw)) gyroLastRaw = raw;
+        double prevYaw = gyroYaw, prevT = gyroReadT;
+        gyroYaw += GYRO_SIGN * wrap(raw - gyroLastRaw);
+        gyroLastRaw = raw;
+        gyroReadT = now;
+        gyroFresh = true;
+        if (prevT >= 0 && now - prevT > 1e-3 && now - prevT < 0.5)
+            gyroRate += 0.6 * ((gyroYaw - prevYaw) / (now - prevT) - gyroRate);
+    }
+
+    /** How far the Pinpoint's and the navX's headings have drifted apart since they were first lined up (deg). */
+    public double getGyroDisagreeDeg() {
+        return Double.isNaN(gyroOffset0) ? 0 : Math.toDegrees(wrap(gyroOffset - gyroOffset0));
     }
 
     private void remember(double now) {
@@ -306,12 +330,12 @@ public class Localizer {
     // ------------------------------------------------------------------ state
 
     /**
-     * Heading known: the Pinpoint's gyro (after the setup checked it turns the right way) or the
-     * hub IMU. Field-centric and the heading hold need this.
+     * Heading known (after the setup): the Pinpoint's gyro, or the navX while the Pinpoint is
+     * down. Field-centric and the heading hold need this.
      */
-    public boolean hasHeading()   { return pinpoint != null ? setUp && ppReady : imu != null && imuReadT >= 0; }
-    /** Position known: Pinpoint working, pods found and the setup saved (directions checked). */
-    public boolean hasOdometry()  { return pinpoint != null && setUp && ppReady; }
+    public boolean hasHeading()   { return setUp && (ppOk || (gyroUsable() && gyroReadT >= 0)); }
+    /** Position known: Pinpoint answering and READY, and the setup saved (directions checked). */
+    public boolean hasOdometry()  { return pinpoint != null && setUp && ppOk; }
     /** Position AND heading known: the position hold needs this. */
     public boolean hasPose()      { return hasOdometry() && hasHeading(); }
     public boolean hasLimelight() { return limelight != null; }
@@ -342,9 +366,10 @@ public class Localizer {
             odo = "Pinpoint '" + pinpointName + "' found - NO POSITION until '33541 Odometry Setup' is run";
         else
             odo = "Pinpoint '" + pinpointName + "' (pods + gyro)";
-        String gyro = pinpoint != null ? "" : (imu != null ? " | heading: hub IMU" : " | NO IMU '" + IMU_NAME + "': no field-centric");
+        String g = gyro == null ? " | no navX '" + GYRO_NAME + "'"
+                : (GYRO_SIGN != 0 && setUp ? " | navX '" + GYRO_NAME + "' backup" : " | navX '" + GYRO_NAME + "' not used (setup didn't pass it)");
         String ll = limelight != null ? " | Limelight on" : " | no Limelight";
-        return odo + gyro + ll;
+        return odo + g + ll;
     }
 
     public void addTelemetry(Telemetry t) {
@@ -356,7 +381,11 @@ public class Localizer {
                 setUp ? "" : " (setup not run)");
         if (limelight != null) t.addData("Limelight", llInfo);
         if (ppFailures > 0) t.addData("Pinpoint", "%d failed reads", ppFailures);
-        if (imuFailures > 0) t.addData("IMU", "%d failed reads", imuFailures);
+        if (pinpoint != null && setUp && !ppOk && gyroUsable() && gyroReadT >= 0)
+            t.addData("Heading", "from the navX (Pinpoint down: no position, no counter hit)");
+        if (Math.abs(getGyroDisagreeDeg()) > GYRO_WARN_DEG)
+            t.addData("Gyros", "Pinpoint and navX differ by %.1f deg", getGyroDisagreeDeg());
+        if (gyroFailures > 0) t.addData("navX", "%d failed reads", gyroFailures);
     }
 
     /**

@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.opmodes;
 
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
+import com.qualcomm.hardware.kauailabs.NavxMicroNavigationSensor;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
@@ -8,6 +9,9 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.Gamepad;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
+import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.AxesOrder;
+import org.firstinspires.ftc.robotcore.external.navigation.AxesReference;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.UnnormalizedAngleUnit;
 import org.firstinspires.ftc.teamcode.subsystems.Drivetrain;
@@ -29,7 +33,8 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *
  *   1. PUSH the robot FORWARD by hand ~2 ft, press A      -> X pod plugged right? which way it counts
  *   2. PUSH the robot LEFT (sideways) ~2 ft, press A      -> same for the Y pod
- *   3. TURN the robot LEFT (counter-clockwise) ~90 deg by hand, press A -> gyro direction
+ *   3. TURN the robot LEFT (counter-clockwise) ~90 deg by hand, press A -> Pinpoint gyro direction,
+ *      and the navX "gyro" checked against it (which way it turns; not used if it disagrees)
  *   4. Clear ~1 m around it. HOLD A: the robot spins left in place (let go = stop at once),
  *      5 turns -> where the pods sit. Or press X to keep the CAD numbers.
  *   5. Optional check: HOLD A again, 2 turns with the new numbers: the position must stay put.
@@ -46,12 +51,16 @@ public class OdometrySetup33541 extends LinearOpMode {
     private static final int MIN_COUNTS = 2000;           // ~10 cm of pod travel
 
     private GoBildaPinpointDriver pp;
+    private NavxMicroNavigationSensor nav;
     private int x0, y0;
+    private double navYaw = 0, navLast = Double.NaN;
+    private boolean navCalibrating = false;
 
     @Override
     public void runOpMode() {
         Drivetrain drive = new Drivetrain(hardwareMap);
         pp = Localizer.findPinpoint(hardwareMap);
+        nav = hardwareMap.tryGet(NavxMicroNavigationSensor.class, GYRO_NAME);
         telemetry.setDisplayFormat(Telemetry.DisplayFormat.MONOSPACE);
 
         if (pp == null) {
@@ -70,14 +79,16 @@ public class OdometrySetup33541 extends LinearOpMode {
 
         while (opModeInInit()) {
             pp.update();
+            readNav();
             telemetry.addLine("33541 Odometry Setup. Keep the robot STILL, then press START.");
             telemetry.addData("Pinpoint", "'%s': %s", name, pp.getDeviceStatus());
+            telemetry.addData("navX", navText());
             telemetry.update();
         }
 
         Gamepad prev = new Gamepad();
         int step = 1;
-        double fwdSign = 1, sideSign = 1;
+        double fwdSign = 1, sideSign = 1, gyroSign = 0, navH0 = 0;
         double leftMm = ODO_FORWARD_LEFT_MM, aheadMm = ODO_SIDEWAYS_AHEAD_MM;
         double h0 = 0, cx0 = 0, cy0 = 0;
         int spinX0 = 0, spinY0 = 0;
@@ -88,6 +99,7 @@ public class OdometrySetup33541 extends LinearOpMode {
 
         while (opModeIsActive()) {
             pp.update();
+            readNav();
             GoBildaPinpointDriver.DeviceStatus st = pp.getDeviceStatus();
             int dX = pp.getEncoderX() - x0, dY = pp.getEncoderY() - y0;
             double h = pp.getHeading(UnnormalizedAngleUnit.RADIANS);
@@ -95,7 +107,7 @@ public class OdometrySetup33541 extends LinearOpMode {
 
             if (b) {   // start again (robot still: the gyro calibrates)
                 drive.stop();
-                step = 1; fwdSign = 1; sideSign = 1; leftMm = ODO_FORWARD_LEFT_MM; aheadMm = ODO_SIDEWAYS_AHEAD_MM;
+                step = 1; fwdSign = 1; sideSign = 1; gyroSign = 0; leftMm = ODO_FORWARD_LEFT_MM; aheadMm = ODO_SIDEWAYS_AHEAD_MM;
                 result = ""; warn = ""; check = ""; saved = false; checking = false;
                 restart();
                 setCoast(true);
@@ -138,6 +150,7 @@ public class OdometrySetup33541 extends LinearOpMode {
                             step = 3;
                             mark();
                             h0 = h;
+                            navH0 = navYaw;
                         }
                     }
                     break;
@@ -153,7 +166,21 @@ public class OdometrySetup33541 extends LinearOpMode {
                             warn = "Gyro turned only " + Math.round(Math.toDegrees(turned)) + " deg. Turn more, press A again.";
                         } else {
                             warn = "";
-                            result += String.format(Locale.US, "\nGyro: direction OK (turned %.0f deg)", Math.toDegrees(turned));
+                            result += String.format(Locale.US, "\nPinpoint gyro: direction OK (turned %.0f deg)", Math.toDegrees(turned));
+                            double navTurned = navYaw - navH0, ratio = navTurned / turned;
+                            if (nav == null) {
+                                gyroSign = 0;
+                                result += "\nnavX: not in the configuration";
+                            } else if (Math.abs(Math.abs(ratio) - 1) <= 0.2) {
+                                gyroSign = Math.signum(ratio);
+                                result += String.format(Locale.US, "\nnavX: turned %.0f deg - OK%s, used as the backup gyro",
+                                        Math.toDegrees(navTurned), gyroSign > 0 ? "" : " (counts the other way - fixed)");
+                            } else {
+                                gyroSign = 0;
+                                result += String.format(Locale.US, "\nnavX: turned %.0f deg while the Pinpoint turned %.0f - NOT USED"
+                                        + " (is it flat? plugged into the I2C port its configuration says?)",
+                                        Math.toDegrees(navTurned), Math.toDegrees(turned));
+                            }
                             step = 4;
                             setCoast(false);
                         }
@@ -221,6 +248,7 @@ public class OdometrySetup33541 extends LinearOpMode {
                         ODO_SIDEWAYS_SIGN = sideSign;
                         ODO_FORWARD_LEFT_MM = leftMm;
                         ODO_SIDEWAYS_AHEAD_MM = aheadMm;
+                        GYRO_SIGN = gyroSign;
                         saved = OdometryStore.save();
                         if (!saved) warn = "Could not write the settings file.";
                     }
@@ -237,7 +265,8 @@ public class OdometrySetup33541 extends LinearOpMode {
             telemetry.addData("Pinpoint", "'%s': %s", name, st);
             telemetry.addData("  X pod (forward)", "%+d counts since the last step", dX);
             telemetry.addData("  Y pod (sideways)", "%+d counts since the last step", dY);
-            telemetry.addData("  gyro heading", "%.1f deg", Math.toDegrees(h));
+            telemetry.addData("  Pinpoint heading", "%.1f deg", Math.toDegrees(h));
+            telemetry.addData("  navX", navText());
             telemetry.update();
             prev.copy(gamepad1);
         }
@@ -248,6 +277,27 @@ public class OdometrySetup33541 extends LinearOpMode {
     private void restart() {
         Localizer.configure(pp, 1, 1, ODO_FORWARD_LEFT_MM, ODO_SIDEWAYS_AHEAD_MM);
         pp.resetPosAndIMU();
+    }
+
+    /** navX yaw as it reads (no sign applied), unwrapped. */
+    private void readNav() {
+        if (nav == null) return;
+        try {
+            navCalibrating = nav.isCalibrating();
+            if (navCalibrating) return;
+            double raw = nav.getAngularOrientation(AxesReference.INTRINSIC, AxesOrder.ZYX, AngleUnit.RADIANS).firstAngle;
+            if (Double.isNaN(raw)) return;
+            if (Double.isNaN(navLast)) navLast = raw;
+            navYaw += Localizer.wrap(raw - navLast);
+            navLast = raw;
+        } catch (RuntimeException ignored) {
+        }
+    }
+
+    private String navText() {
+        if (nav == null) return "'" + GYRO_NAME + "' not in the configuration";
+        if (navCalibrating) return "calibrating - keep still";
+        return String.format(Locale.US, "%.1f deg", Math.toDegrees(navYaw));
     }
 
     private void mark() {
