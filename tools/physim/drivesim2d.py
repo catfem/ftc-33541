@@ -3,9 +3,10 @@
 What it answers:
   1. Wobble: after the right stick is released, after the left stick is released, and while
      standing still, does the heading hold / position hold swing back and forth?
-  2. Side hits: another robot hits ours from the side (off-centre: it also turns it) while it
-     stands still, while it drives, and while it shoots. How far is it pushed / turned, how fast
-     is it back, does it overshoot?
+  2. Hits while it stands still (counter hit on): another robot hits ours from the front, the
+     back, either side, a corner, off-centre (it also turns it), short hard rams, long shoves,
+     and while it shoots. How far is it pushed / turned, how fast is it back on its spot, does it
+     go past it and swing? (Driving is the driver's job: no hold then, only the heading hold.)
   3. Which gains are best for all of that on every robot we might have (mass, grip, loop time).
 
 Physics (SI):
@@ -21,7 +22,7 @@ Robot side (copied from the Java, same names):
   - Localizer: Pinpoint read every ODO_PERIOD_S (20 ms), in between carried on with the last speeds.
     Speeds either from the pose change (0.6 filter, as before) or the Pinpoint's own speeds
     (its gyro's turn rate, its velocity registers; read in the same bulk read).
-  - DriveAssist: heading hold, field-centric, position hold ("counter hit"), track hold (new),
+  - DriveAssist: heading hold, field-centric, position hold ("counter hit"),
     Drivetrain: |f|+|s|+|t| normalisation, reversal cap.
   - Loop time: base +- jitter, with occasional long loops (the 18 Dec logs: median 4.7 ms,
     p99 18 ms before the drive and the Pinpoint were added; ~10 ms assumed now).
@@ -78,8 +79,6 @@ BASE = dict(
     H_KP=1.2, H_KD=0.08, H_KS=0.04, H_DB=0.009, H_DELAY=0.25, H_LOCK_W=0.3, H_KB=0.08,
     # position hold
     P_KP=0.30, P_KD=0.04, P_KS=0.06, P_DB=0.15, P_ENGAGE=2.0, P_MAX=1.0, P_MAX_SHOOT=0.3,
-    # track hold (new; off in BASE)
-    TRACK=False, T_YIELD=False, T_KP=0.30, T_KD=0.04, T_KS=0.0, T_DB=0.15, T_MAX=0.5, T_REDIRECT=20.0, T_GIVEUP=12.0,
     # localizer
     MIX='equal',         # see mix()
     VEL='diff',          # 'diff' = pose change + 0.6 filter (old), 'pp' = Pinpoint's own speeds
@@ -106,9 +105,6 @@ class Robot:
         s.turnIdleT = 0.0
         s.pLocked = False
         s.holdX = s.holdY = 0.0
-        s.tracking = False
-        s.dX = s.dY = 0.0
-        s.TX = s.TY = 0.0
         s.lastLoop = 0.0
         s.backwards = False
         s.strikes = 0
@@ -210,38 +206,7 @@ class Robot:
             c, sn = math.cos(th), math.sin(th)
             f = forward * c - strafe * sn
             st = forward * sn + strafe * c
-        # ---- track hold (side hits while driving)
-        if g['TRACK'] and moving and s.has_pose and not s.backwards:
-            h = s.heading
-            c, sn = math.cos(h), math.sin(h)
-            dxr, dyr = f, -st                                  # robot frame forward, left
-            dX, dY = dxr * c - dyr * sn, dxr * sn + dyr * c    # odometry frame
-            n = math.hypot(dX, dY)
-            dX, dY = dX / n, dY / n
-            if not s.tracking or dX * s.dX + dY * s.dY < math.cos(math.radians(g['T_REDIRECT'])):
-                s.tracking = True
-                s.TX, s.TY = s.ox, s.oy
-            s.dX, s.dY = dX, dY
-            eX, eY = s.TX - s.ox, s.TY - s.oy
-            nX, nY = -dY, dX                                   # left of the direction of travel
-            ep = eX * nX + eY * nY
-            if abs(ep) > g['T_GIVEUP']:
-                ep = g['T_GIVEUP'] * sgn(ep)
-            s.TX, s.TY = s.ox + ep * nX, s.oy + ep * nY
-            vX, vY = s.vx * c - s.vy * sn, s.vx * sn + s.vy * c
-            vp = vX * nX + vY * nY
-            if abs(ep) < g['T_DB']:
-                corr = -g['T_KD'] * vp
-            else:
-                corr = g['T_KP'] * ep - g['T_KD'] * vp + g['T_KS'] * sgn(ep)
-            corr = clamp(corr, -g['T_MAX'], g['T_MAX'])
-            if g['T_YIELD']:                                   # the heading hold goes first
-                corr *= max(0.0, 1.0 - abs(tc))
-            nxr, nyr = nX * c + nY * sn, -nX * sn + nY * c     # robot frame
-            fc, sc = corr * nxr, -corr * nyr
-        else:
-            s.tracking = False
-            fc = sc = 0.0
+        fc = sc = 0.0
         # ---- position hold
         speed = math.hypot(s.vx, s.vy)
         if moving or turning or not s.has_pose or s.backwards:
@@ -265,7 +230,7 @@ class Robot:
                 fw, lf = fw * mx / mag, lf * mx / mag
             f, st = 0.0, 0.0
             fc, sc = fw, -lf
-        return mix(g['MIX'], (f, st, turn), (fc, sc, tc))
+        return mix(g['MIX'], (f, st, turn), (fc, sc, tc), g.get('P_FLOOR', 0.0))
 
     # ------------------------------------------------------------------ Drivetrain
     def wheels(s, f, st, t, volts):
@@ -285,15 +250,20 @@ class Robot:
         return u
 
 
-def mix(mode, drv, cor):
+def mix(mode, drv, cor, floor=0.0):
     """'equal': add, and the drivetrain shares the power out (|f|+|s|+|t| <= 1) - a hold's
     correction and the driver's stick are cut by the same factor. 'prio': the holds' corrections
     are kept, the driver's stick gets the rest (only cut while a correction needs the power)."""
+    if mode == 'stand':          # standing (no stick): heading hold first, the position hold gets the
+        if drv == (0, 0, 0):     # rest; driving: 'equal' (the driver's stick is never cut for a hold)
+            mode = 'prio2'
+        else:
+            mode = 'equal'
     if mode == 'equal':
         return drv[0] + cor[0], drv[1] + cor[1], drv[2] + cor[2]
-    if mode == 'prio2':          # heading hold first, then the position/track hold, then the stick
+    if mode == 'prio2':          # heading hold first, then the position hold, then the stick
         tc = clamp(cor[2], -1, 1)
-        room = 1.0 - abs(tc)
+        room = max(floor, 1.0 - abs(tc))   # the position hold keeps at least `floor`
         tr = abs(cor[0]) + abs(cor[1])
         k = room / tr if tr > room else 1.0
         cor = (cor[0] * k, cor[1] * k, tc)
@@ -352,7 +322,7 @@ class World:
 
     def run(s, robot, sticks, t_end, hits=(), shooting=lambda t: False, rec_every=0.005):
         """sticks(t) -> (forward, strafe, turn) driver sticks. hits: (t0, t1, FxN, FyN, ox, oy)
-        field-frame force at robot-frame point (ox, oy) m. Returns a trace."""
+        field-frame force at robot-frame point (ox, oy) m [, pusher's top speed m/s]. Returns a trace."""
         n_w = s.m * G / 4
         fmax = s.mu * n_w
         u = [0.0] * 4
@@ -411,8 +381,12 @@ class World:
                 else:
                     s.ww[k] = wk + (tq - STICK_T * (sgn(wk) if wk != 0 else sgn(tq))) / J_W * DT
             # hits (field frame force at a robot point)
-            for (h0, h1, hx, hy, ox, oy) in hits:
+            for hh in hits:
+                h0, h1, hx, hy, ox, oy = hh[:6]
                 if h0 <= t < h1:
+                    if len(hh) > 6:     # a robot pushing: its push fades as we go its way near its top speed
+                        k = max(0.0, 1.0 - (s.vX * hx + s.vY * hy) / math.hypot(hx, hy) / hh[6])
+                        hx, hy = hx * k, hy * k
                     hxr, hyr = hx * c + hy * sn, -hx * sn + hy * c
                     Fx += hxr
                     Fy += hyr
@@ -438,20 +412,74 @@ class World:
 
 
 # =============================================================================== scenarios
+HALF = 0.2286                     # half of an 18 in robot (m)
+
+
+def hit(t0, newtons, dur, frm, off=0.0, vmax=None):
+    """Another robot hits ours (standing at heading 0) from direction `frm` (deg, robot frame:
+    0 = from the front, 90 = from the left, 180 = from behind, -90 = from the right), `off` m
+    from the middle of that side (off-centre: it also turns ours; 45 deg = on the corner). The
+    force pushes towards -frm in the field frame (the other robot keeps pushing its own way).
+    vmax: a robot driving into ours (m/s top speed): like a motor, its push fades to nothing as
+    ours goes its way at that speed."""
+    a = math.radians(frm)
+    ux, uy = math.cos(a), math.sin(a)
+    k = HALF / max(abs(ux), abs(uy))
+    h = (t0, t0 + dur, -newtons * ux, -newtons * uy, ux * k - uy * off, uy * k + ux * off)
+    return h + (vmax,) if vmax else h
+
+
 def hit_side(t0, newtons=150.0, dur=0.15, from_left=True, ahead=0.15):
-    """Another robot rams us from one side, `ahead` m in front of our centre (also turns us)."""
-    fy = -newtons if from_left else newtons
-    oy = LY + 0.08 if from_left else -(LY + 0.08)
-    return (t0, t0 + dur, 0.0, fy, ahead, oy)
+    """Side hit `ahead` m in front of our centre (also turns it)."""
+    return hit(t0, newtons, dur, 90 if from_left else -90, -ahead if from_left else ahead)
 
 
-def wobble(vals, t, t_from, band):
-    """After t_from: overshoot = how far it goes past its final value the other way after the
-    first peak; reversals = direction changes bigger than band; settle = last time outside band."""
+# standing still (counter hit on), hit at 0.5 s: name, (newtons, seconds, from deg, off m[, pusher m/s]), shooting
+STAND = [
+    ('front',       (150, 0.15, 0, 0.0), False),
+    ('front corner', (150, 0.15, 0, 0.17), False),       # pushed back and turned
+    ('back',        (150, 0.15, 180, -0.08), False),
+    ('left',        (150, 0.15, 90, -0.15), False),
+    ('right',       (150, 0.15, -90, 0.0), False),
+    ('corner 45',   (150, 0.15, 45, 0.0), False),         # on the front-left corner, at the centre
+    ('back corner', (150, 0.15, -135, 0.1), False),
+    ('spin',        (200, 0.10, -90, 0.21), False),       # sideways at the very corner: mostly turns it
+    ('ram',         (500, 0.04, 30, 0.05), False),        # short and hard
+    ('shove 0.6 s', (150, 0.60, -60, -0.05, 1.5), False),  # a robot driving into ours 0.6 s (1.5 m/s top)
+    ('bump',        (80, 0.12, -90, -0.10), False),       # ordinary small bump
+    ('front shoot', (150, 0.15, 0, 0.08), True),          # while shooting: hold gentle (0.3)
+    ('left shoot',  (150, 0.15, 90, -0.15), True),
+]
+
+
+def hold_metrics(tr, t0):
+    """Hit at t0 while on its spot (0, 0), heading 0. peak = pushed this far (in); over = went past
+    its spot coming back (in, along the way it was pushed); rev = back-and-forth; settle = back
+    within 0.5 in after (s); final = still this far off at the end. h = the same for the heading
+    (deg, band 0.5 deg; as the hold sees it: turned past 180 deg = the short way back)."""
+    pts = [p for p in tr if p[0] >= t0]
+    T = [p[0] for p in pts]
+    d = [math.hypot(p[1], p[2]) for p in pts]
+    k = max(range(len(d)), key=lambda i: d[i])
+    ux, uy = pts[k][1] / max(d[k], 1e-9), pts[k][2] / max(d[k], 1e-9)
+    along = [p[1] * ux + p[2] * uy for p in pts]
+    over = max([0.0] + [-v for v in along[k:]])
+    settle = 0.0
+    for ti, di in zip(T, d):
+        if di > 0.5:
+            settle = ti - t0
+    return dict(peak=d[k], over=over, rev=wobble(along, T, t0, 0.25, ref=0.0)['rev'], settle=settle,
+                final=d[-1], h=wobble([(p[3] + 180) % 360 - 180 for p in pts], T, t0, 0.5, ref=0.0))
+
+
+def wobble(vals, t, t_from, band, ref=None):
+    """After t_from: overshoot = how far it goes past its final value (or ref) the other way after
+    the first peak; reversals = direction changes bigger than band; settle = last time outside band."""
     pts = [(ti, v) for ti, v in zip(t, vals) if ti >= t_from]
     if not pts:
-        return dict(peak=0, over=0, rev=0, settle=0)
-    final = pts[-1][1]
+        return dict(peak=0, over=0, rev=0, settle=0, final=0)
+    last = pts[-1][1]
+    final = last if ref is None else ref
     dev = [(ti, v - final) for ti, v in pts]
     k = max(range(len(dev)), key=lambda i: abs(dev[i][1]))
     peak = dev[k][1]
@@ -477,7 +505,7 @@ def wobble(vals, t, t_from, band):
     for ti, d in dev:
         if abs(d) > band:
             settle = ti - t_from
-    return dict(peak=abs(peak), over=over, rev=rev, settle=settle, final=final)
+    return dict(peak=abs(peak), over=over, rev=rev, settle=settle, final=last)
 
 
 def scenarios(g, w_kw, has_pose=True):
@@ -505,45 +533,32 @@ def scenarios(g, w_kw, has_pose=True):
     tr, T = run(lambda t: (1.0 if t < 0.8 else 0, 0, 0), 2.8)
     out['stop'] = wobble([p[1] for p in tr], T, 0.8, 0.25)
     out['stop']['hd'] = max(abs(p[3]) for p in tr)
-    # 4) standing still, side hit (also turns it)
-    tr, T = run(lambda t: (0, 0, 0), 2.6, hits=[hit_side(0.6)])
-    out['hit_still_y'] = wobble([p[2] for p in tr], T, 0.6, 0.25)
-    out['hit_still_h'] = wobble([p[3] for p in tr], T, 0.6, 0.5)
-    # 5) same while shooting (position hold capped at 0.3)
-    tr, T = run(lambda t: (0, 0, 0), 2.6, hits=[hit_side(0.6)], shooting=lambda t: True)
-    out['hit_shoot_y'] = wobble([p[2] for p in tr], T, 0.6, 0.25)
-    out['hit_shoot_h'] = wobble([p[3] for p in tr], T, 0.6, 0.5)
-    # 6) driving full forward, side hit at 0.7 s: how far off its line, heading
-    tr, T = run(lambda t: (1.0, 0, 0), 1.9, hits=[hit_side(0.7)])
-    ys = [p[2] for p in tr if p[0] >= 0.7]
-    out['hit_drive_y'] = dict(peak=max(abs(v) for v in ys), final=ys[-1],
-                              settle=wobble([p[2] for p in tr], T, 0.7, 0.5)['settle'])
-    out['hit_drive_h'] = wobble([p[3] for p in tr], T, 0.7, 0.5)
-    x07 = next(p[1] for p in tr if p[0] >= 0.7)
-    out['hit_drive_x'] = tr[-1][1] - x07
-    # 7) half-stick diagonal drive, hit from the other side
-    tr, T = run(lambda t: (0.5, 0.5, 0), 1.9, hits=[hit_side(0.7, from_left=False, ahead=-0.1)])
-    # distance from the line through the start along the commanded direction (fwd-right = (1,-1))
-    perp = [(p[1] + p[2]) / SQ2 for p in tr]    # left of the line
-    out['hit_diag'] = dict(peak=max(abs(v) for v in perp[int(0.7 / 0.005):]), final=perp[-1])
+    # 4) standing still: hits from every side (also while shooting)
+    for nm, args, shoot in STAND:
+        tr, T = run(lambda t: (0, 0, 0), 0.5 + args[1] + 2.0, hits=[hit(0.5, *args)],
+                    shooting=lambda t, sh=shoot: sh)
+        out[nm] = hold_metrics(tr, 0.5)
     # 8) still: does anything buzz / wobble on its own (limit cycle)?
     tr, T = run(lambda t: (0, 0, 0), 3.0, hits=[(0.2, 0.25, 0.0, 40.0, 0.15, -0.2)])
     hh = [p[3] for p in tr if p[0] > 1.5]
     yy = [p[2] for p in tr if p[0] > 1.5]
     out['idle_h_pp'] = max(hh) - min(hh)
     out['idle_y_pp'] = max(yy) - min(yy)
-    # 9) full forward, no hit: is the top speed kept (track hold must not slow it)?
+    # 9) full forward, no hit: is the top speed kept (the heading hold must not slow it)?
     tr, T = run(lambda t: (1.0, 0, 0), 1.2)
     out['top_ips'] = (tr[-1][1] - next(p[1] for p in tr if p[0] >= 0.8)) / (tr[-1][0] - 0.8)
-    # 10) a smaller hit standing still (80 N, 0.12 s): wobble on an ordinary bump
-    tr, T = run(lambda t: (0, 0, 0), 2.2, hits=[hit_side(0.5, 80.0, 0.12, False, -0.1)])
-    out['bump_y'] = wobble([p[2] for p in tr], T, 0.5, 0.15)
-    out['bump_h'] = wobble([p[3] for p in tr], T, 0.5, 0.3)
     out['vmin'] = vmin[0]
     return out
 
 
 TOP = {}
+W_HIT = {'bump': 1.5, 'front shoot': 0.5, 'left shoot': 0.5}
+
+
+def hit_cost(m):
+    h = m['h']
+    return (0.12 * m['peak'] + 20 * m['over'] + m['rev'] + 1.5 * m['settle'] + 2 * m['final']
+            + 0.03 * h['peak'] + 1.5 * h['over'] + h['rev'] + 1.5 * h['settle'] + 0.5 * abs(h['final']))
 
 
 def score(g, robots=None, detail=False):
@@ -557,20 +572,12 @@ def score(g, robots=None, detail=False):
             turn=4 * o['turn_release']['over'] + 1.5 * o['turn_release']['rev'] + o['turn_release']['settle']
                  + 4 * o['turn_small']['over'] + 1.5 * o['turn_small']['rev'],
             stop=20 * o['stop']['over'] + 2 * o['stop']['rev'] + o['stop']['settle'],
-            still=0.15 * o['hit_still_y']['peak'] + 20 * o['hit_still_y']['over'] + o['hit_still_y']['rev']
-                  + 1.5 * o['hit_still_y']['settle']
-                  + 0.03 * o['hit_still_h']['peak'] + 1.5 * o['hit_still_h']['over'] + o['hit_still_h']['rev']
-                  + 1.5 * o['hit_still_h']['settle'],
-            bump=0.3 * o['bump_y']['peak'] + 20 * o['bump_y']['over'] + o['bump_y']['rev'] + 1.5 * o['bump_y']['settle']
-                 + 0.1 * o['bump_h']['peak'] + 2 * o['bump_h']['over'] + o['bump_h']['rev'] + 1.5 * o['bump_h']['settle'],
-            shoot=0.1 * o['hit_shoot_y']['peak'] + 20 * o['hit_shoot_y']['over'] + o['hit_shoot_y']['settle'],
-            drive=0.15 * o['hit_drive_y']['peak'] + 0.4 * abs(o['hit_drive_y']['final'])
-                  + 0.03 * o['hit_drive_h']['peak'] + 1.5 * o['hit_drive_h']['over'] + o['hit_drive_h']['rev']
-                  + 0.15 * o['hit_diag']['peak'],
             idle=20 * o['idle_h_pp'] + 40 * o['idle_y_pp'],
             volts=5 * max(0.0, 8.0 - o['vmin']),
             top=5 * max(0.0, (top0 or o['top_ips']) - o['top_ips'] - 0.3),
         )
+        for nm, _, _ in STAND:
+            q[nm] = W_HIT.get(nm, 1.0) * hit_cost(o[nm])
         for k, v in q.items():
             parts[k] = parts.get(k, 0.0) + v
         tot += sum(q.values())
@@ -632,43 +639,34 @@ def guard_test(g):
               % (name, res[0][0], len(ROBOTS) + len(ROBUST), res[1][0], res[1][1]))
 
 
-def show(name, g):
-    print('\n=== %s' % name)
-    hdr = ('robot', 'turn bounce', 'small', 'stop over', 'still hit y', 'still hit h', 'shoot hit y',
-           'drive hit y', 'drive hit h', 'diag hit', 'idle h/y', 'top in/s')
-    print('%-6s %-17s %-11s %-15s %-17s %-17s %-17s %-15s %-15s %-9s %-11s %s' % hdr)
-    for i, w in enumerate(ROBOTS):
-        o = scenarios(g, w)
-
-        def f(m, u):
-            return '%.1f/%.1f%s r%d' % (m['peak'], m['over'], u, m['rev'])
-        print('%-6s %-17s %-11s %-15s %-17s %-17s %-17s %-15s %-15s %-9s %-11s %.0f' % (
-            '#%d' % i,
-            f(out_(o, 'turn_release'), 'd') + ' %.2fs' % o['turn_release']['settle'],
-            '%.1f r%d' % (o['turn_small']['over'], o['turn_small']['rev']),
-            '%.2f r%d %.2fs' % (o['stop']['over'], o['stop']['rev'], o['stop']['settle']),
-            f(o['hit_still_y'], '"') + ' %.2fs' % o['hit_still_y']['settle'],
-            f(o['hit_still_h'], 'd') + ' %.2fs' % o['hit_still_h']['settle'],
-            f(o['hit_shoot_y'], '"') + ' %.2fs' % o['hit_shoot_y']['settle'],
-            '%.1f" end %+.1f' % (o['hit_drive_y']['peak'], o['hit_drive_y']['final']),
-            '%.1fd/%.1f r%d' % (o['hit_drive_h']['peak'], o['hit_drive_h']['over'], o['hit_drive_h']['rev']),
-            '%.1f"' % o['hit_diag']['peak'],
-            '%.2fd %.2f"' % (o['idle_h_pp'], o['idle_y_pp']),
-            o['top_ips']))
-
-
-def out_(o, k):
-    return o[k]
+def show(name, g, robots=None):
+    robots = robots or ROBOTS
+    outs = [scenarios(g, w) for w in robots]
+    print('\n=== %s  (%d robots: range, or the worst of them)' % (name, len(robots)))
+    print('%-13s %-11s %-6s %-6s %-7s %-6s| %-11s %-6s %-6s %s' % (
+        'standing hit', 'pushed in', 'past', 'swing', 'back', 'left', 'turned deg', 'past', 'swing', 'back'))
+    for nm, _, _ in STAND:
+        ms = [o[nm] for o in outs]
+        print('%-13s %4.1f-%-6.1f %-6.2f %-6d %-7s %-6.2f| %4.1f-%-6.1f %-6.2f %-6d %.2fs' % (
+            nm, min(m['peak'] for m in ms), max(m['peak'] for m in ms), max(m['over'] for m in ms),
+            max(m['rev'] for m in ms), '%.2fs' % max(m['settle'] for m in ms), max(m['final'] for m in ms),
+            min(m['h']['peak'] for m in ms), max(m['h']['peak'] for m in ms), max(m['h']['over'] for m in ms),
+            max(m['h']['rev'] for m in ms), max(m['h']['settle'] for m in ms)))
+    print('turn released: swing back up to %.1f deg (%d swings), small turn %.1f deg | stick let go at full'
+          ' speed: past its spot %.2f in | still: %.2f deg %.2f in | top %.0f-%.0f in/s | battery >= %.1f V' % (
+              max(o['turn_release']['over'] for o in outs), max(o['turn_release']['rev'] for o in outs),
+              max(o['turn_small']['over'] for o in outs), max(o['stop']['over'] for o in outs),
+              max(o['idle_h_pp'] for o in outs), max(o['idle_y_pp'] for o in outs),
+              min(o['top_ips'] for o in outs), max(o['top_ips'] for o in outs), min(o['vmin'] for o in outs)))
 
 
 SPACE = [  # name, low, high, log scale
     ('H_KP', 0.5, 5.0, 1), ('H_KD', 0.02, 0.8, 1), ('H_KS', 0.0, 0.08, 0), ('H_DB', 0.0015, 0.02, 1),
     ('H_KB', 0.03, 0.4, 1), ('H_LOCK_W', 0.1, 0.8, 1),
-    ('P_KP', 0.1, 0.8, 1), ('P_KD', 0.01, 0.15, 1), ('P_KS', 0.0, 0.1, 0), ('P_DB', 0.05, 0.3, 1),
-    ('T_KP', 0.1, 0.8, 1), ('T_KD', 0.01, 0.15, 1), ('T_MAX', 0.2, 1.0, 0), ('T_KS', 0.0, 0.08, 0),
+    ('P_KP', 0.1, 1.0, 1), ('P_KD', 0.01, 0.15, 1), ('P_KS', 0.0, 0.1, 0), ('P_DB', 0.05, 0.4, 1),
 ]
-FIXED = dict(VEL='pp', LOCK='brake', TRACK=True)
-MIXES = ['equal']
+FIXED = dict(VEL='mixed', LOCK='brake')
+MIXES = ['stand']
 
 
 def sample(rng, around=None, spread=0.25):
@@ -703,9 +701,12 @@ def tune(n_random=400, n_local=800, seed=8):
             g = dict(BASE)
             g.update(FIXED)
             g.update({k: v for k, v in r.items() if k != 'score'})
+            if g['MIX'] not in MIXES:        # an older search's sharing mode: use this one's
+                g['MIX'] = MIXES[0]
             cands.append(g)
     except (OSError, ValueError):
         pass
+    cands.append(dict(TUNED, MIX=MIXES[0], **FIXED))   # and from the gains in the code
     res = sorted(pool.map(_eval, cands, chunksize=4), key=lambda r: r[0])
     print('random search: best %.1f, 5th %.1f' % (res[0][0], res[4][0]), flush=True)
     best = res[:8]
@@ -730,14 +731,16 @@ def tune(n_random=400, n_local=800, seed=8):
     return g
 
 
-# chosen 20 Dec: tune_best #1 of the 3rd search, rounded - best on the 6 unseen robots and with
-# every gain x1.5 (drivecheck.py). These are the values in RobotConstants. Speeds 'mixed' (gyro
-# turn rate + pose-change speeds): as good as the Pinpoint's speed registers (drivecheck3.py)
-# whose real noise is unknown.
-TUNED = dict(BASE, VEL='mixed', LOCK='brake', TRACK=True, MIX='equal',
-             H_KP=2.0, H_KD=0.33, H_KS=0.035, H_DB=0.0038, H_KB=0.06, H_LOCK_W=0.27,
-             P_KP=0.24, P_KD=0.035, P_KS=0.027, P_DB=0.3,
-             T_KP=0.71, T_KD=0.046, T_KS=0.009, T_MAX=0.92)
+# chosen 20 Dec (standing hits from every side): tune_best #0 of the standing search, rounded, with
+# the position start kick 0.084 -> 0.05 and "in place" 0.165 -> 0.25 in: with the search's values a
+# robot reacting 50 % harder (gains x1.5) or with noisy sensors buzzed standing still (0.8 in).
+# Best of the candidates on the 6 unseen robots and with gains x1.5 (drivecheck.py + that check).
+# Speeds 'mixed' (gyro turn rate + pose-change speeds). P_FLOOR = HOLD_MIN_SHARE: standing, the
+# heading hold gets the power first, the position hold at least 0.5 (0: pushed further, turned
+# less; 1 = 'equal': light robots spun around). These are the values in RobotConstants.
+TUNED = dict(BASE, VEL='mixed', LOCK='brake', MIX='stand',
+             H_KP=2.2, H_KD=0.36, H_KS=0.035, H_DB=0.0047, H_KB=0.23, H_LOCK_W=0.41,
+             P_KP=0.215, P_KD=0.035, P_KS=0.05, P_DB=0.25, P_FLOOR=0.5)
 
 
 def variant(**kw):
@@ -766,6 +769,4 @@ if __name__ == '__main__':
     if len(sys.argv) > 1 and sys.argv[1] == 'steps':
         show('+ Pinpoint speeds (gyro turn rate)', variant(VEL='pp'))
         show('+ brake the turn, lock where it stops', variant(VEL='pp', LOCK='brake'))
-        show('+ track hold', variant(VEL='pp', LOCK='brake', TRACK=True))
-        show('+ holds first, stick gets the rest', variant(VEL='pp', LOCK='brake', TRACK=True, MIX='prio'))
-        show('+ heading first, then holds, then stick', variant(VEL='pp', LOCK='brake', TRACK=True, MIX='prio2'))
+        show('+ heading first, then position hold', variant(VEL='pp', LOCK='brake', MIX='prio2'))

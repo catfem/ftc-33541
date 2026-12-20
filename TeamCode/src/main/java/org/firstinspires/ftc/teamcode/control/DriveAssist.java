@@ -23,20 +23,18 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *    (HEADING_LOCK_RATE), so it never swings back to where the stick was let go; then it keeps
  *    that heading (bumps, uneven wheels, shots and hits can't turn it).
  *  - Position hold, the "counter hit" (POSITION_HOLD, pods + gyro, needs the setup): sticks released and the robot
- *    stopped -> its spot is locked; pushed off it, it drives back. While a burst is shooting
- *    it may use only HOLD_MAX_POWER_SHOOTING, so the flywheel's battery is not pulled down.
- *    A push harder than the tiles' grip (~100 N on a 14 kg robot) slides it anyway; it comes
- *    back when the push stops.
- *  - Track hold, the counter hit while DRIVING (TRACK_HOLD, with POSITION_HOLD; pods + gyro,
- *    needs the setup): while the left stick points one way, the robot keeps to its line. Hit
- *    from the side, it is pushed off the line and drives back onto it (perpendicular to the
- *    way it goes: the driver's speed along the line is not touched). The line follows the
- *    stick: small stick moves turn the line where the robot is; a new direction (more than
- *    TRACK_REDIRECT_DEG) starts a new line. Pushed further than TRACK_GIVE_UP_IN (held by a
- *    wall or a robot), it comes back only that far.
+ *    stopped -> its spot and heading are locked; hit from any side (front, back, sides,
+ *    corners) it drives back to the spot and turns back to the heading. An off-centre hit also
+ *    turns it: the heading hold then gets the power it needs first, the position hold the rest
+ *    but at least HOLD_MIN_SHARE.
+ *    While a burst is shooting the position hold may use only HOLD_MAX_POWER_SHOOTING, so the
+ *    flywheel's battery is not pulled down. A push harder than the tiles' grip (~100 N on a
+ *    14 kg robot) slides it anyway; it comes back when the push stops.
  *  Gains: tools/physim/drivesim2d.py (2-D mecanum + Pinpoint + these holds, 5 robots from
- *  11-18 kg, grip 0.8-1.2, loop 6-16 ms; side hits standing / driving / shooting).
- * Any stick input takes over at once: the driver's commands are never scaled down.
+ *  11-18 kg, grip 0.8-1.2, loop 6-16 ms; standing hits from every side, while shooting too).
+ * Driving is the driver's: any stick input takes over at once, no hold pulls the robot back to a
+ * spot or a line, and the driver's commands are never scaled down (the heading hold only keeps
+ * the way the robot points while the right stick is released).
  *
  * Backwards-heading guard (only WITHOUT the setup: the setup checks the gyro's direction, so a
  * set-up robot never needs it): nobody has checked that the Pinpoint is the right way up. Upside
@@ -54,9 +52,8 @@ public class DriveAssist {
 
     private static final double RUNAWAY_CMD = 0.4, RUNAWAY_OMEGA = 1.5, RUNAWAY_S = 0.2, RUNAWAY_PAUSE_S = 2.0;
 
-    private boolean headingLocked = false, posLocked = false, tracking = false;
+    private boolean headingLocked = false, posLocked = false;
     private double headingTarget = 0, holdX = 0, holdY = 0;
-    private double lineDx = 1, lineDy = 0, trackX = 0, trackY = 0, trackOff = 0;   // odometry frame
     private final ElapsedTime turnIdle = new ElapsedTime();
     private final ElapsedTime loopClock = new ElapsedTime();
     private boolean headingBackwards = false;   // the guard tripped: no heading use for this run
@@ -67,7 +64,6 @@ public class DriveAssist {
     public void reset() {
         headingLocked = false;
         posLocked = false;
-        tracking = false;
     }
 
     /**
@@ -144,41 +140,6 @@ public class DriveAssist {
             s = forward * sn + strafe * c;
         }
 
-        // ---------------- track hold (counter hit while driving)
-        // robot-centric + turning: the stick's direction turns with the robot - no fixed line
-        if (moving && POSITION_HOLD && TRACK_HOLD && loc.hasPose() && !headingBackwards
-                && (FIELD_CENTRIC && headingOk || !turning)) {
-            double h = loc.getOdomHeading(), c = Math.cos(h), sn = Math.sin(h);
-            double dx = f * c + s * sn, dy = f * sn - s * c;          // stick direction, odometry frame
-            double n = Math.hypot(dx, dy);
-            dx /= n;
-            dy /= n;
-            if (!tracking || dx * lineDx + dy * lineDy < Math.cos(Math.toRadians(TRACK_REDIRECT_DEG))) {
-                tracking = true;                                       // new line through here
-                trackX = loc.getOdomX();
-                trackY = loc.getOdomY();
-            }
-            lineDx = dx;
-            lineDy = dy;
-            double nx = -dy, ny = dx;                                  // left of the way it goes
-            double off = (trackX - loc.getOdomX()) * nx + (trackY - loc.getOdomY()) * ny;   // + = line is to its left
-            off = Math.max(-TRACK_GIVE_UP_IN, Math.min(TRACK_GIVE_UP_IN, off));
-            trackX = loc.getOdomX() + off * nx;                        // the line turns where the robot is
-            trackY = loc.getOdomY() + off * ny;
-            double vX = loc.getVx() * c - loc.getVy() * sn, vY = loc.getVx() * sn + loc.getVy() * c;
-            double vOff = vX * nx + vY * ny;                           // speed to the left of the line
-            double push = Math.abs(off) < TRACK_DEADBAND_IN ? -TRACK_KD_PER_IPS * vOff
-                    : TRACK_KP_PER_IN * off - TRACK_KD_PER_IPS * vOff + TRACK_KS * Math.signum(off);
-            double max = shooting ? Math.min(TRACK_MAX_POWER, HOLD_MAX_POWER_SHOOTING) : TRACK_MAX_POWER;
-            push = Math.max(-max, Math.min(max, push));
-            f += push * (nx * c + ny * sn);                            // to robot frame: forward
-            s -= push * (-nx * sn + ny * c);                           //                 right = -left
-            trackOff = off;
-        } else {
-            tracking = false;
-            trackOff = 0;
-        }
-
         // ---------------- position hold (counter hit)
         if (moving || turning || !POSITION_HOLD || !loc.hasPose() || headingBackwards) {
             posLocked = false;
@@ -200,14 +161,16 @@ public class DriveAssist {
             double max = shooting ? HOLD_MAX_POWER_SHOOTING : HOLD_MAX_POWER;
             double mag = Math.hypot(fwd, left);
             if (mag > max) { fwd *= max / mag; left *= max / mag; }
+            // the heading hold first: the drivetrain shares |f|+|s|+|t| <= 1, so the position
+            // hold gets what the turn leaves, but at least HOLD_MIN_SHARE (a hit that turned the
+            // robot is turned back first; 1 = shared out equally, as before)
+            double room = Math.max(HOLD_MIN_SHARE, 1 - Math.abs(turnOut)), sum = Math.abs(fwd) + Math.abs(left);
+            if (sum > room) { fwd *= room / sum; left *= room / sum; }
             f = fwd;
             s = -left;
             state = String.format(Locale.US, "HOLDING spot (%.1f in off%s)", dist, shooting ? ", gentle: shooting" : "");
-        } else if (tracking && Math.abs(trackOff) >= 0.5) {
-            state = String.format(Locale.US, "driver + BACK ONTO LINE (%.1f in off)", Math.abs(trackOff));
         } else {
-            state = moving || turning ? (tracking ? "driver (on line)" : "driver")
-                    : (headingLocked ? "holding heading" : "settling");
+            state = moving || turning ? "driver" : (headingLocked ? "holding heading" : "settling");
         }
 
         drive.driveRobotCentric(f, s, turnOut);
@@ -218,14 +181,13 @@ public class DriveAssist {
     private boolean headingOk(Localizer loc) { return loc.hasHeading() && !headingBackwards && pauseLeftS <= 0; }
 
     public void addTelemetry(Telemetry t, Localizer loc, Drivetrain drive) {
-        t.addData("Drive mode", "%s%s | heading hold %s | counter hit %s%s",
+        t.addData("Drive mode", "%s%s | heading hold %s | counter hit %s",
                 FIELD_CENTRIC && headingOk(loc) ? "FIELD-centric" : "robot-centric",
                 FIELD_CENTRIC && !headingOk(loc) ? (headingBackwards ? " (heading runs BACKWARDS)"
                         : pauseLeftS > 0 ? " (heading hold paused: turned the wrong way)" : " (no heading: Pinpoint not answering)") : "",
                 HEADING_HOLD && headingOk(loc) ? "on" : "off",
                 POSITION_HOLD && loc.hasPose() && !headingBackwards ? "on"
-                        : (POSITION_HOLD ? (loc.hasPose() ? "off" : "off (no position: run the setup)") : "off"),
-                POSITION_HOLD && TRACK_HOLD && loc.hasPose() && !headingBackwards ? " (still + driving)" : "");
+                        : (POSITION_HOLD ? (loc.hasPose() ? "off" : "off (no position: run the setup)") : "off"));
         if (headingBackwards)
             t.addLine("!! HEADING RUNS BACKWARDS: the hold turned the robot one way, the gyro said the other."
                     + " Is the Pinpoint upside down? Heading hold, field-centric, counter hit OFF. Run 33541 Odometry Setup.");

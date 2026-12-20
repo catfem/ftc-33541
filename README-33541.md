@@ -26,7 +26,7 @@ the shooter is on (A / Y), so a burst never waits for it.
 | Right stick (left-right) | Turn. Let go: the robot holds its heading |
 | back (share) | "Forward here": field-centric forward = the way the robot faces now |
 | dpad left | Field-centric on / off (off = robot-centric, as before) |
-| dpad right | Counter hit on / off: standing (position hold) and driving (track hold) |
+| dpad right | Counter hit on / off: standing still, hit from any side, the robot drives and turns back to its spot (driving is the driver's) |
 | Left bumper (hold) | Slow drive (`DRIVE_SLOW_SCALE` 35%), for lining up a shot |
 | A / Y | Shooter on at the A / Y speed |
 | B | Shooter off |
@@ -513,8 +513,9 @@ the robot turns fast (≥ 1.5 rad/s) the other way for 0.2 s, without slowing be
 fastest turn in that push, the heading may be backwards. First time: heading hold and field-centric
 pause for 2 s (a long shove from another robot looks the same). Second time: off for the rest of
 the run; telemetry says so and the hub log gets a line. Simulated (`tools/physim/drivesim2d.py`,
-17 robots): no false trips on hard hits or fast turns; a 0.5 s shove only pauses it; an
-upside-down Pinpoint is caught after ~100° the wrong way.
+11 robots): no false trips on hard hits or fast turns; a 0.5 s shove only pauses it; an
+upside-down Pinpoint is caught after 75–111° the wrong way (after a let-go full-speed turn,
+175–196°).
 
 **Limelight (optional).** If a Limelight 3A named `limelight` is in the configuration, its AprilTag
 pose (MegaTag 1 for the first fix with 2+ tags, then MegaTag 2) corrects the position. Only fixes
@@ -527,38 +528,59 @@ robot started. Untested on a robot: there is no Limelight yet.
 - **Field-centric.** A full stick is still full speed. At 45° to its own axes a mecanum can only do
   1/√2 of it, which is the wheels, not the code.
 - **Heading hold.** Right stick let go while the robot still turns: it first brakes the turn
-  (0.06 power per rad/s) and locks the heading only once it turns slower than 0.27 rad/s (at most
+  (0.23 power per rad/s) and locks the heading only once it turns slower than 0.41 rad/s (at most
   1 s), so it never swings back to where the stick was let go. Then PD on the Pinpoint's gyro
-  (2.0 power/rad, 0.33 per rad/s of the gyro's own turn rate) + 0.035 to break static friction;
-  within 0.22° it only damps.
-- **Counter hit, standing.** Sticks let go and the robot slower than 2 in/s: the spot is locked.
-  If pushed off it, the robot drives back (0.24 power/in, 0.035 per in/s, 0.027 to start; still
-  within 0.3 in). While a burst shoots, the hold may use only 0.3 power, so a hit doesn't pull the
-  flywheel's battery down.
-- **Counter hit, driving (track hold).** While the left stick points one way, the robot keeps to
-  that line. Hit from the side, it drives back onto it (0.71 power/in off the line, 0.046 per in/s
-  sideways, at most 0.92; 0.3 while shooting). Only sideways to the line: the speed along it is
-  the driver's. The line follows the stick (a turn of more than 20° starts a new line); pushed
-  more than 12 in off (wall, robot), it comes back only 12 in. Needs the setup; in robot-centric
-  mode it is off while turning.
-- **Taking over.** Any stick input takes over at once. The holds' corrections and the sticks share
-  the motors (the busiest wheel gets |f|+|s|+|t| ≤ 1): with no hit the corrections are ~0 and the
-  top speed is the same (simulated 75 in/s both); while the robot pushes back against a hit, the
-  stick's share drops for that moment.
+  (2.2 power/rad, 0.36 per rad/s of the gyro's own turn rate) + 0.035 to break static friction;
+  within 0.27° it only damps.
+- **Counter hit (standing only).** Sticks let go and the robot slower than 2 in/s: the spot and
+  the heading are locked. Hit from any side (front, back, either side, a corner, a ram, a long
+  shove), the robot drives back to the spot (0.215 power/in, 0.035 per in/s, 0.05 to start; still
+  within 0.25 in) and turns back to the heading. An off-centre hit also turns it: then the
+  heading hold gets the power first and the position hold what is left, but at least half
+  (`HOLD_MIN_SHARE` 0.5; 0 = heading strictly first, 1 = shared equally, see the table below).
+  While a burst shoots, the position hold may use only 0.3 power, so a hit doesn't pull the
+  flywheel's battery down; the heading hold is never limited (aim).
+- **Driving is the driver's.** While a stick is used, no hold pulls the robot back to a spot or a
+  line: any stick input takes over at once and is never scaled down. Only the heading hold keeps
+  the way the robot points while the right stick is let go; its correction and the sticks share
+  the motors (the busiest wheel gets |f|+|s|+|t| ≤ 1), and with no hit it is ~0, so the top speed
+  is the same.
 
 Simulated in 2-D (`tools/physim/drivesim2d.py`: 4 mecanum wheels with roller slip, motors,
 battery, the Pinpoint read every 20 ms, the same hold code; gains searched over 5 robots and
-checked on 6 more, 9-20 kg, grip 0.6-1.3, loop 5-25 ms; hits 150 N for 0.15 s at a front corner,
-which also turns the robot). Before → now:
+checked on 6 more, 9–20 kg, grip 0.6–1.3, loop 5–25 ms, noisy sensors, and with every gain ×1.5).
+Hits while standing still: 150 N for 0.15 s unless named (ram 500 N × 0.04 s; shove = a robot
+driving into ours for 0.6 s, 150 N fading to 0 at 1.5 m/s; bump 80 N × 0.12 s). "Corner" and
+"spin" hit off-centre, so they also turn the robot. Pushed / turned / back = the 14 kg robot;
+"worst" = the worst of all 11 robots. Before (installed `ebedb32`) → now:
 
-| | Before (0.25 s lock, 1.2/0.08) | Now |
-|---|---|---|
-| Swing back after a full-speed turn is let go | up to 17° (8 of 11 robots) | 0–0.4° |
-| Heading after a hard side hit, standing | overshoots up to 11°, 2–3 swings | 0–0.6°, one return (one robot: 2 small) |
-| Hit while driving full speed: off the line | 13–30 in, stays off | back within ~1 in in 1.2 s (light robots spun 75°+: 4–12 in left) |
-| Same, how far it turns | 22–106° | 22–126° (the track hold shares power with the heading hold) |
-| Half-speed diagonal hit: off the line | 8–17 in | 2–10 in |
-| Top speed, no hit | 65–84 in/s | same (a gyro 8× noisier than normal: −1%, the damping reacts to its noise) |
+| Standing hit | Pushed | Turned | Back on its spot | Past its spot, worst | Heading past 0, worst | Swings, worst |
+|---|---|---|---|---|---|---|
+| front | 5.3 → 5.8 in | 0° → 0° | 0.72 → 0.81 s | 0.16 → 0.25 in | 0.0° → 0.2° | 3 → 1 |
+| front corner | 11.1 → 15.0 in | 76° → 43° | 1.17 → 1.34 s | 0.47 → 0.25 in | 13.8° → 1.4° | 4 → 2 |
+| back | 7.4 → 9.6 in | 35° → 15° | 0.93 → 1.06 s | 0.28 → 0.25 in | 8.6° → 0.5° | 3 → 2 |
+| left | 10.3 → 13.9 in | 64° → 36° | 1.14 → 1.28 s | 0.42 → 0.25 in | 11.4° → 1.0° | 3 → 2 |
+| right | 5.3 → 5.8 in | 0° → 0° | 0.72 → 0.81 s | 0.16 → 0.25 in | 0.0° → 0.2° | 3 → 1 |
+| corner (45°, at the centre) | 8.2 → 8.6 in | 0° → 0° | 0.92 → 1.02 s | 1.18 → 0.23 in | 0.0° → 0.0° | 3 → 1 |
+| back corner | 8.8 → 10.7 in | 40° → 15° | 0.98 → 1.13 s | 0.89 → 0.23 in | 4.4° → 0.3° | 4 → 1 |
+| spin (sideways at a corner) | 10.8 → 14.6 in | 80° → 52° | 1.13 → 1.33 s | 0.47 → 0.25 in | 11.9° → 1.4° | 4 → 2 |
+| ram | 7.3 → 8.1 in | 15° → 7° | 0.82 → 0.94 s | 0.32 → 0.20 in | 2.0° → 0.4° | 4 → 2 |
+| shove 0.6 s | 20.8 → 19.8 in | 68° → 8° | 1.69 → 1.72 s | 2.08 → 1.04 in | 5.7° → 0.6° | 5 → 2 |
+| bump | 1.4 → 1.7 in | 9° → 4° | 0.32 → 0.39 s | 0.26 → 0.25 in | 1.2° → 0.4° | 4 → 2 |
+| front, while shooting | 9.5 → 10.2 in | 22° → 12° | 1.21 → 1.31 s | 0.16 → 0.25 in | 3.8° → 0.4° | 7 → 1 |
+| left, while shooting | 14.0 → 14.7 in | 45° → 32° | 1.51 → 1.61 s | 0.15 → 0.25 in | 6.2° → 0.4° | 7 → 2 |
+
+Also: a full-speed turn let go swings back up to 17° → 0.5°; top speed 75.4 → 75.2 in/s (a gyro
+8× noisier than normal: −1.1%, the damping reacts to its noise). "Past its spot" 0.25 in is inside
+"in place" (it stops there). What it costs:
+- **Back on its spot 0.1–0.2 s later.** Stiffer position gains (0.26–0.35 power/in) got the time
+  back but also the swings: up to 0.3–2.8 in past the spot, 3–6 swings, and standing-still buzz
+  (~1 in) on a robot reacting 50% harder than modelled. The installed gains do the same (up to 12
+  swings there).
+- **Pushed further by off-centre hits, turned less** (the heading hold goes first). For the 14 kg
+  robot hit on a front corner, `HOLD_MIN_SHARE` 1 / 0.5 / 0 gives turned 58° / 43° / 32°, pushed
+  11.9 / 15.0 / 17.2 in, back in 1.27 / 1.34 / 1.39 s. With 1 (shared equally) the lightest robots
+  were spun round 167–180°; 0.5 scored as well as 0 over all 11 robots and is pushed less.
 
 Older 1-D numbers (`tools/physim/drivesim.py`, 14 kg, μ 1, with the previous counter-hit gains):
 

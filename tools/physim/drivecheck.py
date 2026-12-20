@@ -7,7 +7,7 @@ from multiprocessing import Pool
 
 import drivesim2d as d
 
-GAINS = ('H_KP', 'H_KD', 'H_KS', 'H_KB', 'P_KP', 'P_KD', 'P_KS', 'T_KP', 'T_KD', 'T_KS')
+GAINS = ('H_KP', 'H_KD', 'H_KS', 'H_KB', 'P_KP', 'P_KD', 'P_KS')
 
 
 def make(r, kmul=1.0):
