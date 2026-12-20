@@ -28,9 +28,10 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *   right stick X     turn; released, the robot holds its heading (Pinpoint gyro)
  *   back (share)      "forward here": field-centric forward = the way the robot faces now
  *   dpad left         field-centric ON / OFF (OFF = robot-centric, as before)
- *   dpad right        counter hit (position hold) ON / OFF: sticks released and stopped, the
- *                     robot locks its spot and drives back if it is pushed (needs the pods:
- *                     run "33541 Odometry Setup" once). Gentle while a burst shoots.
+ *   dpad right        counter hit ON / OFF: sticks released and stopped, the robot locks its
+ *                     spot and drives back if it is pushed; driving, it keeps to the line the
+ *                     left stick points along and drives back onto it if hit from the side
+ *                     (needs the pods: run "33541 Odometry Setup" once). Gentle while a burst shoots.
  *   left bumper       hold: slow drive (DRIVE_SLOW_SCALE), for lining up a shot
  *   A                 shooter ON - A speed (SHOOTER_NEAR_RPM)
  *   Y                 shooter ON - Y speed (SHOOTER_FAR_RPM)

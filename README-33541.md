@@ -26,7 +26,7 @@ the shooter is on (A / Y), so a burst never waits for it.
 | Right stick (left-right) | Turn. Let go: the robot holds its heading |
 | back (share) | "Forward here": field-centric forward = the way the robot faces now |
 | dpad left | Field-centric on / off (off = robot-centric, as before) |
-| dpad right | Counter hit (position hold) on / off |
+| dpad right | Counter hit on / off: standing (position hold) and driving (track hold) |
 | Left bumper (hold) | Slow drive (`DRIVE_SLOW_SCALE` 35%), for lining up a shot |
 | A / Y | Shooter on at the A / Y speed |
 | B | Shooter off |
@@ -505,14 +505,16 @@ can never push the robot off. Field-centric and the heading hold work without it
 need only the Pinpoint's gyro, which zeroes itself at INIT (keep the robot still then).
 Field-centric "forward" is the way the robot faces when START is pressed (or at gamepad 1 back).
 
-**Backwards-heading guard.** Without the setup nobody has checked that the Pinpoint is the right
-way up; upside down its heading runs backwards, and the heading hold would keep turning the
-robot the wrong way. If the hold pushes hard one way (≥ 0.4) while the gyro says the robot turns
-fast (≥ 1.5 rad/s) the other way for 0.3 s, and the turn isn't slowing down, the heading is taken
-as backwards: heading hold, field-centric and counter hit switch off for the rest of the run,
-telemetry says so and the hub log gets a line. In a simulation with a normal gyro it never
-tripped (fast turns, hits); with a backwards gyro it tripped after the robot had turned about
-90-110° the wrong way and stopped it within half a turn.
+**Backwards-heading guard (only without the setup).** The setup checks which way the gyro
+counts, so a set-up robot doesn't use the guard at all. Without it, nobody has checked that the
+Pinpoint is the right way up; upside down its heading runs backwards, and the heading hold would
+keep turning the robot the wrong way. If the hold pushes hard one way (≥ 0.4) while the gyro says
+the robot turns fast (≥ 1.5 rad/s) the other way for 0.2 s, without slowing below 80% of the
+fastest turn in that push, the heading may be backwards. First time: heading hold and field-centric
+pause for 2 s (a long shove from another robot looks the same). Second time: off for the rest of
+the run; telemetry says so and the hub log gets a line. Simulated (`tools/physim/drivesim2d.py`,
+17 robots): no false trips on hard hits or fast turns; a 0.5 s shove only pauses it; an
+upside-down Pinpoint is caught after ~100° the wrong way.
 
 **Limelight (optional).** If a Limelight 3A named `limelight` is in the configuration, its AprilTag
 pose (MegaTag 1 for the first fix with 2+ tags, then MegaTag 2) corrects the position. Only fixes
@@ -524,15 +526,41 @@ robot started. Untested on a robot: there is no Limelight yet.
 **Driving (control/DriveAssist).**
 - **Field-centric.** A full stick is still full speed. At 45° to its own axes a mecanum can only do
   1/√2 of it, which is the wheels, not the code.
-- **Heading hold.** PD (1.2 power/rad, 0.08 per rad/s) + 0.04 to break static friction; it does
-  nothing within 0.5°.
-- **Counter hit.** Sticks let go and the robot slower than 2 in/s: the spot is locked. If pushed
-  off it, the robot drives back (0.30 power/in, 0.04 per in/s, 0.06 to start; still within 0.15 in).
-  While a burst shoots, the hold may use only 0.3 power, so a hit doesn't pull the flywheel's
-  battery down.
-- **Taking over.** Any stick input takes over at once, unscaled.
+- **Heading hold.** Right stick let go while the robot still turns: it first brakes the turn
+  (0.06 power per rad/s) and locks the heading only once it turns slower than 0.27 rad/s (at most
+  1 s), so it never swings back to where the stick was let go. Then PD on the Pinpoint's gyro
+  (2.0 power/rad, 0.33 per rad/s of the gyro's own turn rate) + 0.035 to break static friction;
+  within 0.22° it only damps.
+- **Counter hit, standing.** Sticks let go and the robot slower than 2 in/s: the spot is locked.
+  If pushed off it, the robot drives back (0.24 power/in, 0.035 per in/s, 0.027 to start; still
+  within 0.3 in). While a burst shoots, the hold may use only 0.3 power, so a hit doesn't pull the
+  flywheel's battery down.
+- **Counter hit, driving (track hold).** While the left stick points one way, the robot keeps to
+  that line. Hit from the side, it drives back onto it (0.71 power/in off the line, 0.046 per in/s
+  sideways, at most 0.92; 0.3 while shooting). Only sideways to the line: the speed along it is
+  the driver's. The line follows the stick (a turn of more than 20° starts a new line); pushed
+  more than 12 in off (wall, robot), it comes back only 12 in. Needs the setup; in robot-centric
+  mode it is off while turning.
+- **Taking over.** Any stick input takes over at once. The holds' corrections and the sticks share
+  the motors (the busiest wheel gets |f|+|s|+|t| ≤ 1): with no hit the corrections are ~0 and the
+  top speed is the same (simulated 75 in/s both); while the robot pushes back against a hit, the
+  stick's share drops for that moment.
 
-Simulated (`tools/physim/drivesim.py`, 14 kg, μ 1):
+Simulated in 2-D (`tools/physim/drivesim2d.py`: 4 mecanum wheels with roller slip, motors,
+battery, the Pinpoint read every 20 ms, the same hold code; gains searched over 5 robots and
+checked on 6 more, 9-20 kg, grip 0.6-1.3, loop 5-25 ms; hits 150 N for 0.15 s at a front corner,
+which also turns the robot). Before → now:
+
+| | Before (0.25 s lock, 1.2/0.08) | Now |
+|---|---|---|
+| Swing back after a full-speed turn is let go | up to 17° (8 of 11 robots) | 0–0.4° |
+| Heading after a hard side hit, standing | overshoots up to 11°, 2–3 swings | 0–0.6°, one return (one robot: 2 small) |
+| Hit while driving full speed: off the line | 13–30 in, stays off | back within ~1 in in 1.2 s (light robots spun 75°+: 4–12 in left) |
+| Same, how far it turns | 22–106° | 22–126° (the track hold shares power with the heading hold) |
+| Half-speed diagonal hit: off the line | 8–17 in | 2–10 in |
+| Top speed, no hit | 65–84 in/s | same (a gyro 8× noisier than normal: −1%, the damping reacts to its noise) |
+
+Older 1-D numbers (`tools/physim/drivesim.py`, 14 kg, μ 1, with the previous counter-hit gains):
 
 | Hit while standing still | Moved | Back within 1 cm | Flywheel |
 |---|---|---|---|

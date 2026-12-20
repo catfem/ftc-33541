@@ -185,7 +185,7 @@ public class Localizer {
     }
 
     private void readPinpoint(double now) {
-        double x, y, h;
+        double x, y, h, wp;
         ppTryT = now;
         try {
             pinpoint.update();
@@ -193,6 +193,7 @@ public class Localizer {
             x = pinpoint.getPosX(DistanceUnit.INCH);
             y = pinpoint.getPosY(DistanceUnit.INCH);
             h = pinpoint.getHeading(UnnormalizedAngleUnit.RADIANS);
+            wp = pinpoint.getHeadingVelocity(UnnormalizedAngleUnit.RADIANS);   // its gyro, same bulk read
         } catch (RuntimeException e) {
             ppFailures++;
             return;
@@ -200,14 +201,16 @@ public class Localizer {
         if (ppStatus == GoBildaPinpointDriver.DeviceStatus.FAULT_BAD_READ) { ppFailures++; return; }
         ppReady = ppStatus == GoBildaPinpointDriver.DeviceStatus.READY;
         if (Double.isNaN(x) || Double.isNaN(y) || Double.isNaN(h)) { ppFailures++; return; }
+        boolean gyroRate = ODO_GYRO_RATE && !Double.isNaN(wp);
         if (ppReadT >= 0) {
             double dt = now - ppReadT;
             if (dt > 1e-3 && dt < 0.2) {                         // speeds from the pose change
                 ppVx += 0.6 * ((x - ppX) / dt - ppVx);
                 ppVy += 0.6 * ((y - ppY) / dt - ppVy);
-                ppW  += 0.6 * ((h - ppH) / dt - ppW);
+                if (!gyroRate) ppW += 0.6 * ((h - ppH) / dt - ppW);
             }
         }
+        if (gyroRate) ppW = wp;                                  // the gyro's own rate: no lag
         ppX = x; ppY = y; ppH = h;
         ppReadT = now;
     }

@@ -72,6 +72,13 @@ public class RobotConstants {
     public static double ODO_FORWARD_LEFT_MM = 53, ODO_SIDEWAYS_AHEAD_MM = 142.5;
     /** Read the Pinpoint (an I2C read, ~1-2 ms) at most this often; the pose is carried on in between. */
     public static double ODO_PERIOD_S = 0.02;
+    /**
+     * Turn rate = the Pinpoint gyro's own rate (same bulk read), not the heading change between
+     * two reads with a 0.6 filter (~25 ms late): the heading hold's damping works on it.
+     * Forward / sideways speeds stay from the pose change: in drivesim2d.py the Pinpoint's
+     * velocity registers were no better, and their real noise is unknown. false = as before.
+     */
+    public static boolean ODO_GYRO_RATE = true;
     /** Limelight fix accepted only below this speed (in/s) and turn rate (rad/s): blur. */
     public static double LL_MAX_SPEED_IPS = 30, LL_MAX_TURN_RADPS = 1.0;
     /** Share of the Limelight-vs-odometry difference taken per frame (1 tag / 2+ tags). */
@@ -82,21 +89,32 @@ public class RobotConstants {
     // ---------------------------------------------------------------- field-centric drive + holds
     /** Gamepad 1 left stick moves the robot on the FIELD (away from the driver = forward). */
     public static boolean FIELD_CENTRIC = true;
-    /** Right stick released: hold the heading (IMU). */
+    // Gains of the three holds: tools/physim/drivesim2d.py (2-D mecanum + Pinpoint + DriveAssist),
+    // searched over 5 robots (11-18 kg, grip 0.8-1.2, loop 6-16 ms), checked on 6 more (9-20 kg,
+    // grip 0.6-1.3, loop 5-25 ms, noisy sensors) and with every gain x1.5. 20 Dec, before -> now:
+    // bounce after a full turn 0.5-17 deg -> 0-0.4 deg; heading swing-back after a hard side hit
+    // up to 11 deg (2-3 swings) -> 0-0.6 deg (no swing); hit while driving: 13-30 in off the line
+    // for good -> back within ~1 in (light robots spun 75+ deg: 3-12 in after 1.2 s).
+    /** Right stick released: hold the heading (Pinpoint gyro). */
     public static boolean HEADING_HOLD = true;
-    /** Turn power per radian of heading error, and per rad/s of turn rate (damping). */
-    public static double HEADING_KP = 1.2, HEADING_KD = 0.08;
+    /** Turn power per radian of heading error, and per rad/s of turn rate (damping; the gyro's rate). */
+    public static double HEADING_KP = 2.0, HEADING_KD = 0.33;
     /** Turn power added to start a small correction (wheels stick below ~0.05), and the
-     *  heading error (rad) below which the hold does nothing (0.5 deg: no buzzing). */
-    public static double HEADING_KS = 0.04, HEADING_DEADBAND_RAD = 0.009;
-    /** Turn the heading hold on this long after the right stick is released, or once the turn has stopped. */
-    public static double HEADING_HOLD_DELAY_S = 0.25;
+     *  heading error (rad) below which the hold only damps (0.22 deg: no buzzing). */
+    public static double HEADING_KS = 0.035, HEADING_DEADBAND_RAD = 0.0038;
+    /**
+     * Right stick released while the robot still turns: brake the turn first (turn power per
+     * rad/s), and lock the heading only once it turns slower than HEADING_LOCK_RATE (rad/s), or
+     * after HEADING_LOCK_MAX_S. (Before: locked after 0.25 s wherever it was, and a heavy robot
+     * still coasting then swung back 2-11 deg - simulated, tools/physim/drivesim2d.py.)
+     */
+    public static double HEADING_BRAKE_KD = 0.06, HEADING_LOCK_RATE = 0.27, HEADING_LOCK_MAX_S = 1.0;
     /** Counter hit: sticks released and the robot stopped -> lock the spot and come back to it if pushed. */
     public static boolean POSITION_HOLD = true;
     /** Drive power per inch of position error, per in/s of speed (damping), and to start moving. */
-    public static double HOLD_KP_PER_IN = 0.30, HOLD_KD_PER_IPS = 0.04, HOLD_KS = 0.06;
+    public static double HOLD_KP_PER_IN = 0.24, HOLD_KD_PER_IPS = 0.035, HOLD_KS = 0.027;
     /** Closer than this (in) counts as "in place": no power (no buzzing). */
-    public static double HOLD_DEADBAND_IN = 0.15;
+    public static double HOLD_DEADBAND_IN = 0.3;
     /** Lock the spot once the robot is slower than this (in/s) after the sticks are released. */
     public static double HOLD_ENGAGE_SPEED_IPS = 2.0;
     /**
@@ -106,6 +124,18 @@ public class RobotConstants {
      * The heading hold is never limited (aim matters most, and turning in place draws little).
      */
     public static double HOLD_MAX_POWER = 1.0, HOLD_MAX_POWER_SHOOTING = 0.3;
+    /**
+     * Track hold: the counter hit while DRIVING (on with POSITION_HOLD, gamepad 1 dpad right).
+     * Hit from the side, the robot drives back onto the line its left stick points along.
+     * Power per inch off the line, per in/s of sideways speed, to start moving; no power
+     * closer than TRACK_DEADBAND_IN; at most TRACK_MAX_POWER (HOLD_MAX_POWER_SHOOTING while
+     * shooting). A stick turned more than TRACK_REDIRECT_DEG starts a new line; held off further
+     * than TRACK_GIVE_UP_IN (wall, robot), it comes back only that far.
+     */
+    public static boolean TRACK_HOLD = true;
+    public static double TRACK_KP_PER_IN = 0.71, TRACK_KD_PER_IPS = 0.046, TRACK_KS = 0.009;
+    public static double TRACK_DEADBAND_IN = 0.15, TRACK_MAX_POWER = 0.92;
+    public static double TRACK_REDIRECT_DEG = 20, TRACK_GIVE_UP_IN = 12;
 
     // ---------------------------------------------------------------- drive motors + battery
     // CAD: 4 x goBILDA 5203-2402-0014 (435 rpm, 13.7:1) on 104 mm mecanum 3625-0202-0104.
