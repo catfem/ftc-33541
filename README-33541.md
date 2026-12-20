@@ -581,6 +581,21 @@ robot started (the web page can place that spot). Untested on a robot: there is 
   0.01 s). Drive ours with W A S D + Q / E or a gamepad, push it with a red robot (drag it or use
   the arrow keys), and replay the scenarios in slow motion. The two robots touch as real squares
   here, so the red one can shove, brace and pin.
+
+  **A whole match:** `tools/physim/gamesim2d.html` plays a full BioBuzz match (30 s Auto, 8 s
+  transition, 2:00 TeleOp) on the Competition Manual field: hive frame, cells and tipping, the 4
+  flowers, gardens, loading zones, the human player's nectar and all 40 pollen. All 4 robots
+  drive on the same mecanum, motor and battery physics, so pushes are limited by real traction
+  and voltage (max push into a wall: 33541 83 N, the others 69–94 N). Every pollen and nectar
+  rolls, bounces and flies (drag and topspin lift). Scoring, ranking points and LEAVE/PARK follow
+  the manual. G410 (nectar into a flower before 1:00) and G421 (pins) are called as MAJOR fouls,
+  G403/G404 stop the robots, and hive rams (G417) and opponent nectar (G408) are flagged in the
+  events. In Auto the computer drivers stay on their own side (G402). You drive 33541 with the real TeleOp
+  buttons (keyboard or gamepad). The other 3 are driven by the computer, and Blue 1 can score,
+  defend, or defend and pin. 33541's shots use the 19 Dec 18:22 flywheel model and the fitted
+  scatter: in 4 computer-driven matches 72% went in (the real 18:23–18:42 run: 2.94 of 4).
+  Guesses, all sliders: cell opening height 40 in, tipping load 190 g, nectar 40 g, our exit
+  height 18 in.
 - **Driving is the driver's.** While a stick is used, no hold pulls the robot back to a spot or a
   line: any stick input takes over at once and is never scaled down. Only the heading hold keeps
   the way the robot points while the right stick is let go; its correction and the sticks share
