@@ -8,7 +8,7 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import static org.firstinspires.ftc.teamcode.RobotConstants.*;
 
 /** Ground intake roller. */
-public class Intake {
+public class  Intake {
 
     private final DcMotorEx motor;
     private double power = 0;

@@ -24,7 +24,7 @@ robot, what we learned, what to build next, and what is open.
 |---|---|---|
 | Drive | `LF` `RF` `LB` `RB` | goBILDA 435 rpm, 104 mm mecanum, brake on release |
 | Intake, supply, shooter | `intake` `supply` `shooter` | flywheel 1:1 (10T:10T chain), 1 motor |
-| Ball gate | servo `ballin` | closed `BALLIN_BRAKE` 0.16 at init and with the shooter off; open `BALLIN_OPEN` 0 with the shooter on |
+| Ball gate | servo `ballin` | closed `BALLIN_BRAKE` 0.2 at init and with the shooter off; open `BALLIN_OPEN` 0 with the shooter on |
 | Odometry | `pinpoint` (goBILDA Pinpoint, Control Hub I2C) | 2 pods; heading from the Pinpoint's own gyro (navX code removed 20 Dec) |
 | Not used, ask first | `flower1` / `flower2` servos, `color` sensor | what they are for is unknown |
 
@@ -35,11 +35,9 @@ optional. The battery plus wiring measured 0.166 Ω from the logs (a healthy one
 pollen), `POLLEN_LEAD_S = {0, 0.095, 0.037, 0.11}`, `POLLEN_TOL_RPM = 60`,
 `POLLEN_EARLY_STOP = true` and scoring window `SHOT_WINDOW_BUILD = "dec19b"`.
 
-**Not committed, made by the team by hand, so leave them alone:**
-- `BALLIN_BRAKE = 0.2` in RobotConstants (the committed value is 0.16). The 0.2 went into the
-  installs.
-- A comment in BurstController about the 17 Dec → 18 Dec structure change.
-- A double space in `public class  Intake`.
+**The team's own edits, committed 21 Dec when the team asked:** `BALLIN_BRAKE = 0.2` (was
+0.16; the robot has run 0.2 since the 20 Dec install), a comment in BurstController about the
+17 Dec → 18 Dec structure change, and a double space in `public class  Intake`.
 
 **Not done on the hub yet:** the Odometry Setup (5 turns by hand) has never been saved.
 Field-centric driving works without it.

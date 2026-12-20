@@ -42,6 +42,10 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *                 battery (startBatteryTrim).
  * Hits and each pollen's speed come from the PollenDetector.
  *
+ * diff between dec 17 early controller and dec 18 late controller:
+ * 1. the structural change, the strucutre added a gecko wheel list after the wheel which allow supply to birng more up to shooter.
+ *
+ *
  * LEARNING: only a gamepad 2 report (applyReport) changes anything: the reported pollen go into
  * the scoring window (edges + burst shape), which plans the next start speed. A burst on its own
  * changes nothing. A second report of the same burst replaces the first; undoReport takes it back.
