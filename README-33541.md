@@ -51,6 +51,8 @@ that LF / RF / LB / RB are on the right wheels.
 | Right bumper | Submit |
 | Left bumper | Clear |
 | share / back | Undo |
+| START (tap) | A burst scored from this spot: the shot light learns where the hive is |
+| START (hold 1.5 s) | Clear the shot spots (after starting from a different spot) |
 
 ## The 19 Dec 2026 build ("Car.step")
 
@@ -811,6 +813,57 @@ http://127.0.0.1:8033/33541 with a made-up run (it drives, stops, gets hit and c
 every loop since 20 Dec. Tested so far only that way and on a PC (`FieldView`'s data and map),
 not yet on the robot.
 
+## Shot light (21 Dec 2026)
+
+A goBILDA RGB Indicator Light (PWM) on a servo port, configured as a **servo named `rgb`**.
+Without it in the configuration, TeleOp runs as before.
+
+| Colour | Means |
+|---|---|
+| **Green** | A burst from here can go in: the right distance from the hive (±`SHOT_LIGHT_DIST_IN`) and the shooter pointing at it (±`SHOT_LIGHT_ANGLE_DEG`) |
+| **Red** | From here it can't. The Driver Station says by how much: "2.5 in too far, 6 deg turn left" |
+| **Yellow** | The robot doesn't know: no position (save the Odometry Setup first: the Pinpoint gives the heading without it, but not the position) or no shot spot yet |
+
+**Teaching it (gamepad 2 START).** After a burst scores, tap START: the robot saves where it
+stands and which way the shooter points. The hive is on that line. With one mark it assumes the
+default distance (`SHOT_RANGE_IN` 33 in, from the flight model), so green stretches along the arc
+at that distance. Mark a second scoring spot from another angle (15° or more apart) and the lines
+cross at the hive: the distance is then measured, not assumed. Every mark refines it (least
+squares, the default counts as 0.2 of a mark). If the marks say the shooter fires the other way,
+the light turns the direction round and the Driver Station says to set `SHOOTER_FACING_DEG`.
+Hold START 1.5 s to clear all marks.
+
+Tested on the PC with made-up marks around a hive 30 in away (the default says 33): one mark is off
+by 1.4 in and 5° at 60° around the hive; two marks 30° apart are off by under 1 in and 1°.
+
+**Where it stays right.** Without the Limelight, positions count from where the robot stood at
+INIT, so the saved marks (`FIRST/settings/33541_shot_spots.txt`) are right only if the robot
+starts on the same spot. Clear them after starting elsewhere (or on the other alliance). When the
+Limelight puts the robot on the field, the marks taken then are in field coordinates and stay
+right from any start. **After the hive tips**, the up cell is on the other side: mark again.
+
+**What it doesn't do.** It doesn't change any speed. The window and the trims are corrections that
+make pollen land from the team's usual spot, so the light keeps that distance whatever the aims
+are. Aiming by distance (≈44 rpm per inch farther) would let more spots score, but it changes the
+shooter's speeds: not done.
+
+**The distance band, simulated** (the robot's own burst code, no learning, the 18:23 landing
+scatter, 4 seeds × 80 bursts; standing d inches too far is the window moving up 44.2 rpm per inch,
+from 2.26 in of landing per 100 rpm at the 68° launch):
+
+| Off by (in, − = too close) | −6 | −4 | −3 | −2 | −1 | 0 | +1 | +2 | +3 | +4 | +6 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| IN per burst | 1.73 | 2.44 | 2.70 | 2.91 | 2.98 | 2.95 | 2.87 | 2.65 | 2.33 | 1.95 | 1.22 |
+| All 4 | 4% | 13% | 20% | 30% | 28% | 27% | 25% | 17% | 12% | 5% | 1% |
+
+At the right distance it gets 2.95 (the real 18:23 run: 2.94). Within 2 in it keeps 2.65 or more,
+so green is ±2 in (`SHOT_LIGHT_DIST_IN`). Too far costs more than too close: pollen 3 already
+lands short. 4 in too far drops a burst under 2.
+
+The angle band: a cell is 20 in wide (Competition Manual, as in the game sim), so a pollen
+(1.4 in radius) still goes in up to 8.6 in to the side; less a 2.7 in margin for scatter (the
+sideways scatter is not measured: this is the along-the-shot value), at 33 in that is ±10°.
+
 ## What the robot learns, and when
 
 Nothing changes while you drive. Settings change only when:
@@ -844,7 +897,7 @@ The learned state from 17 Dec is backed up in `backups/v17dec-learned/`.
 | Path | Contents |
 |---|---|
 | `RobotConstants.java` | Every name and number, with the reason behind it |
-| `subsystems/` | Intake, Supply (full power), Shooter (PIDF + battery compensation), Drivetrain (+ reversal cap), Localizer (Pinpoint pods + gyro, Limelight) |
+| `subsystems/` | Intake, Supply (full power), Shooter (PIDF + battery compensation), Drivetrain (+ reversal cap), Localizer (Pinpoint pods + gyro, Limelight), ShotLight (the green / red light) |
 | `control/` | `FlywheelModel` (motor + flywheel physics), `PIDFController`, `DriveAssist` (field-centric, heading hold, counter hit) |
 | `tuning/` | `BurstController` (one burst: per-pollen aims, supply hold, spin-up, flywheel power, counting, reports, counters), `PollenDetector`, `ShotWindow`, `BallReport`, `ShooterCalibrator`, `ShooterGainStore`, `ShooterLog`, `PollenLog` |
 | `opmodes/` | The OpModes above; `FeedControl` = the trigger logic shared by TeleOp, the test and Auto |

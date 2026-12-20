@@ -9,8 +9,9 @@ robot, what we learned, what to build next, and what is open.
 - **On the robot:** commit `cc75b83`, installed 20 Dec (APK md5 `bc87f22d`). It has the
   per-pollen burst, field-centric drive on the Pinpoint's gyro, the counter hit (standing still
   only) and the live field view web page (for home only, see below).
-- **Not installed:** `71a879b`, the pin guard (G421). It is the only robot-code commit since
-  `cc75b83`. Everything after it changes only sims and docs.
+- **Not installed:** `71a879b`, the pin guard (G421), and the shot light (green = a burst from
+  here can go in, red = it can't; 21 Dec). They're the robot-code changes since `cc75b83`, apart
+  from the gate at 0.2, which the robot already runs.
 - **Pushed:** everything is on `origin/team33541-robot-i5bpk2` (21 Dec).
 - **Shooter today:** 2.94 of 4 pollen IN per burst on the real robot (19 Dec, 18:23–18:42,
   35 reported bursts, 8 of them all 4). The simulator gives 3.13.
@@ -25,6 +26,7 @@ robot, what we learned, what to build next, and what is open.
 | Intake, supply, shooter | `intake` `supply` `shooter` | flywheel 1:1 (10T:10T chain), 1 motor |
 | Ball gate | servo `ballin` | closed `BALLIN_BRAKE` 0.2 at init and with the shooter off; open `BALLIN_OPEN` 0 with the shooter on |
 | Odometry | `pinpoint` (goBILDA Pinpoint, Control Hub I2C) | 2 pods; heading from the Pinpoint's own gyro (navX code removed 20 Dec) |
+| Shot light | servo `rgb` (goBILDA RGB Indicator Light) | add it to the configuration; missing = no light |
 | Not used, ask first | `flower1` / `flower2` servos, `color` sensor | what they are for is unknown |
 
 There is no `imu` in the config, and the code doesn't need one. The Limelight is planned and
@@ -102,6 +104,10 @@ Only steps 2 and 3, plus 2 motors and a 5× flywheel, make the fast nonstop burs
 - A new hood or squeeze: a fresh scoring window, learned from gamepad 2 reports.
 
 ## Open items
+
+- **Shot light:** put the goBILDA light on a servo port and add it to the configuration as a
+  servo named `rgb`; save the Odometry Setup (without it the light stays yellow); then, after a
+  burst scores, tap gamepad 2 START, and again from a second angle. README "Shot light".
 
 - **Install `71a879b` (pin guard)?** It's ready, but only when the team wants it.
 - **Save the Odometry Setup** on the hub (5 turns by hand + one short push).

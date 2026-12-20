@@ -51,8 +51,13 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * GAMEPAD 2 - after each burst (it rumbles), report how pollen 1-4 landed (see BallReport):
  *   A / X / Y / B = IN / LOW / HIGH / MISS, right bumper = submit, share / back = undo,
  *   dpad left / right = pollen, dpad up / down = that pollen's trim (per-pollen control).
+ *   START (tap) = a burst scored from this spot: the shot light learns where the hive is;
+ *   START held 1.5 s = clear those spots (after starting from a different spot).
  *   This is the ONLY thing the robot learns from: the scoring window, which plans the next
  *   burst's start speed. Nothing else changes while you drive.
+ *
+ * Shot light ("rgb", goBILDA RGB Indicator Light): GREEN = a burst from here can go in, RED =
+ * it can't, YELLOW = no position or no spot yet (see subsystems/ShotLight).
  *
  * Live position: the Driver Station map at the bottom of the telemetry (allowed at events), and
  * at HOME / PRACTICE ONLY the web page http://192.168.43.1:8080/33541 (laptop or phone on the
@@ -77,6 +82,7 @@ public class TeleOp33541 extends LinearOpMode {
         BallReport ballReport = new BallReport();
         Gamepad prev = new Gamepad();
         boolean wasReady = false;
+        String lastSpot = "";
         ElapsedTime loopTimer = new ElapsedTime();
         ElapsedTime runClock = new ElapsedTime();
 
@@ -142,6 +148,12 @@ public class TeleOp33541 extends LinearOpMode {
             feed.update(gamepad1, robot, burst);
             String report = ballReport.update(gamepad2, burst);
 
+            // ------------------------------------------------ shot light (gamepad 2 START: this spot scored)
+            String spot = robot.shotLight.button(gamepad2.start, runClock.seconds(), robot.localizer);
+            if (spot != null) lastSpot = spot;
+            if (report == null) report = spot;
+            robot.shotLight.update(robot.localizer);
+
             log.setExtra(robot.getVoltageRead(), robot.getKnownAmps(), robot.localizer.getX(),
                     robot.localizer.getY(), Math.toDegrees(robot.localizer.getHeading()), assist.getState());
             log.log(runClock.seconds(), report != null ? report : "TELEOP",
@@ -165,6 +177,8 @@ public class TeleOp33541 extends LinearOpMode {
                     : "OFF - " + robot.drive.getMissing() + " not in the configuration");
             assist.addTelemetry(telemetry, robot.localizer, robot.drive);
             robot.localizer.addTelemetry(telemetry);
+            telemetry.addData("Shot light", robot.shotLight.describe());
+            if (!lastSpot.isEmpty()) telemetry.addData("  last", lastSpot);
             String waitInfo = burst.startWaitInfo(robot.shooter.isEnabled(), feed.shooting);
             telemetry.addData("Shooter", waitInfo.isEmpty() ? robot.shooter.getStatus() : waitInfo);
             telemetry.addData("  target / actual", "%.0f / %.0f rpm",

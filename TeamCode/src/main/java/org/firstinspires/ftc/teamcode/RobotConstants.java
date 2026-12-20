@@ -11,8 +11,8 @@ public class RobotConstants {
 
     // ---------------------------------------------------------------- hardware names
     // These 7 motors, the servo "ballin", the goBILDA Pinpoint (found by its type; configured as
-    // "pinpoint", Control Hub I2C bus 1) plus an optional Limelight "limelight" are the ONLY
-    // devices the code uses. Heading comes from the Pinpoint's own gyro: no hub "imu", no navX.
+    // "pinpoint", Control Hub I2C bus 1) plus an optional Limelight "limelight" and an optional
+    // goBILDA RGB Indicator Light "rgb" (servo) are the ONLY devices the code uses. Heading comes from the Pinpoint's own gyro: no hub "imu", no navX.
     // They must match the Driver Station configuration exactly (case-sensitive).
     public static final String INTAKE  = "intake";
     public static final String SUPPLY  = "supply";
@@ -99,6 +99,33 @@ public class RobotConstants {
     public static boolean FIELD_VIEW_WEB = true;
     /** Driver Station map: trail of the last this many seconds. */
     public static double FIELD_MAP_TRAIL_S = 5.0;
+
+    // ---------------------------------------------------------------- shot light (subsystems/ShotLight)
+    /** goBILDA RGB Indicator Light (PWM), a servo in the configuration. Missing = no light. */
+    public static final String SHOT_LIGHT_NAME = "rgb";
+    /** false = the light stays off. */
+    public static boolean SHOT_LIGHT_ON = true;
+    /** Servo position per colour (goBILDA Product Insight #4: 1100 us red ... 1500 us green; below red = off). */
+    public static double LIGHT_OFF = 0.0, LIGHT_RED = 0.277, LIGHT_YELLOW = 0.388, LIGHT_GREEN = 0.500;
+    /** Which way the shooter fires, degrees from the robot's front (0 = forward, 180 = backward). */
+    public static double SHOOTER_FACING_DEG = 0;
+    /**
+     * Default distance from the robot's centre to the hive cell's centre when a burst scores (in):
+     * the flight model at the window's centre (68 deg launch; cell opening 40 in and exit 18 in are
+     * guesses). Used with one mark; two or more marks from different angles measure it.
+     */
+    public static double SHOT_RANGE_IN = 33;
+    /** Weight of that default against the marks (1 = as much as one mark's position). */
+    public static double SHOT_RANGE_PRIOR_WEIGHT = 0.2;
+    /** Green within this distance of the scoring distance (in). Simulated (no learning): 2.95 IN per burst at
+     *  the right distance, 2.91 at 2 in too close, 2.65 at 2 in too far, under 2 at 4 in too far. */
+    public static double SHOT_LIGHT_DIST_IN = 2.0;
+    /** Green within this angle of the hive (deg): (10 in half cell - 1.4 in pollen radius - 2.7 in scatter) / 33 in. */
+    public static double SHOT_LIGHT_ANGLE_DEG = 10;
+    /** Marks this far apart in direction count as measuring the distance (telemetry only). */
+    public static double SHOT_LIGHT_MIN_SPREAD_DEG = 15;
+    /** Gamepad 2 START held this long: clear all marks. */
+    public static double SHOT_LIGHT_CLEAR_HOLD_S = 1.5;
 
     // ---------------------------------------------------------------- field-centric drive + holds
     /** Gamepad 1 left stick moves the robot on the FIELD (away from the driver = forward). */

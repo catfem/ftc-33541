@@ -11,6 +11,7 @@ import org.firstinspires.ftc.teamcode.subsystems.Drivetrain;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.Localizer;
 import org.firstinspires.ftc.teamcode.subsystems.Shooter;
+import org.firstinspires.ftc.teamcode.subsystems.ShotLight;
 import org.firstinspires.ftc.teamcode.subsystems.Supply;
 
 import java.util.List;
@@ -39,6 +40,7 @@ public class Robot {
     public final Drivetrain drive;
     public final BallGate gate;
     public final Localizer localizer;
+    public final ShotLight shotLight;
 
     private final List<LynxModule> hubs;
     private final VoltageSensor voltageSensor;
@@ -63,6 +65,7 @@ public class Robot {
         drive = new Drivetrain(hw);
         gate = new BallGate(hw);              // ballin goes to its brake position (0) now, at init
         localizer = new Localizer(hw);
+        shotLight = new ShotLight(hw);        // "rgb" light, if configured: yellow until it knows
     }
 
     /** Call exactly once at the top of every loop. */
