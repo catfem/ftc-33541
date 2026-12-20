@@ -594,8 +594,9 @@ robot started (the web page can place that spot). Untested on a robot: there is 
   buttons (keyboard or gamepad). The other 3 are driven by the computer, and Blue 1 can score,
   defend, or defend and pin. 33541's shots use the 19 Dec 18:22 flywheel model and the fitted
   scatter: in 4 computer-driven matches 72% went in (the real 18:23–18:42 run: 2.94 of 4).
-  Guesses, all sliders: cell opening height 40 in, tipping load 190 g, nectar 40 g, our exit
-  height 18 in.
+  A hive tips when its up cell holds 7 balls (the team's number; the 3 pre-staged nectar count, so
+  one 4-pollen burst tips it the first time). Guesses: cell opening height 40 in, nectar 40 g, our
+  exit height 18 in (sliders, with the tip count).
 - **Driving is the driver's.** While a stick is used, no hold pulls the robot back to a spot or a
   line: any stick input takes over at once and is never scaled down. Only the heading hold keeps
   the way the robot points while the right stick is let go; its correction and the sticks share

@@ -101,11 +101,11 @@ tr.tot td{font-weight:700;border-bottom:none}
     <section>
       <h2>Estimates (not in the manual)</h2>
       <div class="sl"><span>Cell opening height</span><input type="range" id="cellH" min="30" max="50" step="1"><output id="cellHv"></output></div>
-      <div class="sl"><span>Load that tips a hive</span><input type="range" id="tipG" min="120" max="320" step="5"><output id="tipGv"></output></div>
+      <div class="sl"><span>Balls that tip a hive</span><input type="range" id="tipN" min="4" max="12" step="1"><output id="tipNv"></output></div>
       <div class="sl"><span>33541 shot exit height</span><input type="range" id="exitH" min="10" max="28" step="1"><output id="exitHv"></output></div>
       <div class="sl"><span>33541 launch angle</span><input type="range" id="angle" min="50" max="85" step="1"><output id="anglev"></output></div>
       <div class="sl"><span>Battery (open circuit)</span><input type="range" id="voc" min="11.8" max="13.6" step="0.1"><output id="vocv"></output></div>
-      <p class="note">The manual gives the pivot (43.95 in), the cell size and the ball sizes, but not the opening height or the tipping load. The defaults are guesses: change them here; they apply at Reset. Nectar mass (40 g) is also a guess; pollen is your measured 24.5 g.</p>
+      <p class="note">The manual gives the pivot (43.95 in), the cell size and the ball sizes, but not the opening height. A hive tips when its up cell holds 7 balls (your number; the 3 pre-staged nectar count, so one 4-pollen burst tips it the first time). The other defaults are guesses: change them here; they apply at Reset. Nectar mass (40 g) is also a guess; pollen is your measured 24.5 g.</p>
     </section>
     <section class="keys">
       <h2>33541 controls (gamepad 1 layout)</h2>
@@ -693,7 +693,7 @@ class AI {
 // ================================================================ the match
 class Match {
   constructor(cfg = {}) {
-    this.est = Object.assign({ cellH: 40, tipG: 190, exitH: 18, angle: 68, voc: 12.9 }, cfg.est || {});
+    this.est = Object.assign({ cellH: 40, tipN: 7, exitH: 18, angle: 68, voc: 12.9 }, cfg.est || {});
     this.opts = Object.assign({ fieldCentric: true, headingHold: true, counterHit: true, pinGuard: true,
       autopilot: false, ourAuto: 'plan', b1role: 'cycle' }, cfg.opts || {});
     this.rand = mulberry32(cfg.seed || 1);
@@ -729,7 +729,6 @@ class Match {
   warn(key, text, every = 3) { if ((this.warnT.get(key) || -9) + every > this.t) return; this.warnT.set(key, this.t); this.log(text, 'warn'); }
   claimed(key, bot) { const c = this.claims.get(key); return c && c.bot !== bot && c.bot.alliance === bot.alliance && c.t > this.t - 0.5; }
   cellCentre(hv) { return [hv.x, hv.up * (CELL_IN + CELL_OUT) / 2]; }
-  cellMass(hv) { return hv.cell.reduce((s, b) => s + b.m, 0); }
   ourRing() {
     const f = this.ours.fly, key = `${f.aim}|${this.est.cellH}|${this.est.exitH}|${this.est.angle}`;
     if (this.ourRingCache.key !== key) {
@@ -1112,7 +1111,7 @@ class Match {
         if (b.x < x0 - r || b.x > x1 + r || b.y < y0 - r || b.y > y1 + r || b.z < z0 - r || b.z > z1 + r) continue;
         if (up && !hv.tipping && pz >= z1 && b.vz < 0 && b.x > x0 + 0.3 * r && b.x < x1 - 0.3 * r && b.y > y0 + 0.3 * r && b.y < y1 - 0.3 * r) {
           b.st = 'cell'; hv.cell.push(b); b.vx = b.vy = b.vz = 0;
-          this.log(`${b.kind === 'nectar' ? b.color + ' nectar' : 'pollen'} IN the ${al} cell${b.by ? ' (' + b.by.id + ')' : ''}: ${(this.cellMass(hv) * 1000).toFixed(0)} of ${this.est.tipG} g`, b.by && b.by.ours ? 'ours' : '');
+          this.log(`${b.kind === 'nectar' ? b.color + ' nectar' : 'pollen'} IN the ${al} cell${b.by ? ' (' + b.by.id + ')' : ''}: ${hv.cell.length} of ${this.est.tipN}`, b.by && b.by.ours ? 'ours' : '');
           if (b.by && b.by.alliance !== al) this.warn('g417s' + b.by.id, `${b.by.id} shot into the opponent's cell`);
           return;
         }
@@ -1174,11 +1173,11 @@ class Match {
       if (b.vz < 0.35) { b.vz = 0; b.st = 'floor'; b.spin = 0; }
     }
   }
-  // ---- hives (9.6, 10.5.1): bi-stable; tips when the up cell holds enough, the contents fall out
+  // ---- hives (9.6, 10.5.1): bi-stable; tips when the up cell holds 7 balls (team's number), the contents fall out
   hivesStep(t) {
     for (const al of ['red', 'blue']) {
       const hv = this.hives[al];
-      if (!hv.tipping && this.cellMass(hv) >= this.est.tipG / 1000) { hv.tipping = { t0: t, dumped: false }; this.log(`${al} hive tipping...`); }
+      if (!hv.tipping && hv.cell.length >= this.est.tipN) { hv.tipping = { t0: t, dumped: false }; this.log(`${al} hive tipping...`); }
       if (hv.tipping) {
         const tp = hv.tipping;
         if (!tp.dumped && t >= tp.t0 + 0.25) {
@@ -1301,7 +1300,7 @@ function pushTest(spec, voc) {
 // ================================================================ the page
 const $ = id => document.getElementById(id);
 const cv = $('field'), ctx = cv.getContext('2d'), W = cv.width;
-const est = { cellH: 40, tipG: 190, exitH: 18, angle: 68, voc: 12.9 };
+const est = { cellH: 40, tipN: 7, exitH: 18, angle: 68, voc: 12.9 };
 const ui = { view: 'driver', speed: 1, autopilot: false, ourAuto: 'plan', b1role: 'cycle' };
 let match, running = false, paused = false, seed = 1, lastTs = 0, panelT = 0;
 const SPEEDS = [[0.25, '¼×'], [0.5, '½×'], [1, '1×'], [2, '2×'], [4, '4×']];
@@ -1369,11 +1368,11 @@ function draw() {
       const tip = hv.tipping ? 0.5 + 0.5 * Math.sin((m.t - hv.tipping.t0) * 40) : 0;
       if (up) {
         poly(rectPts(R), `rgba(${al === 'red' ? '217,54,54' : '29,111,224'},${0.18 + tip * 0.4})`, c, 3);
-        const frac = Math.min(1, m.cellMass(hv) / (m.est.tipG / 1000));
+        const frac = Math.min(1, hv.cell.length / m.est.tipN);
         const Rf = [R[0], R[0] + (R[1] - R[0]) * frac, sd > 0 ? R[2] : R[3] - I(1.6), sd > 0 ? R[2] + I(1.6) : R[3]];
         poly(rectPts(Rf), '#1f9d55', null);
         hv.cell.forEach((b, i) => { const cols = 5, cx = R[0] + I(2.2) + (i % cols) * I(3.9), cy = (R[2] + R[3]) / 2 + (Math.floor(i / cols) - 0.5) * I(3.6) * sd; circle(cx, cy, b.r * 0.85, ballCol(b), '#0005'); });
-        text(hv.x, sd * (CELL_OUT + I(2.6)), `UP ${(m.cellMass(hv) * 1000).toFixed(0)}/${m.est.tipG} g`, '#fff', 12, 700);
+        text(hv.x, sd * (CELL_OUT + I(2.6)), `UP ${hv.cell.length}/${m.est.tipN}`, '#fff', 12, 700);
       } else {
         ctx.setLineDash([5, 4]); poly(rectPts(R), 'rgba(0,0,0,.12)', c, 1.5); ctx.setLineDash([]);
       }
@@ -1514,7 +1513,7 @@ $('view').onchange = e => { ui.view = e.target.value; };
 $('autopilot').onchange = e => { ui.autopilot = e.target.checked; match.opts.autopilot = ui.autopilot; };
 $('ourAuto').onchange = e => { ui.ourAuto = e.target.value; match.opts.ourAuto = ui.ourAuto; };
 $('b1role').onchange = e => { ui.b1role = e.target.value; match.opts.b1role = ui.b1role; };
-const sliders = { cellH: v => v + ' in', tipG: v => v + ' g', exitH: v => v + ' in', angle: v => v + '°', voc: v => (+v).toFixed(1) + ' V' };
+const sliders = { cellH: v => v + ' in', tipN: v => v + ' balls', exitH: v => v + ' in', angle: v => v + '°', voc: v => (+v).toFixed(1) + ' V' };
 for (const id in sliders) {
   const el = $(id); el.value = est[id]; $(id + 'v').textContent = sliders[id](est[id]);
   el.oninput = () => { est[id] = +el.value; $(id + 'v').textContent = sliders[id](est[id]); if (match.t === 0) { match.est[id] = est[id]; if (id === 'voc') newMatch(); } };
@@ -1536,7 +1535,7 @@ const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => ({ ui, est }));
 const boot = d => {
   if (d && d.ui) Object.assign(ui, d.ui);
-  if (d && d.est) Object.assign(est, d.est);
+  if (d && d.est) { Object.assign(est, d.est); delete est.tipG; if (!(est.tipN >= 4)) est.tipN = 7; }
   $('view').value = ui.view; $('autopilot').checked = ui.autopilot; $('ourAuto').value = ui.ourAuto; $('b1role').value = ui.b1role;
   for (const id in sliders) { $(id).value = est[id]; $(id + 'v').textContent = sliders[id](est[id]); }
   setSpeed(ui.speed || 1);
