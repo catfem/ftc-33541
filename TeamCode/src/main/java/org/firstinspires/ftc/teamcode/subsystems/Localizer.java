@@ -13,6 +13,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
 import org.firstinspires.ftc.robotcore.external.navigation.UnnormalizedAngleUnit;
 import org.firstinspires.ftc.teamcode.tuning.OdometryStore;
+import org.firstinspires.ftc.teamcode.web.FieldView;
 
 import java.util.List;
 import java.util.Locale;
@@ -353,42 +354,22 @@ public class Localizer {
     }
 
     /**
-     * A small map: the 144 x 144 in field as 24 x 12 characters (6 in x 12 in each), the robot
-     * drawn as an arrow the way it faces. Field frame: x to the right, y up.
+     * Hand this loop's pose to the live field views (FieldView: the web page at home, the Driver
+     * Station map). Call once per loop after update(); costs a few microseconds.
      */
-    public void addMap(Telemetry t) {
-        if (!hasOdometry()) return;
-        final int cols = 24, rows = 12;
-        int c = (int) Math.floor((getX() + 72) / 6.0);
-        int r = (int) Math.floor((72 - getY()) / 12.0);
-        char arrow = arrowFor(getHeading());
-        StringBuilder sb = new StringBuilder();
-        sb.append('+');
-        for (int i = 0; i < cols; i++) sb.append('-');
-        sb.append("+\n");
-        for (int row = 0; row < rows; row++) {
-            sb.append('|');
-            for (int col = 0; col < cols; col++) {
-                if (row == r && col == c) sb.append(arrow);
-                else if (row == rows / 2 && col == cols / 2) sb.append('+');
-                else sb.append('.');
-            }
-            sb.append("|\n");
-        }
-        sb.append('+');
-        for (int i = 0; i < cols; i++) sb.append('-');
-        sb.append('+');
-        if (c < 0 || c >= cols || r < 0 || r >= rows) sb.append("\n(robot off the map)");
-        t.addLine(sb.toString());
+    public void publishView(String state) {
+        FieldView.publish(hasOdometry(), hasHeading(), setUp, onField, getX(), getY(), getHeading(),
+                getSpeed(), omega, state);
     }
 
-    private static char arrowFor(double h) {
-        double d = Math.toDegrees(wrap(h));
-        if (d > -45 && d <= 45) return '>';
-        if (d > 45 && d <= 135) return '^';
-        if (d > -135 && d <= -45) return 'v';
-        return '<';
+    /** An odometry-frame point / heading in the field frame (what getX / getY / getHeading use). */
+    public double toFieldX(double odomX, double odomY) {
+        return odomX * Math.cos(fieldRot) - odomY * Math.sin(fieldRot) + fx;
     }
+    public double toFieldY(double odomX, double odomY) {
+        return odomX * Math.sin(fieldRot) + odomY * Math.cos(fieldRot) + fy;
+    }
+    public double toFieldHeading(double odomHeading) { return wrap(odomHeading + fieldRot); }
 
     public static double wrap(double a) {
         while (a > Math.PI) a -= 2 * Math.PI;

@@ -86,6 +86,20 @@ public class RobotConstants {
     /** Share of the heading difference taken per frame (2+ tags only; MegaTag1 yaw). */
     public static double LL_HEADING_GAIN = 0.05;
 
+    // ---------------------------------------------------------------- live field view (20 Dec 2026)
+    /**
+     * Live position page (field, robot, trail, counter-hit spot), served by the Control Hub's own
+     * web server: join the robot's Wi-Fi with a laptop / phone, open http://192.168.43.1:8080/33541
+     * (web/FieldViewWeb, page in TeamCode/src/main/assets/fieldview33541.html).
+     * HOME / PRACTICE ONLY. At an event no laptop or phone may join the robot's Wi-Fi (R704.B, C)
+     * and streaming other than the Driver Station app is banned (R704.D, BioBuzz manual): use the
+     * Driver Station map there (TeleOp telemetry, bottom). The page sends only when it is asked,
+     * so with nothing connected nothing is sent; false = the page and its data answer nothing.
+     */
+    public static boolean FIELD_VIEW_WEB = true;
+    /** Driver Station map: trail of the last this many seconds. */
+    public static double FIELD_MAP_TRAIL_S = 5.0;
+
     // ---------------------------------------------------------------- field-centric drive + holds
     /** Gamepad 1 left stick moves the robot on the FIELD (away from the driver = forward). */
     public static boolean FIELD_CENTRIC = true;

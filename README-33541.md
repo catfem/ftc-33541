@@ -521,8 +521,8 @@ upside-down Pinpoint is caught after 75–111° the wrong way (after a let-go fu
 pose (MegaTag 1 for the first fix with 2+ tags, then MegaTag 2) corrects the position. Only fixes
 taken below 30 in/s and 1 rad/s are used. Each one is compared with the odometry at the moment the
 picture was taken, and 10% (1 tag) / 30% (2+ tags) of the difference is applied. Then the
-telemetry map shows the robot on the real field. Without it, the map starts at (0, 0) where the
-robot started. Untested on a robot: there is no Limelight yet.
+field views show the robot on the real field. Without it, the maps start at (0, 0) where the
+robot started (the web page can place that spot). Untested on a robot: there is no Limelight yet.
 
 **Driving (control/DriveAssist).**
 - **Field-centric.** A full stick is still full speed. At 45° to its own axes a mecanum can only do
@@ -625,6 +625,43 @@ on the flywheel.
 New log columns in `33541_shooter_*.csv`: `vread` (last real reading; `volts` is now the corrected
 value), `amps` (current the robot can see), `x`, `y`, `heading`, `drive` (drive state).
 
+## Live field view (20 Dec 2026)
+
+Two views of where the robot thinks it is. Both are fed by `web/FieldView`: each loop, the TeleOp
+and the Auto hand it the pose, the trail and what the holds hold (a few microseconds).
+
+- **Driver Station map: allowed at events.** It is at the bottom of the TeleOp telemetry. The field
+  is drawn as 24 × 12 characters: one character is 6 × 12 in, and a 2 ft tile is 4 × 2 characters,
+  drawn as a checkerboard. The robot is `>` `^` `<` `v` (the way it faces). `o` marks where it was
+  in the last `FIELD_MAP_TRAIL_S` (5 s), and `X` is the counter hit's spot. The Driver Station
+  gets the telemetry about 4 times a second.
+- **Web page: home and practice only.** Join the robot's Wi-Fi with a laptop or phone and open
+  **http://192.168.43.1:8080/33541**. The Control Hub's own web server (the one with the Manage
+  page) serves it, so nothing new is installed and no new port is opened. The page shows:
+  - the field with 2 ft tiles and the robot as an 18 in square (thick edge = front);
+  - its trail (last 10 s, last 30 s or the whole run) and the counter hit's spot and heading (green, dashed);
+  - x, y, heading, speed, turn rate, the drive state, the OpMode and its loop time.
+
+  "Follow, 4 ft" zooms in on the robot, so a hit and the way back show inch by inch. Without a
+  Limelight fix, (0, 0) is where the robot stood at INIT. "Place..." puts that spot on the field and
+  "Turn 90°" sets the way it faced, so the drawing matches where the robot really drove. The
+  browser keeps that setting. The page asks for new data 20 times a second (about 1 KB each time);
+  the robot sends nothing unless a page asks.
+
+**What the rules allow (BioBuzz 2026–27 Competition Manual, R704).** R704.D lets software stream
+over the robot's Wi-Fi only through the FTC Driver Station app. It bans other logging and streaming
+tools and names FTC Dashboard; this page is one of those tools, so it is out at events, pits
+included. R704.C: no laptop or phone on the robot's Wi-Fi during matches. R704.A: nothing on the
+robot may talk wirelessly except through the official tools. So at an event the Driver Station is
+the only screen that may show the robot's position: use its map. `FIELD_VIEW_WEB = false` turns
+the page and its data off completely.
+
+**Without the robot:** `python tools/fieldview_mock.py` serves the same page at
+http://127.0.0.1:8033/33541 with a made-up run (it drives, stops, gets hit and comes back).
+`--replay <33541_shooter_*.csv>` plays a pulled TeleOp log instead: the logs have x, y and heading
+every loop since 20 Dec. Tested so far only that way and on a PC (`FieldView`'s data and map),
+not yet on the robot.
+
 ## What the robot learns, and when
 
 Nothing changes while you drive. Settings change only when:
@@ -658,10 +695,11 @@ The learned state from 17 Dec is backed up in `backups/v17dec-learned/`.
 | Path | Contents |
 |---|---|
 | `RobotConstants.java` | Every name and number, with the reason behind it |
-| `subsystems/` | Intake, Supply (full power), Shooter (PIDF + battery compensation), Drivetrain (+ reversal cap), Localizer (Pinpoint pods + gyro, Limelight, map) |
+| `subsystems/` | Intake, Supply (full power), Shooter (PIDF + battery compensation), Drivetrain (+ reversal cap), Localizer (Pinpoint pods + gyro, Limelight) |
 | `control/` | `FlywheelModel` (motor + flywheel physics), `PIDFController`, `DriveAssist` (field-centric, heading hold, counter hit) |
 | `tuning/` | `BurstController` (one burst: per-pollen aims, supply hold, spin-up, flywheel power, counting, reports, counters), `PollenDetector`, `ShotWindow`, `BallReport`, `ShooterCalibrator`, `ShooterGainStore`, `ShooterLog`, `PollenLog` |
 | `opmodes/` | The OpModes above; `FeedControl` = the trigger logic shared by TeleOp, the test and Auto |
+| `web/` | `FieldView` (live pose, trail, the Driver Station map, the page's data), `FieldViewWeb` (the page on the Control Hub's web server; the page itself is `TeamCode/src/main/assets/fieldview33541.html`) |
 
 Every run logs each loop to `/sdcard/FIRST/data/33541_shooter_<time>.csv`, and one row per pollen
 (aim, trim, speed, gap, supply hold, restart → hit, early stop) plus every report to

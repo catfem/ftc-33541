@@ -14,6 +14,8 @@ import org.firstinspires.ftc.teamcode.tuning.BurstController;
 import org.firstinspires.ftc.teamcode.tuning.ShooterGainStore;
 import org.firstinspires.ftc.teamcode.tuning.PollenLog;
 import org.firstinspires.ftc.teamcode.tuning.ShooterLog;
+import org.firstinspires.ftc.teamcode.web.FieldView;
+import org.firstinspires.ftc.teamcode.web.FieldViewWeb;
 
 import java.util.Locale;
 
@@ -50,6 +52,10 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *   This is the ONLY thing the robot learns from: the scoring window, which plans the next
  *   burst's start speed. Nothing else changes while you drive.
  *
+ * Live position: the Driver Station map at the bottom of the telemetry (allowed at events), and
+ * at HOME / PRACTICE ONLY the web page http://192.168.43.1:8080/33541 (laptop or phone on the
+ * robot's Wi-Fi; at events that is not allowed: RobotConstants.FIELD_VIEW_WEB).
+ *
  * Every run writes /sdcard/FIRST/data/33541_shooter_<time>.csv (every loop + every report) and
  * 33541_pollen_<time>.csv (one row per pollen + every report; tools/live_watch.py follows it).
  */
@@ -84,6 +90,8 @@ public class TeleOp33541 extends LinearOpMode {
                         ? String.format(Locale.US, "PER-POLLEN control, trims %+.0f %+.0f %+.0f %+.0f",
                             POLLEN_TRIM_RPM[0], POLLEN_TRIM_RPM[1], POLLEN_TRIM_RPM[2], POLLEN_TRIM_RPM[3])
                         : "supply: full power, no stops"));
+        if (FIELD_VIEW_WEB)
+            telemetry.addLine("  live field view (home / practice only): http://192.168.43.1:8080" + FieldViewWeb.PAGE);
         telemetry.update();
         waitForStart();
         // field-centric "forward" = the way the robot faces NOW (it may have been turned since INIT)
@@ -94,6 +102,7 @@ public class TeleOp33541 extends LinearOpMode {
         ShooterLog log = new ShooterLog(AppUtil.ROBOT_DATA_DIR);
         PollenLog pollenLog = new PollenLog(AppUtil.ROBOT_DATA_DIR);
         burst.setPollenLog(pollenLog);
+        FieldView.begin("33541 TeleOp");
 
         while (opModeIsActive()) {
             robot.update();
@@ -111,6 +120,8 @@ public class TeleOp33541 extends LinearOpMode {
                     driveScale * deadband(gamepad1.left_stick_x),
                     driveScale * deadband(gamepad1.right_stick_x),
                     feed.shooting, robot.localizer, robot.drive);
+            assist.publishView(robot.localizer);
+            robot.localizer.publishView(assist.getState());
 
             // ------------------------------------------------ shooter
             if (gamepad1.a && !prev.a) robot.shooter.setTargetRpm(SHOOTER_NEAR_RPM);
@@ -174,10 +185,12 @@ public class TeleOp33541 extends LinearOpMode {
             telemetry.addLine();
             ballReport.addTelemetry(telemetry);
             telemetry.addLine();
-            robot.localizer.addMap(telemetry);
+            String map = FieldView.mapText(FIELD_MAP_TRAIL_S);
+            if (map != null) telemetry.addLine(map);
             telemetry.update();
         }
 
+        FieldView.end();
         robot.stopAll();
         log.close();
         pollenLog.close();

@@ -10,6 +10,7 @@ import org.firstinspires.ftc.teamcode.Robot;
 import org.firstinspires.ftc.teamcode.tuning.BurstController;
 import org.firstinspires.ftc.teamcode.tuning.PollenLog;
 import org.firstinspires.ftc.teamcode.tuning.ShooterLog;
+import org.firstinspires.ftc.teamcode.web.FieldView;
 
 import java.util.Locale;
 
@@ -51,6 +52,7 @@ public class Auto33541ShootPreload extends LinearOpMode {
         ShooterLog log = new ShooterLog(AppUtil.ROBOT_DATA_DIR);
         PollenLog pollenLog = new PollenLog(AppUtil.ROBOT_DATA_DIR);
         burst.setPollenLog(pollenLog);
+        FieldView.begin("33541 Auto: Shoot Preload");
         robot.shooter.setTargetRpm(SHOOTER_AUTO_RPM);
         double feedStart = -1, allCounted = -1, t = 0;
         boolean done = false;
@@ -85,6 +87,7 @@ public class Auto33541ShootPreload extends LinearOpMode {
                     burst.getLogBurst(), burst.getNextBall(), burst.getLastExit(),
                     burst.getCurrentAim(), burst.isDisturbed(), burst.getLastHitGapMs(), supply);
 
+            robot.localizer.publishView("auto: " + state);
             telemetry.addData("Auto", state);
             telemetry.addData("Shooter", "%.0f rpm, target %.0f, power %.2f",
                     robot.shooter.getCurrentRpm(), robot.shooter.getTargetRpm(), robot.shooter.getPower());
@@ -93,6 +96,7 @@ public class Auto33541ShootPreload extends LinearOpMode {
             telemetry.update();
         }
 
+        FieldView.end();
         robot.stopAll();
         log.close();
         pollenLog.close();

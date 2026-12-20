@@ -6,6 +6,7 @@ import com.qualcomm.robotcore.util.RobotLog;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.subsystems.Drivetrain;
 import org.firstinspires.ftc.teamcode.subsystems.Localizer;
+import org.firstinspires.ftc.teamcode.web.FieldView;
 
 import java.util.Locale;
 
@@ -177,6 +178,12 @@ public class DriveAssist {
     }
 
     public String getState() { return state; }
+
+    /** Hand what the holds hold to the live field views (FieldView), in the field frame. */
+    public void publishView(Localizer loc) {
+        FieldView.setHold(posLocked, loc.toFieldX(holdX, holdY), loc.toFieldY(holdX, holdY),
+                headingLocked, loc.toFieldHeading(headingTarget));
+    }
 
     private boolean headingOk(Localizer loc) { return loc.hasHeading() && !headingBackwards && pauseLeftS <= 0; }
 
