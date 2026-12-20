@@ -18,7 +18,7 @@ CP="$(jar RobotCore);$(jar Hardware);$(jar FtcCommon);$(cygpath -w "$SDK/platfor
 
 rm -rf "$OUT" && mkdir -p "$OUT"
 "$JBR/bin/javac" -nowarn -encoding UTF-8 -cp "$CP" -d "$OUT" "$TC/RobotConstants.java" \
-  "$TC"/control/*.java "$TC"/subsystems/*.java "$TC"/tuning/*.java "$ROOT/tools/physim/PhySim2.java" || exit 1
+  "$TC"/control/*.java "$TC"/subsystems/*.java "$TC"/tuning/*.java "$TC"/web/*.java "$ROOT/tools/physim/PhySim2.java" || exit 1
 
 # -D options must come before the class name, the mode / numbers after it.
 OPTS=""; ARGS=""

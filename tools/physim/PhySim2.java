@@ -91,8 +91,13 @@ public class PhySim2 {
     //    the robot's model is the same.
     //  - The robot starts from its 19 Dec seed window (ShotWindow: the same 26 reports).
     static final boolean B19 = !System.getProperty("build", "dec19").equals("dec17");
-    static final double STACK = d("stack", 0), G19S = d("g19s", 0.009), RANDOM = d("random", B19 ? 0.27 : 0);
+    static final double STACK = d("stack", 0), G19S = d("g19s", 0.009), RANDOM = d("random", 0);   // random landings: 0 (21 Dec: the team expects none since the screws)
     static final double[] G19 = Arrays.stream(System.getProperty("g19", "0.097,0.072,0.067").split(",")).mapToDouble(Double::parseDouble).toArray();
+    // -Dg19run=a,b,c (21 Dec): supply running per pollen when the supply did NOT stop before it (the
+    // nonstop logs: 0.097,0.072,0.067); -Dg19 is then the need when it DID stop (the 18:23 per-pollen
+    // fit), so a stop and restart costs g19 - g19run of extra running (the stack settles back).
+    static final double[] G19RUN = System.getProperty("g19run") == null ? null
+            : Arrays.stream(System.getProperty("g19run").split(",")).mapToDouble(Double::parseDouble).toArray();
     static final Random rnd3 = new Random(Long.getLong("seed3", 77));
     static double sumWait = 0; static int nWait = 0; static double[] sumWaitK = new double[4]; static int[] nWaitK = new int[4];
     // Supply stop (19 Dec test): after a hold starts the stack still moves for COAST s (brake, stack
@@ -107,7 +112,7 @@ public class PhySim2 {
     // supply restart -> contact, pollen 2-4 (k = 1..3): compare with the robot log (touch = hit seen - 45 ms)
     static final double[] restartT = new double[4];
     static final List<List<Double>> travelK = Arrays.asList(new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
-    static final boolean[] stackAt = new boolean[4];
+    static final boolean[] stackAt = new boolean[4], stopCost = new boolean[4];
     static final double[] vfAt = new double[4];
     static double FREE12 = d("free", 4784), TAU = d("tau", 0.319), COAST_TAU = 1.65, FLOOR = 500;
     // 19 Dec build: dropx 0.65 gives the logs' 674 rpm from pollen 1 to 4 in the nonstop burst.
@@ -272,12 +277,14 @@ public class PhySim2 {
         lateNow = u1 < LATE3 || u3 < LATE4 || (!tight && u5 < TAIL3);
         double prog = 0, lag = 0, commit3 = Double.NaN, commit4 = Double.NaN;   // supply running since pollen 1
         prog19 = 0;
-        for (int k = 1; k < 4; k++) need19[k] = Math.max(0.03, G19[Math.min(k - 1, G19.length - 1)] + G19S * g())
+        double[] noise19 = new double[4];
+        for (int k = 1; k < 4; k++) need19[k] = Math.max(0.03, (G19RUN != null ? G19RUN[Math.min(k - 1, G19RUN.length - 1)] : G19[Math.min(k - 1, G19.length - 1)]) + (noise19[k] = G19S * g()))
                 + (k == 2 && u1 < LATE3 ? 0.05 + 0.13 * u2 : 0) + (k == 3 && u3 < LATE4 ? 0.05 + 0.10 * u4 : 0);
         // -Dp2hold=C2: what-if pollen 2 can be held: it is committed after C2 s of supply running
         // after pollen 1's hit (instead of always 82 ms behind pollen 1)
         double C2 = d("p2hold", -1), prog2 = 0, commit2 = Double.NaN;
         boolean wasStopped = false, wasHold = false;
+        Arrays.fill(stopCost, false);
         double holdStart = -1;
         int next = 0, seen = 0;
         vmin = 99; eachHeld = 0; lastHeld = 0;
@@ -287,6 +294,11 @@ public class PhySim2 {
             boolean hold = burst.holdSupply();          // per-pollen control (FeedControl's order)
             if (hold && !wasHold) {
                 holdStart = t;
+                // feed model B: the first stop before pollen `next` costs the restart extra running
+                if (G19RUN != null && B19 && next >= 1 && next < 4 && !stopCost[next]) {
+                    stopCost[next] = true;
+                    need19[next] += Math.max(0, G19[Math.min(next - 1, G19.length - 1)] - G19RUN[Math.min(next - 1, G19RUN.length - 1)]);
+                }
                 if (next >= 1 && next <= 3 && !Double.isNaN(arrT[next - 1])) touchStop.add(t - arrT[next - 1]);
             }
             if (!hold && wasHold && next >= 1 && next <= 3) restartT[next] = t;
@@ -396,6 +408,10 @@ public class PhySim2 {
         // -Drobotmodel=A,B,C: the robot's saved model (33541_shooter_pidf.txt modelA / modelB / modelC)
         if (rm.contains(",")) { String[] q = rm.split(","); MODEL_A = Double.parseDouble(q[0]); MODEL_B = Double.parseDouble(q[1]); MODEL_C = Double.parseDouble(q[2]); }
         MODEL_A /= INERTIA; MODEL_B /= INERTIA; MODEL_C /= INERTIA;
+        // -Ddetscale=x (21 Dec): the hit thresholds times x. A heavier flywheel dips less per pollen, so
+        // the robot's thresholds would be scaled with it (default 1 / inertia); -Ddetscale=1 keeps them.
+        double ds = d("detscale", 1 / INERTIA);
+        SHOT_ON_RPM *= ds; SHOT_OFF_RPM *= ds; SHOT_MIN_FALL_RPM *= ds; SHOT_TOUCH_ON_RPM *= ds; SHOT_TOUCH_FALL_RPM *= ds;
         SHOOTER_NEAR_RPM = d("target", 5000);
         BURST_PER_POLLEN = d("perpollen", 1) > 0;          // -Dperpollen=0: the 18 Dec nonstop burst
         // -Dlead=s (all pollen) or -Dleads=s2,s3,s4 (POLLEN_LEAD_S per pollen)

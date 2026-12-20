@@ -310,6 +310,97 @@ in every case (± 90–170 rpm in the simulator, ± ~55 seen on the robot).
 What would cut more: a pollen held at the same spot every time (less travel spread lets the
 lead be exact), or more flywheel power near 4400 rpm (second motor, faster gear).
 
+### 21 Dec: 2/2, where the misses come from, and what the mech needs for 4 of 4
+
+**No random landings.** The team expects none since the shooter's screws were tightened, and the
+18:23 log (128 reported pollen) fits 0% best. Both sims now use 0 (`PhySim2 -Drandom` default, the
+game sim's `FW.wild`).
+
+**The misses are per pollen, not per burst.** Fitted with one share of the scatter that moves a
+whole burst together (where the robot stood, the battery) and one per pollen, the log fits best
+with ±60 rpm per burst and ±120 per pollen (window 4189–4569 seen rpm, −logL 77.0; per pollen only:
+±150, window 4169–4590, shifts 0 / +50 / −45 / −117, −logL 78.1). In the log, pollen 3 at a seen
+4329 went IN 6 times and LOW 4 times with the same timing. At the 33 in ring and 68°, 100 rpm is
+2.26 in of landing distance, so ±150 rpm is ±3.4 in and the window is ~9.5 in.
+
+**2/2 does not work** (runs at 5% random, before the team ruled random out). It got 2.1–2.6 IN per
+burst against 3.2–3.25 for per pollen, and only ~60–120 ms faster. Each pollen takes ~325 rpm (true) and
+the motor wins back ~100 before the next one with the supply running, so the second of a pair
+leaves 200–325 rpm slower than the first. Close pollen also look like one hit (count unsure in ~2
+of 3 bursts). Aiming pollen 2–4 lower barely saves time (150 rpm lower: ~45 ms faster, and
+2.27 IN): most of the ~750 ms is the supply bringing each pollen up, not the flywheel.
+
+**What 4 of 4 needs** (by hand: every pollen aimed at the window centre, no random landings):
+
+| Landing scatter per pollen | Speed error as now (±25 / 46 / 127 / 102) | Every pollen's speed ±25 rpm |
+|---|---|---|
+| ±150 rpm (now, ±3.4 in) | 3.12 IN, all 4 37% | 3.33, 48% |
+| ±100 rpm (±2.3 in) | 3.57, 63% | 3.84, 85% |
+| ±80 rpm (±1.8 in) | 3.70, 73% | 3.95, 95% |
+| ±60 rpm (±1.4 in) | 3.78, 80% | 4.00, ~100% |
+
+The speed error of pollen 3 and 4 comes from how far each pollen sits from the flywheel when the
+supply restarts (`-Dg19s`, ±20 ms of supply running now): sometimes one arrives early, while the
+flywheel is still recovering.
+
+**Mech changes, simulated** (the robot's own code in PhySim2; no random landings; 6 seeds × 80
+reported bursts, the last half; 13.45 V unless noted; "scatter" = landing scatter per pollen,
+"steady feed" = ±5 ms instead of ±20; "N×" = flywheel inertia N times today's ~9e-5 kg·m²):
+
+| Change | IN / burst | All 4 | Pollen 1 → 4 |
+|---|---|---|---|
+| Now, per pollen | 3.13 | 35% | 758 ms (12.6 V: 1154) |
+| Scatter ±100 / ±60 / ±30 | 3.60 / 3.73 / 3.77 | 64 / 75 / 76% | 743–774 ms |
+| Steady feed | 3.27 | 46% | 775 ms |
+| 2 motors | 3.11 | 35% | 791 ms |
+| 2× / 3× flywheel | 3.16 / 3.10 | 36 / 35% | 869 / 910 ms |
+| Supply 30% faster | 2.66 | 16% | 630 ms |
+| **Scatter ±60 + steady feed** | **3.90** | **91%** | 791 ms (12.6 V: 3.68, 72%, 1082 ms) |
+| **Scatter ±60 + steady feed + 2 motors + 2× flywheel, 12.6 V** | **3.98** (13.45 V: 3.86) | **98%** (86%) | 822 ms (13.45 V: 887) |
+| Nonstop, now | 1.13 | 0% | 219 ms |
+| Nonstop, 3× flywheel + 2 motors (scatter now / ±60 / ±30) | 2.80 / 3.56 / 3.71 | 24 / 61 / 72% | 220 ms |
+| Nonstop, 5× flywheel + 2 motors, scatter ±60, steady feed | 3.81 (12.6 V: 3.67) | 82% (68%) | 221 ms (235) |
+| Nonstop, 8× flywheel + 2 motors, scatter ±60, steady feed | 3.90 (12.6 V: 3.83) | 91% (84%) | 221 ms (235) |
+| **Nonstop, 5× flywheel + 2 motors, scatter ±30, steady feed** | **4.00** | **100%** | **220 ms** |
+No single change does it: the landing scatter and the feed spacing both have to come down. The
+2 motors and the heavier flywheel then keep it on a tired battery. The only 4.00 in these runs is
+nonstop, at 220 ms (3.6× faster than per pollen): 5× flywheel, 2 motors, steady feed and ±30 rpm
+(±0.7 in) landing scatter. A heavier flywheel alone
+dips less per pollen but recovers just as much slower, so per pollen it only adds time. Nonstop,
+it is what makes the burst ~3.5× faster (at 5×, each pollen takes a fifth of the speed). In the
+nonstop runs the hit count is unsure in most bursts (the dips run together), so reports would
+need a sensor at the shooter entry.
+
+**Mech, in order:**
+1. **Find the landing scatter's cause** (no parts needed). Shoot single pollen from one marked spot,
+   the flywheel fully back to speed each time: the same pollen 10 times, then 10 different pollen.
+   Mark where each lands. Same pollen tight but different pollen spread → the pollen differ (size,
+   weight 24–25 g, foam): measure and sort them, or make the squeeze independent of size (below).
+   Same pollen spread too → the shooter: hood flex, the dot anti-slip fabric (a pollen meets dots or
+   gaps), or the pollen entering off centre.
+2. **Squeeze every pollen the same.** 0.1–0.2 in of compression is ±33% around 0.15 in, so a
+   2.8 in pollen that is a little bigger or smaller leaves at a different speed and spin. A rigid
+   hood set to one compression, or a spring-loaded (floating) hood that presses with the same force
+   whatever the size; side guides that centre the pollen on the flywheel; one uniform grip layer.
+   Target: under ±1.5 in of landing spread (±60–80 rpm).
+3. **Hold the next pollen at the same spot every time.** A stop (gate) just before the flywheel
+   that each pollen rests against, opened for one pollen at a time, so each arrives the same time
+   after the release (target ±5 ms). If `ballin` is a gate there, it may already be that stop.
+4. **Then 2 motors on the flywheel**, and a heavier flywheel: 2× is ~75 g of steel ring at 35 mm
+   radius; 5× is ~300 g, 8× ~525 g. It spins up from rest that much slower, so keep it spinning in
+   a match.
+   After any flywheel change: a Shooter Test run, and the hit thresholds scale with it
+   (`SHOT_ON_RPM` and the others, ÷ the inertia factor; the sim does this, `-Ddetscale`).
+
+Feed model for these runs (`-Dg19run=0.097,0.072,0.067`): a pollen needs that much supply running
+after the one before it when the supply did not stop (the 19 Dec nonstop logs), and the 18:23
+numbers (`-Dg19=0.132,0.071,0.164`) when it did, so a stop and restart costs the extra travel.
+The full command: `sh tools/physim/run.sh learn 80 101 13.45 -Drandom=0 -Dwindow=<hub window file>
+-Dpa=13272.8 -Dpb=2781.9 -Dpc=104.6 -Dg19=0.132,0.071,0.164 -Dg19run=0.097,0.072,0.067 -Dg19s=0.02
+-Dcontact=0.05 -Ddropx=0.95 -Dcollide=0 -Dlo=4169 -Dhi=4590 -Dsigma=150 -Dshift=0,50,-45,-117
+-Dbias=7,-15,-41,0`, plus `-Dsigma=60 -Dg19s=0.005 -Dmotors=2 -Dinertia=2 -Dperpollen=0` for the
+changes (`run.sh` now also compiles `web/`).
+
 ## The 18 Dec burst (`BURST_PER_POLLEN = false`: no supply stops, no slow feed)
 
 The team decided on 18 Dec that the supply never brakes and never slows during a burst:
@@ -592,8 +683,9 @@ robot started (the web page can place that spot). Untested on a robot: there is 
   G403/G404 stop the robots, and hive rams (G417) and opponent nectar (G408) are flagged in the
   events. In Auto the computer drivers stay on their own side (G402). You drive 33541 with the real TeleOp
   buttons (keyboard or gamepad). The other 3 are driven by the computer, and Blue 1 can score,
-  defend, or defend and pin. 33541's shots use the 19 Dec 18:22 flywheel model and the fitted
-  scatter: in 4 computer-driven matches 72% went in (the real 18:23–18:42 run: 2.94 of 4).
+  defend, or defend and pin. 33541's shots use the 19 Dec 18:22 flywheel model and the 21 Dec
+  landing fit (no random landings, ±120 rpm per pollen, ±60 per burst): in 4 computer-driven
+  matches 74% went in (the real 18:23–18:42 run: 2.94 of 4).
   A hive tips when its up cell holds 7 balls (the team's number; the 3 pre-staged nectar count, so
   one 4-pollen burst tips it the first time). Guesses: cell opening height 40 in, nectar 40 g, our
   exit height 18 in (sliders, with the tip count).

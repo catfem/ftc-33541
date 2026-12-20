@@ -160,9 +160,10 @@ const STATICS = [
 const DOWN_Z0 = I(16), DOWN_Z1 = I(30);            // the down-facing cell, as an obstacle in the air
 
 // ---- 33541 shooter: flywheel fit and exit numbers from tools/physim/physics.py and README-33541.md
-// flywheel model from the 19 Dec 18:22 Shooter Test; scatter and random landings fitted to the 18:23-18:42 run
-// (128 reported pollen, after the shooter's screws were tightened: random 0%, scatter 100-250 rpm)
-const FW = { A: 13272.8, B: 2781.9, C: 104.6, drop: 260, dropSd: 45, share: 0.71, rr: 0.025, sd: 150, wild: 0, gap: 0.2, lateTol: 110,
+// flywheel model from the 19 Dec 18:22 Shooter Test; landing fitted to the 18:23-18:42 run (128 reported
+// pollen, screws tightened): no random landings (the team, 21 Dec); ±120 rpm per pollen and ±60 rpm that
+// moves a whole burst (README "21 Dec: 2/2, where the misses come from").
+const FW = { A: 13272.8, B: 2781.9, C: 104.6, drop: 260, dropSd: 45, share: 0.71, rr: 0.025, sd: 120, burstSd: 60, wild: 0, gap: 0.2, lateTol: 110,
   aimA: 4440, aimY: 4700, KE: (12 - 0.25 * 12 / 9.2) / (6000 * RPM), R: 12 / 9.2 };
 const ourExitV = rpm => FW.share * rpm * RPM * FW.rr / 2;
 
@@ -971,9 +972,10 @@ class Match {
   gauss() { const u = 1 - this.rand(), v = this.rand(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * PI * v); }
   fireOurs(bot, t) {
     const f = bot.fly, b = bot.held.shift(), wild = this.rand() < FW.wild;
-    let v = ourExitV(f.w) * (1 + this.gauss() * FW.sd / Math.max(f.w, 1000));
+    if (!f.n) f.off = this.gauss() * FW.burstSd;               // the whole burst lands a bit long or short
+    let v = ourExitV(f.w) * (1 + (this.gauss() * FW.sd + (f.off || 0)) / Math.max(f.w, 1000));
     let el = this.est.angle + this.gauss() * 0.5, yaw = bot.b.h + this.gauss() * 0.01;
-    if (wild) { el += (this.rand() - 0.5) * 40; v *= 1 + (this.rand() - 0.5) * 0.6; yaw += (this.rand() - 0.5) * 0.35; }   // a random landing (0% since the screws were tightened)
+    if (wild) { el += (this.rand() - 0.5) * 40; v *= 1 + (this.rand() - 0.5) * 0.6; yaw += (this.rand() - 0.5) * 0.35; }   // a random landing (FW.wild: 0 for ours, as the team expects)
     this.launch(bot, b, v, el, yaw, I(this.est.exitH), v / b.r);
     f.w = Math.max(0, f.w - (FW.drop + this.gauss() * FW.dropSd));
     f.last = t;
@@ -1454,7 +1456,7 @@ function updatePanel(force) {
     <div class="bar"><i style="width:${Math.min(100, fl.w / 50).toFixed(0)}%"></i></div>
     <div style="margin-top:4px">${o.mode}</div>
     <div>Up cell ${(d / IN).toFixed(0)} in away; the ring for ${fl.aim} rpm: ${ring ? (ring / IN).toFixed(0) + ' in' : 'too low to reach'} · battery ${o.V.toFixed(1)} V</div>
-    <div class="note">Field-centric ${m.opts.fieldCentric ? 'on' : 'off'} · counter hit ${m.opts.counterHit ? 'on' : 'off'} · pin guard ${m.opts.pinGuard ? 'on' : 'off'}. Shots: ±150 rpm scatter and no random landings (shooter screws tightened 19 Dec), from your logs.</div>`;
+    <div class="note">Field-centric ${m.opts.fieldCentric ? 'on' : 'off'} · counter hit ${m.opts.counterHit ? 'on' : 'off'} · pin guard ${m.opts.pinGuard ? 'on' : 'off'}. Shots: ±120 rpm per pollen, ±60 rpm per burst, no random landings (19 Dec 18:23 logs, screws tightened).</div>`;
   let bt = '<tr><th>Robot</th><th>Doing</th><th>Holds</th><th>Push now</th><th>Peak</th><th>Max</th></tr>';
   for (const b of m.bots) {
     let now = 0; for (const c of m.contacts.values()) if (c.P === b || c.Q === b) now = Math.max(now, c.fn);
