@@ -4,15 +4,15 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
+import org.firstinspires.ftc.robotcore.external.Telemetry;
+
 /**
  * Team 33541 mecanum drivetrain.
  *
  * Hardware names must match the active robot configuration on the Control Hub:
  *   LF = left front, LB = left back, RF = right front, RB = right back.
  *
- * If the robot drives backward when you push the stick forward, flip ALL FOUR directions.
- * If it spins in place instead of driving straight, flip only one side (left or right).
- * The old wheel-test OpMode (DriveTeleOp33541, in git commit 898a052) checks each wheel alone.
+ * Use 33541: Hardware Check to verify each wheel after a wiring or configuration change.
  */
 public class MecanumDrive {
 
@@ -26,10 +26,12 @@ public class MecanumDrive {
     private static final DcMotorSimple.Direction LEFT_DIRECTION  = DcMotorSimple.Direction.FORWARD;
     private static final DcMotorSimple.Direction RIGHT_DIRECTION = DcMotorSimple.Direction.REVERSE;
 
-    public final DcMotor leftFront;
-    public final DcMotor leftBack;
-    public final DcMotor rightFront;
-    public final DcMotor rightBack;
+    private final DcMotor leftFront;
+    private final DcMotor leftBack;
+    private final DcMotor rightFront;
+    private final DcMotor rightBack;
+
+    private double lfPower, lbPower, rfPower, rbPower;
 
     public MecanumDrive(HardwareMap hardwareMap) {
         leftFront  = hardwareMap.get(DcMotor.class, LEFT_FRONT);
@@ -43,6 +45,7 @@ public class MecanumDrive {
         rightBack.setDirection(RIGHT_DIRECTION);
 
         for (DcMotor m : new DcMotor[]{leftFront, leftBack, rightFront, rightBack}) {
+            m.setPower(0);
             m.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
             m.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         }
@@ -69,10 +72,19 @@ public class MecanumDrive {
     }
 
     public void setPowers(double lf, double lb, double rf, double rb) {
+        lfPower = lf;
+        lbPower = lb;
+        rfPower = rf;
+        rbPower = rb;
         leftFront.setPower(lf);
         leftBack.setPower(lb);
         rightFront.setPower(rf);
         rightBack.setPower(rb);
+    }
+
+    public void report(Telemetry telemetry) {
+        telemetry.addData("Drive LF / RF", "%.2f / %.2f", lfPower, rfPower);
+        telemetry.addData("Drive LB / RB", "%.2f / %.2f", lbPower, rbPower);
     }
 
     public void stop() {
