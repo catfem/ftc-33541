@@ -11,8 +11,7 @@ robot, what we learned, what to build next, and what is open.
   only) and the live field view web page (for home only, see below).
 - **Not installed:** `71a879b`, the pin guard (G421). It is the only robot-code commit since
   `cc75b83`. Everything after it changes only sims and docs.
-- **Not pushed:** nothing since `7966980`, the tip of `origin/team33541-robot-i5bpk2`. The
-  commits since then are all local.
+- **Pushed:** everything is on `origin/team33541-robot-i5bpk2` (21 Dec).
 - **Shooter today:** 2.94 of 4 pollen IN per burst on the real robot (19 Dec, 18:23–18:42,
   35 reported bursts, 8 of them all 4). The simulator gives 3.13.
 - **Getting 4 of 4 every burst is now a mech job, not a code job.** No speed control can beat
@@ -105,7 +104,6 @@ Only steps 2 and 3, plus 2 motors and a 5× flywheel, make the fast nonstop burs
 ## Open items
 
 - **Install `71a879b` (pin guard)?** It's ready, but only when the team wants it.
-- **Push:** the local commits since `7966980` go up only when someone asks.
 - **Save the Odometry Setup** on the hub (5 turns by hand + one short push).
 - **Live field view:** the web page (`http://192.168.43.1:8080/33541`) is for home only. R704.D
   allows only the Driver Station app to show data at events, and the DS map is the legal one
