@@ -575,6 +575,12 @@ robot started (the web page can place that spot). Untested on a robot: there is 
     guard deciding wrong (it never let go).
   - Whether a referee counts it as a pin is their call. The guard keeps ours from pressing more
     than ~1 s on a robot that isn't pushing back.
+
+  **To watch it:** open `tools/physim/drivesim2d.html` in a browser. It runs the same physics and
+  robot code in JavaScript (checked against the Python sim: standing hits within 0.2 in, 0.6°,
+  0.01 s). Drive ours with W A S D + Q / E or a gamepad, push it with a red robot (drag it or use
+  the arrow keys), and replay the scenarios in slow motion. The two robots touch as real squares
+  here, so the red one can shove, brace and pin.
 - **Driving is the driver's.** While a stick is used, no hold pulls the robot back to a spot or a
   line: any stick input takes over at once and is never scaled down. Only the heading hold keeps
   the way the robot points while the right stick is let go; its correction and the sticks share
