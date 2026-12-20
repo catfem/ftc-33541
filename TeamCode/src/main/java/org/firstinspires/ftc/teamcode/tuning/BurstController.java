@@ -65,6 +65,14 @@ public class BurstController {
     private final ShotWindow window = new ShotWindow();
     private ShotWindow.Plan plan = null;
     private String planTag = "A";
+    /**
+     * A or Y: the shooter button that picked the speed (gamepad 1 A / Y) = the scoring window the
+     * bursts plan from and the reports teach. Kept through dpad +/- changes. null = from the
+     * target (Y only at exactly SHOOTER_FAR_RPM), as in Auto and the Shooter Test.
+     */
+    private String preset = null;
+    /** The window the last burst was planned from: its report teaches that window. */
+    private String lastTag = null;
     private double planT = -10, topRpm = 0, liveTarget = 0;
 
     // ---- battery (start-speed trim) and the flywheel now
@@ -183,6 +191,14 @@ public class BurstController {
                 isStartReady() ? "READY" : "going to", currentAim, liveTarget);
     }
 
+    /**
+     * The same, for the shooter's target now: false while the target differs from the one the last
+     * update() measured readiness for (A / Y / dpad this loop), so a stale "ready" can't start it.
+     */
+    public boolean startReady(double sinceTrigger, double target) {
+        return target == liveTarget && startReady(sinceTrigger);
+    }
+
     public boolean startReady(double sinceTrigger) {
         if (!MODEL_CONTROL || BALLS_PER_BURST != N) return sinceTrigger >= BURST_SPINUP_DELAY;
         double now = now(), steady = steadySince >= 0 ? now - steadySince : 0;
@@ -250,6 +266,10 @@ public class BurstController {
         if (held && !wasHeld) triggerT = now;                  // trigger pressed (shooter on)
         wasHeld = held;
         if (!shooterOn) {
+            // Off: forget "ready" and "steady", or a restart with the trigger held would start the
+            // supply at once on the old readiness (PR #1 review).
+            readySince = steadySince = -1;
+            fullPower = false;
             burstActive = false;
             wasFeeding = false;
             hits = 0;
@@ -357,6 +377,7 @@ public class BurstController {
         if (!burstActive && !feeding) liveBurstNo = 0;
 
         // Start speed for the next burst (re-planned between bursts only).
+        if (target != liveTarget) readySince = steadySince = -1;   // a new target: measure readiness again
         liveTarget = target;
         double top = model.steadyRpm(1.0, voltage);                    // full-power speed now
         topRpm = topRpm <= 0 ? top : 0.9 * topRpm + 0.1 * top;
@@ -483,6 +504,7 @@ public class BurstController {
         if (lastUnsure) for (int k = 1; k < N; k++) lastExits[k] = Double.NaN;
         lastGapMs = gapMs.clone();
         lastTarget = target;
+        lastTag = planTag;                                   // planTag is fixed while a burst runs
         lastAction = got + " pollen in " + getLastBurstInfo() + (lastUnsure ? " (count unsure: only pollen 1 is learned)" : "")
                 + " - report them on gamepad 2 (RB = submit)";
     }
@@ -521,7 +543,7 @@ public class BurstController {
         countedCodes = codes.clone();
         if (pollenLog != null) pollenLog.report(now(), bursts, st);
 
-        String tag = tagFor(lastTarget);
+        String tag = lastTag != null ? lastTag : tagFor(lastTarget);
         if (learnedBurst == bursts) window.undoLast();       // replaces this burst's earlier report
         window.learn(tag, codes, lastExits);
         learnedBurst = bursts;
@@ -565,8 +587,14 @@ public class BurstController {
         lastAction = "Undid the last report";
     }
 
-    /** Window preset: Y (far speed) or A (everything else; the robot shoots from one spot). */
-    private static String tagFor(double target) {
+    /** Gamepad 1 A (far = false) or Y (far = true) was pressed: plan from and learn into that window. */
+    public void setPreset(boolean far) {
+        preset = far ? "Y" : "A";
+    }
+
+    /** Window: the A / Y button pressed (setPreset); none pressed: Y only at exactly the far speed. */
+    private String tagFor(double target) {
+        if (preset != null) return preset;
         return Math.abs(target - SHOOTER_FAR_RPM) < 1 && Math.abs(target - SHOOTER_NEAR_RPM) >= 1 ? "Y" : "A";
     }
 

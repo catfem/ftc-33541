@@ -132,8 +132,9 @@ public class TeleOp33541 extends LinearOpMode {
             robot.localizer.publishView(assist.getState());
 
             // ------------------------------------------------ shooter
-            if (gamepad1.a && !prev.a) robot.shooter.setTargetRpm(SHOOTER_NEAR_RPM);
-            if (gamepad1.y && !prev.y) robot.shooter.setTargetRpm(SHOOTER_FAR_RPM);
+            // A / Y also pick the scoring window, which stays through dpad +/- (PR #1 review)
+            if (gamepad1.a && !prev.a) { robot.shooter.setTargetRpm(SHOOTER_NEAR_RPM); burst.setPreset(false); }
+            if (gamepad1.y && !prev.y) { robot.shooter.setTargetRpm(SHOOTER_FAR_RPM); burst.setPreset(true); }
             if (gamepad1.b && !prev.b) robot.shooter.stop();
             if (gamepad1.dpad_up && !prev.dpad_up && robot.shooter.isEnabled())
                 robot.shooter.adjustTargetRpm(SHOOTER_RPM_STEP);

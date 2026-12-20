@@ -24,7 +24,7 @@ import org.firstinspires.ftc.teamcode.tuning.BurstController;
 public class FeedControl {
 
     private final ElapsedTime burstTimer = new ElapsedTime();
-    private boolean prevForward = false, started = false;
+    private boolean prevShooting = false, started = false;
 
     /** This loop: right trigger held with the shooter on. */
     public boolean shooting;
@@ -42,13 +42,16 @@ public class FeedControl {
 
     /** The same without a gamepad (Auto): forwardHeld = right trigger, reverseHeld = left trigger. */
     public void update(boolean forwardHeld, boolean reverseHeld, Robot robot, BurstController burst) {
-        if (forwardHeld && !prevForward) burstTimer.reset();   // trigger just pressed
-        prevForward = forwardHeld;
-
         shooting = forwardHeld && robot.shooter.isEnabled();
+        // The spin-up wait counts from when a burst is asked for: the trigger pressed with the
+        // shooter on, or the shooter turned on while the trigger is already held (loading).
+        // Counting from the trigger alone let a long load use up BURST_READY_MAX_S, and the supply
+        // then fed a flywheel that was still spinning up (PR #1 review).
+        if (shooting && !prevShooting) burstTimer.reset();
+        prevShooting = shooting;
         if (!shooting) started = false;
         // Once the supply has started, the burst keeps going until the trigger is released.
-        if (shooting && !started && burst.startReady(burstTimer.seconds())) started = true;
+        if (shooting && !started && burst.startReady(burstTimer.seconds(), robot.shooter.getTargetRpm())) started = true;
         spinWait = shooting && !started;
         feeding = shooting && !spinWait;
         if (spinWait) {
@@ -85,7 +88,7 @@ public class FeedControl {
         }
     }
 
-    /** Seconds since the right trigger was pressed. */
+    /** Seconds since the burst was asked for (right trigger held with the shooter on). */
     public double sinceTrigger() {
         return burstTimer.seconds();
     }

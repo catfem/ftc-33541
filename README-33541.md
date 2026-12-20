@@ -28,10 +28,10 @@ the shooter is on (A / Y), so a burst never waits for it.
 | dpad left | Field-centric on / off (off = robot-centric, as before) |
 | dpad right | Counter hit on / off: standing still, hit from any side, the robot drives and turns back to its spot (driving is the driver's) |
 | Left bumper (hold) | Slow drive (`DRIVE_SLOW_SCALE` 35%), for lining up a shot |
-| A / Y | Shooter on at the A / Y speed |
+| A / Y | Shooter on at the A / Y speed. Also picks the scoring window (A or Y) the bursts plan from and the reports teach |
 | B | Shooter off |
-| dpad up / down | ±50 rpm |
-| Right trigger | Shooter off: load (intake + supply). Shooter on: a burst (below). Hold it until all 4 pollen are out |
+| dpad up / down | ±50 rpm (the A / Y window stays) |
+| Right trigger | Shooter off: load (intake + supply). Shooter on: a burst (below). Hold it until all 4 pollen are out. Turning the shooter on while loading starts a fresh spin-up wait: the supply never feeds before the flywheel is ready |
 | Left trigger | Reverse (unjam) |
 | X | Model control on/off (off = plain PIDF) |
 
