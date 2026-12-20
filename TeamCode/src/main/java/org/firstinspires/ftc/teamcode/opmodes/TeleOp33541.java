@@ -1,0 +1,219 @@
+package org.firstinspires.ftc.teamcode.opmodes;
+
+import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.hardware.Gamepad;
+import com.qualcomm.robotcore.util.ElapsedTime;
+
+import org.firstinspires.ftc.robotcore.external.Telemetry;
+import org.firstinspires.ftc.robotcore.internal.system.AppUtil;
+import org.firstinspires.ftc.teamcode.Robot;
+import org.firstinspires.ftc.teamcode.control.DriveAssist;
+import org.firstinspires.ftc.teamcode.tuning.BallReport;
+import org.firstinspires.ftc.teamcode.tuning.BurstController;
+import org.firstinspires.ftc.teamcode.tuning.ShooterGainStore;
+import org.firstinspires.ftc.teamcode.tuning.PollenLog;
+import org.firstinspires.ftc.teamcode.tuning.ShooterLog;
+import org.firstinspires.ftc.teamcode.web.FieldView;
+import org.firstinspires.ftc.teamcode.web.FieldViewWeb;
+
+import java.util.Locale;
+
+import static org.firstinspires.ftc.teamcode.RobotConstants.*;
+
+/**
+ * FTC 33541 TeleOp - mecanum drive + intake / supply / shooter.
+ *
+ * GAMEPAD 1
+ *   left stick        move. FIELD-CENTRIC (Pinpoint gyro, no setup needed): up = away from the
+ *                     driver, whichever way the robot faces ("forward" = how it faced at START / at back)
+ *   right stick X     turn; released, the robot holds its heading (Pinpoint gyro)
+ *   back (share)      "forward here": field-centric forward = the way the robot faces now
+ *   dpad left         field-centric ON / OFF (OFF = robot-centric, as before)
+ *   dpad right        counter hit ON / OFF: sticks released and stopped, the robot locks its
+ *                     spot and heading; hit from any side (front, back, sides, corners) it
+ *                     drives and turns back (needs the pods: run "33541 Odometry Setup" once).
+ *                     Gentle while a burst shoots. Driving is the driver's: no hold then.
+ *                     Pin guard (rule G421): pressing on a robot that stays in the way, it lets
+ *                     go within ~1 s (a new spot); pushed or pinned by others, it fights on.
+ *   left bumper       hold: slow drive (DRIVE_SLOW_SCALE), for lining up a shot
+ *   A                 shooter ON - A speed (SHOOTER_NEAR_RPM)
+ *   Y                 shooter ON - Y speed (SHOOTER_FAR_RPM)
+ *   B                 shooter OFF
+ *   dpad up / down    target RPM +/- step
+ *   right trigger     hold: shooter OFF -> intake + supply forward (loading)
+ *                     shooter ON  -> a burst: the supply starts once the flywheel holds pollen 1's
+ *                     aim; per-pollen control (BURST_PER_POLLEN) then holds each next pollen until
+ *                     the flywheel is at ITS aim (see BurstController), until released
+ *   left trigger      hold: intake + supply reverse (spit out / unjam)
+ *   X                 model control ON / OFF (OFF = plain PIDF with the saved gains)
+ *
+ * GAMEPAD 2 - after each burst (it rumbles), report how pollen 1-4 landed (see BallReport):
+ *   A / X / Y / B = IN / LOW / HIGH / MISS, right bumper = submit, share / back = undo,
+ *   dpad left / right = pollen, dpad up / down = that pollen's trim (per-pollen control).
+ *   START (tap) = a burst scored from this spot: the shot light learns where the hive is;
+ *   START held 1.5 s = clear those spots (after starting from a different spot).
+ *   This is the ONLY thing the robot learns from: the scoring window, which plans the next
+ *   burst's start speed. Nothing else changes while you drive.
+ *
+ * Shot light ("rgb", goBILDA RGB Indicator Light): GREEN = a burst from here can go in, RED =
+ * it can't, YELLOW = no position or no spot yet (see subsystems/ShotLight).
+ *
+ * Live position: the Driver Station map at the bottom of the telemetry (allowed at events), and
+ * at HOME / PRACTICE ONLY the web page http://192.168.43.1:8080/33541 (laptop or phone on the
+ * robot's Wi-Fi; at events that is not allowed: RobotConstants.FIELD_VIEW_WEB).
+ *
+ * Every run writes /sdcard/FIRST/data/33541_shooter_<time>.csv (every loop + every report) and
+ * 33541_pollen_<time>.csv (one row per pollen + every report; tools/live_watch.py follows it).
+ */
+@TeleOp(name = "33541 TeleOp", group = "33541")
+public class TeleOp33541 extends LinearOpMode {
+
+    @Override
+    public void runOpMode() {
+        // Statics survive between runs: an X press in the last run must not leave model control OFF.
+        MODEL_CONTROL = true;
+        FIELD_CENTRIC = true;
+        POSITION_HOLD = true;
+        Robot robot = new Robot(hardwareMap);
+        BurstController burst = new BurstController();
+        FeedControl feed = new FeedControl();
+        DriveAssist assist = new DriveAssist();
+        BallReport ballReport = new BallReport();
+        Gamepad prev = new Gamepad();
+        boolean wasReady = false;
+        String lastSpot = "";
+        ElapsedTime loopTimer = new ElapsedTime();
+        ElapsedTime runClock = new ElapsedTime();
+
+        telemetry.setDisplayFormat(Telemetry.DisplayFormat.MONOSPACE);
+        telemetry.addLine("33541 ready (drive / intake / supply / shooter).");
+        if (!robot.drive.isAvailable())
+            telemetry.addLine("  !! NO DRIVING: " + robot.drive.getMissing() + " not in the robot configuration !!");
+        telemetry.addLine("  " + robot.localizer.describe());
+        telemetry.addLine("  " + robot.shooter.model.describe());
+        telemetry.addLine("  " + burst.describeWindow(SHOOTER_NEAR_RPM));
+        telemetry.addLine(String.format(Locale.US, "  A speed %.0f | Y speed %.0f | %s",
+                SHOOTER_NEAR_RPM, SHOOTER_FAR_RPM, BurstController.perPollen()
+                        ? String.format(Locale.US, "PER-POLLEN control, trims %+.0f %+.0f %+.0f %+.0f",
+                            POLLEN_TRIM_RPM[0], POLLEN_TRIM_RPM[1], POLLEN_TRIM_RPM[2], POLLEN_TRIM_RPM[3])
+                        : "supply: full power, no stops"));
+        if (FIELD_VIEW_WEB)
+            telemetry.addLine("  live field view (home / practice only): http://192.168.43.1:8080" + FieldViewWeb.PAGE);
+        telemetry.update();
+        waitForStart();
+        // field-centric "forward" = the way the robot faces NOW (it may have been turned since INIT)
+        robot.localizer.update();
+        robot.localizer.resetDriverForward();
+        loopTimer.reset();
+        runClock.reset();
+        ShooterLog log = new ShooterLog(AppUtil.ROBOT_DATA_DIR);
+        PollenLog pollenLog = new PollenLog(AppUtil.ROBOT_DATA_DIR);
+        burst.setPollenLog(pollenLog);
+        FieldView.begin("33541 TeleOp");
+
+        while (opModeIsActive()) {
+            robot.update();
+
+            // ------------------------------------------------ drive
+            if (gamepad1.back && !prev.back) {
+                robot.localizer.resetDriverForward();
+                assist.reset();
+            }
+            if (gamepad1.dpad_left && !prev.dpad_left) FIELD_CENTRIC = !FIELD_CENTRIC;
+            if (gamepad1.dpad_right && !prev.dpad_right) POSITION_HOLD = !POSITION_HOLD;
+            double driveScale = gamepad1.left_bumper ? DRIVE_SLOW_SCALE : 1.0;
+            assist.drive(
+                    driveScale * deadband(-gamepad1.left_stick_y),
+                    driveScale * deadband(gamepad1.left_stick_x),
+                    driveScale * deadband(gamepad1.right_stick_x),
+                    feed.shooting, robot.localizer, robot.drive);
+            assist.publishView(robot.localizer);
+            robot.localizer.publishView(assist.getState());
+
+            // ------------------------------------------------ shooter
+            // A / Y also pick the scoring window, which stays through dpad +/- (PR #1 review)
+            if (gamepad1.a && !prev.a) { robot.shooter.setTargetRpm(SHOOTER_NEAR_RPM); burst.setPreset(false); }
+            if (gamepad1.y && !prev.y) { robot.shooter.setTargetRpm(SHOOTER_FAR_RPM); burst.setPreset(true); }
+            if (gamepad1.b && !prev.b) robot.shooter.stop();
+            if (gamepad1.dpad_up && !prev.dpad_up && robot.shooter.isEnabled())
+                robot.shooter.adjustTargetRpm(SHOOTER_RPM_STEP);
+            if (gamepad1.dpad_down && !prev.dpad_down && robot.shooter.isEnabled())
+                robot.shooter.adjustTargetRpm(-SHOOTER_RPM_STEP);
+            if (gamepad1.x && !prev.x) {
+                MODEL_CONTROL = !MODEL_CONTROL;
+                if (!MODEL_CONTROL) ShooterGainStore.load();   // back to the saved fixed gains
+            }
+
+            // ------------------------------------------------ intake + supply + burst, report
+            feed.update(gamepad1, robot, burst);
+            String report = ballReport.update(gamepad2, burst);
+
+            // ------------------------------------------------ shot light (gamepad 2 START: this spot scored)
+            String spot = robot.shotLight.button(gamepad2.start, runClock.seconds(), robot.localizer);
+            if (spot != null) lastSpot = spot;
+            if (report == null) report = spot;
+            robot.shotLight.update(robot.localizer);
+
+            log.setExtra(robot.getVoltageRead(), robot.getKnownAmps(), robot.localizer.getX(),
+                    robot.localizer.getY(), Math.toDegrees(robot.localizer.getHeading()), assist.getState());
+            log.log(runClock.seconds(), report != null ? report : "TELEOP",
+                    robot.shooter.getPower(), robot.getVoltage(),
+                    robot.shooter.getCurrentRpm(), robot.shooter.isEnabled() ? robot.shooter.getTargetRpm() : 0,
+                    feed.feeding, burst.getLogBurst(), burst.getNextBall(), burst.getLastExit(),
+                    burst.getCurrentAim(), burst.isDisturbed(), burst.getLastHitGapMs(), feed.supply);
+
+            // Rumble once when the flywheel reaches speed.
+            boolean ready = robot.shooter.isReady() || burst.isStartReady();
+            if (ready && !wasReady) gamepad1.rumble(200);
+            wasReady = ready;
+            prev.copy(gamepad1);
+
+            // ------------------------------------------------ telemetry
+            double loopMs = loopTimer.milliseconds();
+            loopTimer.reset();
+            if (!MODEL_CONTROL) telemetry.addLine("!! MODEL CONTROL OFF (gamepad 1 X): plain PIDF, no start-speed plan !!");
+            telemetry.addData("Drive", robot.drive.isAvailable()
+                    ? (gamepad1.left_bumper ? "SLOW" : "full speed")
+                    : "OFF - " + robot.drive.getMissing() + " not in the configuration");
+            assist.addTelemetry(telemetry, robot.localizer, robot.drive);
+            robot.localizer.addTelemetry(telemetry);
+            telemetry.addData("Shot light", robot.shotLight.describe());
+            if (!lastSpot.isEmpty()) telemetry.addData("  last", lastSpot);
+            String waitInfo = burst.startWaitInfo(robot.shooter.isEnabled(), feed.shooting);
+            telemetry.addData("Shooter", waitInfo.isEmpty() ? robot.shooter.getStatus() : waitInfo);
+            telemetry.addData("  target / actual", "%.0f / %.0f rpm",
+                    robot.shooter.getTargetRpm(), robot.shooter.getCurrentRpm());
+            if (feed.shooting) telemetry.addData("  next pollen", "%d", burst.getNextBall() + 1);
+            telemetry.addData("  power", "%.2f", robot.shooter.getPower());
+            telemetry.addData("Intake", "%.2f", robot.intake.getPower());
+            telemetry.addData("Ball gate", robot.gate.getStatus());
+            telemetry.addData("Supply", feed.spinWait
+                    ? burst.spinUpStatus(feed.sinceTrigger())
+                    : (feed.feeding ? "FEEDING" : String.format(Locale.US, "%.2f", robot.supply.getPower())));
+            telemetry.addData("Battery", "%.2f V (read %.2f, motors %.1f A)", robot.getVoltage(),
+                    robot.getVoltageRead(), robot.getKnownAmps());
+            telemetry.addData("Start trim", burst.getStartTrimInfo());
+            telemetry.addData("Last burst", burst.getLastBurstInfo());
+            telemetry.addData("Double counts", "%d ignored this run", burst.getDoubleCounts());
+            telemetry.addData("Loop", "%.1f ms", loopMs);
+            telemetry.addLine();
+            burst.addTelemetry(telemetry, robot.shooter.model);
+            telemetry.addLine();
+            ballReport.addTelemetry(telemetry);
+            telemetry.addLine();
+            String map = FieldView.mapText(FIELD_MAP_TRAIL_S);
+            if (map != null) telemetry.addLine(map);
+            telemetry.update();
+        }
+
+        FieldView.end();
+        robot.stopAll();
+        log.close();
+        pollenLog.close();
+    }
+
+    private static double deadband(double v) {
+        return Math.abs(v) < STICK_DEADBAND ? 0 : v;
+    }
+}

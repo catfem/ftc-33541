@@ -1,0 +1,95 @@
+package org.firstinspires.ftc.teamcode.web;
+
+import android.content.Context;
+
+import com.qualcomm.robotcore.util.WebHandlerManager;
+
+import org.firstinspires.ftc.ftccommon.external.WebHandlerRegistrar;
+import org.firstinspires.ftc.teamcode.RobotConstants;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.Charset;
+
+import fi.iki.elonen.NanoHTTPD;
+
+/**
+ * The live field view page, on the Control Hub's OWN web server (the one that serves its
+ * "Manage" page on port 8080: nothing new is installed, no new port is opened):
+ *   http://192.168.43.1:8080/33541        the page (assets/fieldview33541.html)
+ *   http://192.168.43.1:8080/33541/pose   its data (FieldView.json), asked ~20 times a second
+ * Join the robot's Wi-Fi with a laptop or phone first. HOME / PRACTICE ONLY: see
+ * RobotConstants.FIELD_VIEW_WEB (R704 of the competition manual). The robot never sends
+ * anything by itself: only an open page asks.
+ */
+public final class FieldViewWeb {
+
+    public static final String PAGE = "/33541";
+    public static final String DATA = "/33541/pose";
+    static final String ASSET = "fieldview33541.html";
+
+    private static byte[] page;
+
+    private FieldViewWeb() { }
+
+    /** Called by the SDK when the robot controller's web server starts. */
+    @WebHandlerRegistrar
+    public static void attachWebServer(Context context, WebHandlerManager manager) {
+        final Context app = context.getApplicationContext() != null ? context.getApplicationContext() : context;
+        manager.register(PAGE, session -> servePage(app));
+        manager.register(PAGE + "/", session -> servePage(app));
+        manager.register(DATA, FieldViewWeb::serveData);
+    }
+
+    private static NanoHTTPD.Response servePage(Context c) throws IOException {
+        if (!RobotConstants.FIELD_VIEW_WEB) return off();
+        byte[] html = page;
+        if (html == null) {
+            try (InputStream in = c.getAssets().open(ASSET)) {
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                byte[] buf = new byte[8192];
+                for (int k; (k = in.read(buf)) > 0; ) out.write(buf, 0, k);
+                html = out.toByteArray();
+            }
+            page = html;
+        }
+        NanoHTTPD.Response r = NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK,
+                "text/html; charset=utf-8", new ByteArrayInputStream(html), html.length);
+        r.addHeader("Cache-Control", "no-store");
+        return r;
+    }
+
+    private static NanoHTTPD.Response serveData(NanoHTTPD.IHTTPSession session) {
+        if (!RobotConstants.FIELD_VIEW_WEB) return off();
+        String q = session.getQueryParameterString();
+        byte[] json = FieldView.json((int) param(q, "run", -1), param(q, "since", 0))
+                .getBytes(Charset.forName("UTF-8"));
+        NanoHTTPD.Response r = NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK,
+                "application/json", new ByteArrayInputStream(json), json.length);
+        r.addHeader("Cache-Control", "no-store");
+        return r;
+    }
+
+    private static NanoHTTPD.Response off() {
+        return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.FORBIDDEN, NanoHTTPD.MIME_PLAINTEXT,
+                "33541 field view is OFF (RobotConstants.FIELD_VIEW_WEB = false)");
+    }
+
+    /** A whole-number query parameter ("run=3&since=120"), or def. */
+    static long param(String q, String name, long def) {
+        if (q == null) return def;
+        for (String part : q.split("&")) {
+            int eq = part.indexOf('=');
+            if (eq > 0 && part.substring(0, eq).equals(name)) {
+                try {
+                    return Long.parseLong(part.substring(eq + 1).trim());
+                } catch (NumberFormatException e) {
+                    return def;
+                }
+            }
+        }
+        return def;
+    }
+}

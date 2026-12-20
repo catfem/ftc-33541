@@ -1,0 +1,943 @@
+# FTC 33541 robot code
+
+Mecanum drive, intake, supply and flywheel shooter, for the 19 Dec 2026 build. Built on FTC SDK 12.0 (`master`).
+Motors in the Driver Station configuration: `intake`, `supply`, `shooter`, and the drive `LF`, `RF`, `LB`, `RB`.
+Servo `ballin`: the ball gate. It closes to 0.2 (`BALLIN_BRAKE`) at init and stays there while the shooter
+is off, so loading can't push pollen through (overflow); it opens to 0 (`BALLIN_OPEN`) whenever
+the shooter is on (A / Y), so a burst never waits for it.
+
+## OpModes
+
+| OpMode | What it does |
+|---|---|
+| **33541 TeleOp** | Driving, the mechanism, bursts, gamepad 2 reports |
+| **33541 Shooter Test + Log** | Step test + bursts, then calibrates the flywheel model from its log |
+| **33541 Calibrate from latest log** | Calibrates from the newest log on the hub; START applies it, STOP cancels |
+| **33541 Auto: Shoot Preload** | Spins up from rest and shoots the preload with the TeleOp burst (see Auto below) |
+| **33541 Odometry Setup** | Once: checks the 2 odometry pods on the Pinpoint (plugs, directions), checks its gyro, measures the pods from 5 turns by hand, saves (see "Drive, position and battery" below) |
+
+## Controls (TeleOp)
+
+**Gamepad 1:**
+
+| Button | Action |
+|---|---|
+| Left stick | Move. **Field-centric** (Pinpoint gyro, works without the setup): up = away from the driver, whichever way the robot faces |
+| Right stick (left-right) | Turn. Let go: the robot holds its heading |
+| back (share) | "Forward here": field-centric forward = the way the robot faces now |
+| dpad left | Field-centric on / off (off = robot-centric, as before) |
+| dpad right | Counter hit on / off: standing still, hit from any side, the robot drives and turns back to its spot (driving is the driver's) |
+| Left bumper (hold) | Slow drive (`DRIVE_SLOW_SCALE` 35%), for lining up a shot |
+| A / Y | Shooter on at the A / Y speed. Also picks the scoring window (A or Y) the bursts plan from and the reports teach |
+| B | Shooter off |
+| dpad up / down | ±50 rpm (the A / Y window stays) |
+| Right trigger | Shooter off: load (intake + supply). Shooter on: a burst (below). Hold it until all 4 pollen are out. Turning the shooter on while loading starts a fresh spin-up wait: the supply never feeds before the flywheel is ready |
+| Left trigger | Reverse (unjam) |
+| X | Model control on/off (off = plain PIDF) |
+
+**Drive motors:** `LF`, `RF`, `LB`, `RB` (mecanum, brake when the sticks are let go).
+They must all be in the robot configuration. If one is missing, TeleOp still starts, shows
+"NO DRIVING: ... not in the robot configuration" and only the mechanism works. If a side drives
+backwards, flip `REVERSE_LEFT_DRIVE` / `REVERSE_RIGHT_DRIVE`; if strafing goes the wrong way, check
+that LF / RF / LB / RB are on the right wheels.
+
+**Gamepad 2 (after each burst it rumbles):**
+
+| Button | Action |
+|---|---|
+| A / X / Y / B | Pollen 1→4 is IN / LOW / HIGH / MISS |
+| dpad left / right | Pick a pollen (the same one the report marks) |
+| dpad up / down | That pollen's trim ±25 rpm (`POLLEN_TRIM_RPM`, saved) |
+| Right bumper | Submit |
+| Left bumper | Clear |
+| share / back | Undo |
+| START (tap) | A burst scored from this spot: the shot light learns where the hive is |
+| START (hold 1.5 s) | Clear the shot spots (after starting from a different spot) |
+
+## The 19 Dec 2026 build ("Car.step")
+
+Changed to fix the wobble and the random shots. What the CAD shows (details in `RobotConstants`):
+
+- Solid shooter side plates (no pockets); roller 15 mm back and 26 mm lower, motor above it.
+- The push wheel is now **driven** (chain from the front stack, then 30T:30T gears), and 2 mm
+  closer (~6 mm squeeze at the supply exit). A stopped supply now really holds every pollen.
+- In the CAD the roller pinches the pollen against the supply's top gecko wheels (the front stack,
+  30A; the lower stacks are 15A) instead of the cross-bar. If that moving stack added to the shot,
+  the scoring speeds would have dropped ~1100 rpm. **The logs say they didn't** (below).
+
+**What this build did on 19 Dec** (26 bursts reported 01:47–02:04, the 18 Dec nonstop burst,
+12.1–13.3 V; `tools/burst_log.py` on the hub logs):
+
+| Pollen | Speed it left at (read) | Reports |
+|---|---|---|
+| 1 | 4629–5057 | **HIGH 21 of 26**, IN 5 |
+| 2 | 4286–4843 | IN 10, LOW 6, HIGH 2 |
+| 3 | 4071–4586 | LOW 11, IN 5, HIGH 2 |
+| 4 | 3986–4329 | **LOW 15 of 18, never IN** |
+
+- The flywheel loses ~674 rpm from pollen 1 to pollen 4 (290 / 178 / 206), pollen seen 74 / 171 /
+  243 / 310 ms after the supply starts.
+- Fit of the 80 reported pollen: the window is **~4280–4600 rpm** (true speed; ~4330–4630 as read in
+  the nonstop burst), only ~320 rpm wide, and **about a quarter of the pollen (27%) land at random**
+  whatever the speed. That part is mechanical; no speed control fixes it.
+- So the first pollen is too fast and the last ones too slow, and no single start speed fits: a 674
+  rpm drop doesn't fit in a 320 rpm window. Near 4450 the motor is close to its top speed (~4730 rpm
+  at 12 V, Shooter Test calibration of 01:54), so at full power it wins back only ~1000 rpm/s:
+  ~70–100 rpm between pollen, against 180–290 that each pollen takes. Only holding the supply
+  gives the flywheel time to climb back.
+- Real result of those bursts: **1.27 IN per burst, none with all 4** (5 with 3 IN, 9 with none).
+- The scoring window has its own file (`33541_shooter_window_dec19.txt`; the old
+  `33541_shooter_window.txt` stays on the hub, unused). The 26 reports are a fixed base
+  (`ShotWindow.SEED_19DEC`) that your reports add to; from it the robot aims pollen 1-4 at
+  ~4358 / 4468 / 4448 / 4468. (Not used since the new cross-bar: next section.)
+
+## The new cross-bar (19 Dec evening, "Car (1).step")
+
+Compared with the Car.step of 02:18, only the shooter's front cross-bar ("Part 4") changed. A
+sprocket and a bearing just turned on their shafts.
+
+| Cross-bar | Face toward the roller | A pollen presses on it over | Most squeeze |
+|---|---|---|---|
+| Car.step (02:18) | 30° from vertical | 8 mm of its path | 0.4 mm (a kiss) |
+| Car (1).step (17:01) | 13° from vertical, 1 mm closer at the bottom, 8 mm at the top | ~30 mm | 2.3 mm |
+
+The front stack still squeezes each pollen 4.4 mm before the bar. The roller, flywheel, motor and
+chain are the same, so the flywheel model and calibration still hold.
+
+**What the physics says.** A 2D contact model of one pollen through the exit, on the CAD geometry
+([`tools/physim/exit2d.py`](tools/physim/exit2d.py), math in [§21](SHOOTER-MATH-33541.md)). Pollen
+stiffness, bounce, grip and stack speed are unknown, so it runs 54 combinations of them:
+
+| At the same roller speed | Old bar | New bar | New − old |
+|---|---|---|---|
+| Launch angle (median) | 68° | 84° | **+16°**, steeper in all 54 |
+| Exit speed (median) | 3.99 m/s | 4.31 m/s | +6%, faster in 39 of 54 |
+| Speed lost per pollen (median) | 162 rpm | 191 rpm | +23 rpm, more in 49 of 54 |
+| Exit speed change for ±10% grip | 107 rpm-worth | 104 rpm-worth | the same |
+
+![Side view: old path orange, new path green](tools/physim/exit_old_new.png)
+
+*Roller red, front stack and push wheel blue, old bar dashed grey, new bar black. The lines show
+the pollen centre and its launch direction; the dotted circle is the pollen when it lets go.*
+
+The pollen used to bounce off the roller and leave off the old bar's slanted face. Now the roller
+presses it against the steep new bar and it leaves straight up off the roller. In the model the
+new bar doesn't make the exit speed any steadier (the grip still matters as much). What it
+changes is the direction.
+
+**So the 19 Dec scoring speeds (4278–4598) probably don't hold anymore.** How far they moved
+depends on where the hive is, which isn't in the CAD. The simulator (per-pollen, 12.9 V, last 60
+of 120 reported bursts, 8 seeds, the new bar's speed loss `-Ddropx=0.77`; old bar: 2.65 IN, 20% all
+4, 0.86 s):
+
+| Scoring speeds moved by | Keep the 19 Dec seed | Fresh window (`-Dwbuild=dec19b`) |
+|---|---|---|
+| 0 | 2.65 IN, 18% all 4, 0.96 s | 2.29, 13%, 0.81 s |
+| +300 rpm | 1.97, 6%, 1.35 s | 2.23, 10%, 1.37 s |
+| −300 rpm | 2.32, 10%, 0.74 s | 2.43, 13%, 0.61 s |
+| +600 rpm (past full power) | 0.57, 0% | 1.10, 0% |
+
+Without the window moving, the new bar's extra speed loss costs nothing in IN, only ~100 ms per
+burst. The seed is worth keeping only if the scoring speeds didn't move.
+
+**What happened on the robot (19 Dec evening).** Logs 16:53–17:38 laptop time:
+
+- 16:53 Shooter Test with the new bar. New flywheel calibration: A 12009, B 2467, C 670 (it says
+  full power ~4600 rpm at 12 V, was 4730). Full power at 13.3 V settled at ~4900 rpm.
+- 16:53–16:57, still on the 19 Dec window: 7 bursts, 3 reported, **12 of 12 HIGH** at 4243–4671.
+- 17:34–17:38, fresh window (`"dec19b"`): 14 bursts at nearly full power (A speed 5000, no IN yet),
+  only the first reported: **4 of 4 LOW** at 4629–4714.
+- Each pollen took ~50–60 rpm more out of the flywheel than on the old bar that morning (dip 355
+  and 368 vs 305 rpm, p < 0.001), as the model predicts for the new bar.
+- HIGH at the lower speeds and LOW at the higher ones can't both be right from one spot.
+
+The team then put the **old cross-bar back** and kept the fresh window (`"dec19b"`). From the
+team's reports (17:50–17:54, 16 bursts, 5 reported) it settled within ~10 bursts, and the team
+says **4/4 every time** now:
+
+| Burst | Aims, pollen 1 / 2 / 3 / 4 | Speeds read | Report |
+|---|---|---|---|
+| 4 | 4600 / 4550 / 4550 / 4550 | 4629 / 4457 / 4500 / 4500 | HIGH ×4 |
+| 9 | 4428 / 4448 / 4448 / 4458 | 4457 ×4 | IN / HIGH ×3 |
+| 14 | 4477 / 4460 / 4447 / 4455 | 4543 / 4457 / 4457 / 4457 | IN ×4 |
+| 15 | 4407 / 4357 / 4347 / 4357 | 4457 / 4371 / 4414 / – | IN ×4 |
+
+The 19 Dec window would aim pollen 2–4 at 4486 / 4466 / 4576, where these reports say HIGH, so
+the robot stays on `"dec19b"`. The window file still holds the new bar's first 4 LOW reports
+(4629–4714); they sit above every speed the window uses now. That working state is backed up:
+git tag `robot-works4of4-dec19b` (the code), and on the hub
+`FIRST/settings/*.works4of4_dec19b` (window files and `33541_shooter_pidf.txt`). To go back:
+copy those over the files without the suffix. The 16:53 flywheel calibration was made with the
+new bar on; a "Shooter Test + Log" with the old bar would replace it.
+
+## The burst: per-pollen speed control (`BURST_PER_POLLEN`, 19 Dec 2026)
+
+Every pollen has its own aim speed: the scoring window's best speed for that pollen
+(`ShotWindow.planPerPollen`) plus its trim. Pollen 1 waits at its aim before the supply starts.
+After each pollen's hit, the supply holds the next one until the flywheel model says the flywheel
+will be at that pollen's aim when it touches the roller (`POLLEN_LEAD_S` after the supply
+restarts, within `POLLEN_TOL_RPM`); then it runs until that pollen's hit. When the flywheel is
+already there, the supply doesn't stop. This only works because the push wheel is now driven.
+
+The Driver Station shows a table per pollen: aim, trim, last speed, how long the supply held it,
+and this run's IN / LOW / HIGH counter.
+
+Simulated on this build, fitted to the 19 Dec logs above (8 seeds × 120 bursts, window = the
+19 Dec base, "reported" = every burst reported and learned, as an upper bound for learning):
+
+| | IN per burst | All 4 IN | Trigger → pollen 4 |
+|---|---|---|---|
+| Per-pollen, reported, 12.5 / 12.9 / 13.4 V | 2.64 / 2.59 / 2.49 | 20 / 18 / 15% | 1.16 / 0.85 / 0.62 s |
+| Per-pollen, nothing reported, 12.5 / 12.9 / 13.4 V | 2.54 / 2.57 / 2.51 | 16 / 19 / 15% | 1.15 / 0.87 / 0.65 s |
+| 18 Dec nonstop burst, reported | 1.18 / 1.27 / 1.39 | 0% | 0.25–0.26 s |
+| 18 Dec nonstop burst, nothing reported | 1.21 / 1.28 / 1.35 | 0–1% | 0.25–0.26 s |
+| **Real nonstop bursts, 19 Dec (26 reported)** | **1.27** | **0 of 26** | ~0.31 s (pollen 4 seen) |
+
+Aim order (12.5 / 12.9 V, nothing reported): the aims from the base (4358 / 4468 / 4448 / 4468)
+2.54 / 2.57 IN; pollen 1 at the window's bottom and 2-4 higher (4298 / 4528 / 4508 / 4528) 2.48 /
+2.46 and 0.1-0.25 s slower; pollen 1 high and 2-4 low (4538 / 4378 ×3) 2.28 / 2.16 but 0.25 s
+faster; all at the middle (4438) 2.66 at 12.5 V.
+
+**First real per-pollen runs** (19 Dec ~02:47–02:54, version 8d44f0f, A speed still 5000 so the
+aims sat at 4540–4750, near the motor's top): 33 bursts, one reported, and it was **4 of 4 IN**.
+Trigger → pollen 4 seen: median 1.17 s at 12.0–12.4 V, 0.67 s at 13.3–13.7 V. Supply restart → hit
+seen: ~90–100 ms for pollen 2, ~170 ms for pollen 4 (touch ~40 ms earlier). **22 of 87 pollen 2–4
+came while the supply was holding** (70–240 ms after the one before, leaving ~4250–4400): the supply
+stops only once a hit is seen, ~40 ms after the touch, and by then the next pollen is often already
+in the squeeze.
+
+**Test of 39fc055** (19 Dec ~03:07–03:17, aims from the 19 Dec base, 12.5–13.1 V): 39 bursts, 27
+reported: **2.67 IN per burst, all 4 IN in 6 (22%), 3 IN in 11, never 0** (the nonstop burst: 1.27,
+0 of 26). Trigger → pollen 4 seen: median 0.86 s (0.56–1.15). Pollen 1 at 4329–4457: IN 24 of 27.
+Pollen 2–4 the supply held: IN 66%. Pollen 2–4 that came during a hold anyway (28 of 105 seen): IN
+52%, leaving at 4114–4329. Pollen 4 wasn't seen in 12 of 39 bursts (likely right behind pollen 3,
+counted as one); reported, those went LOW 4 of 6. The reports raised pollen 4's aim from 4473 to
+~4620–4710, and in the second half pollen 4 went HIGH 4 times (once in the first half).
+
+**Early supply stop** (`POLLEN_EARLY_STOP`, after that test). The supply used to stop only once a
+hit was sure, a median 61 ms after the touch (34–80), one robot loop late. In that test, when it
+happened to stop within 40 ms of the touch, 1 of 19 next pollen came in (otherwise ~1 in 3), and
+the pollen being shot still went IN 13 of 14. Now:
+- `PollenDetector.isTouchLikely()` flags the touch with smaller thresholds (`SHOT_TOUCH_ON_RPM` 40,
+  `SHOT_TOUCH_FALL_RPM` 85). Replayed through the real detector on the three 19 Dec logs, it flags
+  173 of 183 touches, a median 18 ms (up to ~80) before the hit is sure, with 3 false flags in ~105
+  bursts and none just after a restart.
+- The supply stops on that flag. If no hit follows within `POLLEN_STOP_CONFIRM_S` (0.1 s), it runs on.
+- `FeedControl` stops the supply in the same loop the hold starts, not one loop later.
+
+Simulated (8 seeds × 120 reported bursts; supply coast after a stop fitted so the old code lets 27%
+of pollen 2–4 in during a hold, as on the robot):
+
+| | IN per burst | All 4 IN | In during a hold | Trigger → pollen 4 |
+|---|---|---|---|---|
+| Old stop, 12.5 / 12.9 / 13.4 V | 2.35 / 2.21 / 2.13 | 10 / 8 / 10% | 19 / 27 / 37% | 1.12 / 0.80 / 0.63 s |
+| Same-loop stop only, 12.9 V | 2.50 | 14% | 10% | 0.83 s |
+| Early stop only, 12.9 V | 2.60 | 19% | 4% | 0.85 s |
+| **Both, 12.5 / 12.9 / 13.4 V** | **2.61 / 2.65 / 2.60** | **19 / 20 / 18%** | **0 / 1 / 4%** | 1.19 / 0.86 / 0.65 s |
+
+**Seen on video** (19 Dec 03:32–03:35, 4× slow motion, run 13:32 hub = bursts 2–5): in burst 4 the
+supply close-up shows pollen 2 arriving right under the roller ~70 ms after pollen 1 touched it.
+The supply stopped ~50–60 ms after the touch, too late: pollen 2 sat at the roller ~50 ms, then was
+pulled in and left at 4200 rpm. In bursts 2 and 4 pollen 4 followed pollen 3 ~100 ms behind; the
+robot didn't count it separately (in burst 2 it counted a later dip as pollen 4).
+
+The simulator makes a pollen that comes in during a hold cost more than the robot did (robot: IN
+52% vs 66% for held ones), so expect a smaller gain on the robot than the table shows. The next
+pollen now waits further back, so bursts take ~20–60 ms longer. The pollen log's `early_ms` and
+the Driver Station line "supply stopped early" show how often it worked.
+
+The random landings cap any controller near 2.8 IN per burst and ~24% all 4. `POLLEN_LEAD_S`
+(supply restart → touch) is a guess (0.06 s): in the simulator 0.03 s gave 2.36 IN (13% all 4,
+0.79 s) and 0.10 s gave 1.87. Measure it: the Driver Station and the pollen log show "supply
+restart → hit seen" per pollen; the hit is seen ~40 ms after the touch.
+
+### Where the burst time goes (19 Dec evening, old cross-bar, 4/4 tune)
+
+From the 17:50 log (14 bursts with all 4 seen): pollen 1 → pollen 4 seen takes **~800 ms**
+(640–944). Pollen 2–4 each, median:
+
+| | Pollen 2 | Pollen 3 | Pollen 4 |
+|---|---|---|---|
+| Hit seen → supply restart (the hold) | 144 ms | 124 | 170 |
+| Restart → touch (touch = hit seen − 45 ms) | 91 | 51 | 125 |
+| Restart → flywheel at its aim | 56 | 24 | 57 |
+| Flywheel already at its aim before the touch | 42 | 46 | 65 |
+
+- Most of it is the flywheel winning back the ~300 rpm (reading) each pollen takes. Near 4330
+  rpm at full power it climbs only **~980 rpm/s**: the aims sit ~250–300 rpm under the motor's
+  full-power speed.
+- `POLLEN_LEAD_S` (0.06 s for all) is shorter than the real travel for pollen 2 and 4.
+- The hub's saved flywheel model (Shooter Test 16:53, new bar on) says **496 rpm/s** there
+  (the 01:54 one: 861). The robot holds each pollen until that pessimistic model says the
+  flywheel will make it. The 4/4 window was learned with that model in the loop.
+
+**Since then (18:00–18:42):** the screws that let the shooter move were tightened (no random
+landings left: fitted 0%) and a new Shooter Test (18:22) saved A 13272.8, B 2781.9, C 104.6. That
+model is right: 956 rpm/s near 4330 rpm, measured 980 (the 16:53 one said 496). With it the robot
+lets each pollen go sooner: 18:23–18:42, 42 bursts (35 reported), pollen 1 → 4 seen **718 ms**,
+gaps 260 / 207 / 268 ms. But pollen 3 and 4 left slower (~4329 rpm) and went LOW 10 and 13 times
+of 35: 2.94 IN per burst, 8 of 35 all 4. The window is raising their aims (pollen 4: 4347 → 4450
+by the end), which also makes the burst longer again.
+
+That run, per pollen 2 / 3 / 4: hold 99 / 123 / 135 ms, restart → touch 104 / 41 / 124 ms
+(quartiles 74–147, 31–83, 54–143: the travel varies a lot), flywheel at its aim 27 / 9 / 36 ms
+before the touch.
+
+Scoring window fitted to its 128 reported pollen (`tools/physim/winfit.py`; timing: `tools/burst_timing.py`):
+random 0%, scatter 100–250 rpm (all fit about equally; 50 is clearly worse). At scatter 100 the
+IN band (seen speed) is pollen 1 4243–4533, pollen 2 64 rpm lower, pollen 3 the same, pollen 4
+**71 rpm higher**; at 150: 4169–4590, +51 / −45 / −117. Pollen 4 needs ~100–140 rpm more than
+pollen 2 in every fit.
+
+Simulator calibrated to that run (`-Dpa=13272.8 -Dpb=2781.9 -Dpc=104.6
+-Drobotmodel=13272.8,2781.9,104.6 -Dg19=0.132,0.071,0.164 -Dcontact=0.05 -Ddropx=0.95
+-Dcollide=0`, the fitted window, VOC 13.45, the hub's window file; 8 seeds × 120 bursts; it
+matches holds within ~10 ms and travel within 5 ms). The window keeps learning in it, so these
+are the numbers once pollen 3 / 4 are aimed right. Travel spread 20 ms (the middle case):
+
+| Option | Scatter 100: pollen 1 → 4 | IN / burst | All 4 | Scatter 150: pollen 1 → 4 | IN / burst | All 4 |
+|---|---|---|---|---|---|---|
+| Now | 832 ms | 3.12 | 36% | 857 ms | 3.12 | 35% |
+| **`POLLEN_LEAD_S = {0, 0.095, 0.037, 0.11}` (on the robot since 19 Dec evening)** | **764** | **3.22** | **43%** | **773** | **3.13** | **37%** |
+| Same + `POLLEN_TOL_RPM` 30 | 808 | 3.15 | 40% | 831 | 3.19 | 40% |
+| Same + `POLLEN_TOL_RPM` 90 | 749 | 3.02 | 31% | 757 | 3.04 | 33% |
+| `POLLEN_TOL_RPM` 30 only | 895 | 3.19 | 39% | 917 | 3.19 | 41% |
+
+The per-pollen travel against now, for the three travel spreads tried (9 / 20 / 40 ms):
+**41–94 ms shorter**, IN per burst −0.11 to +0.15 (−0.05 / −0.11 at 40 ms, +0.10 / +0.01 at 20,
++0.15 / −0.01 at 9). How much it is worth depends on how much the travel really varies: the logs
+can't tell that apart from the detection's own timing noise. Pollen 3's speed is the loose one
+in every case (± 90–170 rpm in the simulator, ± ~55 seen on the robot).
+
+What would cut more: a pollen held at the same spot every time (less travel spread lets the
+lead be exact), or more flywheel power near 4400 rpm (second motor, faster gear).
+
+### 21 Dec: 2/2, where the misses come from, and what the mech needs for 4 of 4
+
+**No random landings.** The team expects none since the shooter's screws were tightened, and the
+18:23 log (128 reported pollen) fits 0% best. Both sims now use 0 (`PhySim2 -Drandom` default, the
+game sim's `FW.wild`).
+
+**The misses are per pollen, not per burst.** Fitted with one share of the scatter that moves a
+whole burst together (where the robot stood, the battery) and one per pollen, the log fits best
+with ±60 rpm per burst and ±120 per pollen (window 4189–4569 seen rpm, −logL 77.0; per pollen only:
+±150, window 4169–4590, shifts 0 / +50 / −45 / −117, −logL 78.1). In the log, pollen 3 at a seen
+4329 went IN 6 times and LOW 4 times with the same timing. At the 33 in ring and 68°, 100 rpm is
+2.26 in of landing distance, so ±150 rpm is ±3.4 in and the window is ~9.5 in.
+
+**2/2 does not work** (runs at 5% random, before the team ruled random out). It got 2.1–2.6 IN per
+burst against 3.2–3.25 for per pollen, and only ~60–120 ms faster. Each pollen takes ~325 rpm (true) and
+the motor wins back ~100 before the next one with the supply running, so the second of a pair
+leaves 200–325 rpm slower than the first. Close pollen also look like one hit (count unsure in ~2
+of 3 bursts). Aiming pollen 2–4 lower barely saves time (150 rpm lower: ~45 ms faster, and
+2.27 IN): most of the ~750 ms is the supply bringing each pollen up, not the flywheel.
+
+**What 4 of 4 needs** (by hand: every pollen aimed at the window centre, no random landings):
+
+| Landing scatter per pollen | Speed error as now (±25 / 46 / 127 / 102) | Every pollen's speed ±25 rpm |
+|---|---|---|
+| ±150 rpm (now, ±3.4 in) | 3.12 IN, all 4 37% | 3.33, 48% |
+| ±100 rpm (±2.3 in) | 3.57, 63% | 3.84, 85% |
+| ±80 rpm (±1.8 in) | 3.70, 73% | 3.95, 95% |
+| ±60 rpm (±1.4 in) | 3.78, 80% | 4.00, ~100% |
+
+The speed error of pollen 3 and 4 comes from how far each pollen sits from the flywheel when the
+supply restarts (`-Dg19s`, ±20 ms of supply running now): sometimes one arrives early, while the
+flywheel is still recovering.
+
+**Mech changes, simulated** (the robot's own code in PhySim2; no random landings; 6 seeds × 80
+reported bursts, the last half; 13.45 V unless noted; "scatter" = landing scatter per pollen,
+"steady feed" = ±5 ms instead of ±20; "N×" = flywheel inertia N times today's ~9e-5 kg·m²):
+
+| Change | IN / burst | All 4 | Pollen 1 → 4 |
+|---|---|---|---|
+| Now, per pollen | 3.13 | 35% | 758 ms (12.6 V: 1154) |
+| Scatter ±100 / ±60 / ±30 | 3.60 / 3.73 / 3.77 | 64 / 75 / 76% | 743–774 ms |
+| Steady feed | 3.27 | 46% | 775 ms |
+| 2 motors | 3.11 | 35% | 791 ms |
+| 2× / 3× flywheel | 3.16 / 3.10 | 36 / 35% | 869 / 910 ms |
+| Supply 30% faster | 2.66 | 16% | 630 ms |
+| **Scatter ±60 + steady feed** | **3.90** | **91%** | 791 ms (12.6 V: 3.68, 72%, 1082 ms) |
+| **Scatter ±60 + steady feed + 2 motors + 2× flywheel, 12.6 V** | **3.98** (13.45 V: 3.86) | **98%** (86%) | 822 ms (13.45 V: 887) |
+| Nonstop, now | 1.13 | 0% | 219 ms |
+| Nonstop, 3× flywheel + 2 motors (scatter now / ±60 / ±30) | 2.80 / 3.56 / 3.71 | 24 / 61 / 72% | 220 ms |
+| Nonstop, 5× flywheel + 2 motors, scatter ±60, steady feed | 3.81 (12.6 V: 3.67) | 82% (68%) | 221 ms (235) |
+| Nonstop, 8× flywheel + 2 motors, scatter ±60, steady feed | 3.90 (12.6 V: 3.83) | 91% (84%) | 221 ms (235) |
+| **Nonstop, 5× flywheel + 2 motors, scatter ±30, steady feed** | **4.00** | **100%** | **220 ms** |
+No single change does it: the landing scatter and the feed spacing both have to come down. The
+2 motors and the heavier flywheel then keep it on a tired battery. The only 4.00 in these runs is
+nonstop, at 220 ms (3.6× faster than per pollen): 5× flywheel, 2 motors, steady feed and ±30 rpm
+(±0.7 in) landing scatter. A heavier flywheel alone
+dips less per pollen but recovers just as much slower, so per pollen it only adds time. Nonstop,
+it is what makes the burst ~3.5× faster (at 5×, each pollen takes a fifth of the speed). In the
+nonstop runs the hit count is unsure in most bursts (the dips run together), so reports would
+need a sensor at the shooter entry.
+
+**Mech, in order:**
+1. **Find the landing scatter's cause** (no parts needed). Shoot single pollen from one marked spot,
+   the flywheel fully back to speed each time: the same pollen 10 times, then 10 different pollen.
+   Mark where each lands. Same pollen tight but different pollen spread → the pollen differ (size,
+   weight 24–25 g, foam): measure and sort them, or make the squeeze independent of size (below).
+   Same pollen spread too → the shooter: hood flex, the dot anti-slip fabric (a pollen meets dots or
+   gaps), or the pollen entering off centre.
+2. **Squeeze every pollen the same.** 0.1–0.2 in of compression is ±33% around 0.15 in, so a
+   2.8 in pollen that is a little bigger or smaller leaves at a different speed and spin. A rigid
+   hood set to one compression, or a spring-loaded (floating) hood that presses with the same force
+   whatever the size; side guides that centre the pollen on the flywheel; one uniform grip layer.
+   Target: under ±1.5 in of landing spread (±60–80 rpm).
+3. **Hold the next pollen at the same spot every time.** A stop (gate) just before the flywheel
+   that each pollen rests against, opened for one pollen at a time, so each arrives the same time
+   after the release (target ±5 ms). If `ballin` is a gate there, it may already be that stop.
+4. **Then 2 motors on the flywheel**, and a heavier flywheel: 2× is ~75 g of steel ring at 35 mm
+   radius; 5× is ~300 g, 8× ~525 g. It spins up from rest that much slower, so keep it spinning in
+   a match.
+   After any flywheel change: a Shooter Test run, and the hit thresholds scale with it
+   (`SHOT_ON_RPM` and the others, ÷ the inertia factor; the sim does this, `-Ddetscale`).
+
+Feed model for these runs (`-Dg19run=0.097,0.072,0.067`): a pollen needs that much supply running
+after the one before it when the supply did not stop (the 19 Dec nonstop logs), and the 18:23
+numbers (`-Dg19=0.132,0.071,0.164`) when it did, so a stop and restart costs the extra travel.
+The full command: `sh tools/physim/run.sh learn 80 101 13.45 -Drandom=0 -Dwindow=<hub window file>
+-Dpa=13272.8 -Dpb=2781.9 -Dpc=104.6 -Dg19=0.132,0.071,0.164 -Dg19run=0.097,0.072,0.067 -Dg19s=0.02
+-Dcontact=0.05 -Ddropx=0.95 -Dcollide=0 -Dlo=4169 -Dhi=4590 -Dsigma=150 -Dshift=0,50,-45,-117
+-Dbias=7,-15,-41,0`, plus `-Dsigma=60 -Dg19s=0.005 -Dmotors=2 -Dinertia=2 -Dperpollen=0` for the
+changes (`run.sh` now also compiles `web/`).
+
+## The 18 Dec burst (`BURST_PER_POLLEN = false`: no supply stops, no slow feed)
+
+The team decided on 18 Dec that the supply never brakes and never slows during a burst:
+
+1. **Spin-up:** the supply waits until the flywheel holds pollen 1's start speed. With the shooter
+   on and the trigger let go, the flywheel already waits AT that start speed, not the A / Y speed
+   (`SHOOTER_WAIT_AT_START`; the Driver Station shows "READY at start speed ..." and gamepad 1
+   rumbles), so the supply starts the moment the trigger is pulled. 18 Dec robot log: holding the
+   A speed made the supply wait 134–395 ms while the flywheel coasted down to the start speed.
+   Simulated (12 seeds × 60 bursts), trigger → pollen 4 median: 12.5 V 0.55 → 0.38 s, 13.4 V
+   0.43 → 0.36 s, pollen IN per burst unchanged (1.03 → 1.05, 1.15 → 1.19).
+2. **Feeding:** the supply then runs at full power (no battery slow-down) until the trigger is
+   released. The 4 pollen go ~65–90 ms apart, and pollen 4 is out ~0.25 s after pollen 1.
+
+**Why no controller gets 4 of 4 here (19 Dec).** From pollen 1's touch to the end of the burst the
+flywheel already gets full power (bang-bang: `u = 1.0`, never lower). Near 4450 rpm the motor is
+close to its top speed and adds only ~70–125 rpm in a 70–100 ms gap, while each pollen takes
+~200–290. The physics of the simulator (19 Dec flywheel, 1 motor) with the start speed forced:
+pollen 1 → 4 spans 550–850 rpm for any start 4400–4950, against a ~320 rpm scoring window. The best
+start gives 1.24 / 1.32 / 1.44 IN per burst at 12.5 / 12.9 / 13.4 V and under 1% all 4 (the robot
+got 1.27, 0 of 26). Best start speed, nonstop, from the simulated contact speeds (`-Dmotors`,
+`-Dinertia`):
+
+| Flywheel | Pollen 1 → 4 | IN per burst | All 4 IN |
+|---|---|---|---|
+| Now (1 motor) | 773 rpm | 1.32 (start beyond reach) | 0% |
+| 2 motors | 280 | 2.34 | 11% |
+| 3× heavier flywheel | 314 | 2.25 | 9% |
+| 2 motors + 2× / 3× heavier | 203 / 154 | 2.53 / 2.63 | 16 / 19% |
+| No speed loss at all | 0 | 2.78 | 23% |
+
+The last row is the ceiling for any method: ~27% of pollen land at random, and the scatter is ±117 rpm.
+Per-pollen control got 2.67 and 22% on the robot (19 Dec test).
+
+**Mechanical options, sized (19 Dec).** Each pollen takes ~1 J out of the ~10 J the flywheel stores
+at 4450 rpm (≈5% of its speed). The model says the roller tops out at ~4730 rpm at 12 V, where a
+bare 6000 rpm motor would not. At 4450 rpm, about 60% of what the motor can still add is lost to
+drag in the drive and roller (the 10T:10T chain runs ~4700 rpm). Simple flywheel model, 12.9 V,
+nonstop, best start speed:
+
+| Change | Speed gained per second at 4450 | Pollen 1 → 4 | IN per burst | All 4 IN |
+|---|---|---|---|---|
+| Now | 1126 rpm/s | 676 | 1.33 | 0% |
+| Roller / drive friction halved | 2354 | 502 | 1.68 | 2% |
+| Roller geared up 1.5:1 (motor nearer its best power) | 1956 | 595 | 1.52 | 1% |
+| Both | 3184 | 392 | 2.00 | 5% |
+| 2× heavier flywheel | 563 | 398 | 2.00 | 5% |
+| 2 motors | 4708 | 75 | 2.69 | 20% |
+| 2 motors + 2× heavier | 2354 | 61 | 2.74 | 22% |
+
+(The full simulator, where the robot plans with the 1-motor burst drop: 2 motors 2.34 / 11%.)
+Per-pollen in the simulator: 1.5:1 gearing 2.59 / 18% in 0.62 s (now 0.86 s); 2 motors 0.56 s.
+
+For 4 of 4 the landing matters more than the speed. With every pollen at the window's centre:
+
+| Random landings | Scatter ±117 rpm (now) | ±80 | ±50 |
+|---|---|---|---|
+| 27% (now) | 2.78 IN, 23% all 4 | 3.15, 38% | 3.28, 45% |
+| 15% | 3.02, 32% | 3.45, 55% | 3.60, 65% |
+| 5% | 3.22, 42% | 3.69, 73% | 3.86, 87% |
+3. **Flywheel:** held at the start speed until pollen 1 hits, then full power, never above the
+   start speed (a late pollen doesn't leave faster than pollen 1).
+4. **Start speed:** the scoring window's plan, the start with the most pollen expected IN
+   (`ShotWindow.plan`, using the learned burst shape: how far below pollen 1 each pollen leaves).
+   At most `BURST_START_HEADROOM_RPM` (150 rpm) below full power on this battery.
+5. **Counting:** a burst with fewer than 4 pollen counted teaches the window pollen 1 only. Pollen
+   this close together often look like one hit (simulated: about half the bursts).
+
+Removed with this change, all kept in the git history (commit `f9b3c9f` and earlier): the aimed
+burst (supply stops before pollen 3 and 4, ~1.7 s), the 17 Dec burst (short fixed stops), the 12%
+nonstop feed, the fast burst switch, the supply's constant-speed slow-down
+(`SUPPLY_CONST_VOLTS`), and the dpad left / right burst switches. The supply motor still uses
+`BRAKE` when it is told to stop (trigger released), so pollen don't drift into the flywheel.
+
+**Simulated with this code** (today's flywheel, shooter off between bursts, the 17 Dec window,
+8 runs × 120 bursts per battery, every burst reported):
+
+| Burst | All 4 IN, 12.4 / 12.8 / 13.4 V | IN per burst | Trigger → pollen 4 |
+|---|---|---|---|
+| **No stops, no slow feed (now)** | 0% / 0% / 0% | 1.02 / 1.14 / 1.23 | 0.48 s |
+| Aimed burst (removed) | 7% / 18% / 20% | 2.38 / 2.75 / 2.79 | 1.69 s |
+| 12% nonstop feed (removed) | 5% / 22% / 23% | 2.29 / 2.78 / 2.80 | 1.60 s |
+| No stops, flywheel 3× heavier | 0% / 1% / 8% | 1.66 / 2.12 / 2.50 | 1.9 s (slow spin-up) |
+| No stops, flywheel 5× heavier | 0% / 1% / 14% | 0.69 / 1.52 / 2.65 | 3.1 s (slow spin-up) |
+
+Per pollen at 12.8 V: pollen 1 IN 82%, pollen 2 37%, pollen 3 2%, pollen 4 0%. Each pollen takes
+~550 rpm and the flywheel wins back only ~100 rpm before the next, so pollen 3 and 4 hit at ~3800
+and ~3500 rpm, far below the scoring window (~4320–4960 rpm). No start speed fixes that: the
+spread from pollen 1 to pollen 4 (~1300 rpm) is twice the window. In the simulator, only a much
+heavier flywheel (or a mech that holds pollen back) brings pollen 3 and 4 up. The simulator was
+fitted to the 17 Dec logs; if the real robot does better than this, the real reports will show it.
+
+## What limits the shooter now (18 Dec 2026)
+
+**The speed control is not the limit.** In the 18 Dec test (10 aimed bursts) the flywheel was
+at its aim when each pollen hit, within about one encoder step (43 rpm): pollen 1 40 ± 44 rpm
+below its aim, pollen 3 13 ± 21, pollen 4 52 ± 33. But the same pollen at the same measured
+speed lands differently from shot to shot. 17 Dec reports: pollen 1 at 5143 rpm 3 IN and 3 HIGH,
+pollen 3 at 4286 rpm 5 IN and 2 LOW, pollen 4 at 4371 rpm 1 IN and 3 LOW. The simulator fits
+this as landing scatter worth ±200 rpm. No speed controller can remove it. 16010 removes it
+mechanically: every ball enters the flywheel at the same speed with no spin (squeezing
+transfer wheels), and grip tape on the hood.
+
+| Landing scatter (simulated, aimed burst) | 13.0 V | 12.6 V | Nonstop 12%, 13.0 V |
+|---|---|---|---|
+| ±200 rpm (today's fit) | 2.79 | 2.66 | 2.75 |
+| ±150 rpm | 2.98 | 2.81 | 2.95 |
+| ±100 rpm | 3.11 | 2.91 | 3.07 |
+
+Pollen 2 stays the weakest at any scatter (IN 13–45%): it comes ~80 ms after pollen 1, already
+in the push wheel, and hits ~550 rpm slower. Only a mech that holds pollen 2 back could aim it.
+
+**The battery is.** The flywheel motor turns 1:1 (10T → 10T), and 4800–4900 rpm is ~96% of its
+full-power speed (5095 rpm at 13.0 V, 4779 at 12.2 V). So on a tired battery it can't reach
+pollen 1's aim, and it climbs slowly between pollen. On 18 Dec (12.4–12.6 V) pollen 1 was held
+at ~4750 rpm, the most the battery allowed. A 1.2× step-up (for example 12T on the motor, 10T on the
+flywheel, then `SHOOTER_GEAR_RATIO = 1.2` and a Shooter Test run) leaves headroom:
+
+| Battery (simulated aimed burst) | 1:1 (now) | 1.2× | 1.4× |
+|---|---|---|---|
+| 12.2 V | 2.08 | 2.73 | 2.64 |
+| 12.4 V | 2.42 | 2.70 | 2.64 |
+| 12.6 V | 2.66 | 2.70 | 2.66 |
+| 13.0 V | 2.79 | 2.74 | 2.66 |
+
+Without a gear change: shoot on a charged battery (13 V+). TeleOp warns `!! BATTERY` when the
+battery costs the burst 0.15 IN per burst or more (the window's plan with and without the
+full-power limit). (These tables were simulated with the aimed burst, before the stops were
+removed.)
+
+## Auto (Shoot Preload)
+
+Auto runs the TeleOp burst with the right trigger held from the start: the flywheel spins up from
+rest to the start speed, then the supply runs at full power with no stops. It ends 0.5 s after the
+4th pollen is counted, or `AUTO_FEED_TIME` (3 s) after the supply started. It uses the A window
+(the near shot, `SHOOTER_AUTO_RPM` 5000), so it is right when Auto shoots from the TeleOp spot.
+Auto learns nothing (no reports). `AUTO_BURST = false` brings back the fixed times: 1.5 s of
+spin-up, then 3 s of feeding.
+
+Simulated (8 seeds × 120 Auto runs per battery, the 17 Dec window, nothing learned): 1.03 / 1.10 /
+1.19 IN of 4 at 12.4 / 12.8 / 13.4 V, Auto start → pollen 4 ~1.7 s (mostly spin-up from rest).
+
+## Drive, position and battery (20 Dec 2026)
+
+**Backup before this:** git tag `robot-leads-before-odo` (6b65383, POLLEN_LEAD_S 0.095 / 0.037 /
+0.11 installed) and `ftc33541-backups/20261220_leads_before_odo/` on the laptop (APK, settings,
+working-tree diff); on the hub, the `*.before_leads` copies of the pidf and dec19b window
+files are identical to the files in use (md5 checked 19 Dec, after the last install).
+
+**Position.** Two goBILDA 4-bar odometry pods (32 mm, 2000 counts/rev; CAD part 3110-0001-0002)
+plug into a **goBILDA Pinpoint** odometry computer (forward pod → X port, sideways pod → Y port),
+and the Pinpoint into an I2C port (team, 20 Dec). A pod plugged straight into an I2C port can't be
+read: the plug fits, but an I2C port talks a different signal. Add the Pinpoint to the
+configuration on its I2C port as "goBILDA Pinpoint Odometry Computer" (any name: the code finds it
+by type). The Pinpoint reads both pods and its own gyro ~1500 times a second and keeps the pose
+itself. `subsystems/Localizer` reads it every 20 ms (`ODO_PERIOD_S`, an I2C read of ~1–2 ms, the
+same cost as the hub IMU before) and carries the pose on with the last speeds in between.
+
+**Heading = the Pinpoint's own gyro.** No other gyro is used: the hub IMU was dropped on 19 Dec
+and the navX2-Micro `gyro` was removed on 20 Dec (it never answered on any port or hub). If the
+Pinpoint stops answering, the heading is lost with the position: driving falls back to
+robot-centric and the heading hold and counter hit stop. Delete `gyro` from the configuration;
+the code no longer asks for it.
+
+**Configuration.** The Pinpoint is on Control Hub I2C bus 1 and answers (since 20 Dec, ~13:30
+hub time). `color` (Control Hub bus 0) is still configured and has initialised without errors since
+13:28. Each physical I2C port is its own
+bus (port 0 = bus 0, port 1 = bus 1, ...): the configuration's bus must be the port the device is
+plugged into. Bus 0 is shared with the hub's built-in IMU (BHI260AP, address 0x28), which is fine
+for devices with other addresses.
+
+**A silent I2C device can hang the hub.** On 19 Dec (13:22 hub time) the Pinpoint didn't answer
+on its configured bus. The setup's start screen read it in a tight loop, and after a burst of
+failed reads the Control Hub stopped answering, taking the Expansion Hub with it. Restarting the
+robot app cleared it. Now the Pinpoint is checked once at init (device version). If it is
+silent it is reported with its hub and bus, then left alone for the rest of the run. The setup's loops are paced, and TeleOp drops to one read a second if the Pinpoint
+stops answering.
+
+**Before the first use, run "33541 Odometry Setup":**
+1. Turn the robot LEFT by hand, 5 full turns, keeping its middle on the same spot, and press A
+   (the screen counts the turns from the Pinpoint's own angle). How far each pod rolled per turn
+   is how far it sits from the middle. It also says if the pod plugs are swapped or the Pinpoint
+   is upside down.
+2. Push it straight forward a little (~10 cm) and press A. A turn alone can't tell "forward pod
+   on the left, counting forwards" from "on the right, counting backwards"; this push settles
+   it. The sideways pod's side follows from the CAD (ahead of the middle when the forward pod is
+   on the left).
+3. Y saves. Optional first: hold A and the robot spins 2 turns itself; its position must stay
+   within 1 in. The screen also shows how far the robot moved (forward / left) if you push it.
+
+Until it is saved there is no position and no counter hit, so a pod that counts the wrong way
+can never push the robot off. Field-centric and the heading hold work without it (20 Dec): they
+need only the Pinpoint's gyro, which zeroes itself at INIT (keep the robot still then).
+Field-centric "forward" is the way the robot faces when START is pressed (or at gamepad 1 back).
+
+**Backwards-heading guard (only without the setup).** The setup checks which way the gyro
+counts, so a set-up robot doesn't use the guard at all. Without it, nobody has checked that the
+Pinpoint is the right way up; upside down its heading runs backwards, and the heading hold would
+keep turning the robot the wrong way. If the hold pushes hard one way (≥ 0.4) while the gyro says
+the robot turns fast (≥ 1.5 rad/s) the other way for 0.2 s, without slowing below 80% of the
+fastest turn in that push, the heading may be backwards. First time: heading hold and field-centric
+pause for 2 s (a long shove from another robot looks the same). Second time: off for the rest of
+the run; telemetry says so and the hub log gets a line. Simulated (`tools/physim/drivesim2d.py`,
+11 robots): no false trips on hard hits or fast turns; a 0.5 s shove only pauses it; an
+upside-down Pinpoint is caught after 75–111° the wrong way (after a let-go full-speed turn,
+175–196°).
+
+**Limelight (optional).** If a Limelight 3A named `limelight` is in the configuration, its AprilTag
+pose (MegaTag 1 for the first fix with 2+ tags, then MegaTag 2) corrects the position. Only fixes
+taken below 30 in/s and 1 rad/s are used. Each one is compared with the odometry at the moment the
+picture was taken, and 10% (1 tag) / 30% (2+ tags) of the difference is applied. Then the
+field views show the robot on the real field. Without it, the maps start at (0, 0) where the
+robot started (the web page can place that spot). Untested on a robot: there is no Limelight yet.
+
+**Driving (control/DriveAssist).**
+- **Field-centric.** A full stick is still full speed. At 45° to its own axes a mecanum can only do
+  1/√2 of it, which is the wheels, not the code.
+- **Heading hold.** Right stick let go while the robot still turns: it first brakes the turn
+  (0.23 power per rad/s) and locks the heading only once it turns slower than 0.41 rad/s (at most
+  1 s), so it never swings back to where the stick was let go. Then PD on the Pinpoint's gyro
+  (2.2 power/rad, 0.36 per rad/s of the gyro's own turn rate) + 0.035 to break static friction;
+  within 0.27° it only damps.
+- **Counter hit (standing only).** Sticks let go and the robot slower than 2 in/s: the spot and
+  the heading are locked. Hit from any side (front, back, either side, a corner, a ram, a long
+  shove), the robot drives back to the spot (0.215 power/in, 0.035 per in/s, 0.05 to start; still
+  within 0.25 in) and turns back to the heading. An off-centre hit also turns it: then the
+  heading hold gets the power first and the position hold what is left, but at least half
+  (`HOLD_MIN_SHARE` 0.5; 0 = heading strictly first, 1 = shared equally, see the table below).
+  While a burst shoots, the position hold may use only 0.3 power, so a hit doesn't pull the
+  flywheel's battery down; the heading hold is never limited (aim).
+- **Pin guard (rule G421).** PINNING = keeping an opponent from moving by contact, also against a
+  wall or a field element, for more than 3 s: a MAJOR FOUL, and another every 3 s. The counter hit
+  drives back to its spot, so if a robot shoves ours and then stays in the way, braced on a wall,
+  ours would press on it for as long as it stays: **our** pin. When others push or pin **ours**,
+  it must fight on. So when the hold has pushed for 0.6 s without getting back (0.75 in or more off its
+  spot, slower than 1.5 in/s), it checks who is pushing whom:
+  1. **Push nothing for 0.25 s.** Pushed away 0.3 in → a robot is pushing ours: fight on.
+  2. **Back off gently (0.25 power, away from the spot) for up to 0.3 s.** It gets away (0.4 in,
+     still backing at 4 in/s, not turning) → it was pressing on something that doesn't push: **let
+     go**, the spot is here now. It can't → something pins ours on a wall: fight on.
+
+  After "fight on" it checks again only after 2 s. Telemetry (and the field view) say "pressing on
+  something? check 1/2", then "LET GO ..." or why it fights on, for 3 s; the robot log has a line
+  for each. Closer than 0.75 in the hold pushes at most 0.21 power, so a braced robot can still drive
+  away. `PIN_GUARD = false` turns it off.
+
+  Simulated (`python drivesim2d.py pins`, all 11 robots). A robot shoves ours and then stays,
+  braced (from the front, the left, a front corner, back-left, or after a short hit): **let go 55
+  of 55**, 1.1–2.5 s after it touched; pressing on it at most 1.1 s (without the guard: 3.7–4.9 s,
+  until the end of the run). Others pinning ours on a wall behind or at the side (120 and 200 N for
+  4 s, off-centre too): **let go 0 of 55**. Pushed 4 s in the open (70 / 100 / 140 N): let go 0 of
+  33. In ordinary turns, stops, idle and standing hits (396 runs, also with every gain ×1.5) no
+  check ever started, so the table below is unchanged. What it costs:
+  - Each check stops resisting for 0.25–0.55 s, every 2–2.6 s while a robot keeps pushing ours: 70
+    N for 4 s pushed the stiffest robot 3.2 in instead of 2.5.
+  - It can't tell "ours returning into a robot braced on a wall" from "a robot that stopped pushing
+    exactly during a check while ours rests against a wall". The second never let go in the sim
+    (the check needs ours to back off freely, without turning), but if it did, ours would stay
+    there instead of going back to the spot. A stick takes over anyway.
+  - One of the 11 robots (noisy sensors, slippery wheels) was spun round by a 200 N, 4 s pin on
+    a wall at its left with the guard and not without; the same robot is spun round without the
+    guard when pinned on a wall behind it. That is the counter hit losing to a 200 N push, not the
+    guard deciding wrong (it never let go).
+  - Whether a referee counts it as a pin is their call. The guard keeps ours from pressing more
+    than ~1 s on a robot that isn't pushing back.
+
+  **To watch it:** open `tools/physim/drivesim2d.html` in a browser. It runs the same physics and
+  robot code in JavaScript (checked against the Python sim: standing hits within 0.2 in, 0.6°,
+  0.01 s). Drive ours with W A S D + Q / E or a gamepad, push it with a red robot (drag it or use
+  the arrow keys), and replay the scenarios in slow motion. The two robots touch as real squares
+  here, so the red one can shove, brace and pin.
+
+  **A whole match:** `tools/physim/gamesim2d.html` plays a full BioBuzz match (30 s Auto, 8 s
+  transition, 2:00 TeleOp) on the Competition Manual field: hive frame, cells and tipping, the 4
+  flowers, gardens, loading zones, the human player's nectar and all 40 pollen. All 4 robots
+  drive on the same mecanum, motor and battery physics, so pushes are limited by real traction
+  and voltage (max push into a wall: 33541 83 N, the others 69–94 N). Every pollen and nectar
+  rolls, bounces and flies (drag and topspin lift). Scoring, ranking points and LEAVE/PARK follow
+  the manual. G410 (nectar into a flower before 1:00) and G421 (pins) are called as MAJOR fouls,
+  G403/G404 stop the robots, and hive rams (G417) and opponent nectar (G408) are flagged in the
+  events. In Auto the computer drivers stay on their own side (G402). You drive 33541 with the real TeleOp
+  buttons (keyboard or gamepad). The other 3 are driven by the computer, and Blue 1 can score,
+  defend, or defend and pin. 33541's shots use the 19 Dec 18:22 flywheel model and the 21 Dec
+  landing fit (no random landings, ±120 rpm per pollen, ±60 per burst): in 4 computer-driven
+  matches 74% went in (the real 18:23–18:42 run: 2.94 of 4).
+  A hive tips when its up cell holds 7 balls (the team's number; the 3 pre-staged nectar count, so
+  one 4-pollen burst tips it the first time). Guesses: cell opening height 40 in, nectar 40 g, our
+  exit height 18 in (sliders, with the tip count).
+- **Driving is the driver's.** While a stick is used, no hold pulls the robot back to a spot or a
+  line: any stick input takes over at once and is never scaled down. Only the heading hold keeps
+  the way the robot points while the right stick is let go; its correction and the sticks share
+  the motors (the busiest wheel gets |f|+|s|+|t| ≤ 1), and with no hit it is ~0, so the top speed
+  is the same.
+
+Simulated in 2-D (`tools/physim/drivesim2d.py`: 4 mecanum wheels with roller slip, motors,
+battery, the Pinpoint read every 20 ms, the same hold code; gains searched over 5 robots and
+checked on 6 more, 9–20 kg, grip 0.6–1.3, loop 5–25 ms, noisy sensors, and with every gain ×1.5).
+Hits while standing still: 150 N for 0.15 s unless named (ram 500 N × 0.04 s; shove = a robot
+driving into ours for 0.6 s, 150 N fading to 0 at 1.5 m/s; bump 80 N × 0.12 s). "Corner" and
+"spin" hit off-centre, so they also turn the robot. Pushed / turned / back = the 14 kg robot;
+"worst" = the worst of all 11 robots. Before (installed `ebedb32`) → now:
+
+| Standing hit | Pushed | Turned | Back on its spot | Past its spot, worst | Heading past 0, worst | Swings, worst |
+|---|---|---|---|---|---|---|
+| front | 5.3 → 5.8 in | 0° → 0° | 0.72 → 0.81 s | 0.16 → 0.25 in | 0.0° → 0.2° | 3 → 1 |
+| front corner | 11.1 → 15.0 in | 76° → 43° | 1.17 → 1.34 s | 0.47 → 0.25 in | 13.8° → 1.4° | 4 → 2 |
+| back | 7.4 → 9.6 in | 35° → 15° | 0.93 → 1.06 s | 0.28 → 0.25 in | 8.6° → 0.5° | 3 → 2 |
+| left | 10.3 → 13.9 in | 64° → 36° | 1.14 → 1.28 s | 0.42 → 0.25 in | 11.4° → 1.0° | 3 → 2 |
+| right | 5.3 → 5.8 in | 0° → 0° | 0.72 → 0.81 s | 0.16 → 0.25 in | 0.0° → 0.2° | 3 → 1 |
+| corner (45°, at the centre) | 8.2 → 8.6 in | 0° → 0° | 0.92 → 1.02 s | 1.18 → 0.23 in | 0.0° → 0.0° | 3 → 1 |
+| back corner | 8.8 → 10.7 in | 40° → 15° | 0.98 → 1.13 s | 0.89 → 0.23 in | 4.4° → 0.3° | 4 → 1 |
+| spin (sideways at a corner) | 10.8 → 14.6 in | 80° → 52° | 1.13 → 1.33 s | 0.47 → 0.25 in | 11.9° → 1.4° | 4 → 2 |
+| ram | 7.3 → 8.1 in | 15° → 7° | 0.82 → 0.94 s | 0.32 → 0.20 in | 2.0° → 0.4° | 4 → 2 |
+| shove 0.6 s | 20.8 → 19.8 in | 68° → 8° | 1.69 → 1.72 s | 2.08 → 1.04 in | 5.7° → 0.6° | 5 → 2 |
+| bump | 1.4 → 1.7 in | 9° → 4° | 0.32 → 0.39 s | 0.26 → 0.25 in | 1.2° → 0.4° | 4 → 2 |
+| front, while shooting | 9.5 → 10.2 in | 22° → 12° | 1.21 → 1.31 s | 0.16 → 0.25 in | 3.8° → 0.4° | 7 → 1 |
+| left, while shooting | 14.0 → 14.7 in | 45° → 32° | 1.51 → 1.61 s | 0.15 → 0.25 in | 6.2° → 0.4° | 7 → 2 |
+
+Also: a full-speed turn let go swings back up to 17° → 0.5°; top speed 75.4 → 75.2 in/s (a gyro
+8× noisier than normal: −1.1%, the damping reacts to its noise). "Past its spot" 0.25 in is inside
+"in place" (it stops there). What it costs:
+- **Back on its spot 0.1–0.2 s later.** Stiffer position gains (0.26–0.35 power/in) got the time
+  back but also the swings: up to 0.3–2.8 in past the spot, 3–6 swings, and standing-still buzz
+  (~1 in) on a robot reacting 50% harder than modelled. The installed gains do the same (up to 12
+  swings there).
+- **Pushed further by off-centre hits, turned less** (the heading hold goes first). For the 14 kg
+  robot hit on a front corner, `HOLD_MIN_SHARE` 1 / 0.5 / 0 gives turned 58° / 43° / 32°, pushed
+  11.9 / 15.0 / 17.2 in, back in 1.27 / 1.34 / 1.39 s. With 1 (shared equally) the lightest robots
+  were spun round 167–180°; 0.5 scored as well as 0 over all 11 robots and is pushed less.
+
+Older 1-D numbers (`tools/physim/drivesim.py`, 14 kg, μ 1, with the previous counter-hit gains):
+
+| Hit while standing still | Moved | Back within 1 cm | Flywheel |
+|---|---|---|---|
+| bump 100 N × 0.1 s, hold power 1.0 | 2.8 cm | 244 ms | −76 rpm |
+| same, hold power 0.3 (shooting) | 4.1 cm | 348 ms | −11 rpm |
+| shove 150 N × 0.3 s (more than the tiles hold) | 45 cm (slides) | 867 ms | −585 rpm |
+
+**Battery.** The 19 Dec logs give the battery + switch + fuse + wiring resistance: **0.166 Ω**
+(2481 readings vs the shooter's current: 12.58 V at 0–1 A, 11.99 V at 3–4 A, 11.09 V at 8–9 A).
+That is about twice a healthy battery and wiring (~0.08 Ω): every 10 A costs 1.7 V. Three changes:
+
+1. **Reading:** every 20 ms while the shooter is on (was every 0.25 s), every 0.25 s otherwise.
+2. **Between readings:** the reading is moved by 0.166 Ω × the change in the current the robot can
+   see (drive motors from the odometry, flywheel from its speed). A drive-caused sag reaches the
+   shooter's PIDF, the burst's hold and the hit detector in the same loop.
+3. **Reversal cap** (`DRIVE_REVERSAL_CAP`). Stick full forward → full back at full speed: each
+   motor gets (battery + back-EMF) / 1.3 Ω, up to twice its stall current, and the battery falls to
+   ~5 V. While a motor brakes, the cap holds it at 9.2 A (its 12 V stall current). It never touches
+   a motor that is speeding its wheel up.
+   - **Why it is not slower:** 4 motors at 9.2 A push 141 N, but mecanum on tiles slips above
+     μ·m·g/√2 (97 N at 14 kg).
+   - **Why the sag goes away:** a motor braking at a small duty draws little from the battery.
+
+| Full forward 1 s, then full back (14 kg) | Lowest battery | Stopped | Full speed back | Flywheel at 4330 |
+|---|---|---|---|---|
+| before (cap off) | 5.17 V | 378 ms | 1068 ms | −673 rpm |
+| reversal cap | 8.63 V | 378 ms | 1066 ms | −506 rpm |
+| reversal cap, battery + wiring 0.08 Ω | 10.57 V | 399 ms* | 1034 ms | −61 rpm |
+
+\* faster top speed on the better battery, so a longer stop.
+
+At 11 kg / μ 0.8 and 18 kg / μ 1.2 the cap is never slower either (stop 487 vs 487 ms, 316 vs 319 ms).
+
+**What can't be fixed without slowing the robot:** the dip of a full-power start from standing
+(~8.6 V). It is the current a traction-limited start needs: about 25 A × 0.166 Ω. The real fix is
+hardware. Use a fresh battery, then check the main switch, the fuse holder, the connectors (no warm
+or loose ones) and short, thick power wires. That takes the full reversal from −506 to −61 rpm
+on the flywheel.
+
+New log columns in `33541_shooter_*.csv`: `vread` (last real reading; `volts` is now the corrected
+value), `amps` (current the robot can see), `x`, `y`, `heading`, `drive` (drive state).
+
+## Live field view (20 Dec 2026)
+
+Two views of where the robot thinks it is. Both are fed by `web/FieldView`: each loop, the TeleOp
+and the Auto hand it the pose, the trail and what the holds hold (a few microseconds).
+
+- **Driver Station map: allowed at events.** It is at the bottom of the TeleOp telemetry. The field
+  is drawn as 24 × 12 characters: one character is 6 × 12 in, and a 2 ft tile is 4 × 2 characters,
+  drawn as a checkerboard. The robot is `>` `^` `<` `v` (the way it faces). `o` marks where it was
+  in the last `FIELD_MAP_TRAIL_S` (5 s), and `X` is the counter hit's spot. The Driver Station
+  gets the telemetry about 4 times a second.
+- **Web page: home and practice only.** Join the robot's Wi-Fi with a laptop or phone and open
+  **http://192.168.43.1:8080/33541**. The Control Hub's own web server (the one with the Manage
+  page) serves it, so nothing new is installed and no new port is opened. The page shows:
+  - the field with 2 ft tiles and the robot as an 18 in square (thick edge = front);
+  - its trail (last 10 s, last 30 s or the whole run) and the counter hit's spot and heading (green, dashed);
+  - x, y, heading, speed, turn rate, the drive state, the OpMode and its loop time.
+
+  "Follow, 4 ft" zooms in on the robot, so a hit and the way back show inch by inch. Without a
+  Limelight fix, (0, 0) is where the robot stood at INIT. "Place..." puts that spot on the field and
+  "Turn 90°" sets the way it faced, so the drawing matches where the robot really drove. The
+  browser keeps that setting. The page asks for new data 20 times a second (about 1 KB each time);
+  the robot sends nothing unless a page asks.
+
+**What the rules allow (BioBuzz 2026–27 Competition Manual, R704).** R704.D lets software stream
+over the robot's Wi-Fi only through the FTC Driver Station app. It bans other logging and streaming
+tools and names FTC Dashboard; this page is one of those tools, so it is out at events, pits
+included. R704.C: no laptop or phone on the robot's Wi-Fi during matches. R704.A: nothing on the
+robot may talk wirelessly except through the official tools. So at an event the Driver Station is
+the only screen that may show the robot's position: use its map. `FIELD_VIEW_WEB = false` turns
+the page and its data off completely.
+
+**Without the robot:** `python tools/fieldview_mock.py` serves the same page at
+http://127.0.0.1:8033/33541 with a made-up run (it drives, stops, gets hit and comes back).
+`--replay <33541_shooter_*.csv>` plays a pulled TeleOp log instead: the logs have x, y and heading
+every loop since 20 Dec. Tested so far only that way and on a PC (`FieldView`'s data and map),
+not yet on the robot.
+
+## Shot light (21 Dec 2026)
+
+A goBILDA RGB Indicator Light (PWM) on a servo port, configured as a **servo named `rgb`**.
+Without it in the configuration, TeleOp runs as before.
+
+| Colour | Means |
+|---|---|
+| **Green** | A burst from here can go in: the right distance from the hive (±`SHOT_LIGHT_DIST_IN`) and the shooter pointing at it (±`SHOT_LIGHT_ANGLE_DEG`) |
+| **Red** | From here it can't. The Driver Station says by how much: "2.5 in too far, 6 deg turn left" |
+| **Yellow** | The robot doesn't know: no position (save the Odometry Setup first: the Pinpoint gives the heading without it, but not the position) or no shot spot yet |
+
+**Teaching it (gamepad 2 START).** After a burst scores, tap START: the robot saves where it
+stands and which way the shooter points. The hive is on that line. With one mark it assumes the
+default distance (`SHOT_RANGE_IN` 33 in, from the flight model), so green stretches along the arc
+at that distance. Mark a second scoring spot from another angle (15° or more apart) and the lines
+cross at the hive: the distance is then measured, not assumed. Every mark refines it (least
+squares, the default counts as 0.2 of a mark). If the marks say the shooter fires the other way,
+the light turns the direction round and the Driver Station says to set `SHOOTER_FACING_DEG`.
+Hold START 1.5 s to clear all marks.
+
+Tested on the PC with made-up marks around a hive 30 in away (the default says 33): one mark is off
+by 1.4 in and 5° at 60° around the hive; two marks 30° apart are off by under 1 in and 1°.
+
+**Where it stays right.** Without the Limelight, positions count from where the robot stood at
+INIT, so the saved marks (`FIRST/settings/33541_shot_spots.txt`) are right only if the robot
+starts on the same spot. Clear them after starting elsewhere (or on the other alliance). When the
+Limelight puts the robot on the field, the marks taken then are in field coordinates and stay
+right from any start. **After the hive tips**, the up cell is on the other side: mark again.
+
+**What it doesn't do.** It doesn't change any speed. The window and the trims are corrections that
+make pollen land from the team's usual spot, so the light keeps that distance whatever the aims
+are. Aiming by distance (≈44 rpm per inch farther) would let more spots score, but it changes the
+shooter's speeds: not done.
+
+**The distance band, simulated** (the robot's own burst code, no learning, the 18:23 landing
+scatter, 4 seeds × 80 bursts; standing d inches too far is the window moving up 44.2 rpm per inch,
+from 2.26 in of landing per 100 rpm at the 68° launch):
+
+| Off by (in, − = too close) | −6 | −4 | −3 | −2 | −1 | 0 | +1 | +2 | +3 | +4 | +6 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| IN per burst | 1.73 | 2.44 | 2.70 | 2.91 | 2.98 | 2.95 | 2.87 | 2.65 | 2.33 | 1.95 | 1.22 |
+| All 4 | 4% | 13% | 20% | 30% | 28% | 27% | 25% | 17% | 12% | 5% | 1% |
+
+At the right distance it gets 2.95 (the real 18:23 run: 2.94). Within 2 in it keeps 2.65 or more,
+so green is ±2 in (`SHOT_LIGHT_DIST_IN`). Too far costs more than too close: pollen 3 already
+lands short. 4 in too far drops a burst under 2.
+
+The angle band: a cell is 20 in wide (Competition Manual, as in the game sim), so a pollen
+(1.4 in radius) still goes in up to 8.6 in to the side; less a 2.7 in margin for scatter (the
+sideways scatter is not measured: this is the along-the-shot value), at 33 in that is ±10°.
+
+## What the robot learns, and when
+
+Nothing changes while you drive. Settings change only when:
+
+- **A gamepad 2 report is submitted.** The reported pollen go into the scoring window
+  (`tuning/ShotWindow`). The window picks each pollen's next aim (the start speed with
+  `BURST_PER_POLLEN` off). The window is fitted on the 26 analyzed bursts of 19 Dec (a fixed base,
+  never pushed out) plus your own reports since (the last 120 pollen). Nothing is learned from
+  bursts you don't report. `SHOT_WINDOW_BUILD` other than `"dec19"` (e.g. `"dec19b"`, used while
+  the new cross-bar was on) starts a fresh window in its own file, without the base.
+- **You change a pollen's trim** (gamepad 2 dpad up / down). Saved at once. Submitting the same burst
+  again replaces its report, and share/back undoes it.
+- **The odometry setup is run** ("33541 Odometry Setup", Y to save): pod directions and positions,
+  in `33541_odometry.txt`. Nothing else writes it.
+- **A calibration is run.** "Shooter Test + Log" or "Calibrate from latest log" refits the flywheel
+  model (`control/FlywheelModel`, which sets the PIDF gains) and the burst gap. Run one after
+  anything on the shooter changes (roller, chain, motor, friction).
+
+The settings are saved on the hub in `/sdcard/FIRST/settings/`:
+
+- `33541_shooter_pidf.txt`: model, gains, speeds, per-pollen trims (`pollenTrim1`–`4`)
+- `33541_shooter_window_dec19.txt`: your reports on the 19 Dec build (the analyzed 19 Dec base is
+  in the code, not in this file; `33541_shooter_window.txt` is the old file, no longer read)
+- `33541_shooter_window_dec19b.txt`: the reports made with the new cross-bar (`SHOT_WINDOW_BUILD = "dec19b"`)
+- `33541_odometry.txt`: the odometry setup
+
+The learned state from 17 Dec is backed up in `backups/v17dec-learned/`.
+
+## Code map
+
+| Path | Contents |
+|---|---|
+| `RobotConstants.java` | Every name and number, with the reason behind it |
+| `subsystems/` | Intake, Supply (full power), Shooter (PIDF + battery compensation), Drivetrain (+ reversal cap), Localizer (Pinpoint pods + gyro, Limelight), ShotLight (the green / red light) |
+| `control/` | `FlywheelModel` (motor + flywheel physics), `PIDFController`, `DriveAssist` (field-centric, heading hold, counter hit) |
+| `tuning/` | `BurstController` (one burst: per-pollen aims, supply hold, spin-up, flywheel power, counting, reports, counters), `PollenDetector`, `ShotWindow`, `BallReport`, `ShooterCalibrator`, `ShooterGainStore`, `ShooterLog`, `PollenLog` |
+| `opmodes/` | The OpModes above; `FeedControl` = the trigger logic shared by TeleOp, the test and Auto |
+| `web/` | `FieldView` (live pose, trail, the Driver Station map, the page's data), `FieldViewWeb` (the page on the Control Hub's web server; the page itself is `TeamCode/src/main/assets/fieldview33541.html`) |
+
+Every run logs each loop to `/sdcard/FIRST/data/33541_shooter_<time>.csv`, and one row per pollen
+(aim, trim, speed, gap, supply hold, restart → hit, early stop) plus every report to
+`/sdcard/FIRST/data/33541_pollen_<time>.csv`.
+
+**Live watch:** `python tools/live_watch.py` follows the newest pollen log on the hub over adb while
+you drive: each burst as it ends, each report, a running per-pollen counter (IN / LOW / HIGH and
+the speeds that went IN) and the measured lead. `--file <pulled csv>` replays a file.
+`python tools/burst_log.py <log>` prints one line per burst: when each pollen was seen, its speed,
+the aims and the report (the supply-restart columns apply to logs from the aimed burst only).
+
+**The math:** every equation the code, the simulator and the analysis use, with the numbers
+plugged in, is in [`SHOOTER-MATH-33541.md`](SHOOTER-MATH-33541.md).
+
+## Install and simulate
+
+- `.\install-robot.ps1`: build and install over USB. It refuses while an OpMode is running.
+- `sh tools/physim/run.sh learn 120 1 12.9` runs a physics simulation of bursts on the 19 Dec build
+  with the real robot code (Git Bash), fitted to the 19 Dec logs: driven push wheel, pollen gaps
+  97 / 72 / 67 ms of supply running (`-Dg19`), speed loss `-Ddropx=0.65`, the 01:54 Shooter Test
+  flywheel (`-Dplant=dec19`), landing window 4278–4598 true rpm (`-Dlo` / `-Dhi`, edges `-Dsigma=117`)
+  with 27% random landings (`-Drandom=0.27`), robot starting from its seed window
+  (`-Dwbuild=dec19b`: a fresh window). `-Dstack=rpm`
+  adds a front-stack push that grows with the supply speed. A mode other than `learn` (e.g.
+  `fixed`) learns nothing from the reports.
+  `-Dperpollen=0` runs the 18 Dec nonstop burst, `-Dlead=s` / `-Dtol=rpm` / `-Dtrims=a,b,c,d` the
+  robot's per-pollen settings, `-Dg19=s` the pollen spacing in supply-running time,
+  `-Dmotors=n` puts n shooter motors on the roller, `-Dbattrim=0` turns off the high-battery trim, `-Dwbuild=dec19b` starts from a fresh window (no 19 Dec seed), `-Dwin=rpm` moves the true window, `-Dearly=0` stops the supply only on the sure hit, `-Dfcsame=0` one loop (`-Dfcdelay=0.010`) late
+  (both = the code before the early stop), `-Dcoast=s` how long the stack still moves after a stop
+  (0.005, fitted to the robot's 27%),
+  `-Dbuild=dec17 -Dplant=today -Dcold=1 -Dlo=4320 -Dhi=4960 -Dsigma=200 -Dbias=0,0,0,-160
+  -Dcollide=0.35 -Dtight=0.08` the 17 Dec build as calibrated on 18 Dec.
+  `-Dwindow=backups/v17dec-learned/33541_shooter_window.txt` starts from a saved window,
+  `-Dauto=burst` / `-Dauto=old` runs Auto with the TeleOp burst / the fixed times,
+  `-Dinertia=k` a k× heavier flywheel, `-Dgear=g` the flywheel geared g:1 up, `-Dsigma=rpm` the
+  landing scatter. See `tools/physim/PhySim2.java`.
+
+Older history (all experiments, tags and stashes of 16–18 Dec 2026) is kept in the git tag
+`archive/old-history-2026-12-18`.

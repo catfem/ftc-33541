@@ -1,0 +1,95 @@
+package org.firstinspires.ftc.teamcode.opmodes;
+
+import com.qualcomm.robotcore.hardware.Gamepad;
+import com.qualcomm.robotcore.util.ElapsedTime;
+
+import org.firstinspires.ftc.teamcode.Robot;
+import org.firstinspires.ftc.teamcode.tuning.BurstController;
+
+/**
+ * Gamepad 1 triggers -> intake + supply, then the burst controller. The same in TeleOp and in
+ * the shooter test, so a test burst is exactly a match burst.
+ *
+ *   right trigger  shooter OFF: intake + supply forward (loading).
+ *                  shooter ON: a burst - the spin-up wait (supply off) until BurstController.startReady
+ *                  (the flywheel holds the start speed; model control off: a fixed BURST_SPINUP_DELAY),
+ *                  then ONLY the supply runs (intake off, so the supply and shooter get the power),
+ *                  at full power until the trigger is released. Per-pollen control
+ *                  (BURST_PER_POLLEN): the supply stops while BurstController.holdSupply() (the
+ *                  flywheel is not at the next pollen's aim yet, or the pollen being shot likely
+ *                  touches the roller: POLLEN_EARLY_STOP), else it never stops or slows. A hold
+ *                  that starts in BurstController.update stops the supply in the same loop.
+ *   left trigger   intake + supply reverse (spit out / unjam).
+ */
+public class FeedControl {
+
+    private final ElapsedTime burstTimer = new ElapsedTime();
+    private boolean prevShooting = false, started = false;
+
+    /** This loop: right trigger held with the shooter on. */
+    public boolean shooting;
+    /** This loop: still in the spin-up wait. */
+    public boolean spinWait;
+    /** This loop: the supply is feeding a burst. */
+    public boolean feeding;
+    /** This loop: the supply motor runs forward (1), is stopped (0) or reverses (-1). For the log. */
+    public int supply;
+
+    /** Call once per loop, after the shooter target is set. */
+    public void update(Gamepad g, Robot robot, BurstController burst) {
+        update(g.right_trigger > 0.2, g.left_trigger > 0.2, robot, burst);
+    }
+
+    /** The same without a gamepad (Auto): forwardHeld = right trigger, reverseHeld = left trigger. */
+    public void update(boolean forwardHeld, boolean reverseHeld, Robot robot, BurstController burst) {
+        shooting = forwardHeld && robot.shooter.isEnabled();
+        // The spin-up wait counts from when a burst is asked for: the trigger pressed with the
+        // shooter on, or the shooter turned on while the trigger is already held (loading).
+        // Counting from the trigger alone let a long load use up BURST_READY_MAX_S, and the supply
+        // then fed a flywheel that was still spinning up (PR #1 review).
+        if (shooting && !prevShooting) burstTimer.reset();
+        prevShooting = shooting;
+        if (!shooting) started = false;
+        // Once the supply has started, the burst keeps going until the trigger is released.
+        if (shooting && !started && burst.startReady(burstTimer.seconds(), robot.shooter.getTargetRpm())) started = true;
+        spinWait = shooting && !started;
+        feeding = shooting && !spinWait;
+        if (spinWait) {
+            robot.intake.stop();
+            robot.supply.stop();
+            supply = 0;
+        } else if (feeding && burst.holdSupply()) {
+            robot.intake.stop();
+            robot.supply.stop();              // per-pollen: hold the next pollen for its aim
+            supply = 0;
+        } else if (feeding) {
+            robot.intake.stop();
+            robot.supply.feed();              // full power until the trigger is released
+            supply = 1;
+        } else if (forwardHeld) {
+            robot.intake.in();            // loading (shooter off)
+            robot.supply.feed();
+            supply = 1;
+        } else if (reverseHeld) {
+            robot.intake.out();
+            robot.supply.reverse();
+            supply = -1;
+        } else {
+            robot.intake.stop();
+            robot.supply.stop();
+            supply = 0;
+        }
+        burst.update(robot.shooter, feeding, shooting);
+        // A hold that starts this loop (likely touch / sure hit) stops the supply now, not one loop
+        // (~10 ms of supply travel) later: the next pollen must stay back from the roller.
+        if (feeding && supply == 1 && burst.holdSupply()) {
+            robot.supply.stop();
+            supply = 0;
+        }
+    }
+
+    /** Seconds since the burst was asked for (right trigger held with the shooter on). */
+    public double sinceTrigger() {
+        return burstTimer.seconds();
+    }
+}
