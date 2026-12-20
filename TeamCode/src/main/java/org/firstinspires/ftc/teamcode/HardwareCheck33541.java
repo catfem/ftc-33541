@@ -5,7 +5,7 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.Gamepad;
 
 import org.firstinspires.ftc.teamcode.subsystems.MecanumDrive;
-import org.firstinspires.ftc.teamcode.subsystems.Shooter;
+import org.firstinspires.ftc.teamcode.subsystems.BotShooter;
 
 /** Check each wheel independently and count encoder ticks with no commanded shooter power. */
 @TeleOp(name = "33541: Hardware Check", group = "33541")
@@ -15,7 +15,7 @@ public class HardwareCheck33541 extends LinearOpMode {
     @Override
     public void runOpMode() {
         MecanumDrive drive = new MecanumDrive(hardwareMap);
-        Shooter shooter = new Shooter(hardwareMap);
+        BotShooter shooter = new BotShooter(hardwareMap);
         DriverControls controls = new DriverControls();
         telemetry.addLine("Support chassis with wheels clear before START");
         telemetry.addLine("Hold LB + one selector. Release LB or press A to stop.");

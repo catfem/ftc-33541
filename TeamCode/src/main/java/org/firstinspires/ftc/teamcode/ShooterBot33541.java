@@ -7,7 +7,7 @@ import com.qualcomm.robotcore.hardware.Gamepad;
 import org.firstinspires.ftc.teamcode.subsystems.BallServos;
 import org.firstinspires.ftc.teamcode.subsystems.Feeder;
 import org.firstinspires.ftc.teamcode.subsystems.MecanumDrive;
-import org.firstinspires.ftc.teamcode.subsystems.Shooter;
+import org.firstinspires.ftc.teamcode.subsystems.BotShooter;
 
 /**
  * Team 33541 shooter bot. A latches a motor stop. Release the controls, then press RB
@@ -20,7 +20,7 @@ public class ShooterBot33541 extends LinearOpMode {
     @Override
     public void runOpMode() {
         MecanumDrive drive = new MecanumDrive(hardwareMap);
-        Shooter shooter = new Shooter(hardwareMap);
+        BotShooter shooter = new BotShooter(hardwareMap);
         Feeder feeder = new Feeder(hardwareMap);
         BallServos servos = new BallServos(hardwareMap);
         DriverControls controls = new DriverControls();
@@ -73,7 +73,7 @@ public class ShooterBot33541 extends LinearOpMode {
         }
     }
 
-    private static void stopMotors(MecanumDrive drive, Shooter shooter, Feeder feeder) {
+    private static void stopMotors(MecanumDrive drive, BotShooter shooter, Feeder feeder) {
         drive.stop();
         feeder.stop();
         shooter.stop();

@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>33541 field view</title>
+<!--
+  FTC 33541 live field view. Served by the Control Hub's own web server
+  (web/FieldViewWeb.java): http://192.168.43.1:8080/33541 . Data: /33541/pose (FieldView.json).
+  HOME / PRACTICE ONLY: at an event no laptop or phone may join the robot's Wi-Fi (R704).
+  Preview without the robot: python tools/fieldview_mock.py
+-->
+<style>
+  :root {
+    --bg: #121418; --panel: #1b1e23; --line: #2b2f37; --text: #e7e9ec; --dim: #98a0aa;
+    --trail: #4fb3ff; --robot: #ffaa3b; --hold: #6fdc7c; --warn: #ff6b6b; --ok: #3ddc84;
+    --tileA: #23262c; --tileB: #282c33; --seam: #3a404a; --wall: #8b939f;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { display: flex; height: 100%; gap: 12px; padding: 12px; }
+  #wrap { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; align-items: center;
+    justify-content: center; position: relative; }
+  canvas { display: block; touch-action: none; border-radius: 6px; }
+  #cursor { position: absolute; left: 8px; top: 6px; font: 12px ui-monospace, Consolas, monospace;
+    color: var(--dim); pointer-events: none; }
+  aside { flex: 0 0 320px; display: flex; flex-direction: column; gap: 10px; overflow: auto; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  #status { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+  #status .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--dim); }
+  #status.live .dot { background: var(--ok); }
+  #status.stale .dot { background: var(--robot); }
+  #status.down .dot { background: var(--warn); }
+  .big { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .big span { display: block; font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .05em; }
+  .big b { font: 600 22px/1.25 ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; }
+  dt { color: var(--dim); }
+  dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .ctl { margin: 2px 0 10px; }
+  .ctl > span { display: block; color: var(--dim); font-size: 12px; margin-bottom: 4px; }
+  .ctl > div { display: flex; flex-wrap: wrap; gap: 6px; }
+  button, select { background: #262a31; color: var(--text); border: 1px solid var(--line);
+    border-radius: 6px; padding: 5px 9px; font: inherit; cursor: pointer; }
+  button:hover, select:hover { border-color: #4a515c; }
+  button.on { border-color: var(--trail); color: var(--trail); }
+  .note { color: var(--dim); font-size: 12px; margin: 4px 0 0; }
+  .legend i { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin: 0 4px 0 8px; }
+  @media (max-width: 760px) {
+    main { flex-direction: column; height: auto; }
+    #wrap { height: calc(100vw - 24px); flex: none; }
+    aside { flex: none; overflow: visible; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <div id="wrap"><canvas id="c" aria-label="Field with the robot's live position"></canvas><div id="cursor"></div></div>
+  <aside>
+    <div class="card" id="status"><span class="dot"></span><span id="statusText">Connecting...</span></div>
+    <div class="card">
+      <div class="big">
+        <div><span>x (in)</span><b id="vx">-</b></div>
+        <div><span>y (in)</span><b id="vy">-</b></div>
+        <div><span>heading</span><b id="vh">-</b></div>
+      </div>
+      <p class="note" id="posNote"></p>
+    </div>
+    <div class="card">
+      <dl>
+        <dt>Speed</dt><dd id="vspd">-</dd>
+        <dt>Turning</dt><dd id="vturn">-</dd>
+        <dt>Drive</dt><dd id="vstate">-</dd>
+        <dt>Holds</dt><dd id="vhold">-</dd>
+        <dt>Frame</dt><dd id="vframe">-</dd>
+        <dt>OpMode</dt><dd id="vop">-</dd>
+        <dt>Loop</dt><dd id="vloop">-</dd>
+        <dt>Trail</dt><dd id="vtrail">-</dd>
+      </dl>
+    </div>
+    <div class="card">
+      <div class="ctl"><span>View</span><div>
+        <button id="bField" class="on">Whole field</button><button id="bFollow">Follow, 4 ft</button><button id="bPause">Pause</button></div></div>
+      <div class="ctl"><span>Trail</span><div>
+        <select id="trail" aria-label="Trail length">
+          <option value="10">last 10 s</option><option value="30" selected>last 30 s</option><option value="0">whole run</option>
+        </select>
+        <button id="bClear">Clear</button></div></div>
+      <div class="ctl"><span>Where the robot stood at INIT (used until a Limelight fix)</span><div>
+        <button id="bPlace">Place...</button><button id="bRot">Turn 90&deg;</button><button id="bCentre">Centre</button></div></div>
+      <p class="note" id="startNote"></p>
+      <p class="note legend"><i style="background:var(--robot)"></i>robot <i style="background:var(--trail)"></i>trail <i style="background:var(--hold)"></i>hold (counter hit spot / heading)</p>
+    </div>
+    <p class="note">Home / practice only. At an event no laptop or phone may join the robot's Wi-Fi
+      (competition manual R704); the Driver Station map (bottom of the TeleOp telemetry) is the one to use there.</p>
+  </aside>
+</main>
+<script>
+"use strict";
+const FIELD = 144, HALF = 72, TILE = 24, ROBOT = 18, PAD = 26, FOLLOW_SPAN = 48;
+const DATA_URL = "/33541/pose", POLL_MS = 50, STALE_S = 0.5;
+const $ = id => document.getElementById(id);
+const cv = $("c"), ctx = cv.getContext("2d"), wrap = $("wrap");
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const C = {};
+for (const k of ["bg", "trail", "robot", "hold", "warn", "dim", "tileA", "tileB", "seam", "wall", "text"]) C[k] = css("--" + k);
+
+let run = -1, seq = 0, pts = [], last = null, failures = 0, offline = false;
+let follow = false, paused = false, placing = false, trailS = 30;
+let S = 400, dpr = 1, mouse = null;
+let start = loadStart();
+
+// ---------------------------------------------------------------- INIT spot (odometry frame only)
+// Without a Limelight fix the robot's frame is "where it stood at INIT". Placing that spot on the
+// field (kept in this browser) draws the run where it really was. A Limelight fix overrides it.
+function loadStart() {
+  try {
+    const s = JSON.parse(localStorage.getItem("fv33541.start"));
+    if (s && isFinite(s.x) && isFinite(s.y) && isFinite(s.h)) return s;
+  } catch (e) { /* none saved */ }
+  return { x: 0, y: 0, h: 0 };
+}
+function saveStart() { localStorage.setItem("fv33541.start", JSON.stringify(start)); draw(); panel(); }
+function onField() { return !!(last && last.field); }
+function toView(x, y) {
+  if (onField()) return [x, y];
+  const a = start.h * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  return [start.x + x * c - y * s, start.y + x * s + y * c];
+}
+function hView(h) { return onField() ? h : h + start.h * Math.PI / 180; }
+function wrapDeg(d) { d = ((d + 180) % 360 + 360) % 360 - 180; return d === -180 ? 180 : d; }
+
+// ---------------------------------------------------------------- view
+function box() {
+  if (follow && last && (last.pos || last.hdg)) {
+    const [x, y] = last.pos ? toView(last.x, last.y) : toView(0, 0);
+    return { cx: x, cy: y, span: FOLLOW_SPAN };
+  }
+  return { cx: 0, cy: 0, span: FIELD };
+}
+let B = box(), K = 1;
+function px(x) { return S / 2 + (x - B.cx) * K; }
+function py(y) { return S / 2 - (y - B.cy) * K; }
+function world(cx, cy) { return [B.cx + (cx - S / 2) / K, B.cy - (cy - S / 2) / K]; }
+
+function fit() {
+  const r = wrap.getBoundingClientRect();
+  S = Math.max(200, Math.floor(Math.min(r.width, r.height)));
+  dpr = window.devicePixelRatio || 1;
+  cv.style.width = cv.style.height = S + "px";
+  cv.width = cv.height = Math.round(S * dpr);
+  draw();
+}
+
+// ---------------------------------------------------------------- drawing
+function draw() {
+  B = box();
+  K = (S - 2 * PAD) / B.span;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = C.bg;
+  ctx.fillRect(0, 0, S, S);
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(PAD, PAD, S - 2 * PAD, S - 2 * PAD);
+  ctx.clip();
+  drawField();
+  drawTrail();
+  drawHold();
+  drawRobot();
+  ctx.restore();
+  drawLabels();
+}
+
+function drawField() {
+  for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) {
+    const x0 = -HALF + i * TILE, y0 = -HALF + j * TILE;
+    ctx.fillStyle = (i + j) % 2 ? C.tileB : C.tileA;
+    ctx.fillRect(px(x0), py(y0 + TILE), TILE * K, TILE * K);
+  }
+  ctx.lineWidth = 1;
+  if (follow) {                                    // 6 in lines when zoomed in
+    ctx.strokeStyle = "rgba(255,255,255,0.05)";
+    ctx.beginPath();
+    for (let v = -HALF; v <= HALF; v += 6) {
+      ctx.moveTo(px(v), py(-HALF)); ctx.lineTo(px(v), py(HALF));
+      ctx.moveTo(px(-HALF), py(v)); ctx.lineTo(px(HALF), py(v));
+    }
+    ctx.stroke();
+  }
+  ctx.strokeStyle = C.seam;
+  ctx.beginPath();
+  for (let v = -HALF + TILE; v < HALF; v += TILE) {
+    ctx.moveTo(px(v), py(-HALF)); ctx.lineTo(px(v), py(HALF));
+    ctx.moveTo(px(-HALF), py(v)); ctx.lineTo(px(HALF), py(v));
+  }
+  ctx.stroke();
+  ctx.strokeStyle = C.wall;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(px(-HALF), py(HALF), FIELD * K, FIELD * K);
+
+  // where (0, 0) is: the INIT spot (odometry) or the field centre (Limelight)
+  const [ox, oy] = toView(0, 0), a = hView(0);
+  ctx.strokeStyle = C.dim;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(px(ox) - 6, py(oy)); ctx.lineTo(px(ox) + 6, py(oy));
+  ctx.moveTo(px(ox), py(oy) - 6); ctx.lineTo(px(ox), py(oy) + 6);
+  ctx.stroke();
+  if (!onField()) {                                // the way it faced at INIT
+    ctx.beginPath();
+    ctx.moveTo(px(ox), py(oy));
+    ctx.lineTo(px(ox + 10 * Math.cos(a)), py(oy + 10 * Math.sin(a)));
+    ctx.setLineDash([3, 3]); ctx.stroke(); ctx.setLineDash([]);
+  }
+}
+
+function drawTrail() {
+  if (!pts.length) return;
+  let tNow = -Infinity;
+  for (let i = pts.length - 1; i >= 0; i--) if (pts[i]) { tNow = pts[i].t; break; }
+  const win = trailS > 0 ? trailS : Infinity;
+  ctx.lineWidth = 2.5;
+  ctx.lineCap = "round";
+  ctx.strokeStyle = C.trail;
+  let prev = null;
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i];
+    if (!p || tNow - p.t > win) { prev = null; continue; }
+    if (prev && p.t - prev.t < 0.3) {
+      const age = tNow - p.t;
+      ctx.globalAlpha = trailS > 0 ? 0.15 + 0.85 * (1 - age / win) : 0.85;
+      const [x0, y0] = toView(prev.x, prev.y), [x1, y1] = toView(p.x, p.y);
+      ctx.beginPath(); ctx.moveTo(px(x0), py(y0)); ctx.lineTo(px(x1), py(y1)); ctx.stroke();
+    }
+    prev = p;
+  }
+  ctx.globalAlpha = 1;
+}
+
+function robotPath(x, y, h) {                      // world point list of the 18 in square
+  const c = Math.cos(h), s = Math.sin(h), r = ROBOT / 2;
+  return [[r, r], [-r, r], [-r, -r], [r, -r]].map(([a, b]) => [x + a * c - b * s, y + a * s + b * c]);
+}
+function poly(points) {
+  ctx.beginPath();
+  points.forEach(([x, y], i) => i ? ctx.lineTo(px(x), py(y)) : ctx.moveTo(px(x), py(y)));
+  ctx.closePath();
+}
+
+function drawHold() {
+  if (!last || !last.active) return;
+  ctx.strokeStyle = C.hold;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 4]);
+  if (last.hold) {
+    const [hx, hy] = toView(last.hold[0], last.hold[1]);
+    const hh = hView(last.hh != null ? last.hh : last.h);
+    poly(robotPath(hx, hy, hh));
+    ctx.stroke();
+    if (last.pos) {
+      const [rx, ry] = toView(last.x, last.y);
+      ctx.beginPath(); ctx.moveTo(px(rx), py(ry)); ctx.lineTo(px(hx), py(hy)); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.beginPath(); ctx.arc(px(hx), py(hy), 3, 0, 2 * Math.PI); ctx.fillStyle = C.hold; ctx.fill();
+  } else if (last.hh != null && (last.pos || last.hdg)) {
+    const [rx, ry] = last.pos ? toView(last.x, last.y) : toView(0, 0), a = hView(last.hh);
+    ctx.beginPath();
+    ctx.moveTo(px(rx), py(ry));
+    ctx.lineTo(px(rx + 16 * Math.cos(a)), py(ry + 16 * Math.sin(a)));
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+}
+
+function drawRobot() {
+  if (!last || !(last.pos || last.hdg)) return;
+  const [x, y] = last.pos ? toView(last.x, last.y) : toView(0, 0);
+  const h = hView(last.h), live = isLive();
+  const pts4 = robotPath(x, y, h);
+  ctx.globalAlpha = live && last.pos ? 1 : 0.45;
+  poly(pts4);
+  ctx.fillStyle = "rgba(255,170,59,0.22)";
+  ctx.fill();
+  ctx.strokeStyle = C.robot;
+  ctx.lineWidth = 2;
+  if (!last.pos) ctx.setLineDash([4, 4]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.lineWidth = 5;                               // front edge
+  ctx.beginPath();
+  ctx.moveTo(px(pts4[0][0]), py(pts4[0][1])); ctx.lineTo(px(pts4[3][0]), py(pts4[3][1]));
+  ctx.stroke();
+  const c = Math.cos(h), s = Math.sin(h);          // arrow from the centre, same size on screen in both views
+  const tl = 24 / K, bl = 6 / K, hw = 8 / K;
+  const tip = [x + tl * c, y + tl * s], l = [x + bl * c - hw * s, y + bl * s + hw * c], r = [x + bl * c + hw * s, y + bl * s - hw * c];
+  ctx.fillStyle = C.robot;
+  poly([tip, l, r]);
+  ctx.fill();
+  ctx.beginPath(); ctx.arc(px(x), py(y), 2.5, 0, 2 * Math.PI); ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
+function drawLabels() {
+  ctx.fillStyle = C.dim;
+  ctx.font = "11px ui-monospace, Consolas, monospace";
+  const step = follow ? 12 : TILE;
+  const lo = v => Math.ceil(v / step) * step;
+  const [wx0] = world(PAD, 0), [wx1] = world(S - PAD, 0);
+  const [, wy1] = world(0, PAD), [, wy0] = world(0, S - PAD);
+  ctx.textAlign = "center"; ctx.textBaseline = "top";
+  for (let v = lo(wx0); v <= wx1 + 1e-6; v += step) ctx.fillText(String(Math.round(v)), px(v), S - PAD + 6);
+  ctx.textAlign = "right"; ctx.textBaseline = "middle";
+  for (let v = lo(wy0); v <= wy1 + 1e-6; v += step) ctx.fillText(String(Math.round(v)), PAD - 4, py(v));
+  ctx.textAlign = "left"; ctx.textBaseline = "top";
+  if (placing) {
+    ctx.fillStyle = C.hold;
+    ctx.fillText("Click where the robot stood at INIT", PAD, 6);
+  }
+}
+
+// ---------------------------------------------------------------- status + numbers
+function isLive() { return !!(last && last.active && last.age >= 0 && last.age < STALE_S && !offline); }
+function setStatus(kind, text) {
+  $("status").className = "card " + kind;
+  $("statusText").textContent = text;
+}
+function fmt(v, d) { return v == null || !isFinite(v) ? "-" : (v >= 0 ? "" : "\u2212") + Math.abs(v).toFixed(d); }
+
+function panel() {
+  if (offline) {
+    setStatus("down", "Robot not answering. On the robot's Wi-Fi? Robot app running?");
+  } else if (!last) {
+    setStatus("stale", "Connecting...");
+  } else if (last.run === 0 || last.age < 0) {
+    setStatus("stale", "Robot is up. Waiting for an OpMode (TeleOp or Auto) to start");
+  } else if (!last.active) {
+    setStatus("stale", "OpMode stopped. Showing its last pose and trail");
+  } else if (last.age >= STALE_S) {
+    setStatus("down", "No new data for " + last.age.toFixed(1) + " s (OpMode stuck?)");
+  } else {
+    setStatus("live", "LIVE" + (paused ? " (display paused)" : ""));
+  }
+  if (!last) return;
+  const [x, y] = last.pos ? toView(last.x, last.y) : [NaN, NaN];
+  $("vx").textContent = fmt(x, 1);
+  $("vy").textContent = fmt(y, 1);
+  $("vh").textContent = last.pos || last.hdg ? fmt(wrapDeg(hView(last.h) * 180 / Math.PI), 1) + "\u00b0" : "-";
+  $("posNote").textContent = last.pos ? "" : !last.hdg
+      ? "No position, no heading: the Pinpoint is not answering."
+      : (last.setup ? "No position right now (Pinpoint not ready)." : "Heading only: run \"33541 Odometry Setup\" once for the position.");
+  $("vspd").textContent = last.pos ? fmt(last.v, 1) + " in/s" : "-";
+  $("vturn").textContent = last.hdg ? fmt(last.w * 180 / Math.PI, 0) + " \u00b0/s" : "-";
+  $("vstate").textContent = last.state || "-";
+  let hold = "none";
+  if (last.hold) {
+    const d = Math.hypot(last.x - last.hold[0], last.y - last.hold[1]);
+    hold = "counter hit: holding spot, " + d.toFixed(1) + " in off";
+    if (last.hh != null) hold += ", " + Math.abs(wrapDeg((last.hh - last.h) * 180 / Math.PI)).toFixed(1) + "\u00b0 turned";
+  } else if (last.hh != null) {
+    hold = "heading hold, " + Math.abs(wrapDeg((last.hh - last.h) * 180 / Math.PI)).toFixed(1) + "\u00b0 off";
+  }
+  $("vhold").textContent = hold;
+  $("vframe").textContent = onField() ? "field (Limelight fix)"
+      : "from the INIT spot" + (start.x || start.y || start.h ? " (placed)" : " (= field centre here)");
+  $("vop").textContent = last.op || "-";
+  $("vloop").textContent = last.loop > 0 ? last.loop.toFixed(1) + " ms (" + Math.round(1000 / last.loop) + " Hz)" : "-";
+  const n = pts.filter(Boolean).length, tl = n ? lastT() - firstT() : 0;
+  $("vtrail").textContent = n + " points, " + tl.toFixed(0) + " s";
+  $("startNote").textContent = onField() ? "The Limelight placed the robot: INIT spot not used."
+      : "INIT spot at x " + start.x.toFixed(0) + ", y " + start.y.toFixed(0) + ", facing " + start.h + "\u00b0 (kept in this browser).";
+}
+function lastT() { for (let i = pts.length - 1; i >= 0; i--) if (pts[i]) return pts[i].t; return 0; }
+function firstT() { for (const p of pts) if (p) return p.t; return 0; }
+
+// ---------------------------------------------------------------- data
+function take(d) {
+  if (d.run !== run) { run = d.run; seq = 0; pts = []; }
+  if (d.from > seq && pts.length) pts.push(null);   // points missed (page was too slow): a gap
+  for (let i = 0; i + 3 < d.pts.length; i += 4) pts.push({ t: d.pts[i], x: d.pts[i + 1], y: d.pts[i + 2], h: d.pts[i + 3] });
+  seq = d.seq;
+  if (pts.length > 60000) pts.splice(0, pts.length - 60000);
+  last = d;
+}
+
+async function poll() {
+  const t0 = performance.now();
+  try {
+    const r = await fetch(DATA_URL + "?run=" + run + "&since=" + seq, { cache: "no-store" });
+    if (r.status === 403) {
+      offline = false;
+      setStatus("down", "The field view is OFF on the robot (RobotConstants.FIELD_VIEW_WEB).");
+      return setTimeout(poll, 2000);
+    }
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    take(await r.json());
+    failures = 0;
+    offline = false;
+  } catch (e) {
+    if (++failures >= 3) offline = true;
+  }
+  if (!paused) draw();
+  panel();
+  setTimeout(poll, Math.max(0, POLL_MS - (performance.now() - t0)));
+}
+
+// ---------------------------------------------------------------- controls
+function setFollow(on) { follow = on; $("bFollow").classList.toggle("on", on); $("bField").classList.toggle("on", !on); draw(); }
+$("bField").onclick = () => setFollow(false);
+$("bFollow").onclick = () => setFollow(true);
+$("trail").onchange = e => { trailS = +e.target.value; draw(); };
+$("bClear").onclick = () => { pts = []; draw(); panel(); };
+$("bPause").onclick = () => { paused = !paused; $("bPause").classList.toggle("on", paused); $("bPause").textContent = paused ? "Resume" : "Pause"; draw(); panel(); };
+$("bPlace").onclick = () => { placing = !placing; $("bPlace").classList.toggle("on", placing); if (placing) setFollow(false); draw(); };
+$("bRot").onclick = () => { start.h = (start.h + 90) % 360; saveStart(); };
+$("bCentre").onclick = () => { start = { x: 0, y: 0, h: 0 }; saveStart(); };
+
+cv.addEventListener("click", e => {
+  if (!placing) return;
+  const r = cv.getBoundingClientRect(), [x, y] = world(e.clientX - r.left, e.clientY - r.top);
+  start.x = Math.round(Math.max(-HALF, Math.min(HALF, x)));
+  start.y = Math.round(Math.max(-HALF, Math.min(HALF, y)));
+  placing = false;
+  $("bPlace").classList.remove("on");
+  saveStart();
+});
+cv.addEventListener("mousemove", e => {
+  const r = cv.getBoundingClientRect(), [x, y] = world(e.clientX - r.left, e.clientY - r.top);
+  $("cursor").textContent = "cursor x " + x.toFixed(1) + "  y " + y.toFixed(1) + " in";
+});
+cv.addEventListener("mouseleave", () => { $("cursor").textContent = ""; });
+new ResizeObserver(fit).observe(wrap);
+fit();
+panel();
+poll();
+</script>
+</body>
+</html>
