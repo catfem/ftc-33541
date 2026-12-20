@@ -540,6 +540,41 @@ robot started (the web page can place that spot). Untested on a robot: there is 
   (`HOLD_MIN_SHARE` 0.5; 0 = heading strictly first, 1 = shared equally, see the table below).
   While a burst shoots, the position hold may use only 0.3 power, so a hit doesn't pull the
   flywheel's battery down; the heading hold is never limited (aim).
+- **Pin guard (rule G421).** PINNING = keeping an opponent from moving by contact, also against a
+  wall or a field element, for more than 3 s: a MAJOR FOUL, and another every 3 s. The counter hit
+  drives back to its spot, so if a robot shoves ours and then stays in the way, braced on a wall,
+  ours would press on it for as long as it stays: **our** pin. When others push or pin **ours**,
+  it must fight on. So when the hold has pushed for 0.6 s without getting back (0.75 in or more off its
+  spot, slower than 1.5 in/s), it checks who is pushing whom:
+  1. **Push nothing for 0.25 s.** Pushed away 0.3 in → a robot is pushing ours: fight on.
+  2. **Back off gently (0.25 power, away from the spot) for up to 0.3 s.** It gets away (0.4 in,
+     still backing at 4 in/s, not turning) → it was pressing on something that doesn't push: **let
+     go**, the spot is here now. It can't → something pins ours on a wall: fight on.
+
+  After "fight on" it checks again only after 2 s. Telemetry (and the field view) say "pressing on
+  something? check 1/2", then "LET GO ..." or why it fights on, for 3 s; the robot log has a line
+  for each. Closer than 0.75 in the hold pushes at most 0.21 power, so a braced robot can still drive
+  away. `PIN_GUARD = false` turns it off.
+
+  Simulated (`python drivesim2d.py pins`, all 11 robots). A robot shoves ours and then stays,
+  braced (from the front, the left, a front corner, back-left, or after a short hit): **let go 55
+  of 55**, 1.1–2.5 s after it touched; pressing on it at most 1.1 s (without the guard: 3.7–4.9 s,
+  until the end of the run). Others pinning ours on a wall behind or at the side (120 and 200 N for
+  4 s, off-centre too): **let go 0 of 55**. Pushed 4 s in the open (70 / 100 / 140 N): let go 0 of
+  33. In ordinary turns, stops, idle and standing hits (396 runs, also with every gain ×1.5) no
+  check ever started, so the table below is unchanged. What it costs:
+  - Each check stops resisting for 0.25–0.55 s, every 2–2.6 s while a robot keeps pushing ours: 70
+    N for 4 s pushed the stiffest robot 3.2 in instead of 2.5.
+  - It can't tell "ours returning into a robot braced on a wall" from "a robot that stopped pushing
+    exactly during a check while ours rests against a wall". The second never let go in the sim
+    (the check needs ours to back off freely, without turning), but if it did, ours would stay
+    there instead of going back to the spot. A stick takes over anyway.
+  - One of the 11 robots (noisy sensors, slippery wheels) was spun round by a 200 N, 4 s pin on
+    a wall at its left with the guard and not without; the same robot is spun round without the
+    guard when pinned on a wall behind it. That is the counter hit losing to a 200 N push, not the
+    guard deciding wrong (it never let go).
+  - Whether a referee counts it as a pin is their call. The guard keeps ours from pressing more
+    than ~1 s on a robot that isn't pushing back.
 - **Driving is the driver's.** While a stick is used, no hold pulls the robot back to a spot or a
   line: any stick input takes over at once and is never scaled down. Only the heading hold keeps
   the way the robot points while the right stick is let go; its correction and the sticks share

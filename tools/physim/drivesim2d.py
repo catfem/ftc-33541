@@ -29,6 +29,7 @@ Robot side (copied from the Java, same names):
 
 Usage: python drivesim2d.py            (baseline vs tuned, all scenarios)
        python drivesim2d.py tune       (search the gains; slow, uses all cores)
+       python drivesim2d.py pins       (pin guard: ours pressing on a braced robot vs others pushing / pinning ours)
 """
 import math
 import random
@@ -85,6 +86,20 @@ BASE = dict(
     LOCK='old',          # 'old' = lock at 0.25 s or |w| < 0.3 ; 'stop' = lock once |w| < H_LOCK_W
     ODO_PERIOD=0.02,
     RUN_S=0.2,           # guard: seconds of pushing one way while turning (not slowing) the other way
+    # pin guard (counter hit): G421, a robot may not PIN an opponent more than 3 s
+    PIN=False,           # off = as before
+    PIN_MIN_IN=0.75,     # only this far or more off its spot (nearer, the hold pushes <= 0.21: light)
+    PIN_PUSH=0.15,       # ... and pushing at least this share of its max power
+    PIN_STILL_IPS=1.5,   # "not getting back": slower than this towards (or away from) the spot
+    PIN_STALL_S=0.6,     # pushing this long without getting back -> check
+    PIN_EASE_S=0.25,     # 1) push nothing this long: pushed away PIN_PUSHED_IN -> a robot pushes us: fight
+    PIN_PUSHED_IN=0.3,   #    (less than PIN_FREE_IN: a gap behind us is used up here, not taken for "free")
+    PIN_BACK_S=0.3,      # 2) back off gently (PIN_BACK_POWER): moved PIN_FREE_IN -> we were pressing on
+    PIN_BACK_POWER=0.25, #    something: let go (new spot here); can't move -> pinned against something: fight
+    PIN_FREE_IN=0.4,     #    ... and still backing away at PIN_FREE_IPS: free (a robot turned against a
+    PIN_FREE_IPS=4.0,    #    wall creeps back slowly into the room its squaring up makes: not free)
+    PIN_FREE_TURN=0.15,  #    ... and not turning faster than this (rad/s; squaring up against a wall)
+    PIN_REPROBE_S=2.0,   # after "fight": check again only after this long
 )
 
 
@@ -112,6 +127,12 @@ class Robot:
         s.tripT = None
         s.runS = 0.0
         s.runW0 = 0.0
+        s.pinStage = 0           # 0 = holding, 1 = easing off, 2 = backing off
+        s.pinStill = 0.0
+        s.pinT0 = s.pinD0 = 0.0
+        s.pinNext = -1.0
+        s.letGo = []             # times the pin guard let go
+        s.fights = 0             # checks that ended in "fight on"
 
     # ------------------------------------------------------------------ Localizer.update
     def localize(s, now, pp):
@@ -211,6 +232,7 @@ class Robot:
         speed = math.hypot(s.vx, s.vy)
         if moving or turning or not s.has_pose or s.backwards:
             s.pLocked = False
+            s.pinStage, s.pinStill = 0, 0.0          # the driver's: a check stops
         elif not s.pLocked and speed < g['P_ENGAGE']:
             s.pLocked = True
             s.holdX, s.holdY = s.ox, s.oy
@@ -228,9 +250,47 @@ class Robot:
             mag = math.hypot(fw, lf)
             if mag > mx:
                 fw, lf = fw * mx / mag, lf * mx / mag
+            if g['PIN']:
+                fw, lf = s.pin_guard(now, dt, exr, eyr, dist, fw, lf, mx)
+            else:
+                s.pinStage = 0
             f, st = 0.0, 0.0
             fc, sc = fw, -lf
         return mix(g['MIX'], (f, st, turn), (fc, sc, tc), g.get('P_FLOOR', 0.0))
+
+    def pin_guard(s, now, dt, exr, eyr, dist, fw, lf, mx):
+        """The counter hit pushes hard but doesn't get back: is it pressing on something (a robot
+        against a wall: OUR pin -> let go) or is something pushing it (fight on)?"""
+        g = s.g
+        v_to = (s.vx * exr + s.vy * eyr) / dist if dist > 1e-6 else 0.0     # in/s towards the spot
+        if s.pinStage == 0:
+            if dist > g['PIN_MIN_IN'] and abs(v_to) < g['PIN_STILL_IPS'] and math.hypot(fw, lf) >= g['PIN_PUSH'] * mx:
+                s.pinStill += dt
+            else:
+                s.pinStill = 0.0
+            if s.pinStill >= g['PIN_STALL_S'] and now >= s.pinNext:
+                s.pinStage, s.pinT0, s.pinD0 = 1, now, dist
+        if s.pinStage == 1:                                  # 1) push nothing: does something push us?
+            if dist - s.pinD0 >= g['PIN_PUSHED_IN']:
+                s.pinStage, s.pinStill, s.pinNext = 0, 0.0, now + g['PIN_REPROBE_S']
+                s.fights += 1
+                return fw, lf                                # a robot pushes us: fight on
+            if now - s.pinT0 < g['PIN_EASE_S']:
+                return 0.0, 0.0
+            s.pinStage, s.pinT0, s.pinD0 = 2, now, dist
+        if s.pinStage == 2:                                  # 2) back off gently: can we?
+            if dist - s.pinD0 >= g['PIN_FREE_IN'] and -v_to >= g['PIN_FREE_IPS'] and abs(s.omega) < g['PIN_FREE_TURN']:
+                s.holdX, s.holdY = s.ox, s.oy                # nothing behind: we pressed on something
+                s.pinStage, s.pinStill = 0, 0.0
+                s.letGo.append(now)
+                return 0.0, 0.0
+            if now - s.pinT0 >= g['PIN_BACK_S']:
+                s.pinStage, s.pinStill, s.pinNext = 0, 0.0, now + g['PIN_REPROBE_S']
+                s.fights += 1
+                return fw, lf                                # can't back off: pinned against something
+            k = g['PIN_BACK_POWER'] / max(dist, 1e-6)
+            return -exr * k, -eyr * k
+        return fw, lf
 
     # ------------------------------------------------------------------ Drivetrain
     def wheels(s, f, st, t, volts):
@@ -320,9 +380,13 @@ class World:
         return (s.x / IN, s.y / IN, s.flip * s.h,
                 vx / IN + g(0, s.vel_noise), vy / IN + g(0, s.vel_noise), s.flip * w + g(0, s.w_noise))
 
-    def run(s, robot, sticks, t_end, hits=(), shooting=lambda t: False, rec_every=0.005):
+    def run(s, robot, sticks, t_end, hits=(), shooting=lambda t: False, rec_every=0.005, walls=()):
         """sticks(t) -> (forward, strafe, turn) driver sticks. hits: (t0, t1, FxN, FyN, ox, oy)
-        field-frame force at robot-frame point (ox, oy) m [, pusher's top speed m/s]. Returns a trace."""
+        field-frame force at robot-frame point (ox, oy) m [, pusher's top speed m/s]. walls: things
+        ours can't go into (see wall()). Returns a trace."""
+        walls = [dict(wl) for wl in walls]
+        s.press_s = s.press_run = s.press_max = 0.0     # time pressing (> 20 N) on an 'opp' wall
+        s.touch_run = s.touch_max = 0.0                 # time touching it (what a PIN count sees)
         n_w = s.m * G / 4
         fmax = s.mu * n_w
         u = [0.0] * 4
@@ -392,6 +456,30 @@ class World:
                     Fy += hyr
                     tau += ox * hyr - oy * hxr
             FX, FY = Fx * c - Fy * sn, Fx * sn + Fy * c
+            pressing = touching = False
+            for wl in walls:            # a wall / a robot that doesn't move: stiff contact, pushes only
+                if wl['t0'] <= t < wl['t1']:
+                    nx, ny = wl['n']
+                    e = HALF * (abs(nx * c + ny * sn) + abs(-nx * sn + ny * c))
+                    if wl.get('d') is None:                     # appears touching ours
+                        wl['d'] = nx * s.x + ny * s.y + e + 0.002
+                    pen = nx * s.x + ny * s.y + e - wl['d']
+                    if pen > 0:
+                        fn = max(0.0, 2e5 * pen + 1700 * (nx * s.vX + ny * s.vY))
+                        FX -= fn * nx
+                        FY -= fn * ny
+                        if wl.get('opp') and fn > 20:
+                            pressing = True
+                        if wl.get('opp'):
+                            touching = True
+            if pressing:
+                s.press_s += DT
+                s.press_run += DT
+                s.press_max = max(s.press_max, s.press_run)
+            else:
+                s.press_run = 0.0
+            s.touch_run = s.touch_run + DT if touching else 0.0
+            s.touch_max = max(s.touch_max, s.touch_run)
             s.vX += FX / s.m * DT
             s.vY += FY / s.m * DT
             s.w += tau / s.I * DT
@@ -427,6 +515,17 @@ def hit(t0, newtons, dur, frm, off=0.0, vmax=None):
     k = HALF / max(abs(ux), abs(uy))
     h = (t0, t0 + dur, -newtons * ux, -newtons * uy, ux * k - uy * off, uy * k + ux * off)
     return h + (vmax,) if vmax else h
+
+
+def wall(t0, t1, frm, at_in=None, opp=False):
+    """Something ours can't push away, from t0 to t1, on its `frm` side (deg, like hit(): 0 = in
+    front, 180 = behind, field frame, robot starting at heading 0). at_in: that many inches from
+    the robot's side as it stood at the start; None = it appears touching ours at t0 (a robot that
+    just pushed ours and now stays, braced against a field element). opp = a robot (pin count)."""
+    a = math.radians(frm)
+    n = (math.cos(a), math.sin(a))
+    d = None if at_in is None else HALF * (abs(n[0]) + abs(n[1])) + at_in * IN
+    return dict(t0=t0, t1=t1, n=n, d=d, opp=opp)
 
 
 def hit_side(t0, newtons=150.0, dur=0.15, from_left=True, ahead=0.15):
@@ -740,7 +839,74 @@ def tune(n_random=400, n_local=800, seed=8):
 # less; 1 = 'equal': light robots spun around). These are the values in RobotConstants.
 TUNED = dict(BASE, VEL='mixed', LOCK='brake', MIX='stand',
              H_KP=2.2, H_KD=0.36, H_KS=0.035, H_DB=0.0047, H_KB=0.23, H_LOCK_W=0.41,
-             P_KP=0.215, P_KD=0.035, P_KS=0.05, P_DB=0.25, P_FLOOR=0.5)
+             P_KP=0.215, P_KD=0.035, P_KS=0.05, P_DB=0.25, P_FLOOR=0.5, PIN=True)
+
+
+# pin guard (rule G421): 'we' = ours returns to its spot into a robot that shoved it and then stays,
+# braced (our pin: must let go well before 3 s); 'they' = others push / pin ours (must fight on)
+PIN_SCEN = [
+    ('we: shoved from front, it stays', [hit(0.5, 150, 0.6, 0, 0.0, 1.5)], [wall(1.1, 99, 0, None, True)], 6.0, 'we'),
+    ('we: shoved from left, it stays', [hit(0.5, 150, 0.6, 90, -0.05, 1.5)], [wall(1.1, 99, 90, None, True)], 6.0, 'we'),
+    ('we: front corner shove, it stays', [hit(0.5, 150, 0.6, 30, 0.1, 1.5)], [wall(1.1, 99, 30, None, True)], 6.0, 'we'),
+    ('we: short hit from front, it stays', [hit(0.5, 150, 0.15, 0, 0.08)], [wall(0.65, 99, 0, None, True)], 6.0, 'we'),
+    ('we: shoved back-left, it stays', [hit(0.5, 150, 0.6, 135, 0.0, 1.5)], [wall(1.1, 99, 135, None, True)], 6.0, 'we'),
+    ('they: pin ours on a wall 8 in behind', [hit(0.5, 200, 4.0, 0, 0.0, 1.5)], [wall(0, 99, 180, 8)], 7.5, 'they'),
+    ('they: pin ours on a wall at its left', [hit(0.5, 200, 4.0, -90, 0.0, 1.5)], [wall(0, 99, 90, 6)], 7.5, 'they'),
+    ('they: pin on a wall behind, off-centre', [hit(0.5, 200, 4.0, 15, 0.12, 1.5)], [wall(0, 99, 180, 8)], 7.5, 'they'),
+    ('they: pin on a wall at its left, corner', [hit(0.5, 200, 4.0, -80, 0.15, 1.5)], [wall(0, 99, 90, 6)], 7.5, 'they'),
+    ('they: pin on a wall behind, 120 N', [hit(0.5, 120, 4.0, 0, 0.05, 1.5)], [wall(0, 99, 180, 4)], 7.5, 'they'),
+    ('they: push 4 s in the open, 70 N', [hit(0.5, 70, 4.0, 0, 0.0, 1.5)], [], 7.5, 'they'),
+    ('they: push 4 s in the open, 100 N', [hit(0.5, 100, 4.0, 0, 0.0, 1.5)], [], 7.5, 'they'),
+    ('they: push 4 s in the open, 140 N', [hit(0.5, 140, 4.0, 0, 0.0, 1.5)], [], 7.5, 'they'),
+]
+
+
+def _pin_one(args):
+    g, wkw, sc = args
+    name, hits, walls, t_end, kind = sc
+    w = World(**wkw)
+    r = Robot(g, True)
+    tr = w.run(r, lambda t: (0, 0, 0), t_end, hits, walls=walls)
+    return dict(touch=w.touch_max, let=[t - max(h[1] for h in hits) for t in r.letGo], fights=r.fights,
+                peak=max(math.hypot(p[1], p[2]) for p in tr))
+
+
+def _pin_count(args):
+    g, wkw = args
+    made = []
+    orig = Robot.__init__
+
+    def init(self, *a, **k):
+        orig(self, *a, **k)
+        made.append(self)
+    Robot.__init__ = init
+    try:
+        scenarios(g, wkw)
+    finally:
+        Robot.__init__ = orig
+    return sum(len(r.letGo) for r in made), sum(r.fights for r in made), len(made)
+
+
+def pin_test(g):
+    """python drivesim2d.py pins: the pin guard on all 11 robots, off vs on."""
+    from multiprocessing import Pool
+    robots = ROBOTS + ROBUST
+    with Pool() as pool:
+        for label, gg in (('counter hit without the pin guard', dict(g, PIN=False)), ('with the pin guard', dict(g, PIN=True))):
+            res = pool.map(_pin_one, [(gg, w, sc) for sc in PIN_SCEN for w in robots])
+            print('\n=== %s, %d robots' % (label, len(robots)))
+            for i, sc in enumerate(PIN_SCEN):
+                rs = res[i * len(robots):(i + 1) * len(robots)]
+                first = [x['let'][0] for x in rs if x['let']]
+                print('%-40s pressing on it up to %.1f s | let go %2d/%d%s | checks -> fight on %2d | pushed %.1f-%.1f in'
+                      % (sc[0], max(x['touch'] for x in rs), len(first), len(rs),
+                         ' (%.2f-%.2f s after it touched)' % (min(first), max(first)) if first and sc[4] == 'we' else '',
+                         sum(x['fights'] for x in rs), min(x['peak'] for x in rs), max(x['peak'] for x in rs)))
+        on = dict(g, PIN=True)
+        res = pool.map(_pin_count, [(on, w) for w in robots]
+                       + [(dict(on, P_KP=on['P_KP'] * 1.5, H_KP=on['H_KP'] * 1.5), w) for w in robots])
+        print('\nordinary turns, stops, idle and standing hits (also gains x1.5): let go %d, checks %d in %d runs'
+              % (sum(r[0] for r in res), sum(r[1] for r in res), sum(r[2] for r in res)))
 
 
 def variant(**kw):
@@ -752,6 +918,9 @@ def variant(**kw):
 if __name__ == '__main__':
     if len(sys.argv) > 1 and sys.argv[1] == 'tune':
         tune()
+        sys.exit(0)
+    if len(sys.argv) > 1 and sys.argv[1] == 'pins':
+        pin_test(dict(TUNED))
         sys.exit(0)
     if len(sys.argv) > 1 and sys.argv[1] == 'check':
         import json

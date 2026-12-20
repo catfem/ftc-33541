@@ -31,6 +31,11 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *    While a burst is shooting the position hold may use only HOLD_MAX_POWER_SHOOTING, so the
  *    flywheel's battery is not pulled down. A push harder than the tiles' grip (~100 N on a
  *    14 kg robot) slides it anyway; it comes back when the push stops.
+ *  - Pin guard (PIN_GUARD, rule G421): the counter hit must not press on a robot braced in its way
+ *    (that's OUR pin), but must fight a robot pushing or pinning OURS. Pushing without getting
+ *    back -> it pushes nothing a moment (pushed away: a robot pushes ours, fight on), then backs
+ *    off gently (it gets away: it was pressing on something, let go - the spot is here now; it
+ *    can't: pinned on a wall, fight on). See RobotConstants PIN_GUARD.
  *  Gains: tools/physim/drivesim2d.py (2-D mecanum + Pinpoint + these holds, 5 robots from
  *  11-18 kg, grip 0.8-1.2, loop 6-16 ms; standing hits from every side, while shooting too).
  * Driving is the driver's: any stick input takes over at once, no hold pulls the robot back to a
@@ -61,10 +66,16 @@ public class DriveAssist {
     private double runawayS = 0, runawayPeak = 0, pauseLeftS = 0;
     private int runawayStrikes = 0;
     private String state = "driver";
+    // pin guard: 0 = holding, 1 = pushing nothing, 2 = backing off
+    private int pinStage = 0;
+    private double clockS = 0, pinStillS = 0, pinT0 = 0, pinD0 = 0, pinNextS = 0, pinNoteUntilS = 0;
+    private String pinNote = "";
 
     public void reset() {
         headingLocked = false;
         posLocked = false;
+        pinStage = 0;
+        pinStillS = 0;
     }
 
     /**
@@ -77,6 +88,7 @@ public class DriveAssist {
                       Localizer loc, Drivetrain drive) {
         double dt = Math.min(loopClock.seconds(), 0.1);
         loopClock.reset();
+        clockS += dt;
         pauseLeftS = Math.max(0, pauseLeftS - dt);
         boolean headingOk = loc.hasHeading() && !headingBackwards && pauseLeftS <= 0;
         boolean moving = forward != 0 || strafe != 0;
@@ -144,6 +156,8 @@ public class DriveAssist {
         // ---------------- position hold (counter hit)
         if (moving || turning || !POSITION_HOLD || !loc.hasPose() || headingBackwards) {
             posLocked = false;
+            pinStage = 0;                            // the driver's: a check stops
+            pinStillS = 0;
         } else if (!posLocked && loc.getSpeed() < HOLD_ENGAGE_SPEED_IPS) {
             posLocked = true;
             holdX = loc.getOdomX();
@@ -162,6 +176,13 @@ public class DriveAssist {
             double max = shooting ? HOLD_MAX_POWER_SHOOTING : HOLD_MAX_POWER;
             double mag = Math.hypot(fwd, left);
             if (mag > max) { fwd *= max / mag; left *= max / mag; }
+            if (PIN_GUARD) {
+                double[] g = pinGuard(dt, exr, eyr, dist, fwd, left, max, loc);
+                fwd = g[0];
+                left = g[1];
+            } else {
+                pinStage = 0;
+            }
             // the heading hold first: the drivetrain shares |f|+|s|+|t| <= 1, so the position
             // hold gets what the turn leaves, but at least HOLD_MIN_SHARE (a hit that turned the
             // robot is turned back first; 1 = shared out equally, as before)
@@ -169,12 +190,76 @@ public class DriveAssist {
             if (sum > room) { fwd *= room / sum; left *= room / sum; }
             f = fwd;
             s = -left;
-            state = String.format(Locale.US, "HOLDING spot (%.1f in off%s)", dist, shooting ? ", gentle: shooting" : "");
+            state = String.format(Locale.US, "HOLDING spot (%.1f in off%s)%s", dist, shooting ? ", gentle: shooting" : "",
+                    pinStage == 1 ? " | pressing on something? check 1: push nothing"
+                            : pinStage == 2 ? " | pressing on something? check 2: back off" : "");
         } else {
             state = moving || turning ? "driver" : (headingLocked ? "holding heading" : "settling");
         }
 
+        if (clockS < pinNoteUntilS) state += " | " + pinNote;
         drive.driveRobotCentric(f, s, turnOut);
+    }
+
+    /**
+     * Pin guard. The counter hit pushes but doesn't get back to its spot: is it pressing on
+     * something that doesn't push back (a robot braced on a wall: OUR pin -> let go) or does
+     * something push it (fight on)? Mirrors drivesim2d.py Robot.pin_guard.
+     * @return {forward, left} power, robot frame
+     */
+    private double[] pinGuard(double dt, double exr, double eyr, double dist, double fwd, double left,
+                              double max, Localizer loc) {
+        double vTo = dist > 1e-6 ? (loc.getVx() * exr + loc.getVy() * eyr) / dist : 0;   // in/s towards the spot
+        if (pinStage == 0) {
+            if (dist > PIN_MIN_IN && Math.abs(vTo) < PIN_STILL_IPS && Math.hypot(fwd, left) >= PIN_PUSH * max)
+                pinStillS += dt;
+            else
+                pinStillS = 0;
+            if (pinStillS >= PIN_STALL_S && clockS >= pinNextS) {
+                pinStage = 1;
+                pinT0 = clockS;
+                pinD0 = dist;
+            }
+        }
+        if (pinStage == 1) {                        // 1) push nothing: does something push ours?
+            if (dist - pinD0 >= PIN_PUSHED_IN)
+                return fightOn(fwd, left, "pushed away while pushing nothing: a robot pushes ours", dist);
+            if (clockS - pinT0 < PIN_EASE_S) return new double[]{0, 0};
+            pinStage = 2;
+            pinT0 = clockS;
+            pinD0 = dist;
+        }
+        if (pinStage == 2) {                        // 2) back off gently: can it?
+            if (dist - pinD0 >= PIN_FREE_IN && -vTo >= PIN_FREE_IPS && Math.abs(loc.getOmega()) < PIN_FREE_TURN) {
+                holdX = loc.getOdomX();             // nothing behind: it pressed on something
+                holdY = loc.getOdomY();
+                pinStage = 0;
+                pinStillS = 0;
+                note("LET GO: was pressing on something (pin rule G421), the spot is here now");
+                RobotLog.ii("33541", "Pin guard: the counter hit pressed on something %.1f in from its spot without"
+                        + " getting back and could back away: let go (rule G421), new spot here.", pinD0);
+                return new double[]{0, 0};
+            }
+            if (clockS - pinT0 >= PIN_BACK_S)
+                return fightOn(fwd, left, "can't back off: pinned on something, fighting on", dist);
+            double k = PIN_BACK_POWER / Math.max(dist, 1e-6);
+            return new double[]{-exr * k, -eyr * k};
+        }
+        return new double[]{fwd, left};
+    }
+
+    private double[] fightOn(double fwd, double left, String why, double dist) {
+        pinStage = 0;
+        pinStillS = 0;
+        pinNextS = clockS + PIN_REPROBE_S;
+        note(why);
+        RobotLog.ii("33541", "Pin guard: %s (%.1f in from its spot).", why, dist);
+        return new double[]{fwd, left};
+    }
+
+    private void note(String text) {
+        pinNote = text;
+        pinNoteUntilS = clockS + 3.0;
     }
 
     public String getState() { return state; }

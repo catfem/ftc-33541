@@ -149,6 +149,36 @@ public class RobotConstants {
      * of 11 simulated robots (a light one) was turned 167 / 127 / 109 deg by the same hit.
      */
     public static double HOLD_MIN_SHARE = 0.5;
+    /**
+     * Pin guard (rule G421: no PINNING an opponent - keeping it from moving by contact, also
+     * against a wall or a field element - for more than 3 s; a MAJOR FOUL, and another every 3 s).
+     * The counter hit drives back to its spot. If a robot stands in the way, braced on a wall, ours
+     * would press on it for as long as it stays: OUR pin. When others push or pin ours, it must fight.
+     * So when the hold has pushed (at least PIN_PUSH of its max power, PIN_MIN_IN or more off its
+     * spot) for PIN_STALL_S without getting back (slower than PIN_STILL_IPS towards or away from
+     * the spot), it checks who is pushing whom:
+     *  1) push nothing for PIN_EASE_S. Pushed away PIN_PUSHED_IN -> a robot pushes OURS: fight on.
+     *  2) back off gently (PIN_BACK_POWER, away from the spot) for up to PIN_BACK_S. Gets away
+     *     (PIN_FREE_IN, still backing at PIN_FREE_IPS or faster, turning slower than PIN_FREE_TURN
+     *     rad/s: a robot squaring up on a wall creeps back into the room that makes) -> it was
+     *     pressing on something that doesn't push: let go, the spot is here now. Can't -> something
+     *     pins OURS on a wall: fight on.
+     * After "fight on" it checks again only after PIN_REPROBE_S. Closer than PIN_MIN_IN the hold
+     * pushes at most 0.21 power: a braced robot can still drive away.
+     * Simulated (tools/physim/drivesim2d.py, 11 robots; another robot shoved ours and then stays,
+     * braced; front, left, front corner, back-left, after a short hit): let go 55 of 55, 1.1-2.5 s
+     * after the contact began, pressing on it at most 1.1 s (3 s is the rule). Others pinning ours
+     * on a wall behind / at the side, 120 and 200 N for 4 s, off-centre too: let go 0 of 55. Pushed
+     * 4 s in the open (70 / 100 / 140 N): let go 0 of 33. No check started in any ordinary hit,
+     * turn or stop (396 runs, also with every gain x1.5). Cost: each check stops resisting for
+     * 0.25-0.55 s (every 2-2.6 s while a robot keeps pushing ours): 70 N for 4 s pushed the
+     * stiffest robot 3.2 in instead of 2.5.
+     */
+    public static boolean PIN_GUARD = true;
+    public static double PIN_MIN_IN = 0.75, PIN_PUSH = 0.15, PIN_STILL_IPS = 1.5, PIN_STALL_S = 0.6;
+    public static double PIN_EASE_S = 0.25, PIN_PUSHED_IN = 0.3;
+    public static double PIN_BACK_S = 0.3, PIN_BACK_POWER = 0.25, PIN_FREE_IN = 0.4, PIN_FREE_IPS = 4.0, PIN_FREE_TURN = 0.15;
+    public static double PIN_REPROBE_S = 2.0;
 
     // ---------------------------------------------------------------- drive motors + battery
     // CAD: 4 x goBILDA 5203-2402-0014 (435 rpm, 13.7:1) on 104 mm mecanum 3625-0202-0104.

@@ -34,6 +34,8 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *                     spot and heading; hit from any side (front, back, sides, corners) it
  *                     drives and turns back (needs the pods: run "33541 Odometry Setup" once).
  *                     Gentle while a burst shoots. Driving is the driver's: no hold then.
+ *                     Pin guard (rule G421): pressing on a robot that stays in the way, it lets
+ *                     go within ~1 s (a new spot); pushed or pinned by others, it fights on.
  *   left bumper       hold: slow drive (DRIVE_SLOW_SCALE), for lining up a shot
  *   A                 shooter ON - A speed (SHOOTER_NEAR_RPM)
  *   Y                 shooter ON - Y speed (SHOOTER_FAR_RPM)
