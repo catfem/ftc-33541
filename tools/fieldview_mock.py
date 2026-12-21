@@ -139,6 +139,31 @@ def make_json(src, run, since):
 
 def serve(src, port):
     class Handler(BaseHTTPRequestHandler):
+        start = None
+        start_saved = False
+
+        def do_POST(self):
+            u = urlparse(self.path)
+            if u.path != "/33541/start" or self.headers.get("X-33541-Start") != "1":
+                self.send_error(403)
+                return
+            q = parse_qs(u.query)
+            point = q.get("point", [""])[0]
+            pose = None
+            if point != "clear":
+                try:
+                    x, y, h = map(int, point.split(","))
+                    if abs(x) > 72 or abs(y) > 72 or not 0 <= h < 360:
+                        raise ValueError()
+                    pose = dict(x=x, y=y, h=h)
+                except ValueError:
+                    self.send_error(400)
+                    return
+            if q.get("legacy") != ["1"] or not Handler.start_saved:
+                Handler.start, Handler.start_saved = pose, True
+            self.send_response(204)
+            self.end_headers()
+
         def do_GET(self):
             u = urlparse(self.path)
             if u.path in ("/33541", "/33541/"):
@@ -148,7 +173,9 @@ def serve(src, port):
                 q = parse_qs(u.query)
                 run = int(q.get("run", ["-1"])[0])
                 since = int(q.get("since", ["0"])[0])
-                body, kind = json.dumps(make_json(src, run, since)).encode(), "application/json"
+                data = make_json(src, run, since)
+                data["start"] = Handler.start
+                body, kind = json.dumps(data).encode(), "application/json"
             else:
                 self.send_error(404)
                 return

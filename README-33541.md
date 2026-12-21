@@ -851,7 +851,10 @@ and the Auto hand it the pose, the trail and what the holds hold (a few microsec
   "Follow, 4 ft" zooms in on the robot, so a hit and the way back show inch by inch. Without a
   Limelight fix, (0, 0) is where the robot stood at INIT. "Place..." puts that spot on the field and
   "Turn 90°" sets the way it faced, so the drawing matches where the robot really drove. The
-  browser keeps that setting. The page asks for new data 20 times a second (about 1 KB each time);
+  hub keeps that setting across runs and browser restarts. An older browser's saved placement is
+  imported when it first connects to a hub with no saved choice. **Centre** explicitly places
+  INIT at (0, 0, 0°). **Clear placement** removes the reference for the presets.
+  The page asks for new data 20 times a second (about 1 KB each time);
   the robot sends nothing unless a page asks.
 
 **What the rules allow (BioBuzz 2026–27 Competition Manual, R704).** R704.D lets software stream
@@ -890,20 +893,29 @@ squares, the default counts as 0.2 of a mark). If the marks say the shooter fire
 the light turns the direction round and the Driver Station says to set `SHOOTER_FACING_DEG`.
 Hold START 1.5 s to clear all marks.
 
-**Simulated shooting points.** Before INIT, place the robot centre on the line through your
-alliance hive, 9 in inward from the perimeter wall on the initially raised cell's side. Face the robot's
-front straight toward the hive. Blue uses the same placement rotated 180° from red. Pinpoint
-and a saved Odometry Setup provide the position. A different INIT pose shifts every preset.
+**Simulated shooting points.** Presets use Pinpoint and a saved Odometry Setup. TeleOp chooses
+the first available reference and shows its name on the Driver Station.
+
+1. **Limelight.** After the first accepted field fix (two or more tags), the light uses the
+   localizer's corrected field position and heading. Pinpoint carries that pose between sightings.
+2. **Web INIT.** On the field-view page, place the robot centre where it stood at INIT and set
+   its heading. The hub uses that placement to rotate and translate the odometry onto the field.
+3. **Sim INIT.** With neither reference, INIT aligned with your alliance hive, robot centre
+   9 in inward from the perimeter wall on the initially raised cell's side, front facing the hive.
 
 In 33541 TeleOp, select A or Y on gamepad 1. Click the **gamepad 2 left stick** once for the
 start-side cell, twice for the opposite cell, or a third time to return to saved marks. Select
-the side that is currently up after each hive tip. The Driver Station shows the chosen point
-and how far to move along the INIT forward and left axes. Positive turn is left. Green means
+the side that is currently up after each hive tip. “Start-side” denotes the initially raised
+cell. The preset alliance starts red each run. Click the **gamepad 2 right stick** for blue.
+The Driver Station shows field X/Y corrections with Limelight or web INIT and INIT forward/left
+corrections with sim INIT. Viewed from the red wall, +X is right and +Y is toward blue.
+[FTC field coordinates](https://ftc-docs.firstinspires.org/en/latest/game_specific_resources/field_coordinate_system/field-coordinate-system.html)
+Positive turn is left. Green means
 the robot centre is within 2 in of that point and the shooter heading is within 10°. Red means
 the driver still needs to move or turn. Yellow means the pose or a matching speed is unavailable.
 
 The database uses the planned first pollen's speed, rounded to the nearest tested speed within
-50 rpm. At 4,400 rpm the points are 16.56 in forward facing the original direction and 109.44 in
+50 rpm. From the sim INIT at 4,400 rpm the points are 16.56 in forward facing the original direction and 109.44 in
 forward facing back. The sim scored 161 of 192 pollen at each. These predictions use the game
 sim's estimated 40 in opening and 18 in exit heights. Field accuracy still needs a robot check.
 

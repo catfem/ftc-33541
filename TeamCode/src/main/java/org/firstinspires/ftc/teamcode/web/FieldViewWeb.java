@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.web;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 
 import com.qualcomm.robotcore.util.WebHandlerManager;
 
@@ -38,9 +39,29 @@ public final class FieldViewWeb {
     @WebHandlerRegistrar
     public static void attachWebServer(Context context, WebHandlerManager manager) {
         final Context app = context.getApplicationContext() != null ? context.getApplicationContext() : context;
+        SharedPreferences prefs = app.getSharedPreferences("33541_field_view", Context.MODE_PRIVATE);
+        FieldView.start = FieldStart.parse(prefs.getString("start", null));
         manager.register(PAGE, session -> servePage(app));
         manager.register(PAGE + "/", session -> servePage(app));
         manager.register(DATA, FieldViewWeb::serveData);
+        manager.register(PAGE + "/start", session -> saveStart(session, prefs));
+    }
+
+    private static synchronized NanoHTTPD.Response saveStart(NanoHTTPD.IHTTPSession session, SharedPreferences prefs) {
+        if (!RobotConstants.FIELD_VIEW_WEB) return off();
+        if (session.getMethod() != NanoHTTPD.Method.POST || !"1".equals(session.getHeaders().get("x-33541-start")))
+            return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.FORBIDDEN, NanoHTTPD.MIME_PLAINTEXT, "Use the field view");
+        String value = session.getParms().get("point");
+        FieldStart placement = FieldStart.parse(value);
+        if (placement == null && !"clear".equals(value))
+            return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.BAD_REQUEST, NanoHTTPD.MIME_PLAINTEXT, "Invalid INIT pose");
+        // An older browser can offer its saved placement once. A newer hub choice (even Clear) wins.
+        if (!"1".equals(session.getParms().get("legacy")) || !prefs.contains("start")) {
+            if (!prefs.edit().putString("start", value).commit())
+                return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.INTERNAL_ERROR, NanoHTTPD.MIME_PLAINTEXT, "Could not save placement");
+            FieldView.start = placement;
+        }
+        return NanoHTTPD.newFixedLengthResponse("OK");
     }
 
     private static NanoHTTPD.Response servePage(Context c) throws IOException {

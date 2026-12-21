@@ -54,6 +54,7 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *   START (tap) = a burst scored from this spot: the shot light learns where the hive is;
  *   START held 1.5 s = clear those spots (after starting from a different spot).
  *   Left stick click = cycle shot light: marks, sim start-side cell, sim far-side cell.
+ *   Right stick click = toggle preset hive between red (default) and blue.
  *   This is the ONLY thing the robot learns from: the scoring window, which plans the next
  *   burst's start speed. Nothing else changes while you drive.
  *
@@ -84,6 +85,7 @@ public class TeleOp33541 extends LinearOpMode {
         Gamepad prev = new Gamepad();
         boolean wasReady = false;
         boolean guideButtonDown = false;
+        boolean allianceButtonDown = false;
         String lastSpot = "";
         ElapsedTime loopTimer = new ElapsedTime();
         ElapsedTime runClock = new ElapsedTime();
@@ -93,7 +95,8 @@ public class TeleOp33541 extends LinearOpMode {
         if (!robot.drive.isAvailable())
             telemetry.addLine("  !! NO DRIVING: " + robot.drive.getMissing() + " not in the robot configuration !!");
         telemetry.addLine("  " + robot.localizer.describe());
-        telemetry.addLine("  Sim INIT: centre 9 in from wall on initial up-cell side, aligned with and facing your hive.");
+        telemetry.addLine("  Presets: Limelight fix, then web INIT. Otherwise INIT on hive line, 9 in from wall, facing hive.");
+        telemetry.addLine("  GP2 right stick click: preset alliance red / blue (starts red).");
         telemetry.addLine("  GP2 left stick click: marks -> sim start-side cell -> sim far-side cell.");
         telemetry.addLine("  " + robot.shooter.model.describe());
         telemetry.addLine("  " + burst.describeWindow(SHOOTER_NEAR_RPM));
@@ -156,6 +159,8 @@ public class TeleOp33541 extends LinearOpMode {
             // ------------------------------------------------ shot light (gamepad 2 START: this spot scored)
             if (gamepad2.left_stick_button && !guideButtonDown) robot.shotLight.nextGuide();
             guideButtonDown = gamepad2.left_stick_button;
+            if (gamepad2.right_stick_button && !allianceButtonDown) robot.shotLight.toggleAlliance();
+            allianceButtonDown = gamepad2.right_stick_button;
             String spot = robot.shotLight.button(gamepad2.start, runClock.seconds(), robot.localizer);
             if (spot != null) lastSpot = spot;
             if (report == null) report = spot;

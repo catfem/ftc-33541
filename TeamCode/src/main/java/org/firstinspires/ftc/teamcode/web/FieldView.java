@@ -21,6 +21,10 @@ public final class FieldView {
 
     private FieldView() { }
 
+    // Web handler publishes a complete immutable placement for the OpMode thread.
+    static volatile FieldStart start;
+    public static FieldStart getStart() { return start; }
+
     static final int BUF = 4096;
     static final double SAMPLE_S = 0.02;
     static final int MAP_COLS = 24, MAP_ROWS = 12;          // 6 in x 12 in a character
@@ -144,6 +148,11 @@ public final class FieldView {
         sb.append(",\"loop\":"); num(sb, lm, 1);
         sb.append(",\"pos\":").append(p).append(",\"hdg\":").append(hd);
         sb.append(",\"setup\":").append(su).append(",\"field\":").append(of);
+        FieldStart placement = start;
+        sb.append(",\"start\":");
+        if (placement == null) sb.append("null");
+        else sb.append("{\"x\":").append(placement.x).append(",\"y\":").append(placement.y)
+                .append(",\"h\":").append(placement.degrees).append('}');
         sb.append(",\"x\":"); num(sb, px, 2);
         sb.append(",\"y\":"); num(sb, py, 2);
         sb.append(",\"h\":"); num(sb, ph, 4);

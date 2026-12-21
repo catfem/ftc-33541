@@ -88,7 +88,7 @@
         </select>
         <button id="bClear">Clear</button></div></div>
       <div class="ctl"><span>Where the robot stood at INIT (used until a Limelight fix)</span><div>
-        <button id="bPlace">Place...</button><button id="bRot">Turn 90&deg;</button><button id="bCentre">Centre</button></div></div>
+        <button id="bPlace">Place...</button><button id="bRot">Turn 90&deg;</button><button id="bCentre">Centre</button><button id="bUnset">Clear placement</button></div></div>
       <p class="note" id="startNote"></p>
       <p class="note legend"><i style="background:var(--robot)"></i>robot <i style="background:var(--trail)"></i>trail <i style="background:var(--hold)"></i>hold (counter hit spot / heading)</p>
     </div>
@@ -109,19 +109,49 @@ for (const k of ["bg", "trail", "robot", "hold", "warn", "dim", "tileA", "tileB"
 let run = -1, seq = 0, pts = [], last = null, failures = 0, offline = false;
 let follow = false, paused = false, placing = false, trailS = 30;
 let S = 400, dpr = 1, mouse = null;
-let start = loadStart();
+const origin = { x: 0, y: 0, h: 0 };
+let start = origin, placed = false, pendingStart = null, retryStartAt = 0;
+let legacyStart = loadStart();
 
 // ---------------------------------------------------------------- INIT spot (odometry frame only)
 // Without a Limelight fix the robot's frame is "where it stood at INIT". Placing that spot on the
-// field (kept in this browser) draws the run where it really was. A Limelight fix overrides it.
+// field orients both the drawing and TeleOp's presets. The hub owns the shared setting.
 function loadStart() {
   try {
     const s = JSON.parse(localStorage.getItem("fv33541.start"));
-    if (s && isFinite(s.x) && isFinite(s.y) && isFinite(s.h)) return s;
+    if (s && [s.x,s.y,s.h].every(Number.isInteger) && Math.abs(s.x) <= HALF &&
+        Math.abs(s.y) <= HALF && s.h >= 0 && s.h < 360) return s;
   } catch (e) { /* none saved */ }
-  return { x: 0, y: 0, h: 0 };
+  return null;
 }
-function saveStart() { localStorage.setItem("fv33541.start", JSON.stringify(start)); draw(); panel(); }
+function saveStart(pose) {
+  start = pose || origin;
+  placed = !!pose;
+  pendingStart = { pose };
+  retryStartAt = 0;
+  draw(); panel();
+}
+async function syncStart(remote) {
+  if (!pendingStart && !remote && legacyStart) pendingStart = { pose: legacyStart, legacy: true };
+  if (!pendingStart) {
+    placed = !!remote;
+    start = remote || origin;
+  } else {
+    if (Date.now() < retryStartAt) return;
+    const edit = pendingStart, p = edit.pose;
+    const point = p ? [p.x, p.y, p.h].join(",") : "clear";
+    try {
+      const r = await fetch("/33541/start?point=" + point + (edit.legacy ? "&legacy=1" : ""),
+          { method: "POST", headers: { "X-33541-Start": "1" } });
+      if (!r.ok) throw Error(r.status);
+      if (pendingStart === edit) pendingStart = null;
+    } catch (e) { retryStartAt = Date.now() + 1500; return; }
+  }
+  if (legacyStart) {
+    legacyStart = null;
+    try { localStorage.removeItem("fv33541.start"); } catch (e) { /* storage unavailable */ }
+  }
+}
 function onField() { return !!(last && last.field); }
 function toView(x, y) {
   if (onField()) return [x, y];
@@ -364,13 +394,15 @@ function panel() {
   }
   $("vhold").textContent = hold;
   $("vframe").textContent = onField() ? "field (Limelight fix)"
-      : "from the INIT spot" + (start.x || start.y || start.h ? " (placed)" : " (= field centre here)");
+      : "from the INIT spot" + (placed ? " (placed)" : " (= field centre here)");
   $("vop").textContent = last.op || "-";
   $("vloop").textContent = last.loop > 0 ? last.loop.toFixed(1) + " ms (" + Math.round(1000 / last.loop) + " Hz)" : "-";
   const n = pts.filter(Boolean).length, tl = n ? lastT() - firstT() : 0;
   $("vtrail").textContent = n + " points, " + tl.toFixed(0) + " s";
-  $("startNote").textContent = onField() ? "The Limelight placed the robot: INIT spot not used."
-      : "INIT spot at x " + start.x.toFixed(0) + ", y " + start.y.toFixed(0) + ", facing " + start.h + "\u00b0 (kept in this browser).";
+  $("startNote").textContent = pendingStart ? "Waiting for the hub to save the INIT placement."
+      : onField() ? "Limelight field pose active."
+      : placed ? "Hub INIT at x " + start.x + ", y " + start.y + ", facing " + start.h + "\u00b0."
+      : "No hub INIT placement. View from the red wall: +X right, +Y toward blue.";
 }
 function lastT() { for (let i = pts.length - 1; i >= 0; i--) if (pts[i]) return pts[i].t; return 0; }
 function firstT() { for (const p of pts) if (p) return p.t; return 0; }
@@ -395,7 +427,9 @@ async function poll() {
       return setTimeout(poll, 2000);
     }
     if (!r.ok) throw new Error("HTTP " + r.status);
-    take(await r.json());
+    const data = await r.json();
+    take(data);
+    await syncStart(data.start);
     failures = 0;
     offline = false;
   } catch (e) {
@@ -414,17 +448,17 @@ $("trail").onchange = e => { trailS = +e.target.value; draw(); };
 $("bClear").onclick = () => { pts = []; draw(); panel(); };
 $("bPause").onclick = () => { paused = !paused; $("bPause").classList.toggle("on", paused); $("bPause").textContent = paused ? "Resume" : "Pause"; draw(); panel(); };
 $("bPlace").onclick = () => { placing = !placing; $("bPlace").classList.toggle("on", placing); if (placing) setFollow(false); draw(); };
-$("bRot").onclick = () => { start.h = (start.h + 90) % 360; saveStart(); };
-$("bCentre").onclick = () => { start = { x: 0, y: 0, h: 0 }; saveStart(); };
+$("bRot").onclick = () => saveStart({ ...start, h: (start.h + 90) % 360 });
+$("bCentre").onclick = () => saveStart(origin);
+$("bUnset").onclick = () => saveStart(null);
 
 cv.addEventListener("click", e => {
   if (!placing) return;
   const r = cv.getBoundingClientRect(), [x, y] = world(e.clientX - r.left, e.clientY - r.top);
-  start.x = Math.round(Math.max(-HALF, Math.min(HALF, x)));
-  start.y = Math.round(Math.max(-HALF, Math.min(HALF, y)));
   placing = false;
   $("bPlace").classList.remove("on");
-  saveStart();
+  saveStart({x: Math.round(Math.max(-HALF, Math.min(HALF, x))),
+             y: Math.round(Math.max(-HALF, Math.min(HALF, y))), h: start.h});
 });
 cv.addEventListener("mousemove", e => {
   const r = cv.getBoundingClientRect(), [x, y] = world(e.clientX - r.left, e.clientY - r.top);

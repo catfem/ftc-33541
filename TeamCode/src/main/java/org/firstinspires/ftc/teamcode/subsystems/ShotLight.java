@@ -5,6 +5,8 @@ import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ReadWriteFile;
 
 import org.firstinspires.ftc.robotcore.internal.system.AppUtil;
+import org.firstinspires.ftc.teamcode.web.FieldStart;
+import org.firstinspires.ftc.teamcode.web.FieldView;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -43,7 +45,7 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * Saved in FIRST/settings/33541_shot_spots.txt.
  *
  * Gamepad 2 left stick click selects a simulated point instead of marks. Those points use
- * the game sim's hive-aligned INIT pose and always use raw odometry, even after a tag fix.
+ * a Limelight field fix, then a web-placed INIT, then the sim's hive-aligned INIT as fallback.
  */
 public class ShotLight {
 
@@ -68,6 +70,9 @@ public class ShotLight {
     private boolean green = false;
     private enum Guide { MARKS, START_SIDE, FAR_SIDE }
     private Guide guide = Guide.MARKS;
+    private boolean blueAlliance;
+
+    public void toggleAlliance() { blueAlliance = !blueAlliance; }
 
     public void nextGuide() {
         switch (guide) {
@@ -131,7 +136,9 @@ public class ShotLight {
         if (!SHOT_LIGHT_ON) { set(LIGHT_OFF); state = "off (SHOT_LIGHT_ON = false)"; return; }
         if (!loc.hasPose()) { set(LIGHT_YELLOW); state = "YELLOW: no position (check Pinpoint and Odometry Setup)"; return; }
         if (guide != Guide.MARKS) {
-            updatePreset(startRpm, loc.getOdomX(), loc.getOdomY(), loc.getOdomHeading());
+            boolean fixed = loc.isOnField();
+            updatePreset(startRpm, fixed ? loc.getX() : loc.getOdomX(), fixed ? loc.getY() : loc.getOdomY(),
+                    fixed ? loc.getHeading() : loc.getOdomHeading(), fixed, FieldView.getStart());
             return;
         }
         boolean field = loc.isOnField() && count(true) > 0;
@@ -153,9 +160,10 @@ public class ShotLight {
                 Math.abs(errDeg), errDeg > 0 ? "turn left" : "turn right");
     }
 
-    void updatePreset(double rpm, double x, double y, double heading) {
+    void updatePreset(double rpm, double x, double y, double heading, boolean fieldFix, FieldStart start) {
         boolean startSide = guide == Guide.START_SIDE;
-        String name = startSide ? "start-side cell" : "far-side cell";
+        String reference = fieldFix ? "Limelight" : start != null ? "web INIT" : "sim INIT";
+        String name = (blueAlliance ? "blue " : "red ") + (startSide ? "start-side" : "far-side") + " | " + reference;
         double[] closest = null;
         double bestDifference = Double.POSITIVE_INFINITY;
         for (double[] point : SimShotDatabase.POINTS) {
@@ -173,13 +181,29 @@ public class ShotLight {
             return;
         }
         double targetX = closest[startSide ? 1 : 2];
-        double angle = wrap((startSide ? 0 : Math.PI) - Math.toRadians(SHOOTER_FACING_DEG) - heading);
-        green = Math.hypot(targetX - x, y) <= SHOT_LIGHT_DIST_IN
+        double targetY = 0, shotHeading = startSide ? 0 : Math.PI;
+        if (!fieldFix && start != null) {
+            double fieldX = start.fieldX(x, y);
+            y = start.fieldY(x, y);
+            x = fieldX;
+            heading += start.heading;
+        }
+        boolean field = fieldFix || start != null;
+        if (field) {
+            // Red's reference start faces FTC -X. Blue's is rotated 180 degrees about field centre.
+            double side = blueAlliance ? -1 : 1;
+            targetX = side * (SimShotDatabase.RED_INIT_X - targetX);
+            targetY = side * SimShotDatabase.RED_INIT_Y;
+            if (!blueAlliance) shotHeading += Math.PI;
+        }
+        double angle = wrap(shotHeading - Math.toRadians(SHOOTER_FACING_DEG) - heading);
+        green = Math.hypot(targetX - x, targetY - y) <= SHOT_LIGHT_DIST_IN
                 && Math.abs(Math.toDegrees(angle)) <= SHOT_LIGHT_ANGLE_DEG;
         set(green ? LIGHT_GREEN : LIGHT_RED);
         state = String.format(Locale.US,
-                "%s: %s %.0f rpm | INIT fwd %.1f left 0 in | to go fwd %+.1f left %+.1f in, turn %+.0f deg",
-                green ? "GREEN" : "RED", name, closest[0], targetX, targetX - x, -y, Math.toDegrees(angle));
+                "%s: %s %.0f rpm | %s target (%.1f, %.1f) | to go (%+.1f, %+.1f) in, turn %+.0f deg",
+                green ? "GREEN" : "RED", name, closest[0], field ? "field X/Y" : "INIT fwd/left",
+                targetX, targetY, targetX - x, targetY - y, Math.toDegrees(angle));
     }
 
     /** One line for the Driver Station. */
