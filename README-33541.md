@@ -639,7 +639,13 @@ the 11:
 What it costs: on the heaviest sim robots (18–20 kg, slow loop), a hard hit swings the heading
 further back past its target, and a small let-go turn is still 0.06 s later. A KD of 0.30
 already swings on the lightest-turning build, so 0.24 keeps some margin. The position hold and
-the pin guard are unchanged.
+the pin guard are unchanged. Re-checked with the new gains:
+- **Pin guard** (`pins`): lets go in 11 of 11 when ours presses on a robot that stays, 1.1–2.4 s
+  after touching. It never lets go when others pin or push ours. 0 false let-gos in 396 ordinary
+  runs, also with every gain ×1.5.
+- **Counter hit** (`backwards`): with the right odometry, every hit is back within 0.2 in.
+- **Backwards-heading guard:** no false trips. It catches an upside-down Pinpoint a little later
+  (above).
 
 Until it is saved there is no position and no counter hit, so a pod that counts the wrong way
 can never push the robot off. Field-centric and the heading hold work without it (20 Dec): they
@@ -655,8 +661,8 @@ fastest turn in that push, the heading may be backwards. First time: heading hol
 pause for 2 s (a long shove from another robot looks the same). Second time: off for the rest of
 the run; telemetry says so and the hub log gets a line. Simulated (`tools/physim/drivesim2d.py`,
 11 robots): no false trips on hard hits or fast turns; a 0.5 s shove only pauses it; an
-upside-down Pinpoint is caught after 75–111° the wrong way (after a let-go full-speed turn,
-175–196°).
+upside-down Pinpoint is caught after 91–131° the wrong way (after a let-go full-speed turn,
+175–196°). It was 75–111° before the 21 Dec heading gains, which turn less hard.
 
 **Limelight (optional).** If a Limelight 3A named `limelight` is in the configuration, its AprilTag
 pose (MegaTag 1 for the first fix with 2+ tags, then MegaTag 2) corrects the position. Only fixes

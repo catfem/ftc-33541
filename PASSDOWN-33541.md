@@ -171,11 +171,14 @@ search changed only these:
 - **Margin:** KD 0.30 already swings on the lightest-turning `REAL` build, so 0.24 keeps a
   ~25% margin in the sim. The real robot swung at 0.36 but only sometimes, so it's likely
   ~50%.
-- **Not finished:** the backwards-heading guard, the pin guard and the `backwards` test were
-  started with the new gains but not read before this page was written. Run
-  `python drivesim2d.py pins` and `python drivesim2d.py backwards` (the guard test is in
-  `check`) before relying on them. The heading gains only change how hard the hold turns. The
-  guard thresholds are the same.
+- **Guards re-checked with the new gains (sim, 11 robots):**
+  - **Pin guard:** lets go in 11 of 11 when ours presses on a robot that stays (1.1–2.4 s after
+    touching). It never lets go when others pin or push ours. 0 false let-gos in 396 ordinary
+    runs, also with every gain ×1.5.
+  - **Counter hit, right odometry:** every hit is back within 0.2 in.
+  - **Backwards-heading guard:** no false trips. A 0.5 s shove only pauses it for 2 s, as
+    before. It catches an upside-down Pinpoint after 91–131° instead of 75–111° (the new hold
+    turns less hard). That only matters without a setup.
 
 ### 5. Shooting that looked like 2 and 2
 
@@ -333,7 +336,6 @@ noted):
 ## Open items
 
 - **Install `8aff067` and run the Odometry Setup** (steps 1–3 above).
-- **Re-check the guards with the new heading gains** in the sim (`pins`, `backwards`, `check`).
 - **Push `team33541-odometry-sideways`** and open a PR, when the team asks.
 - **The "2/2-looking" fix:** the team fixed it. Record what was changed (mech or settings).
 - **Shot light:** configure `rgb` and mark spots (step 7 above).
