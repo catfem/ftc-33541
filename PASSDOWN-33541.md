@@ -13,7 +13,9 @@ Presets start on red each run. Click the gamepad 2 right stick for blue. The lig
 the shooter off, previewing A first and keeping the last aim after B. Without saved marks it
 starts on the start-side cell. Gamepad 2's left stick cycles cells and any saved marks.
 The field page shows the light, shooting zone and aiming guidance.
-Green allows ±25° around the cell, ±2 in of range and ±10° of aiming error. Run **33541: RGB Test**
+Green means the robot centre is in the ±45° arc and within ±2 in of range. Aim is separate.
+With a field pose, select the cell and tap gamepad 2 START at a scoring spot to set the
+circle radius and arc midpoint. Run **33541: RGB Test**
 for a red/yellow/green cycle every 2 seconds. The physical LED and preset locations still
 need a field check. See [Shot light](README-33541.md#shot-light-21-dec-2026) for the sim run.
 

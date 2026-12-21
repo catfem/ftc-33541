@@ -24,14 +24,15 @@ public class ShotLightPresetTest {
         ShotLight.persist = previousPersist;
     }
 
-    @Test public void eachCellRequiresItsOwnRangeAndHeading() {
+    @Test public void eachCellRequiresItsOwnRangeRegardlessOfHeading() {
         for (double[] point : SimShotDatabase.POINTS) {
             light.updatePreset(point[0], point[1], 0, 0, false, null);
             assertTrue(light.isGreen());
             light.updatePreset(point[0], point[1] + 3, 0, 0, false, null);
             assertFalse(light.isGreen());
             light.updatePreset(point[0], point[1], 0, Math.toRadians(15), false, null);
-            assertFalse(light.isGreen());
+            assertTrue(light.isGreen());
+            assertTrue(light.describe().contains("turn"));
         }
         light.nextGuide();
         for (double[] point : SimShotDatabase.POINTS) {
@@ -68,16 +69,29 @@ public class ShotLightPresetTest {
         assertFalse(FieldView.json(-1, 0).contains("\"shot\":"));
     }
 
-    @Test public void sidewaysMovementWorksWhenAimedInsideTheArc() {
-        for (double deg : new double[]{-24, 24, 26}) {
+    @Test public void greenIncludesBothEdgesEvenWhenTurnedAway() {
+        for (double deg : new double[]{-46, -45, -30, 30, 45, 46}) {
             double bearing = Math.toRadians(deg);
             double x = 47.56 - 31 * Math.cos(bearing);
             double y = -31 * Math.sin(bearing);
             light.updatePreset(4400, x, y, bearing, false, null);
-            assertEquals(Math.abs(deg) < 25, light.isGreen());
+            assertEquals(Math.abs(deg) <= 45, light.isGreen());
             light.updatePreset(4400, x, y, 0, false, null);
-            assertFalse(light.isGreen());
+            assertEquals(Math.abs(deg) <= 45, light.isGreen());
         }
+    }
+
+    @Test public void markedArcUsesTheActualCellAndTheMarkedRadiusAndBearing() {
+        // Red start-side cell at (15.44,-13.5). Mark 30 inches away at 30 degrees.
+        light.markField(15.44 + 30 * Math.cos(Math.PI / 6), 1.5, 0);
+        assertTrue(light.fit(true));
+        for (double deg : new double[]{-16, -15, 30, 75, 76}) {
+            double a = Math.toRadians(deg);
+            light.updateFieldMark(15.44 + 30 * Math.cos(a), -13.5 + 30 * Math.sin(a), 0);
+            assertEquals(deg >= -15 && deg <= 75, light.isGreen());
+        }
+        light.updateFieldMark(15.44 + 33, -13.5, Math.PI);
+        assertFalse(light.isGreen());
     }
 
     @Test public void nearestRpmIsUsedAndUnknownRpmClearsGreen() {

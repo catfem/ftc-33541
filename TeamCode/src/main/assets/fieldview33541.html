@@ -264,6 +264,14 @@ function drawShotZone() {
   const inner = K * Math.max(0, zone.radius - zone.tolerance);
   const outer = K * (zone.radius + zone.tolerance);
   ctx.save();
+  // The dashed circle shows the marked range. Only the solid band counts as in zone.
+  ctx.strokeStyle = C.dim;
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 5]);
+  ctx.beginPath();
+  ctx.arc(px(x), py(y), K * zone.radius, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
   ctx.strokeStyle = C.ok;
   ctx.fillStyle = "rgba(61,220,132,0.24)";
   ctx.lineWidth = 1.5;
@@ -277,6 +285,14 @@ function drawShotZone() {
   ctx.beginPath(); ctx.moveTo(px(rx), py(ry)); ctx.lineTo(px(x), py(y)); ctx.stroke();
   ctx.fillStyle = C.ok;
   ctx.beginPath(); ctx.arc(px(x), py(y), 4, 0, 2 * Math.PI); ctx.fill();
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.arc(px(x) + K * zone.radius * Math.cos(axis), py(y) + K * zone.radius * Math.sin(axis),
+          4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = C.text;
+  ctx.font = "bold 12px system-ui";
+  ctx.fillText("Hive", px(x) + 7, py(y) - 6);
   ctx.restore();
 }
 
@@ -399,7 +415,8 @@ function panel() {
   $("shot").style.setProperty("--signal", shot ? colors[shot.color] : C.dim);
   $("shotColor").textContent = shot ? shot.color.toUpperCase() : "Waiting for TeleOp";
   $("shotInfo").textContent = shot ? shot.text.replace(/^(RED|YELLOW|GREEN): /, "") : "";
-  $("shotMode").textContent = shot ? (shot.enabled ? "Shooter on" : "Shooter off · positioning preview") : "";
+  $("shotMode").textContent = shot ? (shot.enabled ? "Shooter on" : "Shooter off") +
+      " · Green means robot centre in zone. Check aim separately." : "";
   if (offline) {
     setStatus("down", "Robot not answering. On the robot's Wi-Fi? Robot app running?");
   } else if (!last) {

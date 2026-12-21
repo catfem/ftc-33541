@@ -19,18 +19,18 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * Shot light: a goBILDA RGB Indicator Light on a servo port, configured as a servo named "rgb"
  * (SHOT_LIGHT_NAME). Missing from the configuration = no light, nothing else changes.
  *
- *   GREEN  - from here a burst can go in: the right distance from the hive and facing it
- *   RED    - from here it can't
+ *   GREEN  - robot centre inside the shooting band. Aim is reported separately.
+ *   RED    - robot centre outside the shooting band
  *   YELLOW - the robot doesn't know yet: no position (Odometry Setup not saved) or no mark yet
  *
- * Where the hive is comes from the team's own marks: gamepad 2 START at a spot a burst scored
+ * With a field pose, START measures range to the selected cell. Without one, estimate
+ * where the hive is from the team's own marks: gamepad 2 START at a spot a burst scored
  * from. Each mark is a line from the robot along the shooter's direction, with the hive on it.
  * The hive (x, y) and the scoring distance R are a least-squares fit of all marks, plus the
  * default distance SHOT_RANGE_IN with a small weight (SHOT_RANGE_PRIOR_WEIGHT):
  *   one mark: R = SHOT_RANGE_IN, the hive SHOT_RANGE_IN ahead of the mark;
  *   two or more marks from different angles: the lines cross at the hive, and R is measured.
- * Green = |distance - R| <= SHOT_LIGHT_DIST_IN and the shooter points within SHOT_LIGHT_ANGLE_DEG
- * of the hive. The distance band is from the simulator (the robot's own burst code, the 19 Dec
+ * The newest mark defines the middle of the arc. The distance band is from the simulator (the robot's own burst code, the 19 Dec
  * landing scatter, 100 rpm = 2.26 in of landing distance at the 68 deg launch). The angle band is
  * the cell's half width (10 in) less the pollen's radius and a scatter margin, at R.
  *
@@ -54,7 +54,7 @@ public class ShotLight {
     public static boolean persist = true;
 
     private final Servo light;
-    /** {field (1) or start-spot (0) frame, x, y, heading rad} */
+    /** {field (1) or start-spot (0) frame, x, y, heading rad, optional cell X and Y} */
     private final List<double[]> marks = new ArrayList<>();
     private double lastPos = -1;
     private String state = "";
@@ -65,8 +65,8 @@ public class ShotLight {
     private double hx, hy, range = Double.NaN;
     private int used = 0;
     private double spreadDeg = 0, facingDeg = 0;
-    // the last check
-    private double offIn = Double.NaN, errDeg = Double.NaN;
+    private double markAxis;
+    private boolean measuredCell;
     private boolean green = false;
     private enum Guide { MARKS, START_SIDE, FAR_SIDE }
     private Guide guide = Guide.MARKS;
@@ -122,22 +122,40 @@ public class ShotLight {
     /** This spot scored: one more mark (where the robot is and which way the shooter points). */
     public String mark(Localizer loc) {
         if (!loc.hasPose()) return "No mark: no position (save the Odometry Setup first)";
-        boolean field = loc.isOnField();
-        marks.add(new double[]{field ? 1 : 0,
-                field ? loc.getX() : loc.getOdomX(),
-                field ? loc.getY() : loc.getOdomY(),
-                field ? loc.getHeading() : loc.getOdomHeading()});
+        FieldStart start = FieldView.getStart();
+        boolean field = loc.isOnField() || start != null;
+        if (field) {
+            double x = loc.getX(), y = loc.getY(), h = loc.getHeading();
+            if (!loc.isOnField()) {
+                x = start.fieldX(loc.getOdomX(), loc.getOdomY());
+                y = start.fieldY(loc.getOdomX(), loc.getOdomY());
+                h = loc.getOdomHeading() + start.heading;
+            }
+            markField(x, y, h);
+        } else {
+            marks.add(new double[]{0, loc.getOdomX(), loc.getOdomY(), loc.getOdomHeading()});
+        }
         save();
         fit(field);
         guide = Guide.MARKS;
         return String.format(Locale.US, "Shot spot %d saved (%s)", marks.size(), field ? "field" : "start spot");
     }
 
+    void markField(double x, double y, double heading) {
+        double side = blueAlliance ? -1 : 1;
+        double cellX = side * (guide == Guide.FAR_SIDE ? -1 : 1) * SimShotDatabase.CELL_OFFSET_IN;
+        double cellY = side * SimShotDatabase.RED_INIT_Y;
+        if (guide == Guide.MARKS && fit(true) && measuredCell) {
+            cellX = hx;
+            cellY = hy;
+        }
+        marks.add(new double[]{1, x, y, heading, cellX, cellY});
+    }
+
     /** Every loop: the colour for where the robot is now. */
     public void update(Localizer loc, double startRpm) {
         green = false;
         zone = null;
-        offIn = errDeg = Double.NaN;
         if (!SHOT_LIGHT_ON) { set(LIGHT_OFF); state = "off (SHOT_LIGHT_ON = false)"; return; }
         if (!loc.hasPose()) { set(LIGHT_YELLOW); state = "YELLOW: no position (check Pinpoint and Odometry Setup)"; return; }
         if (guide != Guide.MARKS) {
@@ -146,25 +164,26 @@ public class ShotLight {
                     fixed ? loc.getHeading() : loc.getOdomHeading(), fixed, FieldView.getStart());
             return;
         }
-        boolean field = loc.isOnField() && count(true) > 0;
+        FieldStart start = FieldView.getStart();
+        boolean field = (loc.isOnField() || start != null) && count(true) > 0;
         if (!fit(field)) {
             set(LIGHT_YELLOW);
             state = "YELLOW: no marks | GP2 START to mark, left stick click for sim presets";
             return;
         }
-        double x = field ? loc.getX() : loc.getOdomX();
-        double y = field ? loc.getY() : loc.getOdomY();
-        double h = field ? loc.getHeading() : loc.getOdomHeading();
-        zone = new FieldView.ShotZone(field ? hx : loc.toFieldX(hx, hy),
-                field ? hy : loc.toFieldY(hx, hy), Math.abs(range), SHOT_LIGHT_DIST_IN, 0, 180, loc.isOnField());
-        double[] c = check(hx, hy, range, x, y, h, Math.toRadians(facingDeg));
-        offIn = c[0];
-        errDeg = Math.toDegrees(c[1]);
-        green = Math.abs(offIn) <= SHOT_LIGHT_DIST_IN && Math.abs(errDeg) <= SHOT_LIGHT_ANGLE_DEG;
-        set(green ? LIGHT_GREEN : LIGHT_RED);
-        state = String.format(Locale.US, "%s: %.1f in %s, %.0f deg %s",
-                green ? "GREEN" : "RED", Math.abs(offIn), offIn > 0 ? "too far" : "too close",
-                Math.abs(errDeg), errDeg > 0 ? "turn left" : "turn right");
+        double x = loc.getX(), y = loc.getY(), h = loc.getHeading();
+        if (field && !loc.isOnField()) {
+            x = start.fieldX(loc.getOdomX(), loc.getOdomY());
+            y = start.fieldY(loc.getOdomX(), loc.getOdomY());
+            h = loc.getOdomHeading() + start.heading;
+        }
+        if (field) updateFieldMark(x, y, h);
+        else evaluateZone("marked", x, y, h, loc.toFieldX(hx, hy), loc.toFieldY(hx, hy),
+                range, loc.toFieldHeading(markAxis), loc.isOnField(), facingDeg);
+    }
+
+    void updateFieldMark(double x, double y, double heading) {
+        evaluateZone("marked", x, y, heading, hx, hy, range, markAxis, true, facingDeg);
     }
 
     void updatePreset(double rpm, double x, double y, double heading, boolean fieldFix, FieldStart start) {
@@ -187,7 +206,7 @@ public class ShotLight {
                     : String.format(Locale.US, " | no sim preset at %.0f rpm", rpm));
             return;
         }
-        // Work in the simulated INIT frame. The cell stays fixed when the web start changes.
+        name += String.format(Locale.US, " %.0f rpm", closest[0]);
         double cellX = SimShotDatabase.RED_INIT_X + (startSide ? -1 : 1) * SimShotDatabase.CELL_OFFSET_IN;
         double radius = Math.abs(cellX - closest[startSide ? 1 : 2]);
         double axis = startSide ? Math.PI : 0;
@@ -200,29 +219,28 @@ public class ShotLight {
         if (fieldFix || start != null) {
             // Red's reference start faces FTC -X. Blue's is rotated 180 degrees about field centre.
             double side = blueAlliance ? -1 : 1;
-            zone = new FieldView.ShotZone(side * (SimShotDatabase.RED_INIT_X - cellX),
-                    side * SimShotDatabase.RED_INIT_Y, radius, SHOT_LIGHT_DIST_IN,
-                    blueAlliance ? axis : axis + Math.PI, SHOT_ZONE_HALF_ANGLE_DEG, true);
-            x = SimShotDatabase.RED_INIT_X - side * x;
-            y = SimShotDatabase.RED_INIT_Y - side * y;
-            if (!blueAlliance) heading -= Math.PI;
+            evaluateZone(name, x, y, heading, side * (SimShotDatabase.RED_INIT_X - cellX),
+                    side * SimShotDatabase.RED_INIT_Y, radius, blueAlliance ? axis : axis + Math.PI,
+                    true, SHOOTER_FACING_DEG);
         } else {
-            zone = new FieldView.ShotZone(cellX, 0, radius, SHOT_LIGHT_DIST_IN,
-                    axis, SHOT_ZONE_HALF_ANGLE_DEG, false);
+            evaluateZone(name, x, y, heading, cellX, 0, radius, axis, false, SHOOTER_FACING_DEG);
         }
-        double bearing = Math.atan2(-y, cellX - x);
-        double approach = Math.toDegrees(wrap(bearing - (startSide ? 0 : Math.PI)));
-        double turn = Math.toDegrees(wrap(bearing - heading - Math.toRadians(SHOOTER_FACING_DEG)));
-        double distance = Math.hypot(cellX - x, y);
-        boolean inZone = Math.abs(distance - radius) <= SHOT_LIGHT_DIST_IN
-                && Math.abs(approach) <= SHOT_ZONE_HALF_ANGLE_DEG;
-        green = inZone && Math.abs(turn) <= SHOT_LIGHT_ANGLE_DEG;
+    }
+
+    private void evaluateZone(String name, double x, double y, double heading, double cx, double cy,
+                              double radius, double axis, boolean field, double facing) {
+        zone = new FieldView.ShotZone(cx, cy, radius, SHOT_LIGHT_DIST_IN, axis, SHOT_ZONE_HALF_ANGLE_DEG, field);
+        double approach = Math.toDegrees(wrap(Math.atan2(y - cy, x - cx) - axis));
+        double turn = Math.toDegrees(wrap(Math.atan2(cy - y, cx - x) - heading - Math.toRadians(facing)));
+        double distance = Math.hypot(cx - x, cy - y);
+        green = Math.abs(distance - radius) <= SHOT_LIGHT_DIST_IN + 1e-9
+                && Math.abs(approach) <= SHOT_ZONE_HALF_ANGLE_DEG + 1e-9;
         set(green ? LIGHT_GREEN : LIGHT_RED);
         state = String.format(Locale.US,
-                "%s: %s %.0f rpm | %s | range %.1f (%.1f-%.1f in), arc %+.0f (limit %.0f), turn %+.0f deg",
-                green ? "GREEN" : "RED", name, closest[0], inZone ? "IN ZONE" : "OUTSIDE",
+                "%s: %s | %s | range %.1f (%.1f-%.1f in), arc %+.0f (limit %.0f), %s %+.0f deg",
+                green ? "GREEN" : "RED", name, green ? "IN ZONE" : "OUTSIDE",
                 distance, radius - SHOT_LIGHT_DIST_IN, radius + SHOT_LIGHT_DIST_IN,
-                approach, SHOT_ZONE_HALF_ANGLE_DEG, turn);
+                approach, SHOT_ZONE_HALF_ANGLE_DEG, Math.abs(turn) <= SHOT_LIGHT_ANGLE_DEG ? "aligned" : "turn", turn);
     }
 
     public void publishView(boolean shooterOn) {
@@ -233,7 +251,7 @@ public class ShotLight {
     /** One line for the Driver Station. */
     public String describe() {
         String back = facingDeg != SHOOTER_FACING_DEG ? " | the marks say the shooter fires the other way: SHOOTER_FACING_DEG + 180?" : "";
-        String fitInfo = guide != Guide.MARKS || Double.isNaN(range) ? "" : String.format(Locale.US, " | hive %.0f in away when it scores (%s)%s",
+        String fitInfo = guide != Guide.MARKS || measuredCell || Double.isNaN(range) ? "" : String.format(Locale.US, " | hive %.0f in away when it scores (%s)%s",
                 range, used >= 2 && spreadDeg >= SHOT_LIGHT_MIN_SPREAD_DEG
                         ? String.format(Locale.US, "%d marks, %.0f deg apart", used, spreadDeg)
                         : used + (used == 1 ? " mark" : " marks") + ", default distance", back);
@@ -248,18 +266,31 @@ public class ShotLight {
         return n;
     }
 
-    private boolean fit(boolean field) {
+    boolean fit(boolean field) {
         List<double[]> pts = new ArrayList<>();
-        for (double[] m : marks) if ((m[0] > 0) == field) pts.add(new double[]{m[1], m[2], m[3]});
+        double[] latest = null;
+        for (double[] m : marks) if ((m[0] > 0) == field) {
+            latest = m;
+            pts.add(new double[]{m[1], m[2], m[3]});
+        }
         used = pts.size();
         if (used == 0) { range = Double.NaN; return false; }
         facingDeg = SHOOTER_FACING_DEG;
+        measuredCell = latest.length == 6;
+        if (measuredCell) {
+            hx = latest[4];
+            hy = latest[5];
+            range = Math.hypot(latest[1] - hx, latest[2] - hy);
+            markAxis = Math.atan2(latest[2] - hy, latest[1] - hx);
+            return range > SHOT_LIGHT_DIST_IN;
+        }
         double[] s = solve(pts, SHOT_RANGE_IN, SHOT_RANGE_PRIOR_WEIGHT, Math.toRadians(facingDeg));
         if (used >= 2 && s[2] < 0) {                      // the marks say the shooter points the other way
             facingDeg = SHOOTER_FACING_DEG + 180;
             s = solve(pts, SHOT_RANGE_IN, SHOT_RANGE_PRIOR_WEIGHT, Math.toRadians(facingDeg));
         }
         hx = s[0]; hy = s[1]; range = s[2]; spreadDeg = Math.toDegrees(s[3]);
+        markAxis = Math.atan2(latest[2] - hy, latest[1] - hx);
         return !Double.isNaN(range);
     }
 
@@ -332,11 +363,16 @@ public class ShotLight {
             if (!f.exists()) return;
             for (String line : ReadWriteFile.readFile(f).split("\n")) {
                 String[] q = line.trim().split(",");
-                if (q.length != 4 || !(q[0].equals("field") || q[0].equals("start"))) continue;
+                if (q.length != 4 && q.length != 6) continue;
+                if (!(q[0].equals("field") || q[0].equals("start"))) continue;
                 try {
                     double x = Double.parseDouble(q[1]), y = Double.parseDouble(q[2]), h = Double.parseDouble(q[3]);
                     if (Double.isNaN(x + y + h) || Double.isInfinite(x + y + h)) continue;
-                    marks.add(new double[]{q[0].equals("field") ? 1 : 0, x, y, Math.toRadians(h)});
+                    if (q.length == 6) {
+                        double cx = Double.parseDouble(q[4]), cy = Double.parseDouble(q[5]);
+                        if (q[0].equals("field") && Double.isFinite(cx + cy))
+                            marks.add(new double[]{1, x, y, Math.toRadians(h), cx, cy});
+                    } else marks.add(new double[]{q[0].equals("field") ? 1 : 0, x, y, Math.toRadians(h)});
                 } catch (NumberFormatException ignored) { }
             }
         } catch (RuntimeException ignored) { }
@@ -345,8 +381,11 @@ public class ShotLight {
     private void save() {
         if (!persist) return;
         StringBuilder sb = new StringBuilder("# 33541 shot spots: frame (field / start), x in, y in, heading deg\n");
-        for (double[] m : marks)
-            sb.append(String.format(Locale.US, "%s,%.2f,%.2f,%.2f\n", m[0] > 0 ? "field" : "start", m[1], m[2], Math.toDegrees(m[3])));
+        for (double[] m : marks) {
+            sb.append(String.format(Locale.US, "%s,%.2f,%.2f,%.2f", m[0] > 0 ? "field" : "start", m[1], m[2], Math.toDegrees(m[3])));
+            if (m.length == 6) sb.append(String.format(Locale.US, ",%.2f,%.2f", m[4], m[5]));
+            sb.append('\n');
+        }
         try {
             ReadWriteFile.writeFile(file(), sb.toString());
         } catch (RuntimeException ignored) { }

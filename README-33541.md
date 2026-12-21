@@ -885,16 +885,21 @@ TeleOp starts on the start-side cell unless there are saved marks. The light wor
 driving with the shooter off. It previews A before the first spin-up and keeps the last
 planned speed after B. On the field page the shot-light panel shows the commanded colour,
 shooter status and aiming guidance. The green band marks the zone and a dashed line points
-to the cell. The light indicates alignment only. In saved-mark mode the colours mean the following.
+to the cell. The dashed circle shows the full shooting distance around the hive cell.
 
 | Colour | Means |
 |---|---|
-| **Green** | A burst from here can go in: the right distance from the hive (±`SHOT_LIGHT_DIST_IN`) and the shooter pointing at it (±`SHOT_LIGHT_ANGLE_DEG`) |
-| **Red** | From here it can't. The Driver Station says by how much: "2.5 in too far, 6 deg turn left" |
+| **Green** | Robot centre inside the highlighted arc. Check the separate turn cue before shooting. |
+| **Red** | Robot centre outside the range band or beyond the ends of the arc. |
 | **Yellow** | The robot doesn't know: no position (save the Odometry Setup first: the Pinpoint gives the heading without it, but not the position) or no shot spot yet |
 
-**Teaching it (gamepad 2 START).** After a burst scores, tap START: the robot saves where it
-stands and which way the shooter points. The hive is on that line. With one mark it assumes the
+**Teaching it (gamepad 2 START).** With web INIT or a Limelight fix, select the alliance and
+raised cell in preset mode. Tap START at a spot where a burst scored. The distance from the
+selected hive cell to that spot sets the circle radius. The latest mark is the midpoint of
+the green arc. It extends 45° left and right, with 2 in of tolerance either side of the radius.
+To change cells, select the new preset before marking again.
+
+Without a field reference, point the shooter at the hive when marking. With one mark it assumes the
 default distance (`SHOT_RANGE_IN` 33 in, from the flight model), so green stretches along the arc
 at that distance. Mark a second scoring spot from another angle (15° or more apart) and the lines
 cross at the hive: the distance is then measured, not assumed. Every mark refines it (least
@@ -919,14 +924,14 @@ cell. The preset alliance starts red each run. Click the **gamepad 2 right stick
 The Driver Station shows distance to the cell, approach angle and the turn needed to aim.
 Viewed from the red wall, +X is right and +Y is toward blue.
 [FTC field coordinates](https://ftc-docs.firstinspires.org/en/latest/game_specific_resources/field_coordinate_system/field-coordinate-system.html)
-Positive turn is left. Green covers a curved band within 2 in of the preset range and 25° either
-side of the straight approach. Aim within 10° of the cell from your current position. Red means
-the driver still needs to move or turn. Yellow means the pose or a matching speed is unavailable.
+Positive turn is left. Green covers a curved band within 2 in of the preset range and 45° either
+side of the straight approach. The separate aim cue reads aligned within 10° of the cell.
+Yellow means the pose or a matching speed is unavailable.
 
 The database uses the planned first pollen's speed, rounded to the nearest tested speed within
 50 rpm. From the sim INIT at 4,400 rpm the points are 16.56 in forward facing the original direction and 109.44 in
 forward facing back. Both zones span 29–33 in from the cell. At 31 in the sim scored 161 of
-192 pollen straight on and 168–169 at the two 25° edges when aimed at the cell. These predictions use the game
+192 pollen straight on and 179 at each 45° edge when aimed at the cell. These predictions use the game
 sim's estimated 40 in opening and 18 in exit heights. Field accuracy still needs a robot check.
 
 Run `node tools/physim/shot_presets.cjs` to regenerate the database. For each speed from
@@ -937,7 +942,7 @@ highest-scoring point for each cell side. Ties use the shorter range.
 Tested on the PC with made-up marks around a hive 30 in away (the default says 33): one mark is off
 by 1.4 in and 5° at 60° around the hive; two marks 30° apart are off by under 1 in and 1°.
 
-**Where it stays right.** Without the Limelight, positions count from where the robot stood at
+**Where it stays right.** Without web placement or a Limelight fix, positions count from where the robot stood at
 INIT, so the saved marks (`FIRST/settings/33541_shot_spots.txt`) are right only if the robot
 starts on the same spot. Clear them after starting elsewhere (or on the other alliance). When the
 Limelight puts the robot on the field, the marks taken then are in field coordinates and stay
