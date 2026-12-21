@@ -7,17 +7,17 @@ and [SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md) (the shooter's physics and ma
 
 ## In one minute
 
-- **On the robot now:** commit `9a3f682`, installed 21 Dec 10:27 (APK md5 `ee65e48e`). It has
-  everything merged to `master` (PR #1 and PR #2), plus the new Odometry Setup.
-- **Ready to install, not installed yet:** `8aff067`, the fix for **the chassis swinging back and
-  forth while standing still** (the heading hold's damping was too strong for the hub's real
-  loop speed). The hub wasn't plugged in when it was finished.
-- **Must do after installing:** run **33541 Odometry Setup** again. The setup saved on the hub
-  is the old kind (08:32 today), and the code now ignores it. Until a new one is saved there's
-  no position, no counter hit, no field map and no shot light. Field-centric driving and the
-  heading hold still work.
-- **Not pushed:** branch `team33541-odometry-sideways` (`9a3f682`, `8aff067` and this page) is
-  only on this laptop. `master` on GitHub is `8429866`.
+- **On the robot now:** commit `12d2d3f`, installed 21 Dec 12:08 (APK md5 `c07bdf1a`). It has
+  everything merged to `master` (PR #1 and PR #2), the new Odometry Setup (`9a3f682`) and the
+  fix for **the chassis swinging back and forth while standing still** (`8aff067`: the heading
+  hold's damping was too strong for the hub's real loop speed). After `8aff067` only the README
+  and this page changed.
+- **Odometry Setup: done.** The new kind (`setup=pinpoint2`) was saved on the hub at 11:26. It
+  measured the sideways pod counting the other way and sitting **behind** the middle, where the
+  old CAD guess had it ahead. That backwards sideways axis is why the robot flew towards a push.
+- **Next:** test standing still and the counter hit on the real robot (step 3 below).
+- **Not pushed:** branch `team33541-odometry-sideways` (`9a3f682`, `8aff067`, `12d2d3f` and this
+  page) is only on this laptop. `master` on GitHub is `8429866`.
 - **Shooter:** per-pollen burst, unchanged since 19 Dec apart from the PR #1 review fixes (kept:
   the team said "do not undo"). 2.94 of 4 IN per burst on the real robot (19 Dec); getting to
   4 of 4 needs mech work (plan below).
@@ -111,10 +111,17 @@ Both PRs added `subsystems/Shooter.java`. Master's stayed, and PR #2's class was
 - **Not added:** a "runaway" guard that cuts the counter hit when it speeds away. Without drive
   encoders, a robot shoving ours looks the same, and in the sim it tripped falsely in 79 of 396
   runs.
-- **The hub's saved setup** (08:32, old kind): forward sign +1, sideways sign +1, forward pod
-  25.8 mm left, sideways pod +158.5 mm ahead (the CAD guess). It is not used any more.
+- **The hub's saved setup:**
 
-### 4. The chassis swung back and forth standing still (`8aff067`, NOT installed)
+  | | Old (08:32, CAD guess) | New (11:26, measured) |
+  |---|---|---|
+  | Forward pod | counts +1, 25.8 mm left | counts +1, 28.2 mm left |
+  | Sideways pod | counts +1, 158.5 mm **ahead** | counts **−1**, 169.6 mm **behind** |
+
+  The old guess got both the sideways pod's direction and its side wrong. Turning in place still
+  read right, because the two errors cancel there. A sideways push read backwards.
+
+### 4. The chassis swung back and forth standing still (`8aff067`, installed 12:08)
 
 **What the hub logs show** (08:30–10:28 runs):
 - Holding the heading with the sticks let go, it swung ±1.5–3° about 6.5 times a second.
@@ -208,12 +215,8 @@ search changed only these:
 
 ## What to do next, in order
 
-1. **Install `8aff067`.**
-   - Plug the hub in over USB, make sure no OpMode is running, then run `.\install-robot.ps1`
-     from the project folder in PowerShell.
-   - It refuses while an OpMode runs. Don't use `-Force` unless the team agrees (it stops the
-     running OpMode).
-2. **Run 33541 Odometry Setup:**
+1. ~~Install `8aff067`.~~ Done 12:08 (as `12d2d3f`).
+2. ~~Run 33541 Odometry Setup.~~ Done 11:26. Run it again only if the pods are moved:
    - Keep the robot still at INIT (the gyro zeroes then).
    - Turn it 5 times by hand, push it forward, then push it **left**. Y saves; hold A for the
      spin check.
@@ -335,7 +338,7 @@ noted):
 
 ## Open items
 
-- **Install `8aff067` and run the Odometry Setup** (steps 1–3 above).
+- **Test on the real robot:** standing still, bumps, the counter hit (steps 3–5 above).
 - **Push `team33541-odometry-sideways`** and open a PR, when the team asks.
 - **The "2/2-looking" fix:** the team fixed it. Record what was changed (mech or settings).
 - **Shot light:** configure `rgb` and mark spots (step 7 above).
