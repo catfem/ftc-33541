@@ -180,30 +180,35 @@ public class ShotLight {
                     : String.format(Locale.US, " | no sim preset at %.0f rpm", rpm));
             return;
         }
-        double targetX = closest[startSide ? 1 : 2];
-        double targetY = 0, shotHeading = startSide ? 0 : Math.PI;
+        // Work in the simulated INIT frame. The cell stays fixed when the web start changes.
+        double cellX = SimShotDatabase.RED_INIT_X + (startSide ? -1 : 1) * SimShotDatabase.CELL_OFFSET_IN;
+        double radius = Math.abs(cellX - closest[startSide ? 1 : 2]);
         if (!fieldFix && start != null) {
             double fieldX = start.fieldX(x, y);
             y = start.fieldY(x, y);
             x = fieldX;
             heading += start.heading;
         }
-        boolean field = fieldFix || start != null;
-        if (field) {
+        if (fieldFix || start != null) {
             // Red's reference start faces FTC -X. Blue's is rotated 180 degrees about field centre.
             double side = blueAlliance ? -1 : 1;
-            targetX = side * (SimShotDatabase.RED_INIT_X - targetX);
-            targetY = side * SimShotDatabase.RED_INIT_Y;
-            if (!blueAlliance) shotHeading += Math.PI;
+            x = SimShotDatabase.RED_INIT_X - side * x;
+            y = SimShotDatabase.RED_INIT_Y - side * y;
+            if (!blueAlliance) heading -= Math.PI;
         }
-        double angle = wrap(shotHeading - Math.toRadians(SHOOTER_FACING_DEG) - heading);
-        green = Math.hypot(targetX - x, targetY - y) <= SHOT_LIGHT_DIST_IN
-                && Math.abs(Math.toDegrees(angle)) <= SHOT_LIGHT_ANGLE_DEG;
+        double bearing = Math.atan2(-y, cellX - x);
+        double approach = Math.toDegrees(wrap(bearing - (startSide ? 0 : Math.PI)));
+        double turn = Math.toDegrees(wrap(bearing - heading - Math.toRadians(SHOOTER_FACING_DEG)));
+        double distance = Math.hypot(cellX - x, y);
+        boolean inZone = Math.abs(distance - radius) <= SHOT_LIGHT_DIST_IN
+                && Math.abs(approach) <= SHOT_ZONE_HALF_ANGLE_DEG;
+        green = inZone && Math.abs(turn) <= SHOT_LIGHT_ANGLE_DEG;
         set(green ? LIGHT_GREEN : LIGHT_RED);
         state = String.format(Locale.US,
-                "%s: %s %.0f rpm | %s target (%.1f, %.1f) | to go (%+.1f, %+.1f) in, turn %+.0f deg",
-                green ? "GREEN" : "RED", name, closest[0], field ? "field X/Y" : "INIT fwd/left",
-                targetX, targetY, targetX - x, targetY - y, Math.toDegrees(angle));
+                "%s: %s %.0f rpm | %s | range %.1f (%.1f-%.1f in), arc %+.0f (limit %.0f), turn %+.0f deg",
+                green ? "GREEN" : "RED", name, closest[0], inZone ? "IN ZONE" : "OUTSIDE",
+                distance, radius - SHOT_LIGHT_DIST_IN, radius + SHOT_LIGHT_DIST_IN,
+                approach, SHOT_ZONE_HALF_ANGLE_DEG, turn);
     }
 
     /** One line for the Driver Station. */

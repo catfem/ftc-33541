@@ -6,12 +6,13 @@ and [SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md) (the shooter's physics and ma
 `TeamCode/README.md` covers the team's own OpModes (Shooter Bot, Hardware Check).
 
 **Local shot-light update since this handoff.** TeleOp now includes 20 simulated shooting
-points. They use the Limelight-corrected field pose after a valid fix, otherwise the field
+zones. They use the Limelight-corrected field pose after a valid fix, otherwise the field
 page's saved INIT placement and heading. With neither, INIT aligned with your hive, robot
 centre 9 in inward from the wall on the initially raised cell's side, front facing the hive.
 Presets start on red each run. Click the gamepad 2 right stick for blue. Select A or Y, then click
 gamepad 2's left stick to cycle saved marks → start-side cell → far-side cell → saved marks.
-Green indicates position and heading match. The physical LED and preset locations still
+Green allows ±25° around the cell, ±2 in of range and ±10° of aiming error. Run **33541: RGB Test**
+for a red/yellow/green cycle every 2 seconds. The physical LED and preset locations still
 need a field check. See [Shot light](README-33541.md#shot-light-21-dec-2026) for the sim run.
 
 ## In one minute

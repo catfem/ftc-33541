@@ -106,7 +106,8 @@ public class RobotConstants {
     /** false = the light stays off. */
     public static boolean SHOT_LIGHT_ON = true;
     /** Servo position per colour (goBILDA Product Insight #4: 1100 us red ... 1500 us green; below red = off). */
-    public static double LIGHT_OFF = 0.0, LIGHT_RED = 0.277, LIGHT_YELLOW = 0.388, LIGHT_GREEN = 0.500;
+    // 0.280 gives 1104 us on a standard hub servo port, just above the 1100 us cutoff.
+    public static double LIGHT_OFF = 0.0, LIGHT_RED = 0.280, LIGHT_YELLOW = 0.388, LIGHT_GREEN = 0.500;
     /** Which way the shooter fires, degrees from the robot's front (0 = forward, 180 = backward). */
     public static double SHOOTER_FACING_DEG = 0;
     /**
@@ -120,6 +121,8 @@ public class RobotConstants {
     /** Green within this distance of the scoring distance (in). Simulated (no learning): 2.95 IN per burst at
      *  the right distance, 2.91 at 2 in too close, 2.65 at 2 in too far, under 2 at 4 in too far. */
     public static double SHOT_LIGHT_DIST_IN = 2.0;
+    /** Preset zone extends this far either side of the straight approach, measured at the cell. */
+    public static double SHOT_ZONE_HALF_ANGLE_DEG = 25;
     /** Green within this angle of the hive (deg): (10 in half cell - 1.4 in pollen radius - 2.7 in scatter) / 33 in. */
     public static double SHOT_LIGHT_ANGLE_DEG = 10;
     /** Marks this far apart in direction count as measuring the distance (telemetry only). */

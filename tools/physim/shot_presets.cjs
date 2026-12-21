@@ -79,6 +79,7 @@ fs.writeFileSync(file, `package org.firstinspires.ftc.teamcode.subsystems;
 final class SimShotDatabase {
     // Sim +X points toward blue (FTC +Y), so sim +Y points toward FTC -X.
     static final double RED_INIT_X = ${-start[1]}, RED_INIT_Y = ${start[0]};
+    static final double CELL_OFFSET_IN = ${Math.abs(match.cellCentre(hive)[1] / IN).toFixed(2)};
     // Burst start rpm, forward to start-side point, forward to far-side point.
     static final double[][] POINTS = {
 ${rows.join(',\n')}

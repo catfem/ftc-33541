@@ -4,6 +4,7 @@ package org.firstinspires.ftc.teamcode.subsystems;
 final class SimShotDatabase {
     // Sim +X points toward blue (FTC +Y), so sim +Y points toward FTC -X.
     static final double RED_INIT_X = 63, RED_INIT_Y = -13.5;
+    static final double CELL_OFFSET_IN = 15.44;
     // Burst start rpm, forward to start-side point, forward to far-side point.
     static final double[][] POINTS = {
         {4100, 21.56, 104.44},

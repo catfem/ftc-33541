@@ -22,11 +22,11 @@ public class ShotLightPresetTest {
         ShotLight.persist = previousPersist;
     }
 
-    @Test public void eachCellRequiresItsOwnPointAndHeading() {
+    @Test public void eachCellRequiresItsOwnRangeAndHeading() {
         for (double[] point : SimShotDatabase.POINTS) {
             light.updatePreset(point[0], point[1], 0, 0, false, null);
             assertTrue(light.isGreen());
-            light.updatePreset(point[0], point[1], 3, 0, false, null);
+            light.updatePreset(point[0], point[1] + 3, 0, 0, false, null);
             assertFalse(light.isGreen());
             light.updatePreset(point[0], point[1], 0, Math.toRadians(15), false, null);
             assertFalse(light.isGreen());
@@ -37,6 +37,18 @@ public class ShotLightPresetTest {
             assertFalse(light.isGreen());
             light.updatePreset(point[0], point[2], 0, -Math.PI, false, null);
             assertTrue(light.isGreen());
+        }
+    }
+
+    @Test public void sidewaysMovementWorksWhenAimedInsideTheArc() {
+        for (double deg : new double[]{-24, 24, 26}) {
+            double bearing = Math.toRadians(deg);
+            double x = 47.56 - 31 * Math.cos(bearing);
+            double y = -31 * Math.sin(bearing);
+            light.updatePreset(4400, x, y, bearing, false, null);
+            assertEquals(Math.abs(deg) < 25, light.isGreen());
+            light.updatePreset(4400, x, y, 0, false, null);
+            assertFalse(light.isGreen());
         }
     }
 

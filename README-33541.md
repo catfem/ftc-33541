@@ -876,6 +876,11 @@ not yet on the robot.
 A goBILDA RGB Indicator Light (PWM) on a servo port, configured as a **servo named `rgb`**.
 Without it in the configuration, TeleOp runs as before.
 
+Run **33541: RGB Test** and press START to cycle red, yellow and green every 2 seconds.
+Compare the light with the commanded colour and servo port on the Driver Station.
+The standard hub outputs about 1,104 µs for red at 0.280, above the 1,100 µs cutoff.
+[goBILDA indicator](https://www.gobilda.com/rgb-indicator-light-pwm-controlled/) · [PWM settings](https://crossbotics.com/ftc-helper/docs/reference/parts/lights/)
+
 TeleOp starts in saved-mark mode. In that mode the colours mean the following.
 
 | Colour | Means |
@@ -893,7 +898,7 @@ squares, the default counts as 0.2 of a mark). If the marks say the shooter fire
 the light turns the direction round and the Driver Station says to set `SHOOTER_FACING_DEG`.
 Hold START 1.5 s to clear all marks.
 
-**Simulated shooting points.** Presets use Pinpoint and a saved Odometry Setup. TeleOp chooses
+**Simulated shooting zones.** Presets use Pinpoint and a saved Odometry Setup. TeleOp chooses
 the first available reference and shows its name on the Driver Station.
 
 1. **Limelight.** After the first accepted field fix (two or more tags), the light uses the
@@ -907,16 +912,17 @@ In 33541 TeleOp, select A or Y on gamepad 1. Click the **gamepad 2 left stick** 
 start-side cell, twice for the opposite cell, or a third time to return to saved marks. Select
 the side that is currently up after each hive tip. “Start-side” denotes the initially raised
 cell. The preset alliance starts red each run. Click the **gamepad 2 right stick** for blue.
-The Driver Station shows field X/Y corrections with Limelight or web INIT and INIT forward/left
-corrections with sim INIT. Viewed from the red wall, +X is right and +Y is toward blue.
+The Driver Station shows distance to the cell, approach angle and the turn needed to aim.
+Viewed from the red wall, +X is right and +Y is toward blue.
 [FTC field coordinates](https://ftc-docs.firstinspires.org/en/latest/game_specific_resources/field_coordinate_system/field-coordinate-system.html)
-Positive turn is left. Green means
-the robot centre is within 2 in of that point and the shooter heading is within 10°. Red means
+Positive turn is left. Green covers a curved band within 2 in of the preset range and 25° either
+side of the straight approach. Aim within 10° of the cell from your current position. Red means
 the driver still needs to move or turn. Yellow means the pose or a matching speed is unavailable.
 
 The database uses the planned first pollen's speed, rounded to the nearest tested speed within
 50 rpm. From the sim INIT at 4,400 rpm the points are 16.56 in forward facing the original direction and 109.44 in
-forward facing back. The sim scored 161 of 192 pollen at each. These predictions use the game
+forward facing back. Both zones span 29–33 in from the cell. At 31 in the sim scored 161 of
+192 pollen straight on and 168–169 at the two 25° edges when aimed at the cell. These predictions use the game
 sim's estimated 40 in opening and 18 in exit heights. Field accuracy still needs a robot check.
 
 Run `node tools/physim/shot_presets.cjs` to regenerate the database. For each speed from
