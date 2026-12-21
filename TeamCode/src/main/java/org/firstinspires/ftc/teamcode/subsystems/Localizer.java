@@ -334,6 +334,9 @@ public class Localizer {
             odo = "NO POSITION: Pinpoint " + pinpointSilent + " does NOT ANSWER - check its plug and that the configuration has the hub and I2C bus it is plugged into";
         else if (pinpoint == null)
             odo = "NO POSITION: no goBILDA Pinpoint in the configuration (pods can't be read from an I2C port without one)";
+        else if (!setUp && OdometryStore.oldSetup)
+            odo = "Pinpoint '" + pinpointName + "': heading OK - NO POSITION / counter hit: the saved setup is the OLD one"
+                    + " (sideways pod not checked; it may read backwards). Run '33541 Odometry Setup' again";
         else if (!setUp)
             odo = "Pinpoint '" + pinpointName + "': heading OK - NO POSITION / counter hit until '33541 Odometry Setup' is run";
         else

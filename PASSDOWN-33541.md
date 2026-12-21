@@ -40,8 +40,10 @@ pollen), `POLLEN_LEAD_S = {0, 0.095, 0.037, 0.11}`, `POLLEN_TOL_RPM = 60`,
 0.16; the robot has run 0.2 since the 20 Dec install), a comment in BurstController about the
 17 Dec → 18 Dec structure change, and a double space in `public class  Intake`.
 
-**Not done on the hub yet:** the Odometry Setup (5 turns by hand) has never been saved.
-Field-centric driving works without it.
+**Odometry Setup:** a setup saved with the old code made the counter hit fly off towards a push
+(21 Dec): the old setup guessed the sideways pod's side from the CAD. The new setup (branch
+`team33541-odometry-sideways`) pushes it left too, and ignores an old saved setup. Run it again
+after installing. Field-centric driving works without it.
 
 ## What we learned on 21 Dec
 
@@ -110,7 +112,8 @@ Only steps 2 and 3, plus 2 motors and a 5× flywheel, make the fast nonstop burs
   burst scores, tap gamepad 2 START, and again from a second angle. README "Shot light".
 
 - **Install `71a879b` (pin guard)?** It's ready, but only when the team wants it.
-- **Save the Odometry Setup** on the hub (5 turns by hand + one short push).
+- **Install the sideways setup fix and run the Odometry Setup again** (5 turns by hand, a push
+  forward, a push left). Until then the old setup can send the robot off towards a push.
 - **Live field view:** the web page (`http://192.168.43.1:8080/33541`) is for home only. R704.D
   allows only the Driver Station app to show data at events, and the DS map is the legal one
   there.

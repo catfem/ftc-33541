@@ -14,7 +14,7 @@ the shooter is on (A / Y), so a burst never waits for it.
 | **33541 Shooter Test + Log** | Step test + bursts, then calibrates the flywheel model from its log |
 | **33541 Calibrate from latest log** | Calibrates from the newest log on the hub; START applies it, STOP cancels |
 | **33541 Auto: Shoot Preload** | Spins up from rest and shoots the preload with the TeleOp burst (see Auto below) |
-| **33541 Odometry Setup** | Once: checks the 2 odometry pods on the Pinpoint (plugs, directions), checks its gyro, measures the pods from 5 turns by hand, saves (see "Drive, position and battery" below) |
+| **33541 Odometry Setup** | Once: checks the 2 odometry pods on the Pinpoint (plugs, directions), checks its gyro, measures the pods from 5 turns by hand and a push forward and left, saves (see "Drive, position and battery" below) |
 
 ## Controls (TeleOp)
 
@@ -588,10 +588,31 @@ stops answering.
    is upside down.
 2. Push it straight forward a little (~10 cm) and press A. A turn alone can't tell "forward pod
    on the left, counting forwards" from "on the right, counting backwards"; this push settles
-   it. The sideways pod's side follows from the CAD (ahead of the middle when the forward pod is
-   on the left).
-3. Y saves. Optional first: hold A and the robot spins 2 turns itself; its position must stay
+   it.
+3. Push it straight LEFT a little (~10 cm, sideways, not turning it) and press A. The same for
+   the sideways pod: ahead of the middle counting one way, or behind counting the other.
+   A push that turns the robot more than 6° is refused (push again).
+4. Y saves. Optional first: hold A and the robot spins 2 turns itself; its position must stay
    within 1 in. The screen also shows how far the robot moved (forward / left) if you push it.
+
+**21 Dec: the counter hit flew off towards a push.** Before 21 Dec there was no step 3: the
+sideways pod's side came from the CAD (ahead of the middle when the forward pod is on the left).
+If the robot is built the other way, that guess flips the pod's direction and its offset together.
+Turning in place still reads right, so the spin check passes, but a push sideways reads the
+other way: pushed left, the odometry says right, and the counter hit drives further left, at full
+power, and keeps going. More PID gain can't fix that: it only pushes the wrong way harder.
+- All 16 ways the pods can be mounted (each pod on either side, counting either way): the old
+  setup reads 8 of them backwards sideways, the new one reads all 16 right.
+- `tools/physim/drivesim2d.py backwards` (standing hits, counter hit on): with the right odometry
+  every hit is back within 0.2 in. With the sideways pod backwards, every hit, even a small bump
+  or a hit from the front, ends 85–128 in away at 43–57 in/s.
+- A setup saved before 21 Dec (`setup=pinpoint` in `33541_odometry.txt`) is no longer used: no
+  position and no counter hit until the setup is run again (it saves `setup=pinpoint2`). The
+  screen says "the saved setup is the OLD one". Field-centric and the heading hold still work.
+- Step 3 says if the old guess was wrong for this robot.
+- Not added: a guard that stops the counter hit when it speeds away from its spot. Without
+  encoders on the drive motors, a robot shoving ours looks the same, and in the sim it tripped
+  in 79 of 396 runs of real hits, shoves and pins, even only beyond 20 in from the spot.
 
 Until it is saved there is no position and no counter hit, so a pod that counts the wrong way
 can never push the robot off. Field-centric and the heading hold work without it (20 Dec): they
@@ -877,7 +898,8 @@ Nothing changes while you drive. Settings change only when:
 - **You change a pollen's trim** (gamepad 2 dpad up / down). Saved at once. Submitting the same burst
   again replaces its report, and share/back undoes it.
 - **The odometry setup is run** ("33541 Odometry Setup", Y to save): pod directions and positions,
-  in `33541_odometry.txt`. Nothing else writes it.
+  in `33541_odometry.txt`. Nothing else writes it. A file from before 21 Dec is not used (see
+  "21 Dec: the counter hit flew off towards a push").
 - **A calibration is run.** "Shooter Test + Log" or "Calibrate from latest log" refits the flywheel
   model (`control/FlywheelModel`, which sets the PIDF gains) and the burst gap. Run one after
   anything on the shooter changes (roller, chain, motor, friction).

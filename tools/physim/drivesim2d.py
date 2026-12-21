@@ -349,7 +349,7 @@ def mix(mode, drv, cor, floor=0.0):
 # =============================================================================== physics
 class World:
     def __init__(s, mass=14.0, mu=1.0, inertia_k=1.0, voc=12.6, loop=0.010, jitter=0.3,
-                 vel_noise=0.15, w_noise=0.004, seed=1, flip=False):
+                 vel_noise=0.15, w_noise=0.004, seed=1, flip=False, odo_fwd=1.0, odo_side=1.0):
         s.m = mass
         s.I = inertia_k * mass * (0.457 ** 2 + 0.457 ** 2) / 12
         s.mu = mu
@@ -360,6 +360,10 @@ class World:
         s.w_noise = w_noise
         s.rng = random.Random(seed)
         s.flip = -1.0 if flip else 1.0
+        # odo_side / odo_fwd = -1: that pod reads BACKWARDS with its offset flipped too (a wrong
+        # setup): turning in place still reads right, a push that way reads the other way
+        s.odo_fwd, s.odo_side = odo_fwd, odo_side
+        s.odx = s.ody = 0.0
         s.x = s.y = s.h = 0.0
         s.vX = s.vY = s.w = 0.0
         s.ww = [0.0] * 4
@@ -377,7 +381,8 @@ class World:
         else:
             vx = vy = w = 0.0
         g = s.rng.gauss
-        return (s.x / IN, s.y / IN, s.flip * s.h,
+        ox, oy = (s.x, s.y) if s.odo_fwd == 1 and s.odo_side == 1 else (s.odx, s.ody)
+        return (ox / IN, oy / IN, s.flip * s.h,
                 vx / IN + g(0, s.vel_noise), vy / IN + g(0, s.vel_noise), s.flip * w + g(0, s.w_noise))
 
     def run(s, robot, sticks, t_end, hits=(), shooting=lambda t: False, rec_every=0.005, walls=()):
@@ -485,11 +490,18 @@ class World:
             s.w += tau / s.I * DT
             s.x += s.vX * DT
             s.y += s.vY * DT
+            ovX, ovY = s.vX, s.vY
+            if s.odo_fwd != 1 or s.odo_side != 1:       # what a wrongly set-up Pinpoint integrates
+                ovr = s.odo_fwd * (s.vX * c + s.vY * sn)
+                ovs = s.odo_side * (-s.vX * sn + s.vY * c)
+                ovX, ovY = ovr * c - ovs * sn, ovr * sn + ovs * c
+                s.odx += ovX * DT
+                s.ody += ovY * DT
             s.h += s.w * DT
             t += DT
             if t >= next_hist:
                 next_hist += 0.001
-                s.hist.append((t, s.x, s.y, s.h, s.vX, s.vY, s.w))
+                s.hist.append((t, s.x, s.y, s.h, ovX, ovY, s.w))
                 if len(s.hist) > 50:
                     del s.hist[:25]
             if t >= next_rec:
@@ -909,6 +921,22 @@ def pin_test(g):
               % (sum(r[0] for r in res), sum(r[1] for r in res), sum(r[2] for r in res)))
 
 
+def backwards_test(g):
+    """A wrong odometry setup (21 Dec, the robot flew off towards a push): the sideways pod reads
+    backwards with its offset flipped too - turning in place still reads right, so the setup's spin
+    check passes, but a push sideways reads the other way. Standing hits, counter hit on."""
+    print('%-18s %-16s %9s %9s %9s' % ('hit', 'odometry', 'max off', 'end off', 'top in/s'))
+    for nm, frm, off, n, du in (('left', 90, -0.15, 150, 0.15), ('right', -90, 0.0, 150, 0.15),
+                                ('front', 0, 0.0, 150, 0.15), ('corner 45', 45, 0.0, 150, 0.15),
+                                ('small bump left', 90, -0.1, 80, 0.12)):
+        for lab, side in (('right', 1.0), ('sideways BACKWARDS', -1.0)):
+            w = World(odo_side=side)
+            tr = w.run(Robot(g, True), lambda t: (0, 0, 0), 3.5, hits=[hit(0.5, n, du, frm, off)])
+            dd = [math.hypot(p[1], p[2]) for p in tr]
+            print('%-18s %-18s %6.1f in %6.1f in %7.0f' % (nm, lab, max(dd), dd[-1],
+                                                        max(math.hypot(p[4], p[5]) for p in tr if p[0] > 0.7)))
+
+
 def variant(**kw):
     g = dict(BASE)
     g.update(kw)
@@ -918,6 +946,9 @@ def variant(**kw):
 if __name__ == '__main__':
     if len(sys.argv) > 1 and sys.argv[1] == 'tune':
         tune()
+        sys.exit(0)
+    if len(sys.argv) > 1 and sys.argv[1] == 'backwards':
+        backwards_test(dict(TUNED))
         sys.exit(0)
     if len(sys.argv) > 1 and sys.argv[1] == 'pins':
         pin_test(dict(TUNED))

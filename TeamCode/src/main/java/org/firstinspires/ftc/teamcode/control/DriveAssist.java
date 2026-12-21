@@ -6,6 +6,7 @@ import com.qualcomm.robotcore.util.RobotLog;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.subsystems.Drivetrain;
 import org.firstinspires.ftc.teamcode.subsystems.Localizer;
+import org.firstinspires.ftc.teamcode.tuning.OdometryStore;
 import org.firstinspires.ftc.teamcode.web.FieldView;
 
 import java.util.Locale;
@@ -279,7 +280,8 @@ public class DriveAssist {
                         : pauseLeftS > 0 ? " (heading hold paused: turned the wrong way)" : " (no heading: Pinpoint not answering)") : "",
                 HEADING_HOLD && headingOk(loc) ? "on" : "off",
                 POSITION_HOLD && loc.hasPose() && !headingBackwards ? "on"
-                        : (POSITION_HOLD ? (loc.hasPose() ? "off" : "off (no position: run the setup)") : "off"));
+                        : (POSITION_HOLD ? (loc.hasPose() ? "off" : OdometryStore.oldSetup ? "off (old setup: run the Odometry Setup again)"
+                                : "off (no position: run the setup)") : "off"));
         if (headingBackwards)
             t.addLine("!! HEADING RUNS BACKWARDS: the hold turned the robot one way, the gyro said the other."
                     + " Is the Pinpoint upside down? Heading hold, field-centric, counter hit OFF. Run 33541 Odometry Setup.");
