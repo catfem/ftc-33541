@@ -121,9 +121,9 @@ public class RobotConstants {
     /** Green within this distance of the scoring distance (in). Simulated (no learning): 2.95 IN per burst at
      *  the right distance, 2.91 at 2 in too close, 2.65 at 2 in too far, under 2 at 4 in too far. */
     public static double SHOT_LIGHT_DIST_IN = 2.0;
-    /** Preset zone extends this far either side of the straight approach, measured at the cell. */
+    /** Manually marked zone either side of the mark. Presets use the simulated angular spans. */
     public static double SHOT_ZONE_HALF_ANGLE_DEG = 45;
-    /** Green within this angle of the hive (deg): (10 in half cell - 1.4 in pollen radius - 2.7 in scatter) / 33 in. */
+    /** Separate aim cue within this angle of the hive (deg). */
     public static double SHOT_LIGHT_ANGLE_DEG = 10;
     /** Marks this far apart in direction count as measuring the distance (telemetry only). */
     public static double SHOT_LIGHT_MIN_SPREAD_DEG = 15;

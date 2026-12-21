@@ -849,7 +849,8 @@ and the Auto hand it the pose, the trail and what the holds hold (a few microsec
   - x, y, heading, speed, turn rate, the drive state, the OpMode and its loop time.
 
   "Follow, 4 ft" zooms in on the robot, so a hit and the way back show inch by inch. Without a
-  Limelight fix, (0, 0) is where the robot stood at INIT. "Place..." puts that spot on the field and
+  Limelight fix, odometry starts at the INIT spot. Presets show the simulated start until you
+  place the robot. "Place..." puts the actual INIT spot on the field and
   "Turn 90°" sets the way it faced, so the drawing matches where the robot really drove. The
   hub keeps that setting across runs and browser restarts. An older browser's saved placement is
   imported when it first connects to a hub with no saved choice. **Centre** explicitly places
@@ -884,8 +885,12 @@ The standard hub outputs about 1,104 µs for red at 0.280, above the 1,100 µs c
 TeleOp starts on the start-side cell unless there are saved marks. The light works while
 driving with the shooter off. It previews A before the first spin-up and keeps the last
 planned speed after B. On the field page the shot-light panel shows the commanded colour,
-shooter status and aiming guidance. The green band marks the zone and a dashed line points
-to the cell. The dashed circle shows the full shooting distance around the hive cell.
+shooter status and aiming guidance. The field map labels the red and blue hives and outlines
+the selected cell in white. The dashed line points to the cell, the dashed circle shows the
+nominal range and the green bands show the shooting zones. A diamond marks the closest
+simulated shot point or your saved mark. Its short line shows which way to face. The panel
+gives the point's X, Y and heading. With a mark relative to an unplaced INIT the map shows
+the estimated hive in that local frame.
 
 | Colour | Means |
 |---|---|
@@ -921,23 +926,31 @@ In 33541 TeleOp, A or Y on gamepad 1 starts the shooter and updates the guidance
 Click the **gamepad 2 left stick** to cycle the cells and any saved marks. Select
 the side that is currently up after each hive tip. “Start-side” denotes the initially raised
 cell. The preset alliance starts red each run. Click the **gamepad 2 right stick** for blue.
-The Driver Station shows distance to the cell, approach angle and the turn needed to aim.
+The Driver Station shows range, approach angle, the turn needed to aim and the closest shot point.
 Viewed from the red wall, +X is right and +Y is toward blue.
 [FTC field coordinates](https://ftc-docs.firstinspires.org/en/latest/game_specific_resources/field_coordinate_system/field-coordinate-system.html)
-Positive turn is left. Green covers a curved band within 2 in of the preset range and 45° either
-side of the straight approach. The separate aim cue reads aligned within 10° of the cell.
+Positive turn is left. Green covers the simulated clear approaches within 2 in of the
+preset range. The separate aim cue reads aligned within 10° of the cell.
 Yellow means the pose or a matching speed is unavailable.
 
 The database uses the planned first pollen's speed, rounded to the nearest tested speed within
 50 rpm. From the sim INIT at 4,400 rpm the points are 16.56 in forward facing the original direction and 109.44 in
-forward facing back. Both zones span 29–33 in from the cell. At 31 in the sim scored 161 of
-192 pollen straight on and 179 at each 45° edge when aimed at the cell. These predictions use the game
-sim's estimated 40 in opening and 18 in exit heights. Field accuracy still needs a robot check.
+forward facing back. Both zones span 29–33 in from the cell. At 31 in, the red start-side
+cell has a clear shot from 60° counterclockwise from +X. At 90° it is blocked.
 
 Run `node tools/physim/shot_presets.cjs` to regenerate the database. For each speed from
 4,100 through 5,000 rpm in 100 rpm steps, it runs 48 seeded four-pollen bursts at 13.45 V,
 compares their scores at each unobstructed whole-inch range along the hive line and saves the
 highest-scoring point for each cell side. Ties use the shorter range.
+
+The simulator then sweeps 360° in 1° steps at each whole-inch radius in the ±2 in band.
+It refines the ends of each clear arc, checking that the aimed robot fits and a nominal
+shot enters the selected cell directly with the opposing hive tipped either way. Each
+radius covers up to half an inch on each side, clipped to the band. TeleOp finds the
+closest point on those arcs at the robot's actual bearing or at an arc end. The same
+arcs drive the light and the web overlay. Only manual marks use the fixed ±45° arc.
+The model assumes a stationary robot, no other robots, a 40 in opening height and an
+18 in exit height. These predictions still need a field check.
 
 Tested on the PC with made-up marks around a hive 30 in away (the default says 33): one mark is off
 by 1.4 in and 5° at 60° around the hive; two marks 30° apart are off by under 1 in and 1°.
@@ -948,10 +961,8 @@ starts on the same spot. Clear them after starting elsewhere (or on the other al
 Limelight puts the robot on the field, the marks taken then are in field coordinates and stay
 right from any start. **After the hive tips**, the up cell is on the other side: mark again.
 
-**What it doesn't do.** It doesn't change any speed. The window and the trims are corrections that
-make pollen land from the team's usual spot, so the light keeps that distance whatever the aims
-are. Aiming by distance (≈44 rpm per inch farther) would let more spots score, but it changes the
-shooter's speeds: not done.
+**Speed control.** Guidance never changes the shooter speed. Presets follow the planned
+speed. Manually saved marks keep their measured distance when the speed changes.
 
 **The distance band, simulated** (the robot's own burst code, no learning, the 18:23 landing
 scatter, 4 seeds × 80 bursts; standing d inches too far is the window moving up 44.2 rpm per inch,

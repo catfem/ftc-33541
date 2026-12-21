@@ -35,6 +35,9 @@
   #shot { border-left: 4px solid var(--signal, var(--dim)); }
   #shotColor { color: var(--signal, var(--dim)); }
   #shotInfo { margin-top: 5px; font-variant-numeric: tabular-nums; }
+  #shotPoint { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+  #shotPoint b { font-variant-numeric: tabular-nums; }
+  #shotPoint span { color: var(--dim); }
   .big { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .big span { display: block; font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .05em; }
   .big b { font: 600 22px/1.25 ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; }
@@ -59,12 +62,15 @@
 </head>
 <body>
 <main>
-  <div id="wrap"><canvas id="c" aria-label="Field with the robot's live position"></canvas><div id="cursor"></div></div>
+  <div id="wrap"><canvas id="c" aria-label="Field with the robot, red and blue hives, and shooting zone"></canvas><div id="cursor"></div></div>
   <aside>
     <div class="card" id="status"><span class="dot"></span><span id="statusText">Connecting...</span></div>
     <section class="card" id="shot">
       <strong>Shot light · <span id="shotColor">Waiting</span></strong>
       <div id="shotInfo"></div>
+      <div id="shotPoint" hidden>
+        ◇ <span id="pointName"></span><br><b id="pointPose"></b>
+      </div>
       <div class="note" id="shotMode"></div>
     </section>
     <div class="card">
@@ -98,7 +104,8 @@
       <div class="ctl"><span>Where the robot stood at INIT (used until a Limelight fix)</span><div>
         <button id="bPlace">Place...</button><button id="bRot">Turn 90&deg;</button><button id="bCentre">Centre</button><button id="bUnset">Clear placement</button></div></div>
       <p class="note" id="startNote"></p>
-      <p class="note legend"><i style="background:var(--robot)"></i>robot <i style="background:var(--trail)"></i>trail <i style="background:var(--hold)"></i>hold (counter hit spot / heading)</p>
+      <p class="note legend"><i style="background:var(--robot)"></i>robot <i style="background:var(--trail)"></i>trail <i style="background:var(--hold)"></i>hold<br>
+        <i style="background:var(--ok)"></i>shooting zone &nbsp; ◇ shot point &nbsp; ◎ target cell</p>
     </div>
     <p class="note">Home / practice only. At an event no laptop or phone may join the robot's Wi-Fi
       (competition manual R704); the Driver Station map (bottom of the TeleOp telemetry) is the one to use there.</p>
@@ -112,7 +119,7 @@ const $ = id => document.getElementById(id);
 const cv = $("c"), ctx = cv.getContext("2d"), wrap = $("wrap");
 const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const C = {};
-for (const k of ["bg", "trail", "robot", "hold", "warn", "dim", "tileA", "tileB", "seam", "wall", "text"]) C[k] = css("--" + k);
+for (const k of ["bg", "trail", "robot", "hold", "warn", "ok", "dim", "tileA", "tileB", "seam", "wall", "text"]) C[k] = css("--" + k);
 
 let run = -1, seq = 0, pts = [], last = null, failures = 0, offline = false;
 let follow = false, paused = false, placing = false, trailS = 30;
@@ -161,12 +168,26 @@ async function syncStart(remote) {
   }
 }
 function onField() { return !!(last && last.field); }
+// Before the first response (and in old log replays), use the game sim's layout.
+function hiveLayout() {
+  return (last && last.hives) || {offset: 15.44, redY: -13.5, halfX: 6.02, halfY: 10, initX: 63};
+}
+function usingSimStart() {
+  const zone = last && last.shot && last.shot.zone;
+  return !placed && !onField() && !!(zone && zone.arcs);
+}
+function viewStart() {
+  if (!usingSimStart()) return start;
+  const layout = hiveLayout(), zone = last.shot.zone, red = zone.y < 0;
+  return {x: red ? layout.initX : -layout.initX, y: zone.y, h: red ? 180 : 0};
+}
 function toView(x, y) {
   if (onField()) return [x, y];
-  const a = start.h * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
-  return [start.x + x * c - y * s, start.y + x * s + y * c];
+  const pose = viewStart();
+  const a = pose.h * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  return [pose.x + x * c - y * s, pose.y + x * s + y * c];
 }
-function hView(h) { return onField() ? h : h + start.h * Math.PI / 180; }
+function hView(h) { return onField() ? h : h + viewStart().h * Math.PI / 180; }
 function wrapDeg(d) { d = ((d + 180) % 360 + 360) % 360 - 180; return d === -180 ? 180 : d; }
 
 // ---------------------------------------------------------------- view
@@ -205,9 +226,11 @@ function draw() {
   ctx.clip();
   drawField();
   drawShotZone();
+  drawHives();
   drawTrail();
   drawHold();
   drawRobot();
+  drawShotPoint();
   ctx.restore();
   drawLabels();
 }
@@ -255,14 +278,53 @@ function drawField() {
   }
 }
 
+function drawHives() {
+  const layout = hiveLayout();
+  const zone = isLive() && last.shot && last.shot.zone;
+  // An unplaced, hand-learned hive only has coordinates relative to INIT.
+  if (zone && !zone.field && !placed && !placing) return;
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const fontSize = Math.max(9, Math.min(13, K * 4));
+  ctx.font = "bold " + fontSize + "px system-ui";
+  for (const red of [true, false]) {
+    const y = red ? layout.redY : -layout.redY;
+    const color = red ? "#ff8383" : "#78bcff";
+    ctx.fillStyle = color;
+    ctx.strokeStyle = C.bg;
+    ctx.lineWidth = 3;
+    for (const [label, offset] of [[red ? "RED" : "BLUE", -0.6], ["HIVE", 0.6]]) {
+      ctx.strokeText(label, px(0), py(y) + fontSize * offset);
+      ctx.fillText(label, px(0), py(y) + fontSize * offset);
+    }
+    for (const x of [-layout.offset, layout.offset]) {
+      const selected = zone && zone.field && Math.hypot(zone.x - x, zone.y - y) < 0.1;
+      ctx.strokeStyle = selected ? C.text : color;
+      ctx.lineWidth = selected ? 2.5 : 1.5;
+      ctx.fillStyle = color;
+      ctx.globalAlpha = selected ? 0.4 : 0.13;
+      const rect = [px(x - layout.halfX), py(y + layout.halfY), 2 * layout.halfX * K, 2 * layout.halfY * K];
+      ctx.fillRect(...rect);
+      ctx.globalAlpha = 1;
+      ctx.strokeRect(...rect);
+      if (selected) {
+        ctx.beginPath();
+        ctx.arc(px(x), py(y), Math.min(10, K * 4), 0, 2 * Math.PI);
+        ctx.stroke();
+      }
+    }
+  }
+  ctx.restore();
+}
+
 function drawShotZone() {
   const zone = last && last.shot && last.shot.zone;
   if (!zone || !isLive() || !last.pos) return;
   const [x, y] = zone.field ? [zone.x, zone.y] : toView(zone.x, zone.y);
   const axis = -(zone.field ? zone.axis : hView(zone.axis));
-  const lo = axis - zone.halfAngle, hi = axis + zone.halfAngle;
-  const inner = K * Math.max(0, zone.radius - zone.tolerance);
-  const outer = K * (zone.radius + zone.tolerance);
+  const inner = Math.max(0, zone.radius - zone.tolerance);
+  const outer = zone.radius + zone.tolerance;
   ctx.save();
   // The dashed circle shows the marked range. Only the solid band counts as in zone.
   ctx.strokeStyle = C.dim;
@@ -272,27 +334,63 @@ function drawShotZone() {
   ctx.arc(px(x), py(y), K * zone.radius, 0, Math.PI * 2);
   ctx.stroke();
   ctx.setLineDash([]);
-  ctx.strokeStyle = C.ok;
-  ctx.fillStyle = "rgba(61,220,132,0.24)";
-  ctx.lineWidth = 1.5;
+  // Draw all radial slices as one path to avoid seams between adjacent bands.
+  function band(r0, r1, lo, hi) {
+    if (r0 >= r1) return;
+    ctx.moveTo(px(x) + K * r1 * Math.cos(lo), py(y) + K * r1 * Math.sin(lo));
+    ctx.arc(px(x), py(y), K * r1, lo, hi);
+    ctx.arc(px(x), py(y), K * r0, hi, lo, true);
+    ctx.closePath();
+  }
   ctx.beginPath();
-  ctx.arc(px(x), py(y), outer, lo, hi);
-  ctx.arc(px(x), py(y), inner, hi, lo, true);
-  ctx.closePath();
-  ctx.fill(); ctx.stroke();
+  if (zone.arcs) {
+    for (const row of zone.arcs) {
+      const r0 = Math.max(inner, row[0] - 0.5), r1 = Math.min(outer, row[0] + 0.5);
+      for (let i = 1; i < row.length; i += 2) {
+        band(r0, r1, axis - row[i + 1] * Math.PI / 180, axis - row[i] * Math.PI / 180);
+      }
+    }
+  } else {
+    band(inner, outer, axis - zone.halfAngle, axis + zone.halfAngle);
+  }
+  ctx.fillStyle = "rgba(61,220,132,0.65)";
+  ctx.fill();
   const [rx, ry] = toView(last.x, last.y);
+  ctx.strokeStyle = C.ok;
+  ctx.lineWidth = 1.5;
   ctx.setLineDash([4, 5]);
   ctx.beginPath(); ctx.moveTo(px(rx), py(ry)); ctx.lineTo(px(x), py(y)); ctx.stroke();
   ctx.fillStyle = C.ok;
   ctx.beginPath(); ctx.arc(px(x), py(y), 4, 0, 2 * Math.PI); ctx.fill();
-  ctx.setLineDash([]);
+  if (!zone.field) {
+    ctx.fillStyle = C.text;
+    ctx.font = "bold 12px system-ui";
+    ctx.fillText("Marked hive", px(x) + 7, py(y) - 6);
+  }
+  ctx.restore();
+}
+
+function shotPoint() {
+  const zone = isLive() && last.pos && last.shot && last.shot.zone;
+  if (!zone || !zone.point) return null;
+  const [x, y, h] = zone.point;
+  return zone.field ? zone.point : [...toView(x, y), hView(h)];
+}
+
+function drawShotPoint() {
+  const point = shotPoint();
+  if (!point) return;
+  const [x, y, h] = point;
+  ctx.save();
+  ctx.translate(px(x), py(y));
+  ctx.rotate(-h);
+  ctx.strokeStyle = C.text;
+  ctx.fillStyle = C.bg;
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.arc(px(x) + K * zone.radius * Math.cos(axis), py(y) + K * zone.radius * Math.sin(axis),
-          4, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = C.text;
-  ctx.font = "bold 12px system-ui";
-  ctx.fillText("Hive", px(x) + 7, py(y) - 6);
+  ctx.moveTo(6, 0); ctx.lineTo(0, 6); ctx.lineTo(-6, 0); ctx.lineTo(0, -6);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(14, 0); ctx.stroke();
   ctx.restore();
 }
 
@@ -414,6 +512,13 @@ function panel() {
   const colors = {green: C.ok, red: C.warn, yellow: "#ffd166", off: C.dim};
   $("shot").style.setProperty("--signal", shot ? colors[shot.color] : C.dim);
   $("shotColor").textContent = shot ? shot.color.toUpperCase() : "Waiting for TeleOp";
+  const point = shotPoint();
+  $("shotPoint").hidden = !point;
+  if (point) {
+    $("pointName").textContent = shot.zone.arcs ? "Nearest shot point" : "Saved shot point";
+    $("pointPose").textContent = "X " + fmt(point[0], 1) + "  Y " + fmt(point[1], 1) +
+        " in  ·  " + fmt(wrapDeg(point[2] * 180 / Math.PI), 1) + "°";
+  }
   $("shotInfo").textContent = shot ? shot.text.replace(/^(RED|YELLOW|GREEN): /, "") : "";
   $("shotMode").textContent = shot ? (shot.enabled ? "Shooter on" : "Shooter off") +
       " · Green means robot centre in zone. Check aim separately." : "";
@@ -450,7 +555,7 @@ function panel() {
     hold = "heading hold, " + Math.abs(wrapDeg((last.hh - last.h) * 180 / Math.PI)).toFixed(1) + "\u00b0 off";
   }
   $("vhold").textContent = hold;
-  $("vframe").textContent = onField() ? "field (Limelight fix)"
+  $("vframe").textContent = onField() ? "field (Limelight fix)" : usingSimStart() ? "field (sim INIT)"
       : "from the INIT spot" + (placed ? " (placed)" : " (= field centre here)");
   $("vop").textContent = last.op || "-";
   $("vloop").textContent = last.loop > 0 ? last.loop.toFixed(1) + " ms (" + Math.round(1000 / last.loop) + " Hz)" : "-";
@@ -459,6 +564,7 @@ function panel() {
   $("startNote").textContent = pendingStart ? "Waiting for the hub to save the INIT placement."
       : onField() ? "Limelight field pose active."
       : placed ? "Hub INIT at x " + start.x + ", y " + start.y + ", facing " + start.h + "\u00b0."
+      : usingSimStart() ? "Using the preset start. Place the robot at its actual INIT spot to override."
       : "No hub INIT placement. View from the red wall: +X right, +Y toward blue.";
 }
 function lastT() { for (let i = pts.length - 1; i >= 0; i--) if (pts[i]) return pts[i].t; return 0; }
@@ -505,7 +611,11 @@ $("trail").onchange = e => { trailS = +e.target.value; draw(); };
 $("bClear").onclick = () => { pts = []; draw(); panel(); };
 $("bPause").onclick = () => { paused = !paused; $("bPause").classList.toggle("on", paused); $("bPause").textContent = paused ? "Resume" : "Pause"; draw(); panel(); };
 $("bPlace").onclick = () => { placing = !placing; $("bPlace").classList.toggle("on", placing); if (placing) setFollow(false); draw(); };
-$("bRot").onclick = () => saveStart({ ...start, h: (start.h + 90) % 360 });
+$("bRot").onclick = () => {
+  const pose = viewStart();
+  // Web placements use whole inches. The simulated start can be on a half inch.
+  saveStart({ x: Math.round(pose.x), y: Math.round(pose.y), h: (pose.h + 90) % 360 });
+};
 $("bCentre").onclick = () => saveStart(origin);
 $("bUnset").onclick = () => saveStart(null);
 
@@ -515,7 +625,7 @@ cv.addEventListener("click", e => {
   placing = false;
   $("bPlace").classList.remove("on");
   saveStart({x: Math.round(Math.max(-HALF, Math.min(HALF, x))),
-             y: Math.round(Math.max(-HALF, Math.min(HALF, y))), h: start.h});
+             y: Math.round(Math.max(-HALF, Math.min(HALF, y))), h: viewStart().h});
 });
 cv.addEventListener("mousemove", e => {
   const r = cv.getBoundingClientRect(), [x, y] = world(e.clientX - r.left, e.clientY - r.top);

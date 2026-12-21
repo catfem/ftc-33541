@@ -30,12 +30,8 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * default distance SHOT_RANGE_IN with a small weight (SHOT_RANGE_PRIOR_WEIGHT):
  *   one mark: R = SHOT_RANGE_IN, the hive SHOT_RANGE_IN ahead of the mark;
  *   two or more marks from different angles: the lines cross at the hive, and R is measured.
- * The newest mark defines the middle of the arc. The distance band is from the simulator (the robot's own burst code, the 19 Dec
- * landing scatter, 100 rpm = 2.26 in of landing distance at the 68 deg launch). The angle band is
- * the cell's half width (10 in) less the pollen's radius and a scatter margin, at R.
- *
- * The aims are NOT used: the window and the trims are corrections that make pollen land in from
- * the team's usual spot, so a new aim does not mean a new distance.
+ * The newest mark defines the middle of a +/-45 degree arc. Its range is independent
+ * of the shooter aim. Simulated presets use the planned speed and a full angular survey.
  *
  * Frames: without a Limelight fix, positions are relative to where the robot stood at INIT, so a
  * saved mark is right only if the robot starts on the same spot (hold gamepad 2 START 1.5 s to
@@ -71,7 +67,7 @@ public class ShotLight {
     private enum Guide { MARKS, START_SIDE, FAR_SIDE }
     private Guide guide = Guide.MARKS;
     private boolean blueAlliance;
-    private FieldView.ShotZone zone;
+    private ShotZone zone;
 
     public void toggleAlliance() { blueAlliance = !blueAlliance; }
 
@@ -179,77 +175,82 @@ public class ShotLight {
         }
         if (field) updateFieldMark(x, y, h);
         else evaluateZone("marked", x, y, h, loc.toFieldX(hx, hy), loc.toFieldY(hx, hy),
-                range, loc.toFieldHeading(markAxis), loc.isOnField(), facingDeg);
+                range, loc.toFieldHeading(markAxis), loc.isOnField(), facingDeg, null);
     }
 
     void updateFieldMark(double x, double y, double heading) {
-        evaluateZone("marked", x, y, heading, hx, hy, range, markAxis, true, facingDeg);
+        evaluateZone("marked", x, y, heading, hx, hy, range, markAxis, true, facingDeg, null);
     }
 
     void updatePreset(double rpm, double x, double y, double heading, boolean fieldFix, FieldStart start) {
         boolean startSide = guide == Guide.START_SIDE;
         String reference = fieldFix ? "Limelight" : start != null ? "web INIT" : "sim INIT";
         String name = (blueAlliance ? "blue " : "red ") + (startSide ? "start-side" : "far-side") + " | " + reference;
-        double[] closest = null;
+        int closest = -1;
         double bestDifference = Double.POSITIVE_INFINITY;
-        for (double[] point : SimShotDatabase.POINTS) {
-            double difference = Math.abs(rpm - point[0]);
+        for (int i = 0; i < SimShotDatabase.POINTS.length; i++) {
+            double difference = Math.abs(rpm - SimShotDatabase.POINTS[i][0]);
             if (difference <= 50 && difference < bestDifference) {
-                closest = point;
+                closest = i;
                 bestDifference = difference;
             }
         }
-        if (closest == null) {
+        if (closest < 0) {
             green = false;
+            zone = null;
             set(LIGHT_YELLOW);
             state = "YELLOW: " + name + (Double.isNaN(rpm) ? " | select A or Y"
                     : String.format(Locale.US, " | no sim preset at %.0f rpm", rpm));
             return;
         }
-        name += String.format(Locale.US, " %.0f rpm", closest[0]);
-        double cellX = SimShotDatabase.RED_INIT_X + (startSide ? -1 : 1) * SimShotDatabase.CELL_OFFSET_IN;
-        double radius = Math.abs(cellX - closest[startSide ? 1 : 2]);
-        double axis = startSide ? Math.PI : 0;
+        double[] preset = SimShotDatabase.POINTS[closest];
+        name += String.format(Locale.US, " %.0f rpm", preset[0]);
+        double side = blueAlliance ? -1 : 1;
+        double cellOffset = (startSide ? 1 : -1) * SimShotDatabase.CELL_OFFSET_IN;
+        double radius = Math.abs(SimShotDatabase.RED_INIT_X - cellOffset - preset[startSide ? 1 : 2]);
         if (!fieldFix && start != null) {
             double fieldX = start.fieldX(x, y);
             y = start.fieldY(x, y);
             x = fieldX;
             heading += start.heading;
+        } else if (!fieldFix) {
+            // Place the whole run in FTC coordinates, even with only the simulator start.
+            x = side * (SimShotDatabase.RED_INIT_X - x);
+            y = side * (SimShotDatabase.RED_INIT_Y - y);
+            if (!blueAlliance) heading += Math.PI;
         }
-        if (fieldFix || start != null) {
-            // Red's reference start faces FTC -X. Blue's is rotated 180 degrees about field centre.
-            double side = blueAlliance ? -1 : 1;
-            evaluateZone(name, x, y, heading, side * (SimShotDatabase.RED_INIT_X - cellX),
-                    side * SimShotDatabase.RED_INIT_Y, radius, blueAlliance ? axis : axis + Math.PI,
-                    true, SHOOTER_FACING_DEG);
-        } else {
-            evaluateZone(name, x, y, heading, cellX, 0, radius, axis, false, SHOOTER_FACING_DEG);
-        }
+        double[][] arcs = SimShotDatabase.ARCS[2 * closest + (startSide ? 0 : 1)];
+        evaluateZone(name, x, y, heading, side * cellOffset, side * SimShotDatabase.RED_INIT_Y,
+                radius, side * cellOffset > 0 ? 0 : Math.PI, true, SHOOTER_FACING_DEG, arcs);
     }
 
     private void evaluateZone(String name, double x, double y, double heading, double cx, double cy,
-                              double radius, double axis, boolean field, double facing) {
-        zone = new FieldView.ShotZone(cx, cy, radius, SHOT_LIGHT_DIST_IN, axis, SHOT_ZONE_HALF_ANGLE_DEG, field);
-        double approach = Math.toDegrees(wrap(Math.atan2(y - cy, x - cx) - axis));
-        double turn = Math.toDegrees(wrap(Math.atan2(cy - y, cx - x) - heading - Math.toRadians(facing)));
-        double distance = Math.hypot(cx - x, cy - y);
-        green = Math.abs(distance - radius) <= SHOT_LIGHT_DIST_IN + 1e-9
-                && Math.abs(approach) <= SHOT_ZONE_HALF_ANGLE_DEG + 1e-9;
+                              double radius, double axis, boolean field, double facing, double[][] arcs) {
+        zone = new ShotZone(x, y, heading, Math.toRadians(facing), cx, cy, radius,
+                SHOT_LIGHT_DIST_IN, axis, Math.toRadians(SHOT_ZONE_HALF_ANGLE_DEG), field, arcs);
+        double turn = Math.toDegrees(zone.turn);
+        green = zone.inZone;
         set(green ? LIGHT_GREEN : LIGHT_RED);
         state = String.format(Locale.US,
-                "%s: %s | %s | range %.1f (%.1f-%.1f in), arc %+.0f (limit %.0f), %s %+.0f deg",
+                "%s: %s | %s | range %.1f in (%.1f-%.1f), approach %+.0f deg, %s %+.0f deg",
                 green ? "GREEN" : "RED", name, green ? "IN ZONE" : "OUTSIDE",
-                distance, radius - SHOT_LIGHT_DIST_IN, radius + SHOT_LIGHT_DIST_IN,
-                approach, SHOT_ZONE_HALF_ANGLE_DEG, Math.abs(turn) <= SHOT_LIGHT_ANGLE_DEG ? "aligned" : "turn", turn);
+                zone.distance, radius - zone.tolerance, radius + zone.tolerance, Math.toDegrees(zone.approach),
+                Math.abs(turn) <= SHOT_LIGHT_ANGLE_DEG ? "aligned" : "turn", turn);
     }
 
     public void publishView(boolean shooterOn) {
         String color = !SHOT_LIGHT_ON ? "off" : green ? "green" : zone == null ? "yellow" : "red";
-        FieldView.setShot(color, describe(), shooterOn, zone);
+        FieldView.setShot(color, describeStatus(), shooterOn, zone);
     }
 
     /** One line for the Driver Station. */
     public String describe() {
+        // The web page gets the same point and heading as numbers in the zone.
+        return describeStatus() + (zone == null ? "" : String.format(Locale.US, " | %s (%.1f, %.1f)",
+                zone.arcs == null ? "mark" : "nearest", zone.pointX, zone.pointY));
+    }
+
+    private String describeStatus() {
         String back = facingDeg != SHOOTER_FACING_DEG ? " | the marks say the shooter fires the other way: SHOOTER_FACING_DEG + 180?" : "";
         String fitInfo = guide != Guide.MARKS || measuredCell || Double.isNaN(range) ? "" : String.format(Locale.US, " | hive %.0f in away when it scores (%s)%s",
                 range, used >= 2 && spreadDeg >= SHOT_LIGHT_MIN_SPREAD_DEG

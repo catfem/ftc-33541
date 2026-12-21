@@ -1,5 +1,8 @@
 package org.firstinspires.ftc.teamcode.web;
 
+import org.firstinspires.ftc.teamcode.subsystems.ShotZone;
+import org.firstinspires.ftc.teamcode.subsystems.SimShotDatabase;
+
 import java.util.Locale;
 
 /**
@@ -25,22 +28,10 @@ public final class FieldView {
     static volatile FieldStart start;
     public static FieldStart getStart() { return start; }
 
-    /** Ring sector around the cell. Axis is the outward bearing in radians. */
-    public static final class ShotZone {
-        final double x, y, radius, tolerance, axis, halfAngle;
-        final boolean field;
-
-        public ShotZone(double x, double y, double radius, double tolerance,
-                        double axis, double halfAngleDeg, boolean field) {
-            this.x = x;
-            this.y = y;
-            this.radius = radius;
-            this.tolerance = tolerance;
-            this.axis = axis;
-            this.halfAngle = Math.toRadians(halfAngleDeg);
-            this.field = field;
-        }
-    }
+    // Same dimensions as the generated presets, available even before an OpMode starts.
+    private static final String HIVE_LAYOUT = ",\"hives\":{\"offset\":" + SimShotDatabase.CELL_OFFSET_IN
+            + ",\"redY\":" + SimShotDatabase.RED_INIT_Y + ",\"halfX\":" + SimShotDatabase.CELL_HALF_X
+            + ",\"halfY\":" + SimShotDatabase.CELL_HALF_Y + ",\"initX\":" + SimShotDatabase.RED_INIT_X + "}";
 
     private static String shotColor, shotText;
     private static boolean shooterOn;
@@ -187,6 +178,7 @@ public final class FieldView {
         sb.append(",\"loop\":"); num(sb, lm, 1);
         sb.append(",\"pos\":").append(p).append(",\"hdg\":").append(hd);
         sb.append(",\"setup\":").append(su).append(",\"field\":").append(of);
+        sb.append(HIVE_LAYOUT);
         FieldStart placement = start;
         sb.append(",\"start\":");
         if (placement == null) sb.append("null");
@@ -210,6 +202,24 @@ public final class FieldView {
                 sb.append(",\"tolerance\":"); num(sb, zone.tolerance, 2);
                 sb.append(",\"axis\":"); num(sb, zone.axis, 6);
                 sb.append(",\"halfAngle\":"); num(sb, zone.halfAngle, 6);
+                sb.append(",\"point\":["); num(sb, zone.pointX, 3);
+                sb.append(','); num(sb, zone.pointY, 3);
+                sb.append(','); num(sb, zone.pointHeading, 6);
+                sb.append(']');
+                if (zone.arcs != null) {
+                    sb.append(",\"arcs\":[");
+                    for (int i = 0; i < zone.arcs.length; i++) {
+                        if (i > 0) sb.append(',');
+                        sb.append('[');
+                        double[] row = zone.arcs[i];
+                        for (int j = 0; j < row.length; j++) {
+                            if (j > 0) sb.append(',');
+                            num(sb, row[j], 2);
+                        }
+                        sb.append(']');
+                    }
+                    sb.append(']');
+                }
                 sb.append('}');
             }
             sb.append('}');

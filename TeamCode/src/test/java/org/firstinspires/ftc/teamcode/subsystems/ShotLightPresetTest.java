@@ -59,6 +59,11 @@ public class ShotLightPresetTest {
             assertTrue(json.contains("\"color\":\"green\""));
             assertTrue(json.contains("\"enabled\":false"));
             assertTrue(json.contains("\"radius\":31"));
+            assertTrue(json.contains("\"hives\":{\"offset\":15.44"));
+            assertTrue(json.contains("\"point\":[46.44,-13.5,"));
+            assertTrue(json.contains("\"arcs\":[[29,"));
+            assertTrue(light.describe().contains("nearest (46.4, -13.5)"));
+            assertFalse(json.contains("nearest ("));
             light.updatePreset(aim, 0, 0, 0, false, null);
             light.publishView(false);
             assertTrue(FieldView.json(-1, 0).contains("\"color\":\"red\""));
@@ -69,16 +74,54 @@ public class ShotLightPresetTest {
         assertFalse(FieldView.json(-1, 0).contains("\"shot\":"));
     }
 
-    @Test public void greenIncludesBothEdgesEvenWhenTurnedAway() {
-        for (double deg : new double[]{-46, -45, -30, 30, 45, 46}) {
+    @Test public void computedArcsIncludeSideShotsAndExcludeBlockedDirections() {
+        for (double deg : new double[]{-150, -120, -90, -45, 45, 60, 90, 130, 175}) {
             double bearing = Math.toRadians(deg);
             double x = 47.56 - 31 * Math.cos(bearing);
             double y = -31 * Math.sin(bearing);
             light.updatePreset(4400, x, y, bearing, false, null);
-            assertEquals(Math.abs(deg) <= 45, light.isGreen());
+            boolean clear = (deg >= -120 && deg <= 60) || deg == 130;
+            assertEquals(clear, light.isGreen());
             light.updatePreset(4400, x, y, 0, false, null);
-            assertEquals(Math.abs(deg) <= 45, light.isGreen());
+            assertEquals(clear, light.isGreen());
         }
+    }
+
+    @Test public void everyPresetHasReachablePointsAndBothAlliancesUseTheSameRelativeAngles() {
+        ShotLight blue = new ShotLight(null);
+        blue.toggleAlliance();
+        for (int cell = 0; cell < 2; cell++) {
+            double sign = cell == 0 ? 1 : -1;
+            for (int i = 0; i < SimShotDatabase.POINTS.length; i++) {
+                double rpm = SimShotDatabase.POINTS[i][0];
+                double[][] rows = SimShotDatabase.ARCS[2 * i + cell];
+                assertTrue(rows.length > 0);
+                for (double[] row : rows) {
+                    assertTrue(row.length >= 3 && row.length % 2 == 1);
+                    for (int j = 1; j < row.length; j += 2) {
+                        assertTrue(row[j] < row[j + 1]);
+                        double angle = Math.toRadians((row[j] + row[j + 1]) / 2);
+                        double x = sign * (15.44 + row[0] * Math.cos(angle));
+                        double y = -13.5 + sign * row[0] * Math.sin(angle);
+                        light.updatePreset(rpm, x, y, 0, true, null);
+                        blue.updatePreset(rpm, -x, -y, 0, true, null);
+                        assertTrue(light.isGreen());
+                        assertTrue(blue.isGreen());
+                    }
+                }
+            }
+            light.nextGuide();
+            blue.nextGuide();
+        }
+    }
+
+    @Test public void nearestPointWrapsAcrossTheSeamAndFacesTheCell() {
+        double[][] arcs = {{30, -179, -140, 20, 60}};
+        ShotZone zone = new ShotZone(-35, 0.1, 0, 0, 0, 0, 30, 2, 0, 0, true, arcs);
+        assertFalse(zone.inZone);
+        assertEquals(30 * Math.cos(Math.toRadians(-179)), zone.pointX, 1e-8);
+        assertEquals(30 * Math.sin(Math.toRadians(-179)), zone.pointY, 1e-8);
+        assertEquals(Math.toRadians(1), zone.pointHeading, 1e-8);
     }
 
     @Test public void markedArcUsesTheActualCellAndTheMarkedRadiusAndBearing() {
