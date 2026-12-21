@@ -30,6 +30,7 @@ Robot side (copied from the Java, same names):
 Usage: python drivesim2d.py            (baseline vs tuned, all scenarios)
        python drivesim2d.py tune       (search the gains; slow, uses all cores)
        python drivesim2d.py pins       (pin guard: ours pressing on a braced robot vs others pushing / pinning ours)
+       python drivesim2d.py real       (the robot's own loop, 21 Dec log: standing still, does the heading swing?)
 """
 import math
 import random
@@ -349,7 +350,8 @@ def mix(mode, drv, cor, floor=0.0):
 # =============================================================================== physics
 class World:
     def __init__(s, mass=14.0, mu=1.0, inertia_k=1.0, voc=12.6, loop=0.010, jitter=0.3,
-                 vel_noise=0.15, w_noise=0.004, seed=1, flip=False, odo_fwd=1.0, odo_side=1.0):
+                 vel_noise=0.15, w_noise=0.004, seed=1, flip=False, odo_fwd=1.0, odo_side=1.0,
+                 pp_lag=0.0, cmd_at=0.5, stick=0.05, read_cost=0.0):
         s.m = mass
         s.I = inertia_k * mass * (0.457 ** 2 + 0.457 ** 2) / 12
         s.mu = mu
@@ -363,6 +365,14 @@ class World:
         # odo_side / odo_fwd = -1: that pod reads BACKWARDS with its offset flipped too (a wrong
         # setup): turning in place still reads right, a push that way reads the other way
         s.odo_fwd, s.odo_side = odo_fwd, odo_side
+        # pp_lag (s): what the Pinpoint returns is this old (its own filtering); cmd_at: the loop's
+        # motor command reaches the motors this share of a loop after the read (0.5 = mid-loop;
+        # the robot reads the Pinpoint first and writes the motors at the end of a ~21 ms loop)
+        s.pp_lag, s.cmd_at = pp_lag, cmd_at
+        s.stick_t = stick * STALL_T     # gearbox / roller static friction: wheels stick below ~stick power
+        # read_cost (s): a loop that reads the Pinpoint is this much longer, and `loop` is then a loop
+        # WITHOUT a read (21 Dec robot log, flywheel off: ~12 ms loops, ~18 ms with the read)
+        s.read_cost = read_cost
         s.odx = s.ody = 0.0
         s.x = s.y = s.h = 0.0
         s.vX = s.vY = s.w = 0.0
@@ -372,17 +382,25 @@ class World:
 
     def pinpoint(s, t):
         """What one bulk read returns (inches, rad): pose now; speeds = 3 ms average + noise."""
+        end = len(s.hist)
+        if s.pp_lag > 0 and s.hist:                    # an older reading (its own filtering)
+            while end > 1 and s.hist[end - 1][0] > t - s.pp_lag:
+                end -= 1
         if s.hist:
-            k = max(0, len(s.hist) - 6)
-            n = len(s.hist) - k
-            vx = sum(r[4] for r in s.hist[k:]) / n
-            vy = sum(r[5] for r in s.hist[k:]) / n
-            w = sum(r[6] for r in s.hist[k:]) / n
+            k = max(0, end - 6)
+            n = end - k
+            vx = sum(r[4] for r in s.hist[k:end]) / n
+            vy = sum(r[5] for r in s.hist[k:end]) / n
+            w = sum(r[6] for r in s.hist[k:end]) / n
         else:
             vx = vy = w = 0.0
         g = s.rng.gauss
         ox, oy = (s.x, s.y) if s.odo_fwd == 1 and s.odo_side == 1 else (s.odx, s.ody)
-        return (ox / IN, oy / IN, s.flip * s.h,
+        hh = s.h
+        if s.pp_lag > 0 and s.hist:
+            r = s.hist[end - 1]
+            ox, oy, hh = r[1], r[2], r[3]
+        return (ox / IN, oy / IN, s.flip * hh,
                 vx / IN + g(0, s.vel_noise), vy / IN + g(0, s.vel_noise), s.flip * w + g(0, s.w_noise))
 
     def run(s, robot, sticks, t_end, hits=(), shooting=lambda t: False, rec_every=0.005, walls=()):
@@ -407,8 +425,10 @@ class World:
                 fw, sf, tn = sticks(t)
                 robot.localize(t, s.pinpoint)
                 f, st, to = robot.assist(t, fw, sf, tn, shooting(t))
-                pend = (t + 0.5 * s.loop, robot.wheels(f, st, to, s.V))
+                pend = (t + s.cmd_at * s.loop, robot.wheels(f, st, to, s.V))
                 lp = s.loop * (1 + s.jitter * (s.rng.random() - 0.5))
+                if s.read_cost > 0 and robot.ppTryT == t:
+                    lp += s.read_cost
                 if s.rng.random() < 0.02:
                     lp += 0.008 + 0.010 * s.rng.random()      # telemetry / long loops
                 next_loop += lp
@@ -445,10 +465,10 @@ class World:
                 # wheel
                 i_m = (u[k] * V - KE * wk) / R_M
                 tq = KT * i_m - WHEEL_R * fp / SQ2
-                if abs(wk) < 0.3 and abs(tq) <= STICK_T:
+                if abs(wk) < 0.3 and abs(tq) <= s.stick_t:
                     s.ww[k] = 0.0
                 else:
-                    s.ww[k] = wk + (tq - STICK_T * (sgn(wk) if wk != 0 else sgn(tq))) / J_W * DT
+                    s.ww[k] = wk + (tq - s.stick_t * (sgn(wk) if wk != 0 else sgn(tq))) / J_W * DT
             # hits (field frame force at a robot point)
             for hh in hits:
                 h0, h1, hx, hy, ox, oy = hh[:6]
@@ -502,7 +522,7 @@ class World:
             if t >= next_hist:
                 next_hist += 0.001
                 s.hist.append((t, s.x, s.y, s.h, ovX, ovY, s.w))
-                if len(s.hist) > 50:
+                if len(s.hist) > 50 + int(1000 * s.pp_lag):
                     del s.hist[:25]
             if t >= next_rec:
                 next_rec += rec_every
@@ -713,6 +733,30 @@ ROBUST = [
     dict(mass=14.0, mu=0.7, voc=12.4, loop=0.020, vel_noise=0.6, w_noise=0.03, seed=2),
 ]
 
+# The robot's own loop (21 Dec hub log, flywheel off): ~12 ms loops, +6 ms on the loops that read
+# the Pinpoint (every ~30 ms: ODO_PERIOD 0.02 s), the motor powers go out at the END of the loop,
+# and the Pinpoint's reading is ~5 ms old. Turning inertia 0.15-1.0 x the sim's: a robot that turns
+# more easily than modelled. With the 20 Dec gains (KD 0.36) the light-turning ones swing +-4-6 deg
+# 8-10 times a second standing still, like the robot did on 21 Dec (+-1.5-3 deg, ~6.5 a second).
+RB = dict(loop=0.012, jitter=0.4, read_cost=0.006, cmd_at=1.0, pp_lag=0.005)
+REAL = [
+    dict(RB, mass=14.0, inertia_k=0.15, seed=21),
+    dict(RB, mass=10.0, inertia_k=0.25, mu=1.2, voc=13.2, seed=22),
+    dict(RB, mass=14.0, inertia_k=0.4, mu=0.8, seed=23),
+    dict(RB, mass=18.0, inertia_k=1.0, seed=24),
+    dict(RB, loop=0.016, read_cost=0.008, mass=14.0, inertia_k=0.25, seed=25),   # flywheel on: ~24 ms loops
+    dict(RB, mass=14.0, inertia_k=0.7, vel_noise=0.6, w_noise=0.03, seed=26),
+]
+
+
+def still_wobble(g, w_kw, has_pose, newtons):
+    """Standing still, nudged at 0.3 s: heading peak-to-peak (deg) from 2 to 5 s (a limit cycle)."""
+    W = World(**w_kw)
+    r = Robot(g, has_pose)
+    tr = W.run(r, lambda t: (0, 0, 0), 5.0, hits=[(0.3, 0.4, 0.0, newtons, 0.2, -0.2)])
+    hs = [p[3] for p in tr if p[0] >= 2.0]
+    return max(hs) - min(hs)
+
 
 def guard_test(g):
     """Pinpoint upside down, no setup (heading only): a bump starts the heading hold the wrong way."""
@@ -849,8 +893,10 @@ def tune(n_random=400, n_local=800, seed=8):
 # Speeds 'mixed' (gyro turn rate + pose-change speeds). P_FLOOR = HOLD_MIN_SHARE: standing, the
 # heading hold gets the power first, the position hold at least 0.5 (0: pushed further, turned
 # less; 1 = 'equal': light robots spun around). These are the values in RobotConstants.
+# 21 Dec: heading gains retuned with REAL (the robot's own loop) in the search, see REAL above
+# (20 Dec: H_KD 0.36, H_KS 0.035, H_DB 0.0047, H_KB 0.23, H_LOCK_W 0.41: swung standing still).
 TUNED = dict(BASE, VEL='mixed', LOCK='brake', MIX='stand',
-             H_KP=2.2, H_KD=0.36, H_KS=0.035, H_DB=0.0047, H_KB=0.23, H_LOCK_W=0.41,
+             H_KP=2.2, H_KD=0.24, H_KS=0.017, H_DB=0.0016, H_KB=0.16, H_LOCK_W=0.47,
              P_KP=0.215, P_KD=0.035, P_KS=0.05, P_DB=0.25, P_FLOOR=0.5, PIN=True)
 
 
@@ -952,6 +998,19 @@ if __name__ == '__main__':
         sys.exit(0)
     if len(sys.argv) > 1 and sys.argv[1] == 'pins':
         pin_test(dict(TUNED))
+        sys.exit(0)
+    if len(sys.argv) > 1 and sys.argv[1] == 'real':
+        old = dict(TUNED, H_KD=0.36, H_KS=0.035, H_DB=0.0047, H_KB=0.23, H_LOCK_W=0.41)
+        print('standing still on the robot\'s loop, nudged: heading swing p-p (deg) 2-5 s later,'
+              ' worst of no setup / setup and a 15 / 60 N nudge')
+        for w in REAL:
+            print('   %4.1f kg, turning inertia x%.2f, loop %2.0f ms + %.0f ms read: 20 Dec gains %5.2f, now %5.2f' % (
+                w['mass'], w['inertia_k'], 1000 * w['loop'], 1000 * w['read_cost'],
+                max(still_wobble(old, w, p, n) for p in (False, True) for n in (15.0, 60.0)),
+                max(still_wobble(dict(TUNED), w, p, n) for p in (False, True) for n in (15.0, 60.0))))
+        ROBOTS[:] = REAL
+        show('20 Dec gains, robot loop', old)
+        show('TUNED, robot loop', dict(TUNED))
         sys.exit(0)
     if len(sys.argv) > 1 and sys.argv[1] == 'check':
         import json

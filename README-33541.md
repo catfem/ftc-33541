@@ -614,6 +614,33 @@ power, and keeps going. More PID gain can't fix that: it only pushes the wrong w
   encoders on the drive motors, a robot shoving ours looks the same, and in the sim it tripped
   in 79 of 396 runs of real hits, shoves and pins, even only beyond 20 in from the spot.
 
+**21 Dec: the heading swung back and forth standing still.** The 21 Dec hub logs show it
+swinging ±1.5–3° about 6.5 times a second while holding the heading. It started mostly right
+after driving, but sometimes on its own 10–40 s later; with the flywheel running it didn't.
+Cause: the hub loop is slower than the sim had it. It's ~12 ms, plus ~6 ms on the loops that
+read the Pinpoint (every ~30 ms), so the turn rate the damping (KD) acts on is ~30 ms old. At
+KD 0.36 it overshoots, which starts the next swing. The sim now has the robot's loop
+(`REAL` in `drivesim2d.py`, `python drivesim2d.py real`): the motor powers go out at the end of
+the loop, and the Pinpoint reading is ~5 ms old. The builds that turn more easily than modelled
+swing like the robot did. The heading gains were searched again with those 6 builds added to
+the 11:
+
+| | 20 Dec | 21 Dec |
+|---|---|---|
+| HEADING_KP / KD | 2.2 / 0.36 | 2.2 / 0.24 |
+| HEADING_KS / DEADBAND | 0.035 / 0.27° | 0.017 / 0.09° |
+| HEADING_BRAKE_KD / LOCK_RATE | 0.23 / 0.41 | 0.16 / 0.47 |
+| standing still, robot loop (worst) | 15.4° swinging | 0.55° |
+| back within 2° after a hit, robot loop | 1.56 s avg | 0.54 s avg |
+| back within 2° after a hit, 11 sim robots | 0.66 s avg | 0.59 s avg |
+| let-go full turn, robot loop | swings for 2 s | still after 0.5 s |
+| heaviest sim robots: swing back past after a hard hit | 1.4° | 5.5° |
+
+What it costs: on the heaviest sim robots (18–20 kg, slow loop), a hard hit swings the heading
+further back past its target, and a small let-go turn is still 0.06 s later. A KD of 0.30
+already swings on the lightest-turning build, so 0.24 keeps some margin. The position hold and
+the pin guard are unchanged.
+
 Until it is saved there is no position and no counter hit, so a pod that counts the wrong way
 can never push the robot off. Field-centric and the heading hold work without it (20 Dec): they
 need only the Pinpoint's gyro, which zeroes itself at INIT (keep the robot still then).

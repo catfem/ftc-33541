@@ -137,20 +137,26 @@ public class RobotConstants {
     // swings 3-7 -> 1-2; past its spot up to 2.1 -> 1.0 in; heading past up to 13.8 -> 1.4 deg; a
     // let-go full-speed turn swings back up to 17 -> 0.5 deg. Cost: back on its spot 0.1-0.2 s
     // later (14 kg, front hit: 0.72 -> 0.81 s); stiffer position gains brought the swings back.
+    // 21 Dec: the heading hold retuned for the robot's real loop (hub log: ~12 ms loops, +6 ms on
+    // the loops that read the Pinpoint, every ~30 ms). Standing still, KD 0.36 swung the heading
+    // +-1.5-3 deg ~6.5 times a second (the damping acts on a turn rate ~30 ms old and overshoots).
+    // Sim, 6 builds on that loop: still wobble 15 -> 0.55 deg p-p; back within 2 deg after a hit
+    // 1.56 -> 0.54 s avg. On the 11 sim robots: 0.66 -> 0.59 s; the heaviest swing back up to
+    // 5.5 deg past after a hard hit (was 1.4). KD 0.30 already wobbles on the lightest-turning build.
     /** Right stick released: hold the heading (Pinpoint gyro). */
     public static boolean HEADING_HOLD = true;
     /** Turn power per radian of heading error, and per rad/s of turn rate (damping; the gyro's rate). */
-    public static double HEADING_KP = 2.2, HEADING_KD = 0.36;
+    public static double HEADING_KP = 2.2, HEADING_KD = 0.24;
     /** Turn power added to start a small correction (wheels stick below ~0.05), and the
-     *  heading error (rad) below which the hold only damps (0.27 deg: no buzzing). */
-    public static double HEADING_KS = 0.035, HEADING_DEADBAND_RAD = 0.0047;
+     *  heading error (rad) below which the hold only damps (0.09 deg). */
+    public static double HEADING_KS = 0.017, HEADING_DEADBAND_RAD = 0.0016;
     /**
      * Right stick released while the robot still turns: brake the turn first (turn power per
      * rad/s), and lock the heading only once it turns slower than HEADING_LOCK_RATE (rad/s), or
      * after HEADING_LOCK_MAX_S. (Before: locked after 0.25 s wherever it was, and a heavy robot
      * still coasting then swung back 2-11 deg - simulated, tools/physim/drivesim2d.py.)
      */
-    public static double HEADING_BRAKE_KD = 0.23, HEADING_LOCK_RATE = 0.41, HEADING_LOCK_MAX_S = 1.0;
+    public static double HEADING_BRAKE_KD = 0.16, HEADING_LOCK_RATE = 0.47, HEADING_LOCK_MAX_S = 1.0;
     /** Counter hit: sticks released and the robot stopped -> lock the spot (and heading) and come back to it if hit from any side. */
     public static boolean POSITION_HOLD = true;
     /** Drive power per inch of position error, per in/s of speed (damping), and to start moving. */
