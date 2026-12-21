@@ -53,6 +53,7 @@ that LF / RF / LB / RB are on the right wheels.
 | share / back | Undo |
 | START (tap) | A burst scored from this spot: the shot light learns where the hive is |
 | START (hold 1.5 s) | Clear the shot spots (after starting from a different spot) |
+| Left stick click | Cycle the shot light through saved marks, simulated start-side cell, simulated far-side cell, then marks again |
 
 ## The 19 Dec 2026 build ("Car.step")
 
@@ -872,6 +873,8 @@ not yet on the robot.
 A goBILDA RGB Indicator Light (PWM) on a servo port, configured as a **servo named `rgb`**.
 Without it in the configuration, TeleOp runs as before.
 
+TeleOp starts in saved-mark mode. In that mode the colours mean the following.
+
 | Colour | Means |
 |---|---|
 | **Green** | A burst from here can go in: the right distance from the hive (±`SHOT_LIGHT_DIST_IN`) and the shooter pointing at it (±`SHOT_LIGHT_ANGLE_DEG`) |
@@ -886,6 +889,28 @@ cross at the hive: the distance is then measured, not assumed. Every mark refine
 squares, the default counts as 0.2 of a mark). If the marks say the shooter fires the other way,
 the light turns the direction round and the Driver Station says to set `SHOOTER_FACING_DEG`.
 Hold START 1.5 s to clear all marks.
+
+**Simulated shooting points.** Before INIT, place the robot centre on the line through your
+alliance hive, 9 in inward from the perimeter wall on the initially raised cell's side. Face the robot's
+front straight toward the hive. Blue uses the same placement rotated 180° from red. Pinpoint
+and a saved Odometry Setup provide the position. A different INIT pose shifts every preset.
+
+In 33541 TeleOp, select A or Y on gamepad 1. Click the **gamepad 2 left stick** once for the
+start-side cell, twice for the opposite cell, or a third time to return to saved marks. Select
+the side that is currently up after each hive tip. The Driver Station shows the chosen point
+and how far to move along the INIT forward and left axes. Positive turn is left. Green means
+the robot centre is within 2 in of that point and the shooter heading is within 10°. Red means
+the driver still needs to move or turn. Yellow means the pose or a matching speed is unavailable.
+
+The database uses the planned first pollen's speed, rounded to the nearest tested speed within
+50 rpm. At 4,400 rpm the points are 16.56 in forward facing the original direction and 109.44 in
+forward facing back. The sim scored 161 of 192 pollen at each. These predictions use the game
+sim's estimated 40 in opening and 18 in exit heights. Field accuracy still needs a robot check.
+
+Run `node tools/physim/shot_presets.cjs` to regenerate the database. For each speed from
+4,100 through 5,000 rpm in 100 rpm steps, it runs 48 seeded four-pollen bursts at 13.45 V,
+compares their scores at each unobstructed whole-inch range along the hive line and saves the
+highest-scoring point for each cell side. Ties use the shorter range.
 
 Tested on the PC with made-up marks around a hive 30 in away (the default says 33): one mark is off
 by 1.4 in and 5° at 60° around the hive; two marks 30° apart are off by under 1 in and 1°.

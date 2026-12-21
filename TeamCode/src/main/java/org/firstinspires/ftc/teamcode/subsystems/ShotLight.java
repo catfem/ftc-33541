@@ -41,6 +41,9 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * marks taken then are in field coordinates and stay right from any start; while the robot is on
  * the field they are used in place of the start-spot marks.
  * Saved in FIRST/settings/33541_shot_spots.txt.
+ *
+ * Gamepad 2 left stick click selects a simulated point instead of marks. Those points use
+ * the game sim's hive-aligned INIT pose and always use raw odometry, even after a tag fix.
  */
 public class ShotLight {
 
@@ -63,6 +66,16 @@ public class ShotLight {
     // the last check
     private double offIn = Double.NaN, errDeg = Double.NaN;
     private boolean green = false;
+    private enum Guide { MARKS, START_SIDE, FAR_SIDE }
+    private Guide guide = Guide.MARKS;
+
+    public void nextGuide() {
+        switch (guide) {
+            case MARKS: guide = Guide.START_SIDE; break;
+            case START_SIDE: guide = Guide.FAR_SIDE; break;
+            case FAR_SIDE: guide = Guide.MARKS; break;
+        }
+    }
 
     public ShotLight(HardwareMap hw) {
         Servo s = null;
@@ -112,15 +125,19 @@ public class ShotLight {
     }
 
     /** Every loop: the colour for where the robot is now. */
-    public void update(Localizer loc) {
+    public void update(Localizer loc, double startRpm) {
         green = false;
         offIn = errDeg = Double.NaN;
         if (!SHOT_LIGHT_ON) { set(LIGHT_OFF); state = "off (SHOT_LIGHT_ON = false)"; return; }
-        if (!loc.hasPose()) { set(LIGHT_YELLOW); state = "YELLOW: no position (Odometry Setup not saved)"; return; }
+        if (!loc.hasPose()) { set(LIGHT_YELLOW); state = "YELLOW: no position (check Pinpoint and Odometry Setup)"; return; }
+        if (guide != Guide.MARKS) {
+            updatePreset(startRpm, loc.getOdomX(), loc.getOdomY(), loc.getOdomHeading());
+            return;
+        }
         boolean field = loc.isOnField() && count(true) > 0;
         if (!fit(field)) {
             set(LIGHT_YELLOW);
-            state = "YELLOW: no shot spot yet (gamepad 2 START where a burst scored)";
+            state = "YELLOW: no marks | GP2 START to mark, left stick click for sim presets";
             return;
         }
         double x = field ? loc.getX() : loc.getOdomX();
@@ -136,10 +153,39 @@ public class ShotLight {
                 Math.abs(errDeg), errDeg > 0 ? "turn left" : "turn right");
     }
 
+    void updatePreset(double rpm, double x, double y, double heading) {
+        boolean startSide = guide == Guide.START_SIDE;
+        String name = startSide ? "start-side cell" : "far-side cell";
+        double[] closest = null;
+        double bestDifference = Double.POSITIVE_INFINITY;
+        for (double[] point : SimShotDatabase.POINTS) {
+            double difference = Math.abs(rpm - point[0]);
+            if (difference <= 50 && difference < bestDifference) {
+                closest = point;
+                bestDifference = difference;
+            }
+        }
+        if (closest == null) {
+            green = false;
+            set(LIGHT_YELLOW);
+            state = "YELLOW: " + name + (Double.isNaN(rpm) ? " | select A or Y"
+                    : String.format(Locale.US, " | no sim preset at %.0f rpm", rpm));
+            return;
+        }
+        double targetX = closest[startSide ? 1 : 2];
+        double angle = wrap((startSide ? 0 : Math.PI) - Math.toRadians(SHOOTER_FACING_DEG) - heading);
+        green = Math.hypot(targetX - x, y) <= SHOT_LIGHT_DIST_IN
+                && Math.abs(Math.toDegrees(angle)) <= SHOT_LIGHT_ANGLE_DEG;
+        set(green ? LIGHT_GREEN : LIGHT_RED);
+        state = String.format(Locale.US,
+                "%s: %s %.0f rpm | INIT fwd %.1f left 0 in | to go fwd %+.1f left %+.1f in, turn %+.0f deg",
+                green ? "GREEN" : "RED", name, closest[0], targetX, targetX - x, -y, Math.toDegrees(angle));
+    }
+
     /** One line for the Driver Station. */
     public String describe() {
         String back = facingDeg != SHOOTER_FACING_DEG ? " | the marks say the shooter fires the other way: SHOOTER_FACING_DEG + 180?" : "";
-        String fitInfo = Double.isNaN(range) ? "" : String.format(Locale.US, " | hive %.0f in away when it scores (%s)%s",
+        String fitInfo = guide != Guide.MARKS || Double.isNaN(range) ? "" : String.format(Locale.US, " | hive %.0f in away when it scores (%s)%s",
                 range, used >= 2 && spreadDeg >= SHOT_LIGHT_MIN_SPREAD_DEG
                         ? String.format(Locale.US, "%d marks, %.0f deg apart", used, spreadDeg)
                         : used + (used == 1 ? " mark" : " marks") + ", default distance", back);

@@ -5,6 +5,13 @@ Full detail is in [README-33541.md](README-33541.md) (controls, every tuning res
 and [SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md) (the shooter's physics and math).
 `TeamCode/README.md` covers the team's own OpModes (Shooter Bot, Hardware Check).
 
+**Local shot-light update since this handoff.** TeleOp now includes 20 simulated shooting
+points. For presets, INIT with the robot centre aligned with your hive, 9 in inward from the
+wall on the initially raised cell's side, front facing the hive. Select A or Y, then click
+gamepad 2's left stick to cycle saved marks → start-side cell → far-side cell → saved marks.
+Green indicates position and heading match. The physical LED and preset locations still
+need a field check. See [Shot light](README-33541.md#shot-light-21-dec-2026) for the sim run.
+
 ## In one minute
 
 - **On the robot now:** commit `12d2d3f`, installed 21 Dec 12:08 (APK md5 `c07bdf1a`). It has

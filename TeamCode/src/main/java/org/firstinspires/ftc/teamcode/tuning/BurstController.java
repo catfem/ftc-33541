@@ -704,6 +704,13 @@ public class BurstController {
     public int[] getCounts(int k) { return new int[]{inN[k], lowN[k], highN[k]}; }
     /** Planned speed for the next pollen, NaN when not planning. */
     public double getCurrentAim() { return currentAim; }
+
+    /** Planned first pollen for the position light. Keep its point fixed throughout a burst. */
+    public double getShotStartRpm(double target) {
+        if (target <= 0) return Double.NaN;
+        if (!MODEL_CONTROL) return target;
+        return burstActive ? startAim : startRpm(target);
+    }
     public String getLastAction() { return lastAction; }
     /** 0-based index of the next pollen in the current burst. */
     public int getNextBall() { return Math.min(hits, N); }
