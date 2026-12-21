@@ -4,6 +4,9 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.firstinspires.ftc.teamcode.web.FieldStart;
+import org.firstinspires.ftc.teamcode.web.FieldView;
+import org.firstinspires.ftc.teamcode.tuning.BurstController;
+import org.firstinspires.ftc.teamcode.tuning.ShooterGainStore;
 
 import static org.junit.Assert.*;
 
@@ -15,7 +18,6 @@ public class ShotLightPresetTest {
         previousPersist = ShotLight.persist;
         ShotLight.persist = false;
         light = new ShotLight(null);
-        light.nextGuide();
     }
 
     @After public void restoreSettings() {
@@ -38,6 +40,32 @@ public class ShotLightPresetTest {
             light.updatePreset(point[0], point[2], 0, -Math.PI, false, null);
             assertTrue(light.isGreen());
         }
+    }
+
+    @Test public void previewWorksBeforeSpinUpAndAfterStopping() {
+        boolean persist = ShooterGainStore.persist;
+        ShooterGainStore.persist = false;
+        FieldView.begin("test");
+        try {
+            BurstController controller = new BurstController();
+            double initial = controller.getShotStartRpm(0);
+            assertTrue(initial > 0);
+            double aim = controller.getShotStartRpm(4400);
+            assertEquals(aim, controller.getShotStartRpm(0), 0);
+            light.updatePreset(aim, 16.56, 0, 0, false, null);
+            light.publishView(false);
+            String json = FieldView.json(-1, 0);
+            assertTrue(json.contains("\"color\":\"green\""));
+            assertTrue(json.contains("\"enabled\":false"));
+            assertTrue(json.contains("\"radius\":31"));
+            light.updatePreset(aim, 0, 0, 0, false, null);
+            light.publishView(false);
+            assertTrue(FieldView.json(-1, 0).contains("\"color\":\"red\""));
+        } finally {
+            ShooterGainStore.persist = persist;
+            FieldView.end();
+        }
+        assertFalse(FieldView.json(-1, 0).contains("\"shot\":"));
     }
 
     @Test public void sidewaysMovementWorksWhenAimedInsideTheArc() {

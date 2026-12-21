@@ -71,6 +71,7 @@ public class ShotLight {
     private enum Guide { MARKS, START_SIDE, FAR_SIDE }
     private Guide guide = Guide.MARKS;
     private boolean blueAlliance;
+    private FieldView.ShotZone zone;
 
     public void toggleAlliance() { blueAlliance = !blueAlliance; }
 
@@ -78,7 +79,7 @@ public class ShotLight {
         switch (guide) {
             case MARKS: guide = Guide.START_SIDE; break;
             case START_SIDE: guide = Guide.FAR_SIDE; break;
-            case FAR_SIDE: guide = Guide.MARKS; break;
+            case FAR_SIDE: guide = marks.isEmpty() ? Guide.START_SIDE : Guide.MARKS; break;
         }
     }
 
@@ -89,6 +90,7 @@ public class ShotLight {
         } catch (RuntimeException ignored) { }
         light = s;
         load();
+        if (marks.isEmpty()) guide = Guide.START_SIDE;
         set(LIGHT_YELLOW);
     }
 
@@ -105,6 +107,7 @@ public class ShotLight {
         if (start && Double.isNaN(startDownT)) { startDownT = now; cleared = false; }
         if (start && !cleared && now - startDownT >= SHOT_LIGHT_CLEAR_HOLD_S) {
             marks.clear();
+            if (guide == Guide.MARKS) guide = Guide.START_SIDE;
             save();
             cleared = true;
             msg = "Shot spots cleared";
@@ -126,12 +129,14 @@ public class ShotLight {
                 field ? loc.getHeading() : loc.getOdomHeading()});
         save();
         fit(field);
+        guide = Guide.MARKS;
         return String.format(Locale.US, "Shot spot %d saved (%s)", marks.size(), field ? "field" : "start spot");
     }
 
     /** Every loop: the colour for where the robot is now. */
     public void update(Localizer loc, double startRpm) {
         green = false;
+        zone = null;
         offIn = errDeg = Double.NaN;
         if (!SHOT_LIGHT_ON) { set(LIGHT_OFF); state = "off (SHOT_LIGHT_ON = false)"; return; }
         if (!loc.hasPose()) { set(LIGHT_YELLOW); state = "YELLOW: no position (check Pinpoint and Odometry Setup)"; return; }
@@ -150,6 +155,8 @@ public class ShotLight {
         double x = field ? loc.getX() : loc.getOdomX();
         double y = field ? loc.getY() : loc.getOdomY();
         double h = field ? loc.getHeading() : loc.getOdomHeading();
+        zone = new FieldView.ShotZone(field ? hx : loc.toFieldX(hx, hy),
+                field ? hy : loc.toFieldY(hx, hy), Math.abs(range), SHOT_LIGHT_DIST_IN, 0, 180, loc.isOnField());
         double[] c = check(hx, hy, range, x, y, h, Math.toRadians(facingDeg));
         offIn = c[0];
         errDeg = Math.toDegrees(c[1]);
@@ -183,6 +190,7 @@ public class ShotLight {
         // Work in the simulated INIT frame. The cell stays fixed when the web start changes.
         double cellX = SimShotDatabase.RED_INIT_X + (startSide ? -1 : 1) * SimShotDatabase.CELL_OFFSET_IN;
         double radius = Math.abs(cellX - closest[startSide ? 1 : 2]);
+        double axis = startSide ? Math.PI : 0;
         if (!fieldFix && start != null) {
             double fieldX = start.fieldX(x, y);
             y = start.fieldY(x, y);
@@ -192,9 +200,15 @@ public class ShotLight {
         if (fieldFix || start != null) {
             // Red's reference start faces FTC -X. Blue's is rotated 180 degrees about field centre.
             double side = blueAlliance ? -1 : 1;
+            zone = new FieldView.ShotZone(side * (SimShotDatabase.RED_INIT_X - cellX),
+                    side * SimShotDatabase.RED_INIT_Y, radius, SHOT_LIGHT_DIST_IN,
+                    blueAlliance ? axis : axis + Math.PI, SHOT_ZONE_HALF_ANGLE_DEG, true);
             x = SimShotDatabase.RED_INIT_X - side * x;
             y = SimShotDatabase.RED_INIT_Y - side * y;
             if (!blueAlliance) heading -= Math.PI;
+        } else {
+            zone = new FieldView.ShotZone(cellX, 0, radius, SHOT_LIGHT_DIST_IN,
+                    axis, SHOT_ZONE_HALF_ANGLE_DEG, false);
         }
         double bearing = Math.atan2(-y, cellX - x);
         double approach = Math.toDegrees(wrap(bearing - (startSide ? 0 : Math.PI)));
@@ -209,6 +223,11 @@ public class ShotLight {
                 green ? "GREEN" : "RED", name, closest[0], inZone ? "IN ZONE" : "OUTSIDE",
                 distance, radius - SHOT_LIGHT_DIST_IN, radius + SHOT_LIGHT_DIST_IN,
                 approach, SHOT_ZONE_HALF_ANGLE_DEG, turn);
+    }
+
+    public void publishView(boolean shooterOn) {
+        String color = !SHOT_LIGHT_ON ? "off" : green ? "green" : zone == null ? "yellow" : "red";
+        FieldView.setShot(color, describe(), shooterOn, zone);
     }
 
     /** One line for the Driver Station. */

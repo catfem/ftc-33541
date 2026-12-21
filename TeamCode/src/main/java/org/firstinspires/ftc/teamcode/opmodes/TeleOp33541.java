@@ -97,7 +97,7 @@ public class TeleOp33541 extends LinearOpMode {
         telemetry.addLine("  " + robot.localizer.describe());
         telemetry.addLine("  Presets: Limelight fix, then web INIT. Otherwise INIT on hive line, 9 in from wall, facing hive.");
         telemetry.addLine("  GP2 right stick click: preset alliance red / blue (starts red).");
-        telemetry.addLine("  GP2 left stick click: marks -> sim start-side cell -> sim far-side cell.");
+        telemetry.addLine("  GP2 left stick cycles cells and saved marks. Shooter off previews A or last shot.");
         telemetry.addLine("  " + robot.shooter.model.describe());
         telemetry.addLine("  " + burst.describeWindow(SHOOTER_NEAR_RPM));
         telemetry.addLine(String.format(Locale.US, "  A speed %.0f | Y speed %.0f | %s",
@@ -136,7 +136,6 @@ public class TeleOp33541 extends LinearOpMode {
                     driveScale * deadband(gamepad1.right_stick_x),
                     feed.shooting, robot.localizer, robot.drive);
             assist.publishView(robot.localizer);
-            robot.localizer.publishView(assist.getState());
 
             // ------------------------------------------------ shooter
             // A / Y also pick the scoring window, which stays through dpad +/- (PR #1 review)
@@ -165,6 +164,8 @@ public class TeleOp33541 extends LinearOpMode {
             if (spot != null) lastSpot = spot;
             if (report == null) report = spot;
             robot.shotLight.update(robot.localizer, burst.getShotStartRpm(robot.shooter.getTargetRpm()));
+            robot.shotLight.publishView(robot.shooter.isEnabled());
+            robot.localizer.publishView(assist.getState());
 
             log.setExtra(robot.getVoltageRead(), robot.getKnownAmps(), robot.localizer.getX(),
                     robot.localizer.getY(), Math.toDegrees(robot.localizer.getHeading()), assist.getState());

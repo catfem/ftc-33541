@@ -32,6 +32,9 @@
   #status.live .dot { background: var(--ok); }
   #status.stale .dot { background: var(--robot); }
   #status.down .dot { background: var(--warn); }
+  #shot { border-left: 4px solid var(--signal, var(--dim)); }
+  #shotColor { color: var(--signal, var(--dim)); }
+  #shotInfo { margin-top: 5px; font-variant-numeric: tabular-nums; }
   .big { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .big span { display: block; font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .05em; }
   .big b { font: 600 22px/1.25 ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; }
@@ -59,6 +62,11 @@
   <div id="wrap"><canvas id="c" aria-label="Field with the robot's live position"></canvas><div id="cursor"></div></div>
   <aside>
     <div class="card" id="status"><span class="dot"></span><span id="statusText">Connecting...</span></div>
+    <section class="card" id="shot">
+      <strong>Shot light · <span id="shotColor">Waiting</span></strong>
+      <div id="shotInfo"></div>
+      <div class="note" id="shotMode"></div>
+    </section>
     <div class="card">
       <div class="big">
         <div><span>x (in)</span><b id="vx">-</b></div>
@@ -196,6 +204,7 @@ function draw() {
   ctx.rect(PAD, PAD, S - 2 * PAD, S - 2 * PAD);
   ctx.clip();
   drawField();
+  drawShotZone();
   drawTrail();
   drawHold();
   drawRobot();
@@ -244,6 +253,31 @@ function drawField() {
     ctx.lineTo(px(ox + 10 * Math.cos(a)), py(oy + 10 * Math.sin(a)));
     ctx.setLineDash([3, 3]); ctx.stroke(); ctx.setLineDash([]);
   }
+}
+
+function drawShotZone() {
+  const zone = last && last.shot && last.shot.zone;
+  if (!zone || !isLive() || !last.pos) return;
+  const [x, y] = zone.field ? [zone.x, zone.y] : toView(zone.x, zone.y);
+  const axis = -(zone.field ? zone.axis : hView(zone.axis));
+  const lo = axis - zone.halfAngle, hi = axis + zone.halfAngle;
+  const inner = K * Math.max(0, zone.radius - zone.tolerance);
+  const outer = K * (zone.radius + zone.tolerance);
+  ctx.save();
+  ctx.strokeStyle = C.ok;
+  ctx.fillStyle = "rgba(61,220,132,0.24)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(px(x), py(y), outer, lo, hi);
+  ctx.arc(px(x), py(y), inner, hi, lo, true);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  const [rx, ry] = toView(last.x, last.y);
+  ctx.setLineDash([4, 5]);
+  ctx.beginPath(); ctx.moveTo(px(rx), py(ry)); ctx.lineTo(px(x), py(y)); ctx.stroke();
+  ctx.fillStyle = C.ok;
+  ctx.beginPath(); ctx.arc(px(x), py(y), 4, 0, 2 * Math.PI); ctx.fill();
+  ctx.restore();
 }
 
 function drawTrail() {
@@ -360,6 +394,12 @@ function setStatus(kind, text) {
 function fmt(v, d) { return v == null || !isFinite(v) ? "-" : (v >= 0 ? "" : "\u2212") + Math.abs(v).toFixed(d); }
 
 function panel() {
+  const shot = isLive() && last.shot;
+  const colors = {green: C.ok, red: C.warn, yellow: "#ffd166", off: C.dim};
+  $("shot").style.setProperty("--signal", shot ? colors[shot.color] : C.dim);
+  $("shotColor").textContent = shot ? shot.color.toUpperCase() : "Waiting for TeleOp";
+  $("shotInfo").textContent = shot ? shot.text.replace(/^(RED|YELLOW|GREEN): /, "") : "";
+  $("shotMode").textContent = shot ? (shot.enabled ? "Shooter on" : "Shooter off · positioning preview") : "";
   if (offline) {
     setStatus("down", "Robot not answering. On the robot's Wi-Fi? Robot app running?");
   } else if (!last) {

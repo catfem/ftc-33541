@@ -53,7 +53,7 @@ that LF / RF / LB / RB are on the right wheels.
 | share / back | Undo |
 | START (tap) | A burst scored from this spot: the shot light learns where the hive is |
 | START (hold 1.5 s) | Clear the shot spots (after starting from a different spot) |
-| Left stick click | Cycle the shot light through saved marks, simulated start-side cell, simulated far-side cell, then marks again |
+| Left stick click | Cycle the shot light through the start-side cell, far-side cell and saved marks when available |
 
 ## The 19 Dec 2026 build ("Car.step")
 
@@ -881,7 +881,11 @@ Compare the light with the commanded colour and servo port on the Driver Station
 The standard hub outputs about 1,104 µs for red at 0.280, above the 1,100 µs cutoff.
 [goBILDA indicator](https://www.gobilda.com/rgb-indicator-light-pwm-controlled/) · [PWM settings](https://crossbotics.com/ftc-helper/docs/reference/parts/lights/)
 
-TeleOp starts in saved-mark mode. In that mode the colours mean the following.
+TeleOp starts on the start-side cell unless there are saved marks. The light works while
+driving with the shooter off. It previews A before the first spin-up and keeps the last
+planned speed after B. On the field page the shot-light panel shows the commanded colour,
+shooter status and aiming guidance. The green band marks the zone and a dashed line points
+to the cell. The light indicates alignment only. In saved-mark mode the colours mean the following.
 
 | Colour | Means |
 |---|---|
@@ -908,8 +912,8 @@ the first available reference and shows its name on the Driver Station.
 3. **Sim INIT.** With neither reference, INIT aligned with your alliance hive, robot centre
    9 in inward from the perimeter wall on the initially raised cell's side, front facing the hive.
 
-In 33541 TeleOp, select A or Y on gamepad 1. Click the **gamepad 2 left stick** once for the
-start-side cell, twice for the opposite cell, or a third time to return to saved marks. Select
+In 33541 TeleOp, A or Y on gamepad 1 starts the shooter and updates the guidance speed.
+Click the **gamepad 2 left stick** to cycle the cells and any saved marks. Select
 the side that is currently up after each hive tip. “Start-side” denotes the initially raised
 cell. The preset alliance starts red each run. Click the **gamepad 2 right stick** for blue.
 The Driver Station shows distance to the cell, approach angle and the turn needed to aim.

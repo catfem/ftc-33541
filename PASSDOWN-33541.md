@@ -9,8 +9,10 @@ and [SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md) (the shooter's physics and ma
 zones. They use the Limelight-corrected field pose after a valid fix, otherwise the field
 page's saved INIT placement and heading. With neither, INIT aligned with your hive, robot
 centre 9 in inward from the wall on the initially raised cell's side, front facing the hive.
-Presets start on red each run. Click the gamepad 2 right stick for blue. Select A or Y, then click
-gamepad 2's left stick to cycle saved marks → start-side cell → far-side cell → saved marks.
+Presets start on red each run. Click the gamepad 2 right stick for blue. The light works with
+the shooter off, previewing A first and keeping the last aim after B. Without saved marks it
+starts on the start-side cell. Gamepad 2's left stick cycles cells and any saved marks.
+The field page shows the light, shooting zone and aiming guidance.
 Green allows ±25° around the cell, ±2 in of range and ±10° of aiming error. Run **33541: RGB Test**
 for a red/yellow/green cycle every 2 seconds. The physical LED and preset locations still
 need a field check. See [Shot light](README-33541.md#shot-light-21-dec-2026) for the sim run.

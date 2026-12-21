@@ -25,6 +25,36 @@ public final class FieldView {
     static volatile FieldStart start;
     public static FieldStart getStart() { return start; }
 
+    /** Ring sector around the cell. Axis is the outward bearing in radians. */
+    public static final class ShotZone {
+        final double x, y, radius, tolerance, axis, halfAngle;
+        final boolean field;
+
+        public ShotZone(double x, double y, double radius, double tolerance,
+                        double axis, double halfAngleDeg, boolean field) {
+            this.x = x;
+            this.y = y;
+            this.radius = radius;
+            this.tolerance = tolerance;
+            this.axis = axis;
+            this.halfAngle = Math.toRadians(halfAngleDeg);
+            this.field = field;
+        }
+    }
+
+    private static String shotColor, shotText;
+    private static boolean shooterOn;
+    private static ShotZone shotZone;
+
+    public static void setShot(String color, String text, boolean enabled, ShotZone zone) {
+        synchronized (lock) {
+            shotColor = color;
+            shotText = text;
+            shooterOn = enabled;
+            shotZone = zone;
+        }
+    }
+
     static final int BUF = 4096;
     static final double SAMPLE_S = 0.02;
     static final int MAP_COLS = 24, MAP_ROWS = 12;          // 6 in x 12 in a character
@@ -52,6 +82,7 @@ public final class FieldView {
             run++;
             seq = 0;
             active = true;
+            shotColor = null;
             opMode = name == null ? "" : name;
             runStartNs = System.nanoTime();
             lastPubNs = 0;
@@ -66,6 +97,7 @@ public final class FieldView {
     public static void end() {
         synchronized (lock) {
             active = false;
+            shotColor = null;
             holdSpot = holdHeading = false;
         }
     }
@@ -124,7 +156,14 @@ public final class FieldView {
         boolean act, p, hd, su, of, hsp, hhd;
         double px, py, ph, v, w, lm, hx, hy, hh, age;
         String op, st;
+        String color, description;
+        boolean enabled;
+        ShotZone zone;
         synchronized (lock) {
+            color = shotColor;
+            description = shotText;
+            enabled = shooterOn;
+            zone = shotZone;
             r = run;
             sq = seq;
             long oldest = Math.max(0, seq - BUF);
@@ -159,6 +198,22 @@ public final class FieldView {
         sb.append(",\"v\":"); num(sb, v, 1);
         sb.append(",\"w\":"); num(sb, w, 3);
         sb.append(",\"state\":"); str(sb, st);
+        if (color != null) {
+            sb.append(",\"shot\":{\"color\":"); str(sb, color);
+            sb.append(",\"text\":"); str(sb, description);
+            sb.append(",\"enabled\":").append(enabled);
+            if (zone != null) {
+                sb.append(",\"zone\":{\"field\":").append(zone.field);
+                sb.append(",\"x\":"); num(sb, zone.x, 2);
+                sb.append(",\"y\":"); num(sb, zone.y, 2);
+                sb.append(",\"radius\":"); num(sb, zone.radius, 2);
+                sb.append(",\"tolerance\":"); num(sb, zone.tolerance, 2);
+                sb.append(",\"axis\":"); num(sb, zone.axis, 6);
+                sb.append(",\"halfAngle\":"); num(sb, zone.halfAngle, 6);
+                sb.append('}');
+            }
+            sb.append('}');
+        }
         sb.append(",\"hold\":");
         if (hsp) { sb.append('['); num(sb, hx, 2); sb.append(','); num(sb, hy, 2); sb.append(']'); }
         else sb.append("null");

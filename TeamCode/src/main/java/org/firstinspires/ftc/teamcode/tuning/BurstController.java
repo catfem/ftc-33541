@@ -705,11 +705,18 @@ public class BurstController {
     /** Planned speed for the next pollen, NaN when not planning. */
     public double getCurrentAim() { return currentAim; }
 
-    /** Planned first pollen for the position light. Keep its point fixed throughout a burst. */
+    private double previewRpm = Double.NaN;
+
+    /** Preview A before spin-up, then remember the last first-pollen aim through shooter stops. */
     public double getShotStartRpm(double target) {
-        if (target <= 0) return Double.NaN;
-        if (!MODEL_CONTROL) return target;
-        return burstActive ? startAim : startRpm(target);
+        if (target > 0) {
+            previewRpm = MODEL_CONTROL ? (burstActive ? startAim : startRpm(target)) : target;
+        } else if (Double.isNaN(previewRpm)) {
+            ShotWindow.Plan initial = MODEL_CONTROL && perPollen()
+                    ? window.planPerPollen("A", SHOOTER_MAX_RPM, SHOOTER_MAX_RPM) : null;
+            previewRpm = initial == null ? SHOOTER_NEAR_RPM : initial.start;
+        }
+        return previewRpm;
     }
     public String getLastAction() { return lastAction; }
     /** 0-based index of the next pollen in the current burst. */
