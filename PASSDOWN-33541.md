@@ -1,89 +1,291 @@
-# FTC 33541 passdown, 21 Dec 2026
+# FTC 33541 passdown, 21 Dec 2026 (midday)
 
-Branch `team33541-robot-i5bpk2`. The full detail is in [README-33541.md](README-33541.md) and
-[SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md). This page is the short version: what is on the
-robot, what we learned, what to build next, and what is open.
+This page covers what's on the robot, what changed today, what to do next and what's open.
+Full detail is in [README-33541.md](README-33541.md) (controls, every tuning result, the sims)
+and [SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md) (the shooter's physics and math).
+`TeamCode/README.md` covers the team's own OpModes (Shooter Bot, Hardware Check).
 
 ## In one minute
 
-- **On the robot:** commit `cc75b83`, installed 20 Dec (APK md5 `bc87f22d`). It has the
-  per-pollen burst, field-centric drive on the Pinpoint's gyro, the counter hit (standing still
-  only) and the live field view web page (for home only, see below).
-- **Not installed:** `71a879b`, the pin guard (G421), and the shot light (green = a burst from
-  here can go in, red = it can't; 21 Dec). They're the robot-code changes since `cc75b83`, apart
-  from the gate at 0.2, which the robot already runs.
-- **Pushed:** everything is on `origin/team33541-robot-i5bpk2` (21 Dec).
-- **Shooter today:** 2.94 of 4 pollen IN per burst on the real robot (19 Dec, 18:23–18:42,
-  35 reported bursts, 8 of them all 4). The simulator gives 3.13.
-- **Getting 4 of 4 every burst is now a mech job, not a code job.** No speed control can beat
-  the landing scatter. Mech plan below.
+- **On the robot now:** commit `9a3f682`, installed 21 Dec 10:27 (APK md5 `ee65e48e`). It has
+  everything merged to `master` (PR #1 and PR #2), plus the new Odometry Setup.
+- **Ready to install, not installed yet:** `8aff067`, the fix for **the chassis swinging back and
+  forth while standing still** (the heading hold's damping was too strong for the hub's real
+  loop speed). The hub wasn't plugged in when it was finished.
+- **Must do after installing:** run **33541 Odometry Setup** again. The setup saved on the hub
+  is the old kind (08:32 today), and the code now ignores it. Until a new one is saved there's
+  no position, no counter hit, no field map and no shot light. Field-centric driving and the
+  heading hold still work.
+- **Not pushed:** branch `team33541-odometry-sideways` (`9a3f682`, `8aff067` and this page) is
+  only on this laptop. `master` on GitHub is `8429866`.
+- **Shooter:** per-pollen burst, unchanged since 19 Dec apart from the PR #1 review fixes (kept:
+  the team said "do not undo"). 2.94 of 4 IN per burst on the real robot (19 Dec); getting to
+  4 of 4 needs mech work (plan below).
+
+## Branches and commits
+
+| Where | Commit | What |
+|---|---|---|
+| `master` (GitHub `catfem/ftc-33541`) | `8429866` | PR #1 (per-pollen burst, drive, counter hit, pin guard, shot light, review fixes) + PR #2 (Shooter Bot, Hardware Check, JUnit tests) |
+| `team33541-odometry-sideways` (local only) | `9a3f682` | Odometry Setup step 3 (push left); old setups ignored. **On the hub.** |
+| same branch | `8aff067` | Heading hold retuned for the real loop. **Not on the hub.** |
+| same branch | (this page) | Passdown |
+| `team33541-robot-i5bpk2` | `3824e09` | PR #1's branch (merged) |
+| `codex/33541-teleop-interlocks` | `f913fdf` | PR #2's branch (merged) |
+| `team33541-robot` | `bfc968e` | Older team branch, kept |
+
+The local `master` now tracks `origin/master`. It used to track `upstream/master`, the FTC SDK.
 
 ## The robot
 
 | Part | Name in the config | Notes |
 |---|---|---|
-| Drive | `LF` `RF` `LB` `RB` | goBILDA 435 rpm, 104 mm mecanum, brake on release |
+| Drive | `LF` `RF` `LB` `RB` | goBILDA 435 rpm, 104 mm mecanum, brake on release, no drive encoders used (`RUN_WITHOUT_ENCODER`) |
 | Intake, supply, shooter | `intake` `supply` `shooter` | flywheel 1:1 (10T:10T chain), 1 motor |
 | Ball gate | servo `ballin` | closed `BALLIN_BRAKE` 0.2 at init and with the shooter off; open `BALLIN_OPEN` 0 with the shooter on |
-| Odometry | `pinpoint` (goBILDA Pinpoint, Control Hub I2C) | 2 pods; heading from the Pinpoint's own gyro (navX code removed 20 Dec) |
-| Shot light | servo `rgb` (goBILDA RGB Indicator Light) | add it to the configuration; missing = no light |
-| Not used, ask first | `flower1` / `flower2` servos, `color` sensor | what they are for is unknown |
+| Odometry | `pinpoint` (goBILDA Pinpoint, Control Hub I2C bus 1) | 2 pods; the heading is the Pinpoint's own gyro (the navX code was removed 20 Dec) |
+| Shot light | servo `rgb` (goBILDA RGB Indicator Light) | must be in the configuration; if it's missing there's just no light |
+| Not used, ask first | `flower1` / `flower2` servos, `color` sensor | the team's Shooter Bot uses the flowers; TeleOp doesn't |
 
-There is no `imu` in the config, and the code doesn't need one. The Limelight is planned and
-optional. The battery plus wiring measured 0.166 Ω from the logs (a healthy one is ~0.08).
+- There's no `imu` in the config, and the code doesn't need one. The Control Hub's built-in
+  BHI260AP answers on I2C bus 0, but nothing uses it.
+- The Limelight is planned and optional. If a Limelight 3A named `limelight` is added, the code
+  already uses it.
+- Battery plus wiring: 0.166 Ω, measured from the logs (a healthy one is ~0.08).
 
-**Shooter settings on the robot:** `BURST_PER_POLLEN = true` (the supply holds before each
-pollen), `POLLEN_LEAD_S = {0, 0.095, 0.037, 0.11}`, `POLLEN_TOL_RPM = 60`,
-`POLLEN_EARLY_STOP = true` and scoring window `SHOT_WINDOW_BUILD = "dec19b"`.
+## OpModes
 
-**The team's own edits, committed 21 Dec when the team asked:** `BALLIN_BRAKE = 0.2` (was
-0.16; the robot has run 0.2 since the 20 Dec install), a comment in BurstController about the
-17 Dec → 18 Dec structure change, and a double space in `public class  Intake`.
+| OpMode | Whose | What it does |
+|---|---|---|
+| **33541 TeleOp** | ours | Driving (field-centric, heading hold, counter hit), intake/supply/shooter, bursts, gamepad 2 reports, shot light |
+| **33541 Odometry Setup** | ours | Checks the pods and the gyro, measures the pods (5 turns by hand, a push forward, a push left), saves |
+| **33541 Shooter Test + Log** | ours | Step test + bursts, then fits the flywheel model from its log |
+| **33541 Calibrate from latest log** | ours | Refits from the newest log on the hub: START applies, STOP cancels |
+| **33541 Auto: Shoot Preload** | ours | Spins up and shoots the preload with the TeleOp burst |
+| **Motor Test** | ours | One motor at a time |
+| **33541: Shooter Bot** | team (PR #2) | The team's simpler TeleOp: latched A stop, B shooter, RT feed, Y blocker, X flowers |
+| **33541: Hardware Check** | team (PR #2) | One wheel at a time at 15%, shooter encoder count check |
+| **33541: Color Sensor Test** | team | Reads the `color` sensor |
 
-**Odometry Setup:** a setup saved with the old code made the counter hit fly off towards a push
-(21 Dec): the old setup guessed the sideways pod's side from the CAD. The new setup (branch
-`team33541-odometry-sideways`) pushes it left too, and ignores an old saved setup. Run it again
-after installing. Field-centric driving works without it.
+The controls are in README "Controls (TeleOp)". Gamepad 1 drives and shoots. Gamepad 2 reports
+each burst (A/X/Y/B = IN/LOW/HIGH/MISS per pollen) and taps START where a burst scored, for the
+shot light.
 
-## What we learned on 21 Dec
+**"Two teamcode packages" in Android Studio:** the second one is `TeamCode/src/test/java`, PR #2's
+JUnit tests (`DriverControlsTest`, `ShooterControlTest`, 12 tests, all pass). It's not a copy.
+`tools/physim/out` is simulator output and is git-ignored.
 
-- **No random landings.** The team says there are none since the shooter's screws were
-  tightened, and the 18:23 log fits 0% best. Both sims now use 0.
-- **The misses are per pollen.** The scatter is ±120 rpm per pollen (±2.7 in of landing
-  distance) plus ±60 rpm that moves a whole burst. The scoring window is ~420 rpm, about 9.5 in.
-  In the log, pollen 3 at the same speed and timing went IN 6 times and LOW 4 times.
-- **2/2 does not work.** We tried firing the pollen as 2 nonstop pairs with one supply hold
-  between them. It got 2.1–2.6 IN per burst against 3.2 for per pollen, and was only
-  ~60–120 ms faster. The second pollen of a pair leaves 200–325 rpm slower than the first. The
-  code was removed and never committed.
+## What happened on 21 Dec
+
+### 1. PR #1 review fixes (`3824e09`), kept
+
+Three state fixes from the PR review:
+- FeedControl resets its timer when shooting starts.
+- BurstController clears its ready/steady/full-power state when the shooter turns off or the
+  target changes.
+- The burst starts its ready timer at the right moment.
+
+The team asked once to undo them, then said **"do not undo."** They stay. Nothing was reverted.
+
+### 2. PR #2 merge conflict (`f913fdf`)
+
+Both PRs added `subsystems/Shooter.java`. Master's stayed, and PR #2's class was renamed
+`subsystems/BotShooter.java` (used only by Shooter Bot). Both PRs are merged.
+
+### 3. The counter hit flew off towards a push (`9a3f682`, installed)
+
+- **Symptom:** the robot "wiggles and flies to where it gets hit".
+- **Cause:** the old Odometry Setup guessed which side of the middle the sideways pod sits on
+  from the CAD. That guess is wrong in 8 of the 16 ways the pods can be mounted. When it's
+  wrong, sideways movement reads backwards: pushed left, the robot thinks it moved right. The
+  counter hit then drives further left at full power and keeps going. Turning in place still
+  reads right, so the spin check passed.
+- **More PID gain can't fix that.** It only pushes the wrong way harder.
+- **Fix:** the setup now has a step 3 that pushes the robot **left**, which measures the sideways
+  pod's direction and side. It saves `setup=pinpoint2`, and a file saved by the old setup
+  (`setup=pinpoint`) is ignored. The screen says "the saved setup is the OLD one" and, after
+  step 3, whether the old guess was wrong for this robot.
+- **Sim** (`python tools/physim/drivesim2d.py backwards`): with the right odometry, every
+  standing hit comes back within 0.2 in. With the sideways pod backwards, every hit ends
+  85–128 in away.
+- **Not added:** a "runaway" guard that cuts the counter hit when it speeds away. Without drive
+  encoders, a robot shoving ours looks the same, and in the sim it tripped falsely in 79 of 396
+  runs.
+- **The hub's saved setup** (08:32, old kind): forward sign +1, sideways sign +1, forward pod
+  25.8 mm left, sideways pod +158.5 mm ahead (the CAD guess). It is not used any more.
+
+### 4. The chassis swung back and forth standing still (`8aff067`, NOT installed)
+
+**What the hub logs show** (08:30–10:28 runs):
+- Holding the heading with the sticks let go, it swung ±1.5–3° about 6.5 times a second.
+- The swings were 1–12° peak to peak, in 12% of the half-second windows with the flywheel off,
+  and never with the flywheel on.
+- It started right after driving, but also on its own 10–40 s later. Sometimes it died out in
+  ~2 s, sometimes it went on for 20 s.
+- It happened both with the old setup (while holding the spot) and without it (heading only).
+
+**Cause:** the hub's loop is slower than the sim had it.
+- The loop takes ~12 ms, plus ~6 ms on the loops that read the Pinpoint, which happens every
+  ~30 ms. Flywheel off: median 20.3 ms, 90% under 26.7 ms. Flywheel on: median 24.4 ms.
+- So the turn rate that the damping (KD) acts on is up to ~30 ms old. At KD 0.36 the damping
+  overshoots, and that starts the next swing.
+- The sim was tuned for 6–16 ms loops with fresh readings, so it never showed this.
+
+**Sim changes** (`tools/physim/drivesim2d.py`):
+- `World` can now model the hub's loop: the time a Pinpoint read adds (`read_cost`), motor
+  powers going out at the end of the loop (`cmd_at`), how old the Pinpoint's reading is
+  (`pp_lag`) and wheel stiction (`stick`).
+- The defaults leave the old robots exactly as before.
+- New list `REAL`: 6 builds on the robot's loop, turning inertia 0.15–1.0 × the sim's. The ones
+  that turn more easily than modelled swing just like the robot did. With the old gains:
+  15.4° peak to peak, 8–10 swings a second.
+- New mode: `python drivesim2d.py real`.
+
+**The search:** heading gains only, over the 11 old sim robots plus the 6 `REAL` builds. The
+search changed only these:
+
+| Constant | 20 Dec | 21 Dec (`8aff067`) |
+|---|---|---|
+| `HEADING_KP` | 2.2 | 2.2 (unchanged) |
+| `HEADING_KD` | 0.36 | **0.24** |
+| `HEADING_KS` | 0.035 | 0.017 |
+| `HEADING_DEADBAND_RAD` | 0.0047 (0.27°) | 0.0016 (0.09°) |
+| `HEADING_BRAKE_KD` | 0.23 | 0.16 |
+| `HEADING_LOCK_RATE` | 0.41 | 0.47 |
+
+**Result (sim):**
+
+| | 20 Dec gains | 21 Dec gains |
+|---|---|---|
+| Standing still, robot loop, worst build | 15.4° swinging | 0.55° |
+| Back within 2° after a hit, robot loop | 1.56 s avg | 0.54 s avg |
+| Back within 2° after a hit, 11 sim robots | 0.66 s avg | 0.59 s avg |
+| Full turn let go, robot loop | swings for 2 s | still after 0.5 s |
+| Hard hit, heaviest sim robots: swings back past the target | 1.4° | 5.5° |
+| Small turn let go, 11 sim robots: still after | 0.15 s | 0.21 s |
+| Top speed | same | same |
+
+- **Cost:** on the heaviest sim robots (18–20 kg, slow loop), a hard hit swings the heading
+  further back past its target, and a small let-go turn settles 0.06 s later. On builds like
+  ours (which swung), everything is faster.
+- **Margin:** KD 0.30 already swings on the lightest-turning `REAL` build, so 0.24 keeps a
+  ~25% margin in the sim. The real robot swung at 0.36 but only sometimes, so it's likely
+  ~50%.
+- **Not finished:** the backwards-heading guard, the pin guard and the `backwards` test were
+  started with the new gains but not read before this page was written. Run
+  `python drivesim2d.py pins` and `python drivesim2d.py backwards` (the guard test is in
+  `check`) before relying on them. The heading gains only change how hard the hold turns. The
+  guard thresholds are the same.
+
+### 5. Shooting that looked like 2 and 2
+
+- **There's no 2/2 code anywhere.** It was tried on 21 Dec morning, never committed, never
+  installed. The game-sim commits changed only the browser sims and the README; no robot code.
+  `ddeedc5` set the shooter sim's random landings to 0.
+- **The hub logs after the 10:27 install:**
+  - Trims all 0 and aims normal.
+  - The supply stopped early ("a touch is likely") 22 times in 13 bursts with no hit following.
+    Each time it waited the 0.10 s confirm and ran on, so the burst stuttered.
+  - Only 3 of 13 bursts saw all 4 hits.
+- **The team said "fixed."** They fixed it themselves; the cause wasn't recorded. **Write it here
+  if you know it.**
+
+### 6. Live field view on a phone
+
+- The web page `http://192.168.43.1:8080/33541` worked from the laptop but not from a phone.
+  The Driver Station's telemetry doesn't block it.
+- Likely causes:
+  - The phone isn't on the robot's Wi-Fi, or it sends the request over mobile data (turn
+    mobile data off).
+  - The browser forced `https://`.
+  - A hotspot on the phone uses the same 192.168.43.x addresses.
+- It's for home only. At events, R704.D allows only the Driver Station app to show data. The
+  DS map (the ASCII map at the bottom of TeleOp telemetry) is the legal one there. It needs a
+  saved Odometry Setup.
+
+## What to do next, in order
+
+1. **Install `8aff067`.**
+   - Plug the hub in over USB, make sure no OpMode is running, then run `.\install-robot.ps1`
+     from the project folder in PowerShell.
+   - It refuses while an OpMode runs. Don't use `-Force` unless the team agrees (it stops the
+     running OpMode).
+2. **Run 33541 Odometry Setup:**
+   - Keep the robot still at INIT (the gyro zeroes then).
+   - Turn it 5 times by hand, push it forward, then push it **left**. Y saves; hold A for the
+     spin check.
+   - Pushes that turn the robot more than 6° are refused; mark again and push straighter.
+3. **Check the standing wobble on the real robot.**
+   - In TeleOp, let go of the sticks for 60 s with the flywheel off. Then bump the robot from
+     each side, with the counter hit on (dpad right) and off.
+   - Pull the logs. The `heading` column of `33541_shooter_<time>.csv` should stay within a few
+     tenths of a degree while `drive` reads "holding heading" or "HOLDING spot".
+4. **If it still swings:**
+   - Lower `HEADING_KD` further. 0.20 and 0.18 also passed in the sim; a hard hit on a heavy
+     robot then swings back ~8°.
+   - If it feels sluggish coming back after a hit, raise `HEADING_KP` a little (2.2 → 2.5), not KD.
+   - In the sim, KP 3.3 with KD 0.24 swung again on the light builds.
+5. **Test the counter hit** after the setup: standing, hit from the front, the sides and the
+   corners. It should drive back to its spot and stop. If it ever runs off **towards** a
+   push, the setup is wrong. Rerun it and read what step 3 says.
+6. **Push the branch and open a PR** for `team33541-odometry-sideways` (when the team says so).
+7. **Shot light:**
+   - Put the light on a servo port as `rgb`.
+   - After a burst scores, tap gamepad 2 START, then score from a second angle and tap again.
+   - Without a saved setup the light stays yellow.
+8. **Mech plan for 4 of 4** (below).
+
+## Shooter: settings and what we know
+
+**Settings on the robot:**
+- Per-pollen burst (`BURST_PER_POLLEN = true`): the supply holds each pollen until the flywheel
+  is predicted to be back within `POLLEN_TOL_RPM` 60 of that pollen's aim.
+- `POLLEN_LEAD_S = {0, 0.095, 0.037, 0.11}`, `POLLEN_WAIT_MAX_S` 0.6, `POLLEN_DROP_S` 0.03.
+- Early stop on (`POLLEN_EARLY_STOP`, confirm 0.10 s).
+- Trims `{0, 0, 0, 0}`.
+- Scoring window `SHOT_WINDOW_BUILD = "dec19b"`.
+- Speeds A 5000 / Y 4200 rpm.
+- Flywheel model (19 Dec): dω/dt = A·u·V/12 − B·ω/1000 − C, with A 13272.8, B 2781.9, C 104.6.
+
+**What we know (19–21 Dec):**
+- **No random landings** since the shooter's loose screws were tightened (only 2 had been
+  tightened). Both sims use 0 now.
+- **The misses are per pollen.**
+  - Scatter is ±120 rpm per pollen (±2.7 in of landing distance), plus ±60 rpm that moves a
+    whole burst.
+  - The scoring window is ~420 rpm (~9.5 in).
+  - In one log, pollen 3 at the same speed and timing went IN 6 times and LOW 4 times.
+- **2/2 doesn't work.** Pairs fired nonstop got 2.1–2.6 IN per burst against 3.2 for per
+  pollen, and were only 60–120 ms faster. The second pollen of a pair leaves 200–325 rpm
+  slower.
 - **Aiming lower doesn't buy speed.** Most of the ~750 ms burst is the supply bringing each
-  pollen up, not the flywheel recovering.
-- **Pollen 3 and 4 are the weak ones** (69–76% IN in the sim). How far each one sits from the
-  flywheel varies by about ±20 ms of supply running, so sometimes one arrives while the flywheel
-  is still recovering.
+  pollen up.
+- **Pollen 3 and 4 are the weak ones** (69–76% IN in the sim). Where each one sits varies by
+  ±20 ms of supply travel.
 
 ## Mech plan for 4 of 4 (in this order)
 
-1. **Find what causes the landing scatter. No parts needed.** Shoot single pollen from one
-   marked spot, letting the flywheel get fully back to speed each time. First shoot the same
-   pollen 10 times, then 10 different pollen. Mark where each one lands.
-   - Same pollen tight, different pollen spread out: **the pollen differ.** Measure and sort them,
+1. **Find what causes the landing scatter (no parts needed).** From one marked spot, with the
+   flywheel fully back to speed each time, shoot the same pollen 10 times, then 10 different
+   pollen. Mark where each lands.
+   - Same pollen tight, different pollen spread: **the pollen differ.** Measure and sort them,
      or go to step 2.
-   - Same pollen spread out too: **it's the shooter.** Check for hood flex, the dot anti-slip
-     fabric (a pollen meets either dots or gaps), and pollen entering off centre.
-2. **Squeeze every pollen the same way.** Compression of 0.1–0.2 in is ±33% around 0.15 in. Use
-   a rigid hood set to one compression, or a spring-loaded (floating) hood that presses with the
-   same force whatever the pollen's size. Add side guides that centre the pollen on the flywheel,
-   and one even grip layer. **Target: landing spread under ±1.5 in** (±60–80 rpm).
-3. **Hold the next pollen at the same spot every time.** Put a stop just before the flywheel
-   that each pollen rests against, and open it for one pollen at a time. **Target: ±5 ms.** If
-   `ballin` sits there, it may already be that stop.
-4. **Then add a second flywheel motor and a heavier flywheel.** 2× the inertia is about 75 g of
-   steel ring at 35 mm radius, and 5× is about 300 g. A heavier flywheel also spins up from rest
-   that much slower, so keep it spinning during a match.
+   - Same pollen spread too: **it's the shooter.** Check hood flex, the dot anti-slip fabric
+     (dots or gaps), and pollen entering off centre.
+2. **Squeeze every pollen the same way.**
+   - 0.1–0.2 in of compression is ±33% around 0.15 in.
+   - Use a rigid hood at one compression, or a spring-loaded (floating) hood that presses with
+     the same force whatever the pollen's size.
+   - Add side guides that centre the pollen, and one even grip layer.
+   - **Target: ±1.5 in landing spread** (±60–80 rpm).
+3. **Hold the next pollen at the same spot every time.** Put a stop just before the flywheel and
+   open it one pollen at a time. **Target: ±5 ms.** `ballin` may already be that stop.
+4. **Then add a second flywheel motor and a heavier flywheel.**
+   - 2× inertia ≈ 75 g of steel ring at 35 mm radius; 5× ≈ 300 g.
+   - It spins up from rest that much slower, so keep it spinning during a match.
 
-What the simulator says. It runs the robot's own code, with no random landings, 6 seeds × 80
-bursts, at 13.45 V unless noted:
+Shooter sim (the robot's own code, no random landings, 6 seeds × 80 bursts, 13.45 V unless
+noted):
 
 | Change | IN per burst | All 4 | Pollen 1 → 4 |
 |---|---|---|---|
@@ -93,54 +295,99 @@ bursts, at 13.45 V unless noted:
 | Nonstop, 5× flywheel + 2 motors, scatter ±60, steady feed | 3.81 | 82% | 221 ms |
 | **Nonstop, 5× flywheel + 2 motors, scatter ±30, steady feed** | **4.00** | **100%** | **220 ms** |
 
-No single change gets there: the landing scatter and the feed spacing both have to come down.
-Only steps 2 and 3, plus 2 motors and a 5× flywheel, make the fast nonstop burst score 4 of 4.
-
 **Code work that comes with each mech change** (not started):
-- New flywheel motor or mass: a Shooter Test run (it fits a new flywheel model), and the hit
-  thresholds (`SHOT_ON_RPM`, `SHOT_OFF_RPM`, `SHOT_MIN_FALL_RPM`, `SHOT_TOUCH_*`) divided by the
-  inertia factor.
-- Nonstop with a heavy flywheel: the rpm dips run together, so the code can't count the hits.
-  Gamepad 2 reports would need a sensor at the shooter entry. The `color` sensor is a candidate:
-  ask first.
-- A new hood or squeeze: a fresh scoring window, learned from gamepad 2 reports.
+- **New flywheel motor or mass:**
+  - Run Shooter Test + Log, which fits a new model.
+  - Divide the hit thresholds (`SHOT_ON_RPM`, `SHOT_OFF_RPM`, `SHOT_MIN_FALL_RPM`,
+    `SHOT_TOUCH_*`) by the inertia factor.
+- **Nonstop with a heavy flywheel:** the rpm dips run together, so hits can't be counted from
+  rpm. It needs a sensor at the shooter entry (the `color` sensor is a candidate: ask first).
+- **New hood or squeeze:** a fresh scoring window, learned from gamepad 2 reports.
+
+## Drive: how it works now
+
+- **Field-centric** on the Pinpoint's gyro. It works without the setup. Gamepad 1 back sets
+  "forward here", and dpad left toggles field-centric.
+- **Heading hold:**
+  - When the right stick is let go, it brakes the turn (`HEADING_BRAKE_KD`), locks once the
+    robot turns slower than `HEADING_LOCK_RATE` (or after 1 s), then holds with KP/KD/KS
+    (values above).
+  - Without a setup, a guard catches an upside-down Pinpoint: the first time it pauses the hold
+    for 2 s, the second time it turns the hold off for the run.
+- **Counter hit** (`POSITION_HOLD`, dpad right toggles it):
+  - Only when standing: sticks let go, robot stopped. It locks the spot and heading and comes
+    back if hit from any side.
+  - Gains: `HOLD_KP_PER_IN` 0.215, KD 0.035, KS 0.05, deadband 0.25 in.
+  - Max power 1.0, 0.3 while shooting. The heading hold gets the power first, the position hold
+    at least half.
+  - **Driving is the driver's:** any stick turns it off.
+- **Pin guard (G421)** (`PIN_GUARD`): if the counter hit has been pressing into something that
+  doesn't move for 0.6 s, it eases off and backs away. Then it waits 2 s before trying again.
+  Others pushing or pinning ours: it keeps fighting.
+- **Reversal cap:** a braking motor is kept at or under its stall current. The battery no
+  longer drops to ~5 V in a full-speed reversal (8.6 V in the sim). It never limits speeding
+  up.
+- **Loop:** the Pinpoint is read at most every 20 ms (`ODO_PERIOD_S`), and the pose is carried
+  forward in between. Turn rate comes from the Pinpoint's gyro (`ODO_GYRO_RATE`).
 
 ## Open items
 
-- **Shot light:** put the goBILDA light on a servo port and add it to the configuration as a
-  servo named `rgb`; save the Odometry Setup (without it the light stays yellow); then, after a
-  burst scores, tap gamepad 2 START, and again from a second angle. README "Shot light".
-
-- **Install `71a879b` (pin guard)?** It's ready, but only when the team wants it.
-- **Install the sideways setup fix and run the Odometry Setup again** (5 turns by hand, a push
-  forward, a push left). Until then the old setup can send the robot off towards a push.
-- **Live field view:** the web page (`http://192.168.43.1:8080/33541`) is for home only. R704.D
-  allows only the Driver Station app to show data at events, and the DS map is the legal one
-  there.
-- **Not approved, do not build:** turning the web page off by default, the gate at START, and a
-  time limit on the counter hit.
-- **Unknown:** what `flower1`, `flower2` and the `color` sensor are for. Ask before using them.
+- **Install `8aff067` and run the Odometry Setup** (steps 1–3 above).
+- **Re-check the guards with the new heading gains** in the sim (`pins`, `backwards`, `check`).
+- **Push `team33541-odometry-sideways`** and open a PR, when the team asks.
+- **The "2/2-looking" fix:** the team fixed it. Record what was changed (mech or settings).
+- **Shot light:** configure `rgb` and mark spots (step 7 above).
+- **Unknown:** what the `color` sensor is for in TeleOp. Ask before using it, or `flower1` /
+  `flower2`.
+- **Not approved, do not build:** the web page off by default, the gate at START, a time limit
+  on the counter hit.
 
 ## Team rules for the code
 
-- Nothing learns on its own. Learning comes only from gamepad 2 reports or a calibration the
+- **Nothing learns on its own.** Learning comes only from gamepad 2 reports or a calibration the
   team runs on purpose. Manual trims are fine.
-- Never make a movement slower to fix something. If a fix can't be done otherwise, say so.
-- Driving is the driver's: no hold pulls the robot back while a stick is used.
-- Install only when no OpMode is running.
-- Never ask `hardwareMap` for a name that isn't in the config.
+- **Never make a movement slower to fix something.** If a fix can't be done otherwise, say so.
+- **Driving is the driver's:** no hold pulls the robot back while a stick is used.
+- **Install only when no OpMode is running.** No `-Force` without asking.
+- **Never ask `hardwareMap` for a name that isn't in the config.** Optional devices use `tryGet`.
+- **Commit on a branch, not on `master`.** Push only when asked. Never merge a PR unless asked.
+- **The 3 review fixes (`3824e09`) stay.**
+- **Our mech is our own** (not team 16010's). Only 16010's shooting method was tried as a
+  strategy.
 
 ## How to
 
-- **Build and install:** in PowerShell, `.\install-robot.ps1`. It refuses while an OpMode is
-  running.
-- **Logs on the hub:** `/sdcard/FIRST/data/33541_shooter_<time>.csv` (every loop) and
-  `33541_pollen_<time>.csv` (one row per pollen). Settings are in `/sdcard/FIRST/settings/`.
-  Read them with `tools/burst_log.py`, and watch live with `tools/live_watch.py`.
-- **Shooter sim** (the robot's own code): `sh tools/physim/run.sh learn 80 101 13.45 ...`. The
-  full command and options are in the README section "21 Dec: 2/2, where the misses come from".
-- **Browser sims:** `tools/physim/gamesim2d.html` (a full BioBuzz match, all 4 robots) and
-  `tools/physim/drivesim2d.html` (counter hit and pin guard). Open them in a browser. Private
-  online copies:
-  - game sim: https://claude.ai/artifact/NPPJnvJzE77AQZSC7P2LB2
-  - drive sim: https://claude.ai/artifact/YGS1q1fEQM275NcTtWFWL9
+- **Build and install:** in PowerShell, from the project folder, run `.\install-robot.ps1`.
+  - It builds offline and refuses while an OpMode is running (it watches the log grow).
+  - It installs over adb and restarts the Robot Controller app.
+  - If a streamed install fails with no reason, `adb install -r -t --no-streaming <apk>`
+    worked on 21 Dec.
+- **Build only:** `gradlew.bat :TeamCode:assembleDebug`. Gradle needs a short temp folder on
+  this laptop; the script sets `-Djava.io.tmpdir=%USERPROFILE%\gt`.
+- **Unit tests:** `TeamCode/src/test` (JUnit 4.13.2).
+- **Logs on the hub:**
+  - `/sdcard/FIRST/data/33541_shooter_<time>.csv` has one row per loop: t, stage, power, volts,
+    rpm, target, feeding, burst, hits, …, x, y, heading, drive.
+  - `33541_pollen_<time>.csv` has one row per pollen.
+  - The hub has no clock battery, so file times can be off.
+- **Read the logs:** `tools/burst_log.py`. Watch live: `tools/live_watch.py`.
+- **Settings on the hub** (`/sdcard/FIRST/settings/`):
+  - `33541_shooter_pidf.txt`: model, gains, speeds, trims
+  - `33541_shooter_window_dec19b.txt`: gamepad 2 reports
+  - `33541_odometry.txt`: the setup (must say `setup=pinpoint2`)
+- **Sims:**
+  - Shooter (runs the robot's own code): `sh tools/physim/run.sh learn 80 101 13.45 ...`. See
+    README "21 Dec: 2/2, where the misses come from".
+  - Drive (`tools/physim/drivesim2d.py`):
+    - none: before/after
+    - `check`: all robots + guard
+    - `real`: the robot's own loop
+    - `pins`: pin guard
+    - `backwards`: odometry flipped
+    - `tune`: gain search
+  - Browser sims: `tools/physim/gamesim2d.html` (a full BioBuzz match) and
+    `tools/physim/drivesim2d.html` (counter hit and pin guard). Private online copies:
+    - game sim: https://claude.ai/artifact/NPPJnvJzE77AQZSC7P2LB2
+    - drive sim: https://claude.ai/artifact/YGS1q1fEQM275NcTtWFWL9
+- **The hub:** Control Hub `33541-RC`, Driver Station `33541-DS`. Web page (home only):
+  `http://192.168.43.1:8080/33541`.
