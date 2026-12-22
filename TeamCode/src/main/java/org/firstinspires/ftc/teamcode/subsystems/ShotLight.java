@@ -90,7 +90,6 @@ public class ShotLight {
         if (marks.isEmpty()) guide = Guide.START_SIDE;
     }
 
-    public int getMarkCount() { return marks.size(); }
     public boolean isGreen() { return green; }
     public StatusLight.Sign getSign() {
         return !SHOT_LIGHT_ON ? StatusLight.Sign.OFF : zone == null ? StatusLight.Sign.UNKNOWN : green ? StatusLight.Sign.SHOOT : StatusLight.Sign.NO_SHOT;

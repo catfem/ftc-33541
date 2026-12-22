@@ -30,5 +30,4 @@ public class  Intake {
     }
 
     public double getPower() { return power; }
-    public boolean isIntaking() { return power > 0; }
 }

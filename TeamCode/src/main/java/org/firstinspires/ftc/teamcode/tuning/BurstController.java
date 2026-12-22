@@ -849,8 +849,6 @@ public class BurstController {
     public double[] getAims() { return aims.clone(); }
     /** The last finished burst: ms the supply held each pollen (NaN: not held / pollen 1). */
     public double[] getLastWaitMs() { return lastWaitMs.clone(); }
-    /** This run's per-pollen report counts: {IN, LOW, HIGH} for pollen k. */
-    public int[] getCounts(int k) { return new int[]{inN[k], lowN[k], highN[k]}; }
     /** Planned speed for the next pollen, NaN when not planning. */
     public double getCurrentAim() { return currentAim; }
 
@@ -875,8 +873,6 @@ public class BurstController {
 
     private static String ms(double v) { return Double.isNaN(v) ? "--" : String.format(Locale.US, "%.0f", v); }
 
-    /** Average ms from a supply restart to the held pollen's hit being seen, this run (NaN: none). */
-    public double getAvgLeadMs() { return nLead > 0 ? sumLeadMs / nLead : Double.NaN; }
     /** Early stops (POLLEN_EARLY_STOP): pollen 1-3 stopped early, chances, avg ms before the hit, false. */
     public int getEarlyStops() { return nEarly; }
     public int getEarlyChances() { return earlyChances; }

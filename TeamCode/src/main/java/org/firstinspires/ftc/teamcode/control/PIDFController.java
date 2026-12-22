@@ -35,8 +35,6 @@ public class PIDFController {
     private double filteredDerivative = 0;
     private double lastTarget = Double.NaN;
 
-    private double lastErrorValue = 0;
-    private double lastOutput = 0;
 
     public PIDFController(double kP, double kI, double kD, double kF) {
         this(kP, kI, kD, kF, 0);
@@ -112,16 +110,6 @@ public class PIDFController {
         double feedforward = kF * target + kS * Math.signum(target);
         double output = kP * error + kI * integral + kD * derivative + feedforward;
 
-        lastErrorValue = error;
-        lastOutput = Range.clip(output, outputMin, outputMax);
-        return lastOutput;
-    }
-
-    public double getLastError() {
-        return lastErrorValue;
-    }
-
-    public double getLastOutput() {
-        return lastOutput;
+        return Range.clip(output, outputMin, outputMax);
     }
 }

@@ -444,7 +444,6 @@ public class Localizer {
     public boolean hasPose()      { return hasOdometry() && hasHeading(); }
     /** The counter hit may drive on the position: the pods count the way the motors drive (PodDirections). */
     public boolean isDirectionOk() { return pods.isDirectionOk(); }
-    public boolean hasLimelight() { return limelight != null; }
     public boolean isOnField()    { return onField; }
     public boolean isSetUp()      { return setUp; }
 

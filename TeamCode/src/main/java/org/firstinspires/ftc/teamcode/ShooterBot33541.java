@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode;
 
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.Gamepad;
@@ -12,7 +13,12 @@ import org.firstinspires.ftc.teamcode.subsystems.BotShooter;
 /**
  * Team 33541 shooter bot. A latches a motor stop. Release the controls, then press RB
  * to re-arm. The shooter stays off until a new B press. Servos hold their positions.
+ *
+ * NOT ON THE DRIVER STATION since 23 Dec 2026: at START it sends the gate servo "ballin" (BallServos, reversed) to the far end of
+ * its travel. That was right for the old gate; the arm of now only has room from 0 (closed) to ~0.3. "33541 TeleOp" does
+ * everything this does. To use it again: new BallServos positions first, then remove @Disabled.
  */
+@Disabled
 @TeleOp(name = "33541: Shooter Bot", group = "33541")
 public class ShooterBot33541 extends LinearOpMode {
     private static final int TELEMETRY_MS = 200;

@@ -15,6 +15,10 @@ the shooter is on (A / Y), so a burst never waits for it.
 | **33541 Calibrate from latest log** | Calibrates from the newest log on the hub; START applies it, STOP cancels |
 | **33541 Auto** | The autonomous: drives, loads, waits and shoots one of the ready-made autos or your own from the field web page. Choose it, the alliance and a start delay with a gamepad after INIT (see [Auto](#auto-23-dec-2026)) |
 | **33541 Odometry Setup** | Once, all on gamepad 1: the robot drives itself while A is held (turns 3 times left and right, then ~20 in forward and left), you say if it went the right way, Y saves. Measures the 2 odometry pods, checks their plugs and the gyro (see "Drive, position and battery" below) |
+| **33541: Hardware Check, RGB Test, Color Sensor Test, Motor Test** | One part at a time |
+
+"33541: Shooter Bot", the older simple TeleOp, is hidden since 23 Dec (`@Disabled`): at START it would drive the ball gate's new arm
+far past its range (`BallServos`).
 
 ## Controls (TeleOp)
 
@@ -642,8 +646,8 @@ and the Pinpoint into an I2C port (team, 20 Dec). A pod plugged straight into an
 read: the plug fits, but an I2C port talks a different signal. Add the Pinpoint to the
 configuration on its I2C port as "goBILDA Pinpoint Odometry Computer" (any name: the code finds it
 by type). The Pinpoint reads both pods and its own gyro ~1500 times a second and keeps the pose
-itself. A thread reads it every 20 ms (`subsystems/PinpointReader`, `ODO_PERIOD_S`, ~10 ms per read, the
-same cost as the hub IMU before) and carries the pose on with the last speeds in between.
+itself. A thread reads it every 20 ms (`subsystems/PinpointReader`, `ODO_PERIOD_S`, ~10 ms per read, which
+the loop doesn't wait for) and carries the pose on with the last speeds in between.
 
 **Heading = the Pinpoint's own gyro.** No other gyro is used: the hub IMU was dropped on 19 Dec
 and the navX2-Micro `gyro` was removed on 20 Dec (it never answered on any port or hub). If the
@@ -886,7 +890,7 @@ robot started (the web page can place that spot). Untested on a robot: there is 
   the turn.
 - **Counter hit (standing only).** Sticks let go and the robot slower than 2 in/s: the spot and
   the heading are locked. Hit from any side (front, back, either side, a corner, a ram, a long
-  shove), the robot drives back to the spot (0.26 power/in, 0.036 per in/s, 0.05 to start; still
+  shove), the robot drives back to the spot (0.25 power/in, 0.042 per in/s, 0.05 to start; still
   within 0.25 in) and turns back to the heading. An off-centre hit also turns it: then the
   heading hold gets the power first and the position hold what is left, but at least half
   (`HOLD_MIN_SHARE` 0.5; 0 = heading strictly first, 1 = shared equally, see the table below).
@@ -1063,6 +1067,31 @@ further sideways** in 1.2 s. To check, wheels off the floor: does LB turn as fre
 others, are its rollers clean, is the wheel tight on its shaft, does it spin as fast at the same
 power (33541: Hardware Check)? Then swap its motor cable with RB's: if the robot now turns the other
 way, it is the motor or the cable. Fixed: `DRIVE_YAW_FF = 0`.
+
+### Tuning for the 12 kg robot (23 Dec 2026)
+
+Everything was tuned again on a simulated robot that turns when it strafes, like ours, with the turn
+feed-forward and the start cap in it. Only simulated so far.
+
+| Gains | Result |
+|---|---|
+| Position hold | **0.25 / 0.042** (was 0.26 / 0.036): ~15% better over all hits, the aim times stay the same |
+| Turning (`TurnLoop`: heading hold, auto aim) | unchanged. Gentler sets make the auto aim 2-5 times slower |
+| Paths (`PATH_*`) | unchanged. Three searches found 1% at most |
+| Turn feed-forward `DRIVE_YAW_FF` | 0.07; 0.10 gives 0.3 in more in 1.2 s, but costs more once LB is repaired |
+
+**Checked at the end, everything again in the simulators:**
+
+| Check | Result |
+|---|---|
+| All unit tests | 147, 0 failed |
+| Shooter, 7 conditions, 5 x 80 bursts each | 4 of 4: 69 -> 80% (with loose screws in it; without: 74 -> 86%), 0.84 -> 0.91 s |
+| Autos: the 5 ready-made ones for red and blue and 8 others, each on 6 robots like ours (108 runs) | all arrive, all 132 bursts count 4; at most 1.9 in off the path, 0.6 in beside the end |
+| Trouble on the way | position gone for 0.5 s: always arrives. A 120 N push for 0.3 s: 5 of 9 arrive, else it stops (more than 18 in off). A wall in the way: it stops |
+| Auto aim, standing | 45 deg off: on it in 0.46 s. 179 deg: 0.95 s |
+| Pin guard | never pressing longer than 3 s; 216 ordinary runs, no false let-go |
+| Position, 96 drives of 60 s | good pods 1.1 in off, uneven tiles 2.1, bumps 5.5, a blind forward pod 40 |
+| Our robot against 47 real drives | sideways 0.96-0.98 of the real way, forward 1.07, turning 1.17 (the real one turns a bit less far) |
 
 ### Battery use (23 Dec 2026)
 

@@ -33,8 +33,6 @@ public class BallGate {
 
     public void brake() { setOpen(false); }
 
-    public boolean isOpen() { return open; }
-
     public boolean isAvailable() { return servo != null; }
 
     /** Driver Station line. */

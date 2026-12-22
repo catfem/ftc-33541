@@ -274,7 +274,6 @@ public class PositionBlend {
         return (forward.isBlind(0) ? " FORWARD" : "") + (forward.isBlind(1) ? " BACKWARD" : "")
                 + (left.isBlind(0) ? " LEFT" : "") + (left.isBlind(1) ? " RIGHT" : "");
     }
-    /** The drive's strength against the numbers in RobotConstants (1 = the same), forward and left. */
+    /** The drive's strength forward against the numbers in RobotConstants (1 = the same). */
     public double getStrengthForward() { return forward.strength; }
-    public double getStrengthLeft() { return left.strength; }
 }

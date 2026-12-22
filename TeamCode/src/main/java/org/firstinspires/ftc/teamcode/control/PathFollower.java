@@ -219,8 +219,6 @@ public class PathFollower {
     int getAt() { return at; }
     /** The next stop, or the one it is at (0 = the first). */
     public int getStop() { return stop; }
-    /** Something is in the way, it waits a moment. */
-    public boolean isResting() { return restS > 0; }
     /** Inches between the robot and where it should be on the path. */
     public double getOff() { return off; }
     public double getWantedIps() { return wanted; }

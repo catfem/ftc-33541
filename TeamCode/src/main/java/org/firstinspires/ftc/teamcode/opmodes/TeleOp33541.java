@@ -132,6 +132,10 @@ public class TeleOp33541 extends LinearOpMode {
             sinceTold.reset();
             ready(robot, burst, fromAuto[0], blueAuto);
         });
+        if (isStopRequested()) {                                  // STOP before START: no empty log files
+            robot.stopAll();
+            return;
+        }
         robot.localizer.update();
         // field-centric "forward": away from the drivers (red: +y), else the way the robot faces NOW (it may have been turned since INIT)
         if (fromAuto[0] != null) robot.localizer.setDriverForward(blueAuto ? -Math.PI / 2 : Math.PI / 2, fromAuto[0]);

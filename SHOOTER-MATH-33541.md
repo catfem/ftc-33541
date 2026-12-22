@@ -121,14 +121,22 @@ Replayed on the three 19 Dec logs through the real detector (183 hits of pollen 
 
 ## 4. Per-pollen release (`tuning/BurstController.java`)
 
-After pollen k's hit the supply holds pollen k+1, and releases it at the first loop where:
+After pollen k's hit the supply holds pollen k+1, and releases it at the first loop where (23 Dec 2026):
 
 ```
-t − t_hit ≥ 0.03                                   (speed reading still falling; POLLEN_DROP_S)
-u' = 1 if ω < aim − 15, else u_hold
-| ω_pred(ω, u', 0.06 s) − aim | ≤ 60                (at its aim when it touches; POLLEN_LEAD_S, POLLEN_TOL_RPM)
+lead  = max(0.01, travel(k+1) − supply run since the touch) + 0.008 s      (POLLEN_TRAVEL_S, SUPPLY_RESTART_S)
+ω_arr = min(aim, ω_pred(ω, full power, lead))                              (full power up to the aim, then held there)
+        in the first 0.045 s after the hit the reading still falls (POLLEN_DROP_S): from the speed before it instead,
+        min(aim, ω_pred(ω_before − 330, full power, t − t_touch − 0.05 + lead))   (POLLEN_TAKES_RPM, POLLEN_CONTACT_S)
+aim − 8 ≤ ω_arr ≤ aim + 60                                                 (POLLEN_TOL_RPM, POLLEN_OVER_RPM)
    or held ≥ 0.6 s, or the flywheel stopped climbing below the aim
 ```
+
+Stop ahead: the supply stops 0.053 s before pollen k+2 could touch behind the one on its way (`POLLEN_STOP_MARGIN_S`), and
+waits up to 0.05 s to see that one's hit. No hit: it runs on.
+
+The aims (`ShotWindow.planPerPollen`): the four that make `ln P(all 4 in) − 0.6 · seconds` largest (`BURST_TIME_WEIGHT`), where the
+seconds between two pollen are what the flywheel needs from `aim(k) − 330` back to `aim(k+1)` on this battery.
 
 Early stop (from 57da7c0): stop the supply at the first likely touch; if no sure hit in 0.1 s, run on.
 
