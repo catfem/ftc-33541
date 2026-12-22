@@ -28,7 +28,7 @@ need a field check. See [Shot light](README-33541.md#shot-light-21-dec-2026) for
 
 ## In one minute
 
-- **On the robot now:** commit `45ad5ae` (ball gate closes at -0.03), installed 22 Dec 19:21 (APK md5 `eb02c6b4`, compared with the hub). The team had the -0.03 taken back: 0 again in the code, not installed yet. Paths not tried on the robot yet. Before it: `f8f8e08` (19:14, gate flipped: closed 0 / open 0.2; paths from the web page), `31eafc9` (15:15, color sensor counts balls, light breathes after INIT). At that install the robot start took 6 s instead of 1 s, reason unknown. Before that: `a828ea4` (14:56, flowers down 0.66 / 0.63), `0c40f5d` (14:51, down 0.48 / 0.45 by mistake), `527fc8f` (14:42), `5af7424` (14:39), `9875d6a` (14:24), `fd0dd2c` (14:10), `cbf8ec3` (13:44), `227aba6` (12:42), `984ddfc` (11:48), `d60df64` (11:26), `faa5a10` (11:00), `2cb7df0` (09:53), and
+- **On the robot now:** commit `8315409` (ball gate closed 0 / open 0.2), installed 22 Dec 19:24 (APK md5 `6f0776e5`, compared with the hub). Paths not tried on the robot yet. Before it: `45ad5ae` (19:21, gate closed at -0.03, taken back), `f8f8e08` (19:14, gate flipped: closed 0 / open 0.2; paths from the web page), `31eafc9` (15:15, color sensor counts balls, light breathes after INIT). At that install the robot start took 6 s instead of 1 s, reason unknown. Before that: `a828ea4` (14:56, flowers down 0.66 / 0.63), `0c40f5d` (14:51, down 0.48 / 0.45 by mistake), `527fc8f` (14:42), `5af7424` (14:39), `9875d6a` (14:24), `fd0dd2c` (14:10), `cbf8ec3` (13:44), `227aba6` (12:42), `984ddfc` (11:48), `d60df64` (11:26), `faa5a10` (11:00), `2cb7df0` (09:53), and
   `12d2d3f`, installed 21 Dec 12:08 (md5 `c07bdf1a`), which has
   everything merged to `master` (PR #1 and PR #2), the new Odometry Setup (`9a3f682`) and the
   fix for **the chassis swinging back and forth while standing still** (`8aff067`: the heading
@@ -114,7 +114,7 @@ The local `master` now tracks `origin/master`. It used to track `upstream/master
 |---|---|---|
 | Drive | `LF` `RF` `LB` `RB` | goBILDA 435 rpm, 104 mm mecanum, brake on release, no drive encoders used (`RUN_WITHOUT_ENCODER`) |
 | Intake, supply, shooter | `intake` `supply` `shooter` | flywheel 1:1 (10T:10T chain), 1 motor |
-| Ball gate | servo `ballin` | closed `BALLIN_BRAKE` 0 at init and with the shooter off (-0.03 was tried and taken back 22 Dec; the robot has -0.03 until the next install); open `BALLIN_OPEN` 0.2 with the shooter on (flipped 22 Dec evening; before: 0.2 closed / 0 open) |
+| Ball gate | servo `ballin` | closed `BALLIN_BRAKE` 0 at init and with the shooter off (-0.03 was tried and taken back 22 Dec); open `BALLIN_OPEN` 0.2 with the shooter on (flipped 22 Dec evening; before: 0.2 closed / 0 open) |
 | Odometry | `pinpoint` (goBILDA Pinpoint, Control Hub I2C bus 1) | 2 pods; the heading is the Pinpoint's own gyro (the navX code was removed 20 Dec) |
 | Shot light | servo `rgb` (goBILDA RGB Indicator Light) | must be in the configuration; if it's missing there's just no light |
 | Flowers | servos `flower1` `flower2` | mirrored: opposite ways. Up (0) at START and then not held; gamepad 1 X = down 0.66 / 0.63 (`FLOWER_1_DOWN`, `FLOWER_2_DOWN`), held, and back up (22 Dec). Model control on/off moved from X to gamepad 2 both triggers |
