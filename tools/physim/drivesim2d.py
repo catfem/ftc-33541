@@ -859,27 +859,38 @@ REAL = [
 ]
 
 
-# The robot as its own logs of 21-22 Dec show it (drivereplay.py replays the real drive commands in here; 45
-# clean drives from standing still). The robots above drive 1.35-1.5 x as far as ours did. With twice the gearbox
-# friction, more roller drag and more mass (the motors' rotors count too) the first one here goes sideways 0.98-1.00 x,
-# forward 1.17 x (the real forward pod was faulty and may have counted too little) and turns 1.21 x. Its loop takes 26 ms (20 without the supply's speed read) with a Pinpoint
-# read in each. Standing, it needs 0.10-0.12 turn power to start turning.
+# Two robots (22 Dec 2026, the team changed from a wooden prototype to aluminium), each a list of variants because
+# nobody knows its numbers exactly. `python drivesim2d.py hold alu`, `... wood`; without a name: both.
 LOG = dict(loop=0.022, read_cost=0.004, jitter=0.4, pp_lag=0.005, drag=7.0)
-TEAM = [
+# ALU = the robot now: 12 kg on the team's word. The other numbers of the first one are the best of 1760 tried on 49
+# clean drives of the 22 Dec logs, compared after 0.2, 0.4, 0.8 s and at the end (drivereplay.py): it goes forward 1.09 x,
+# sideways 1.00 x and turns 1.19 x as far as the real one. What the 19 kg robots below got wrong was the grip: 0.49, not 1.
+ALU_LOG = dict(LOG, mass=12.0, inertia_k=0.78, stick=0.105, drag=8.4, mu=0.49)
+ALU = [
+    dict(ALU_LOG, cmd_at=0.8, seed=71),
+    dict(ALU_LOG, inertia_k=0.40, stick=0.13, cmd_at=1.0, seed=72),
+    dict(ALU_LOG, inertia_k=1.20, stick=0.12, drag=6.0, mu=0.44, cmd_at=0.8, voc=12.0, seed=73),
+    dict(ALU_LOG, mass=11.0, mu=0.65, stick=0.09, cmd_at=1.0, voc=13.2, seed=74),
+    dict(ALU_LOG, mass=13.0, mu=0.40, stick=0.12, cmd_at=0.6, vel_noise=0.6, w_noise=0.03, seed=75),
+    dict(ALU_LOG, loop=0.028, inertia_k=0.30, stick=0.12, cmd_at=1.0, pp_lag=0.012, seed=76),
+]
+# WOOD = the prototype, slower. No log is known to be from it (the positions in the logs begin on 21 Dec, and those
+# drives look like today's), so this is a wide guess: the heavy robots everything was tuned on until 22 Dec 12:42.
+WOOD = [
     dict(LOG, mass=19.0, inertia_k=0.60, stick=0.11, cmd_at=0.8, seed=51),
     dict(LOG, mass=19.0, inertia_k=0.30, stick=0.14, cmd_at=0.8, seed=52),
     dict(LOG, mass=16.0, inertia_k=0.45, stick=0.11, cmd_at=1.0, mu=1.2, voc=13.2, seed=53),
     dict(LOG, mass=19.0, inertia_k=0.80, stick=0.08, cmd_at=0.6, mu=0.8, voc=12.0, seed=54),
     dict(LOG, mass=17.0, inertia_k=0.45, stick=0.13, cmd_at=0.8, vel_noise=0.6, w_noise=0.03, seed=55),
     dict(LOG, mass=14.0, inertia_k=0.40, stick=0.09, cmd_at=1.0, voc=13.2, seed=56),
-]
-# ... and ones that swing with the gains of 20 Dec like ours did on 21 Dec (1-6 deg, ~6 a second)
-SWING = [
+    # ... and ones that swing with the gains of 20 Dec like ours did on 21 Dec (1-6 deg, ~6 a second)
     dict(LOG, mass=19.0, inertia_k=0.20, stick=0.14, cmd_at=1.0, seed=61),
     dict(LOG, loop=0.028, mass=19.0, inertia_k=0.20, stick=0.12, cmd_at=1.0, seed=62),
     dict(LOG, mass=14.0, inertia_k=0.20, stick=0.10, cmd_at=1.0, pp_lag=0.012, seed=63),
     dict(LOG, loop=0.028, mass=19.0, inertia_k=0.30, stick=0.11, cmd_at=1.0, pp_lag=0.012, seed=64),
 ]
+KINDS = {'alu': ALU, 'wood': WOOD}
+TEAM, OTHERS = ALU + WOOD, True   # main() keeps one of them alone if it is named
 
 
 def still_wobble(g, w_kw, has_pose, newtons):
@@ -1089,7 +1100,7 @@ def _pin_count(args):
 def pin_test(g):
     """python drivesim2d.py pins: the pin guard on 15 robots, off vs on."""
     from multiprocessing import Pool
-    robots = TEAM + SWING + ROBOTS
+    robots = TEAM + (ROBOTS if OTHERS else [])
     with Pool() as pool:
         for label, gg in (('counter hit without the pin guard', dict(g, PIN=False)), ('with the pin guard', dict(g, PIN=True))):
             res = pool.map(_pin_one, [(gg, w, sc) for sc in PIN_SCEN for w in robots])
@@ -1149,7 +1160,7 @@ def hold_test(now):
     from multiprocessing import Pool
     old = dict(now, P_KP=0.215, P_KD=0.035, V_NEW=0.6, T_KP=0.0, PIN_MIN_IN=0.75, BLIND='old', BLIND_BOTH=False, BLIND_S=0.4)
     hits = [h for n, h, shoot in STAND if not shoot] + [(150, 0.6, 175, 0.05, 1.5), (150, 0.6, 95, -0.05, 1.5)]
-    robots = TEAM + SWING
+    robots = TEAM
     jobs = [(g, w, h, k) for g in (old, now) for k in ('broken', 'fresh') for h in hits for w in robots]
     jobs += [(g, w, d, 'turn') for g in (old, now) for d in (3, -8, 30, -100) for w in robots]
     with Pool() as pool:
@@ -1197,7 +1208,7 @@ def aim_test(g):
              ('driving past at full stick, 45 in away', (45.0, 40.0), DriveSticks(0.0, -1.0, 0.5, 1.6), [], 3.5, 0.5),
              ('driving at it at an angle, then letting go', (70.0, 25.0), DriveSticks(0.7, 0.0, 0.5, 1.2), [], 3.5, 1.2),
              ('aimed, hit on a corner (150 N, 0.15 s)', at(0), still, [hit(1.5, 150, 0.15, 90, 0.15)], 4.0, 1.5)]
-    robots = TEAM + SWING + ROBOTS + ROBUST
+    robots = TEAM + (ROBOTS + ROBUST if OTHERS else [])
     with Pool() as pool:
         for label, gg in (('without the turn-rate feedforward', dict(g, AIM_FF=0.0)), ('auto aim', g)):
             res = pool.map(_aim_one, [(gg, w, sc) for sc in scen for w in robots], chunksize=4)
@@ -1226,6 +1237,8 @@ def variant(**kw):
 
 
 if __name__ == '__main__':
+    if sys.argv[-1] in KINDS:
+        TEAM[:], OTHERS = KINDS[sys.argv.pop()], False
     if len(sys.argv) > 1 and sys.argv[1] == 'tune':
         tune()
         sys.exit(0)

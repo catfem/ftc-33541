@@ -2,11 +2,11 @@
 drivesim2d.py and compares how far both went. Do this before tuning, and again after a change to the drive train.
 
   adb pull /sdcard/FIRST/data/ logs        (33541_shooter_*.csv, builds from 22 Dec 2026 on: they log the drive's power)
-  python drivereplay.py logs/33541_shooter_*.csv
+  python drivereplay.py logs/33541_shooter_*.csv [alu | wood]     (the simulated robot; without a name: alu)
 
 Only drives from standing still, one way at a time, up to 3 s: open loop, the battery voltage from the log.
-sim/real 1.00 = the same. Too high: more `stick` (gearbox friction) or `drag` in drivesim2d.TEAM; only the short
-drives off: `mass` / `inertia_k`. "backward" is left out of that as long as the forward pod doesn't count that way.
+sim/real 1.00 = the same. Too high: more `stick` (gearbox friction) or `drag` in drivesim2d.ALU; only the short
+drives off: `mu` (grip) / `inertia_k`; `mass` is what the scale says (12 kg). "backward" is left out of that as long as the forward pod doesn't count that way.
 """
 import csv
 import glob
@@ -89,22 +89,24 @@ class Replay:
         return s.seg[s.k][4:7]
 
 
-def one(seg):
+def one(job):
+    seg, robot = job
     D.R_B = D.I_BASE = 0.0                                 # the logged voltage is under load already
-    w = D.World(**dict(D.TEAM[0], loop=0.012, read_cost=0.0, jitter=0.0, pp_lag=0.0, vel_noise=0.0, w_noise=0.0))
+    w = D.World(**dict(robot, loop=0.012, read_cost=0.0, jitter=0.0, pp_lag=0.0, vel_noise=0.0, w_noise=0.0))
     tr = w.run(Replay(seg, w), lambda t: (0, 0, 0), seg[-1][0] - seg[0][0])
     k = kind(seg)
     return k[0], abs(moved(seg)[k[1]]), abs(moved([(p[0], p[1], p[2], math.radians(p[3])) for p in tr])[k[1]])
 
 
 if __name__ == '__main__':
+    robot = D.KINDS[sys.argv.pop() if sys.argv[-1] in D.KINDS else 'alu'][0]
     files = sorted(f for a in sys.argv[1:] for f in glob.glob(a))
     segs = [s for f in files for s in drives(f) if kind(s)]
     if not segs:
         sys.exit(__doc__)
     with Pool() as pool:
-        res = pool.map(one, segs, chunksize=2)
-    print('%d logs, %d clean drives from standing still; simulated robot: %s' % (len(files), len(segs), D.TEAM[0]))
+        res = pool.map(one, [(s, robot) for s in segs], chunksize=2)
+    print('%d logs, %d clean drives from standing still; simulated robot: %s' % (len(files), len(segs), robot))
     for n in ('forward', 'backward', 'left', 'right', 'turning'):
         z = [r for r in res if r[0] == n]
         if z:
