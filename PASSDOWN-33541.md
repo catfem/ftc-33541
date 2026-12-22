@@ -28,7 +28,7 @@ need a field check. See [Shot light](README-33541.md#shot-light-21-dec-2026) for
 
 ## In one minute
 
-- **On the robot now:** commit `faa5a10`, installed 22 Dec 11:00 (APK md5 `453a7dd1`). Before it: `2cb7df0` (09:53), and
+- **On the robot now:** commit `d60df64`, installed 22 Dec 11:26 (APK md5 `716f5a51`). Before it: `faa5a10` (11:00), `2cb7df0` (09:53), and
   `12d2d3f`, installed 21 Dec 12:08 (md5 `c07bdf1a`), which has
   everything merged to `master` (PR #1 and PR #2), the new Odometry Setup (`9a3f682`) and the
   fix for **the chassis swinging back and forth while standing still** (`8aff067`: the heading
@@ -49,10 +49,11 @@ need a field check. See [Shot light](README-33541.md#shot-light-21-dec-2026) for
   jam, not a full supply. The team is fixing it mechanically; no code change. No shots were fired today.
 - **22 Dec: any Odometry Setup works** (installed 11:00). The team's floor makes the pods inexact, and the setup used to
   refuse then. Now it warns and goes on (Y = use it as it is), old setups count too, and TeleOp checks each
-  pod's direction in the first moments of driving (forward and sideways; the counter hit waits). The hub still
-  had the 21 Dec setup (`pinpoint2`) at 11:00: it is used, and checked while driving.
-- **22 Dec, NOT installed yet: position from the pods alone again.** The build on the robot (`faa5a10`) also fills in what a
-  pod missed on a bump with an estimate from the motors. The team found that too inaccurate; it is out of the code.
+  pod's direction in the first moments of driving (forward and sideways; the counter hit waits).
+- **22 Dec 11:05: the team ran the new Odometry Setup** (directions checked). Forward pod 1.6 mm left of the turning
+  point, sideways pod 151.1 mm behind it, counting down going left. On 21 Dec, pushed by hand: 28.2 and 169.6 mm, the same directions.
+- **22 Dec, installed 11:26: position from the pods alone again.** `faa5a10` also filled in what a pod missed on a bump
+  with an estimate from the motors. The team found that too inaccurate; it is out of the code. Not tried yet since.
 - **Next:** test standing still and the counter hit on the real robot (step 3 below).
 - **Not pushed:** branch `team33541-odometry-sideways` (`9a3f682`, `8aff067`, `12d2d3f` and this
   page) is only on this laptop. `master` on GitHub is `8429866`.

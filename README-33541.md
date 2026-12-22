@@ -640,6 +640,8 @@ power, and keeps going. More PID gain can't fix that: it only pushes the wrong w
   sideways pod disagreed. With left / right wired the wrong way round (see "Drive motors"), the setup pushed by
   hand on 21 Dec made them agree by having the pod backwards too, so the position was mirrored sideways. With
   the wiring right, that setup would run away again, so TeleOp doesn't trust the directions in it: see the next part.
+  **Correction, 22 Dec 11:05:** the new setup, driven by the motors, found the same direction for the sideways pod as the
+  one pushed by hand. So the 21 Dec directions were most likely right, and only the motors were wrong.
 - Not added: a guard that stops the counter hit when it speeds away from its spot. Without
   encoders on the drive motors, a robot shoving ours looks the same, and in the sim it tripped
   in 79 of 396 runs of real hits, shoves and pins, even only beyond 20 in from the spot.
