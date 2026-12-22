@@ -955,7 +955,9 @@ Positive turn is left. The separate aim cue reads aligned within 6° of the cell
 (`SHOT_LIGHT_ANGLE_DEG`). Yellow means the pose is unknown or the speed has no good spot.
 
 **Speed by distance (22 Dec).** The A speed is no longer one number: it follows how far the robot is
-from the selected cell, and at what angle. With the back against the wall it is exactly the speed the
+from the selected cell, and at what angle. **Each pollen's speed = the scoring window's best speed for that
+pollen + the change for the distance** (+ its trim and the battery trim), so when wall reports move the window, the speed
+moves by the same amount at every distance. With the back against the wall it is exactly the speed the
 team tuned (0 change). Everywhere else each of the 4 pollen gets the same change:
 
 | Distance to the opening (in) | 28 | 30 | 32 | 34 | 36 | 38 | 40 | 42 | 44 | 46 | 48 (wall) |

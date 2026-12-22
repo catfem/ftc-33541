@@ -30,14 +30,19 @@ public class DistanceSpeedTest {
         ShooterGainStore.persist = false;
         ShotLight.persist = false;
         RobotConstants.SHOT_SPEED_BY_DISTANCE = true;
+        window(0);
+        BurstController.simClock = () -> now;
+    }
+
+    /** A saved scoring window, moved by this many rpm. */
+    private static void window(int moved) throws Exception {
         File file = File.createTempFile("window", ".txt");
         file.deleteOnExit();
         try (PrintWriter w = new PrintWriter(file)) {
             for (int k = 0; k < 4; k++) for (int v = 4040; v <= 4760; v += 40)
-                w.printf("obs A %s %d %d%n", v < 4140 ? "LOW" : v > 4660 ? "HIGH" : "IN", v, k);
+                w.printf("obs A %s %d %d%n", v < 4140 ? "LOW" : v > 4660 ? "HIGH" : "IN", v + moved, k);
         }
         ShotWindow.simLoadFile = file;
-        BurstController.simClock = () -> now;
     }
 
     @After public void restore() {
@@ -79,6 +84,18 @@ public class DistanceSpeedTest {
         for (double r = 24; r <= 72; r += 1) for (int n = 0; n < 40; n++) d.learn(r, new int[]{LOW, LOW, LOW, LOW});
         assertEquals(wall, d.rpm(WALL, 0), 25);          // only what the neighbours' line adds beside it
         assertTrue(d.rpm(30, 0) <= at30 + 600);
+    }
+
+    /** The speed is the scoring window's, moved by the distance: when reports move the window, it moves everywhere. */
+    @Test public void theSpeedFollowsTheWindowAtEveryDistance() throws Exception {
+        double[][] spots = {{Double.NaN, Double.NaN}, {WALL, 0}, {30, 0}, {40, -30}, {56, 45}};
+        double[][] before = new double[spots.length][];
+        for (int i = 0; i < spots.length; i++) before[i] = burst(spots[i][0], spots[i][1], false, null).getAims();
+        window(-120);
+        for (int i = 0; i < spots.length; i++) {
+            double[] after = burst(spots[i][0], spots[i][1], false, null).getAims();
+            for (int k = 0; k < 4; k++) assertEquals("spot " + i + " pollen " + (k + 1), before[i][k] - 120, after[k], 10);
+        }
     }
 
     @Test public void everyPollensAimFollowsTheDistanceAndOnlyWhenItShould() {
