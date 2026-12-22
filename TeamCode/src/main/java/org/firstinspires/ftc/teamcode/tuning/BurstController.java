@@ -96,7 +96,7 @@ public class BurstController {
     // ---- the burst in progress
     private boolean burstActive = false, wasFeeding = false;
     private double feedStart, lastHit = -100, lastFeedTime = -100;
-    private int hits = 0, liveBurstNo = 0, doubleCounts = 0;
+    private int hits = 0, liveBurstNo = 0;
     private final double[] exits = nan(), gapMs = nan(), aims = nan();
     private double lastExitRpm = Double.NaN, lastHitGapMs = Double.NaN, currentAim = Double.NaN;
     /** This burst's start speed (pollen 1, and the most any later pollen may leave at). */
@@ -360,12 +360,6 @@ public class BurstController {
 
         boolean newHit = detector.update(now, rpm, power, voltage, model,
                 now - lastFeedTime < SHOT_FEED_WINDOW) > 0;
-        // Double count: the same pollen still dragging the wheel (see SHOT_DOUBLE_GAP_S).
-        if (burstActive && newHit && hits > 0 && hits <= N && now - lastHit < SHOT_DOUBLE_GAP_S
-                && Math.abs(detector.getLastImpactRpm() - exits[hits - 1]) <= SHOT_DOUBLE_RPM) {
-            newHit = false;
-            doubleCounts++;
-        }
         // Per-pollen: the pollen being shot (1-3) likely touches the roller - stop the supply now so
         // the next one stays back; its sure hit comes ~20 ms later and the hold goes on from there.
         boolean early = perPollen() && POLLEN_EARLY_STOP && burstActive && released && hits <= N - 2;
@@ -772,8 +766,6 @@ public class BurstController {
                 startBatteryTrim(), startVolts, BATTERY_START_REF_V);
     }
 
-    /** Hits ignored as the same pollen counted twice, this run. */
-    public int getDoubleCounts() { return doubleCounts; }
     public int getBurstsDone() { return bursts; }
     /** Burst number for the log while its supply is still running, else 0. */
     public int getLogBurst() { return liveBurstNo; }

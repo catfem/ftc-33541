@@ -92,17 +92,22 @@ the power applied 30 ms earlier.
 
 ## 3. Hit and touch detection (`tuning/PollenDetector.java`)
 
-Each loop i (about every 8–14 ms):
+Each loop i (~25 ms with the drive, 5–7 ms without; changed 22 Dec 2026, README "The pollen counter"):
 
 ```
-missing_i = ω_pred(ω_(i−1), u(t_(i−1) − 0.03), Δt, V) − ω_i       (model speed minus measured)
-r         = Σ missing over the last 20 ms
+missing_i = ω_pred(ω_(i−1), u(t − 0.03), Δt, V) − ω_i             (model speed minus measured, in 6 ms steps)
+M         = Σ missing
+lost      = M(t) − M(t − 0.065)                                     (between readings: a straight line)
 fall      = max(ω over the last 80 ms) − ω_i
 
-sure hit:      r > 130  and  fall ≥ 160  and  t − t_lastHit ≥ 0.055  and supply fed within 0.5 s
-likely touch:  r > 40   and  fall ≥ 85   and  t − t_lastHit ≥ 0.055  and supply fed within 0.5 s
+sure hit:      lost > 140  and  fall ≥ 100  and  t − t_lastHit ≥ 0.068  and supply fed within 0.5 s
+one more:      M − M_start ≥ 310·(pollen so far) + 125  and  lost > 140  and  t − t_lastHit ≥ 0.068
+hit over:      less than 20 rpm lost in the last 20 ms, or 0.5 s
+likely touch:  lost in the last 20 ms (or loop) > 40  and  fall ≥ 85  and  t − t_lastHit ≥ 0.068  and supply fed within 0.5 s
 pollen speed = the highest ω of the last 80 ms (speed right before it touched)
 ```
+
+The likely-touch thresholds, from the detector before 22 Dec (sure hit: 130 rpm in 20 ms, fall 160):
 
 Replayed on the three 19 Dec logs through the real detector (183 hits of pollen 1–3):
 

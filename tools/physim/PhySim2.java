@@ -194,11 +194,14 @@ public class PhySim2 {
     static PollenLog pollenLog;
     static double planned = Double.NaN, target = 4900;
 
+    // -Dloop=s (22 Dec): the robot's loop time, e.g. 0.025 as with the drive; the default is 3.6 ms
+    static final double LOOP = d("loop", 0);
+
     static double top(double v) { return TODAY ? (PAG * v / 12 - PC) * 1000 / PBG : FREE12 * v / 12; }
 
     static void loop(boolean feeding, boolean held, String stage) {
-        double dtLoop = 0.0036 + (rnd.nextDouble() - 0.5) * 0.0008;
-        int n = 9;
+        double dtLoop = LOOP > 0 ? LOOP * (0.8 + 0.4 * rnd.nextDouble()) : 0.0036 + (rnd.nextDouble() - 0.5) * 0.0008;
+        int n = Math.max(9, (int) (dtLoop / 0.0005));
         for (int i = 0; i < n; i++) {
             double dt = dtLoop / n;
             double acc = power <= 0.02 ? -(rpm - FLOOR) / COAST_TAU
@@ -291,7 +294,7 @@ public class PhySim2 {
         double holdStart = -1;
         int next = 0, seen = 0;
         vmin = 99; eachHeld = 0; lastHeld = 0;
-        double end = Double.NaN;
+        double end = Double.NaN, feedT = t;
         while (Double.isNaN(end) || t < end) {
             // TeleOp order (FeedControl): the planned wait, else feed
             boolean hold = burst.holdSupply();          // per-pollen control (FeedControl's order)
@@ -309,7 +312,8 @@ public class PhySim2 {
             // the stack still moving just after the stop (coast, and the old one-loop delay)
             boolean coasting = hold && t - holdStart < COAST + (FC_SAME ? 0 : FC_DELAY);
             supplyOn = !hold;
-            double dt = 0.0036;
+            double dt = LOOP > 0 ? t - feedT : 0.0036;
+            feedT = t;
             if (hold) {
                 wasStopped = true;
                 if (next >= 1 && next <= 2) eachHeld += dt;
@@ -324,7 +328,7 @@ public class PhySim2 {
             if (Double.isNaN(commit4) && prog >= need4) commit4 = t;
             boolean due = false;
             if (B19) {
-                if (next >= 1 && ((!hold && lag <= 0) || coasting)) prog19 += dt * vf;
+                if (next >= 1 && ((!hold && lag <= 0) || coasting)) prog19 += (coasting ? Math.min(dt, COAST) : dt) * vf;
                 if (next == 0 && t >= feedStart + first) due = true;
                 else if (next >= 1 && next < 4 && prog19 >= need19[next]) due = true;
             }
@@ -425,7 +429,7 @@ public class PhySim2 {
         // -Ddetscale=x (21 Dec): the hit thresholds times x. A heavier flywheel dips less per pollen, so
         // the robot's thresholds would be scaled with it (default 1 / inertia); -Ddetscale=1 keeps them.
         double ds = d("detscale", 1 / INERTIA);
-        SHOT_ON_RPM *= ds; SHOT_OFF_RPM *= ds; SHOT_MIN_FALL_RPM *= ds; SHOT_TOUCH_ON_RPM *= ds; SHOT_TOUCH_FALL_RPM *= ds;
+        SHOT_ON_RPM *= ds; SHOT_OFF_RPM *= ds; SHOT_MIN_FALL_RPM *= ds; SHOT_POLLEN_RPM *= ds; SHOT_NEXT_RPM *= ds; SHOT_TOUCH_ON_RPM *= ds; SHOT_TOUCH_FALL_RPM *= ds;
         SHOOTER_NEAR_RPM = d("target", 5000);
         BURST_PER_POLLEN = d("perpollen", 1) > 0;          // -Dperpollen=0: the 18 Dec nonstop burst
         // -Dlead=s (all pollen) or -Dleads=s2,s3,s4 (POLLEN_LEAD_S per pollen)

@@ -37,6 +37,7 @@ public class PathEventsTest {
                     assertTrue(burst, b[6] < 1.5);                        // where it was drawn
                     assertTrue(burst, b[7] < 60);                         // fast enough
                     assertEquals(burst, 0, b[8], 0);                      // all 4 are out before it drives on
+                    assertEquals(burst, 4, b[4], 0);                      // and counted
                     assertTrue(burst, b[1] - b[0] < 1 && b[2] - b[1] < 1.4);
                 }
             }

@@ -444,7 +444,7 @@ need a sensor at the shooter entry.
    radius; 5× is ~300 g, 8× ~525 g. It spins up from rest that much slower, so keep it spinning in
    a match.
    After any flywheel change: a Shooter Test run, and the hit thresholds scale with it
-   (`SHOT_ON_RPM` and the others, ÷ the inertia factor; the sim does this, `-Ddetscale`).
+   (`SHOT_ON_RPM`, `SHOT_POLLEN_RPM` and the others, ÷ the inertia factor; the sim does this, `-Ddetscale`).
 
 Feed model for these runs (`-Dg19run=0.097,0.072,0.067`): a pollen needs that much supply running
 after the one before it when the supply did not stop (the 19 Dec nonstop logs), and the 18:23
@@ -453,7 +453,8 @@ The full command: `sh tools/physim/run.sh learn 80 101 13.45 -Drandom=0 -Dwindow
 -Dpa=13272.8 -Dpb=2781.9 -Dpc=104.6 -Dg19=0.132,0.071,0.164 -Dg19run=0.097,0.072,0.067 -Dg19s=0.02
 -Dcontact=0.05 -Ddropx=0.95 -Dcollide=0 -Dlo=4169 -Dhi=4590 -Dsigma=150 -Dshift=0,50,-45,-117
 -Dbias=7,-15,-41,0`, plus `-Dsigma=60 -Dg19s=0.005 -Dmotors=2 -Dinertia=2 -Dperpollen=0` for the
-changes (`run.sh` now also compiles `web/`).
+changes (`run.sh` now also compiles `web/`). Since 22 Dec: `-Dloop=0.025` is the robot's loop time with the drive, and `-Ddropx=0.6` is what one
+pollen really takes in the logs (~300 rpm); the 0.95 above (~490 rpm) came from counts that missed pollen.
 
 ## The 18 Dec burst (`BURST_PER_POLLEN = false`: no supply stops, no slow feed)
 
@@ -1097,10 +1098,32 @@ Simulated (`PathSim autos`, 8 autos, 6 robots like ours, 60 bursts, one battery 
 at most 2.5° off the hive and 1.2 in off the point. From rest (at S) feeding starts after 1.1–1.3 s, at a point on the way after 0.2 s (typical) to 1.5 s (just after loading).
 A flywheel start of 1.0 s or more before the point all came out the same; 0.6 s cost 0.2 s per burst.
 
-**The pollen counter misses pollen at today's loop time.** Driving, position and shooting together take about 25 ms per loop. In these simulations all 4 went out every time, but the
-robot counted 4 in only 39 of 60 bursts, 3 in 18, 2 in 3. The counter adds up the missing speed of the last 20 ms, and at 25 ms that is a single reading.
-On the robot, held bursts of 19–21 Dec (also ~25 ms) often end at 2 or 3 counted too, but nobody wrote down how many pollen were loaded. A missed one
-costs Auto about 0.5–1.7 s here. The counter itself is unchanged: TeleOp's bursts use it too.
+### The pollen counter (22 Dec 2026)
+
+The robot counts pollen by the speed they take from the flywheel (`tuning/PollenDetector`). The counter was tuned on 18-19 Dec at 5-7 ms per loop. With driving
+and position the loop takes ~25 ms, and it then missed pollen: it added up the last 20 ms only, which is a single reading at that speed. Now it works in times and not in loops:
+
+- a hit is 140 rpm missing within the last 65 ms (`SHOT_ON_RPM`, `SHOT_LOOK_S`) and a real fall of 100 rpm;
+- pollen right behind each other look like one long fall: one more is counted for every 310 rpm (`SHOT_POLLEN_RPM`), once 125 rpm of it are there (`SHOT_NEXT_RPM`);
+- never two within 68 ms (`SHOT_MIN_GAP_S`). That made the old double-count filter useless; it is gone, and so is its line on the Driver Station.
+
+Checked on real logs. The team loads 4 per burst; for the first two rows nobody wrote down whether all 4 went out, for the others the drivers' reports say so:
+
+| Bursts | Counted 4: before | now |
+|---|---|---|
+| 21 Dec, recorded at ~25 ms, trigger held 1.2 s or more (32) | 8 | 29 (2 counted as 5, 1 as 3) |
+| 19 Dec evening, the same (57) | 14 | 38 (none as 5) |
+| 19 Dec early, all 4 reported by the drivers (66), slowed down to 25 ms | 35 % | 93 % |
+| the same at 5-7 ms, as recorded | 65 % | 97 % |
+
+The settings come from the third row's bursts (and 31 nonstop ones). Tuned on one half and tested on the other: 88 % and 98 %. The first two rows were not used for tuning.
+Nonstop bursts (`BURST_PER_POLLEN` off) are harder: 74 % at 25 ms (before: 18 %).
+
+One pollen takes ~300 rpm in the 25 ms logs, two in a row ~540. If a mech change makes one pollen take much more than 400 rpm, a single one would be counted twice:
+then scale `SHOT_POLLEN_RPM` and `SHOT_NEXT_RPM`.
+
+Simulated at 25 ms per loop (6 seeds x 80 TeleOp bursts, `-Dloop=0.025 -Ddropx=0.6`): 4 counted in 78 of 80 bursts (before: about 1 in 160), 3.10 IN of 4 per burst (before 2.94).
+Path autos: 60 of 60 bursts counted as 4 (before 39), and an auto takes 0.3 s less on average. **Not on the robot yet.**
 
 ### Simulated driving
 

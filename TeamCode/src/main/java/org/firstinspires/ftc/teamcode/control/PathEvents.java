@@ -10,7 +10,7 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *  - Shoot at a point: the flywheel starts PATH_SPINUP_S before the robot gets there (not while it loads: the shooter opens the
  *    ball gate). There the robot turns to the hive; once it is aimed, or after PATH_AIM_MAX_S, the burst goes off like with the
  *    right trigger held. When the burst is over the robot drives on: 4 pollen counted and AFTER_LAST_S more, 3 counted and none for
- *    PATH_LAST_GAP_S (the counter misses one now and then), or AUTO_FEED_TIME of feeding.
+ *    PATH_LAST_GAP_S (in case the counter misses one), or AUTO_FEED_TIME of feeding.
  *
  * It only says what should be on now; the OpMode does it. No hardware in here: the PC tests run it.
  */

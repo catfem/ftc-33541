@@ -11,37 +11,40 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * by ShooterCalibrator on a log).
  *
  * Every loop the flywheel model predicts the next RPM from the power applied; "missing" speed =
- * predicted - measured. A pollen is a burst of missing speed, AND a real fall of the measured RPM.
+ * predicted - measured, added up over time. One pollen takes ~340 rpm (real logs, 19 Dec 2026), and it takes them within ~80 ms
+ * because the hub's velocity is a ~50 ms average (in 42.9 rpm steps).
  *
- * What the real logs (16 Dec 2026) showed, and why it is built this way:
- *  - The hub's velocity is a ~50 ms average in 42.9 rpm steps, so it reacts ~30 ms after a
- *    power change. The power used for the prediction is therefore delayed by SHOT_SENSOR_LAG,
- *    otherwise a power step (start of a planned burst) looked like a pollen.
- *  - Pollen arrive ~75 ms apart and each one pulls the RPM down for ~40-60 ms. A hit starts when
- *    the missing speed in 20 ms passes SHOT_ON_RPM and ends when it falls under SHOT_OFF_RPM
- *    or under half of this hit's peak. If one "hit" still lasts longer than SHOT_SPLIT_S, two
- *    pollen ran together: count another (its speed = the RPM at the quietest moment between).
+ *  - A hit: SHOT_ON_RPM missing within the last SHOT_LOOK_S, AND a real fall of the measured RPM.
+ *  - Pollen right behind each other look like one long fall. The missing speed since the start of the hit then counts them:
+ *    another one for every SHOT_POLLEN_RPM, once SHOT_NEXT_RPM of it are there.
+ *  - The hub's average reacts ~30 ms after a power change, so the power used for the prediction is delayed by SHOT_SENSOR_LAG.
  *  - A hit is only sure ~50 ms after the pollen touches. isTouchLikely() says so sooner (~20-30 ms
  *    after the touch, smaller thresholds SHOT_TOUCH_*): per-pollen control stops the supply on it
  *    so the next pollen can't follow the one being shot into the roller (19 Dec logs).
+ *
+ * It works in times, not in loops (22 Dec 2026). The version before added up only the last 20 ms. That was tuned at 5-7 ms per loop;
+ * with the drive the loop takes ~25 ms, and then it saw one reading at a time and missed pollen (README "The pollen counter").
  */
 public class PollenDetector {
 
-    private final ArrayDeque<double[]> rate = new ArrayDeque<>();   // {t, missing}
-    private final ArrayDeque<double[]> rpms = new ArrayDeque<>();   // {t, rpm}
+    /** How far back the readings go (s), and the longest hit (s). */
+    private static final double KEEP_S = 0.16, LONGEST_S = 0.5;
+    /** The highest speed of this long (s) is the speed before the pollen; a hit ends when the last END_S lose nothing any more. */
+    private static final double PEAK_S = 0.08, END_S = 0.02;
+
+    private final ArrayDeque<double[]> seen = new ArrayDeque<>();   // {t, missing speed added up, rpm}
     private final ArrayDeque<double[]> powers = new ArrayDeque<>(); // {t, power, volts}
-    private double prevT = -1, prevRpm;
+    private double prevT = -1, prevRpm, missing;
     private boolean on = false, touch = false;
-    private double onSince, lastHitT = -100, eventMissing, lastImpactRpm = 0;
-    private double peakR, valleyR, valleyRpm;
+    private double onSince, endT, lastHitT = -100, before, lastImpactRpm = 0;
     private int eventHits;
     private double lastDrop = Double.NaN;
 
     public void reset() {
-        rate.clear();
-        rpms.clear();
+        seen.clear();
         powers.clear();
         prevT = -1;
+        missing = 0;
         on = false;
         touch = false;
     }
@@ -49,72 +52,68 @@ public class PollenDetector {
     /** One loop. Returns how many new pollen were detected (0 or 1). */
     public int update(double now, double rpm, double power, double voltage,
                       FlywheelModel model, boolean recentlyFed) {
+        double dt = now - prevT;
+        if (prevT >= 0 && (dt <= 0 || dt > 0.1)) reset();
         powers.addLast(new double[]{now, power, voltage});
-        while (powers.size() > 2 && powers.peekFirst()[0] < now - SHOT_SENSOR_LAG - 0.1) powers.pollFirst();
-        rpms.addLast(new double[]{now, rpm});
-        while (!rpms.isEmpty() && now - rpms.peekFirst()[0] > 0.08) rpms.pollFirst();
-
-        int hits = 0;
+        while (powers.size() > 2 && powers.peekFirst()[0] < now - SHOT_SENSOR_LAG - 0.2) powers.pollFirst();
         touch = false;
-        if (prevT >= 0) {
-            double dt = now - prevT;
-            if (dt <= 0 || dt > 0.1) {
-                reset();
-                prevT = now;
-                prevRpm = rpm;
-                return 0;
+        int hits = 0;
+        if (prevT < 0) {
+            endT = now;
+            seen.addLast(new double[]{now, 0, rpm});
+        } else {
+            double should = prevRpm;                 // in small steps: the power may have changed in a long loop
+            int steps = (int) Math.ceil(dt / 0.006);
+            for (int i = 0; i < steps; i++) {
+                double[] p = powerAt(prevT + dt * i / steps - SHOT_SENSOR_LAG);
+                should = model.predict(should, p[1], dt / steps, p[2]);
             }
-            double[] p = powerAt(prevT - SHOT_SENSOR_LAG);
-            double missing = model.predict(prevRpm, p[1], dt, p[2]) - rpm;
-            rate.addLast(new double[]{now, missing});
-            while (!rate.isEmpty() && now - rate.peekFirst()[0] > 0.02) rate.pollFirst();
-            double r = 0;
-            for (double[] m : rate) r += m[1];
+            missing += should - rpm;
+            seen.addLast(new double[]{now, missing, rpm});
+            while (seen.size() > 2 && seen.peekFirst()[0] < now - KEEP_S) seen.pollFirst();
 
-            double peak = rpm;                       // highest speed of the last 80 ms
-            for (double[] w : rpms) peak = Math.max(peak, w[1]);
+            double from = Math.max(now - SHOT_LOOK_S, endT), lost = missing - at(from, 1), peak = rpm;
+            for (double[] r : seen) if (r[0] >= now - PEAK_S) peak = Math.max(peak, r[2]);
+            boolean gapOk = now - lastHitT >= SHOT_MIN_GAP_S;
 
-            touch = !on && recentlyFed && r > SHOT_TOUCH_ON_RPM && peak - rpm >= SHOT_TOUCH_FALL_RPM
-                    && now - lastHitT >= SHOT_MIN_GAP_S;
+            touch = !on && recentlyFed && gapOk && peak - rpm >= SHOT_TOUCH_FALL_RPM
+                    && missing - at(Math.max(now - Math.max(0.02, dt), endT), 1) > SHOT_TOUCH_ON_RPM;
             if (!on) {
-                if (recentlyFed && r > SHOT_ON_RPM && peak - rpm >= SHOT_MIN_FALL_RPM
-                        && now - lastHitT >= SHOT_MIN_GAP_S) {
+                if (recentlyFed && gapOk && lost > SHOT_ON_RPM && peak - rpm >= SHOT_MIN_FALL_RPM) {
                     on = true;
                     onSince = now;
-                    eventMissing = r;
-                    eventHits = 1;
-                    hits = 1;
+                    before = at(from, 1);
+                    eventHits = hits = 1;
                     lastHitT = now;
                     lastImpactRpm = peak;            // speed right before the pollen touched
-                    peakR = r;
-                    valleyR = Double.MAX_VALUE;
                 }
             } else {
-                eventMissing += missing;
-                if (r > peakR) {
-                    peakR = r;
-                    valleyR = Double.MAX_VALUE;
-                } else if (r < valleyR) {
-                    valleyR = r;
-                    valleyRpm = rpm;
-                }
-                if (now - lastHitT > SHOT_SPLIT_S) { // two pollen ran together
-                    eventHits++;
+                if (gapOk && lost > SHOT_ON_RPM && missing - before >= eventHits * SHOT_POLLEN_RPM + SHOT_NEXT_RPM) {
+                    eventHits++;                     // the next one right behind it
                     hits = 1;
                     lastHitT = now;
-                    lastImpactRpm = valleyR < Double.MAX_VALUE ? valleyRpm : rpm;
-                    peakR = r;
-                    valleyR = Double.MAX_VALUE;
+                    lastImpactRpm = at(now - 0.02, 2);
                 }
-                if (r < Math.max(SHOT_OFF_RPM, 0.5 * peakR) || now - onSince > 0.4) {
+                if (missing - at(now - END_S, 1) < SHOT_OFF_RPM || now - onSince > LONGEST_S) {
                     on = false;
-                    lastDrop = eventMissing / eventHits;
+                    endT = now;
+                    lastDrop = (missing - before) / eventHits;
                 }
             }
         }
         prevT = now;
         prevRpm = rpm;
         return hits;
+    }
+
+    /** Missing speed (column 1) or rpm (2) at that time, between the readings. */
+    private double at(double t, int column) {
+        double[] a = null;
+        for (double[] b : seen) {
+            if (b[0] >= t) return a == null ? b[column] : a[column] + (t - a[0]) / (b[0] - a[0]) * (b[column] - a[column]);
+            a = b;
+        }
+        return a[column];
     }
 
     private double[] powerAt(double t) {

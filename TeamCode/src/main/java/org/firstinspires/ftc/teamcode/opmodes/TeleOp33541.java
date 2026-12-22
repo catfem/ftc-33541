@@ -282,7 +282,6 @@ public class TeleOp33541 extends LinearOpMode {
                     robot.getVoltageRead(), robot.getKnownAmps());
             telemetry.addData("Start trim", burst.getStartTrimInfo());
             telemetry.addData("Last burst", burst.getLastBurstInfo());
-            telemetry.addData("Double counts", "%d ignored this run", burst.getDoubleCounts());
             telemetry.addData("Loop", "%.1f ms", loopMs);
             telemetry.addLine();
             burst.addTelemetry(telemetry, robot.shooter.model);

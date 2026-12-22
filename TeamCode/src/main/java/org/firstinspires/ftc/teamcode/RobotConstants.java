@@ -615,25 +615,19 @@ public class RobotConstants {
 
     // ---------------------------------------------------------------- shot detection
     // Pollen detection (tuning/PollenDetector): flywheel speed MISSING vs the model's prediction.
-    // Measured 16 Dec 2026: one pollen takes ~350-450 rpm, pollen come ~75 ms apart.
-    /** Missing RPM within 20 ms that starts a hit / ends it. */
-    public static double SHOT_ON_RPM       = 130;
-    public static double SHOT_OFF_RPM      = 60;
-    /** The measured RPM must really fall this much (hub steps are 42.9 rpm; 120 let noise in). */
-    public static double SHOT_MIN_FALL_RPM = 160;
-    /** A hit longer than this (s) is two pollen run together. */
-    public static double SHOT_SPLIT_S      = 0.10;
-    /** Two pollen never start closer than this (s); measured gaps are 0.06-0.09 s. */
-    public static double SHOT_MIN_GAP_S    = 0.055;
-    /**
-     * Double count (17 Dec 2026, push wheel): a hit less than SHOT_DOUBLE_GAP_S after the last
-     * one, leaving within SHOT_DOUBLE_RPM of it, is the same pollen still dragging the wheel.
-     * Push-wheel logs: all 4 double counts were 56-59 ms / 43-86 rpm; real pollen that close
-     * always left 214-600 rpm slower. A double count shifted every pollen after it by one
-     * (waits on the wrong pollen, burst ended early, report matched to the wrong speeds).
-     */
-    public static double SHOT_DOUBLE_GAP_S = 0.065;
-    public static double SHOT_DOUBLE_RPM   = 100;
+    // Tuned 22 Dec 2026 on the real bursts of 18-19 Dec, slowed down to 10-35 ms per loop, against the drivers' reports
+    // (README "The pollen counter"). One pollen takes ~340 rpm (200-470), pollen come 70 ms apart or more.
+    /** Missing RPM within the last SHOT_LOOK_S (s) that is a hit; less than SHOT_OFF_RPM in the last 20 ms ends it. */
+    public static double SHOT_LOOK_S       = 0.065;
+    public static double SHOT_ON_RPM       = 140;
+    public static double SHOT_OFF_RPM      = 20;
+    /** The measured RPM must really fall this much (hub steps are 42.9 rpm). */
+    public static double SHOT_MIN_FALL_RPM = 100;
+    /** Pollen right behind each other: one more for every SHOT_POLLEN_RPM missing, counted when SHOT_NEXT_RPM of it are there. */
+    public static double SHOT_POLLEN_RPM   = 310;
+    public static double SHOT_NEXT_RPM     = 125;
+    /** Two pollen are never counted closer than this (s): the same pollen still drags the wheel (double counts came after 56-59 ms). */
+    public static double SHOT_MIN_GAP_S    = 0.068;
     /** The hub's velocity reacts this late (s) to a power change (~50 ms average). */
     public static double SHOT_SENSOR_LAG   = 0.03;
     /**

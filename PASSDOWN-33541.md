@@ -88,8 +88,8 @@ need a field check. See [Shot light](README-33541.md#shot-light-21-dec-2026) for
   First runs: 30 or 50 %, free space, a hand on STOP. Repair the forward pod before a path that drives backward.
 - **22 Dec, built, not on the robot yet: the path loads and shoots** (README "Intake, supply and shooter on the path"). Per point: "Intake on the way here", "Stop here
   and shoot" (S too). Red or blue hive and the cell come from where S and the point are. Simulator only (8 autos, 60 bursts). First run: no balls, 30 %, then one burst at S.
-- **Open: the pollen counter misses pollen at ~25 ms per loop** (simulated: 4 counted in 39 of 60 bursts although all 4 went out). It adds up only the last 20 ms
-  (`PollenDetector`). Not changed: TeleOp uses it too. To check on the robot: 4 loaded pollen, one burst, what does "hits" in the log say?
+- **22 Dec, built, not on the robot yet: the pollen counter works at ~25 ms per loop** (README "The pollen counter"). It missed pollen since the drive made the loop slower.
+  TeleOp and Auto both use it. Real 21 Dec bursts: 4 counted in 29 of 32 (before 8). First check on the robot: 4 pollen, one burst, "Last burst" on the Driver Station shows 4 speeds.
 - **The robot is aluminium now, ~12 kg** (it was a wooden prototype). The simulator has both: last word `alu` or `wood`.
 - **Next:** test standing still and the counter hit on the real robot (step 3 below).
 - **Not pushed:** branch `team33541-odometry-sideways` (`9a3f682`, `8aff067`, `12d2d3f` and this
