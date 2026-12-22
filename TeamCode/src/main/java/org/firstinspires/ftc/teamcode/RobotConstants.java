@@ -125,6 +125,14 @@ public class RobotConstants {
      * was learned. Gamepad 1 START toggles it; the Y speed and marked spots never follow.
      */
     public static boolean SHOT_SPEED_BY_DISTANCE = true;
+    /**
+     * AUTO AIM (22 Dec 2026, gamepad 1 right bumper): the heading hold turns the robot to the hive cell
+     * picked on gamepad 2 and keeps it there. The shooter's exit is this far right of the point the
+     * odometry tracks (CAD), so the robot aims that much further left.
+     */
+    public static double AIM_EXIT_RIGHT_IN = 0.95;
+    /** "AIMED" on the Driver Station: within this angle (deg). The simulated burst wants +-4. */
+    public static double AIM_DONE_DEG = 2.5;
     /** Red when the speed needed here is this much above what the battery gives (rpm). */
     public static double SHOT_LIGHT_SHORT_RPM = 60;
     /** A report of a burst shot away from the wall moves that distance's speed by this much when all

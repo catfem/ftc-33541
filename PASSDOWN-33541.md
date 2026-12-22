@@ -10,7 +10,8 @@ robot's distance and angle to the selected hive cell ("speed by distance", gamep
 off). With the back against the wall it is the tuned burst, unchanged. The light is green wherever
 the right speed gets 2 of 4 or more in: 28 in from the opening out to the wall, up to 69 in at an angle.
 Reports of bursts shot away from the wall teach the speed for that distance and leave the wall tune alone.
-**To check on the robot:** a few reported bursts from 28–34 in, where the simulated speed is least sure.
+**Auto aim:** gamepad 1 right bumper turns the robot to the selected cell and keeps it there, right stick = off.
+**To check on the robot:** that auto aim turns the right way and stops on the hive; a few reported bursts from 28–34 in, where the simulated speed is least sure.
 With it off, the light uses 511 fixed-speed best spots at 23 speeds (32–51 in straight on at 4,400 rpm).
 Both use the Limelight-corrected field pose after a valid fix, otherwise the field page's saved INIT
 placement and heading. With neither, INIT in line with your hive, the robot's back against the wall

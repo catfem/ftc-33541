@@ -170,6 +170,45 @@ public class ShotLight {
         return new double[]{Math.hypot(dx, dy), Math.toDegrees(wrap(Math.atan2(dy, dx) - (cellX > 0 ? 0 : Math.PI)))};
     }
 
+    /**
+     * Auto aim: {how far to turn so the shot goes at the cell's middle (rad, + = left), how fast that
+     * changes while the robot drives (rad/s)}, or null (no position, or no marks in marks mode).
+     */
+    public double[] aim(Localizer loc) {
+        if (!loc.hasPose()) return null;
+        boolean fixed = loc.isOnField();
+        FieldStart start = FieldView.getStart();
+        if (guide != Guide.MARKS) return presetAim(fieldPose(fixed ? loc.getX() : loc.getOdomX(),
+                fixed ? loc.getY() : loc.getOdomY(), fixed ? loc.getHeading() : loc.getOdomHeading(), fixed, start),
+                loc.getVx(), loc.getVy());
+        boolean field = (fixed || start != null) && count(true) > 0;
+        if (!fit(field)) return null;
+        double[] p = marksPose(loc, start, field);
+        return aim(p, field ? hx : loc.toFieldX(hx, hy), field ? hy : loc.toFieldY(hx, hy), facingDeg, loc.getVx(), loc.getVy());
+    }
+
+    /** At the preset cell from this field pose; vx, vy = the robot's speed forward and left (in/s). */
+    double[] presetAim(double[] pose, double vx, double vy) {
+        double side = blueAlliance ? -1 : 1;
+        return aim(pose, side * (guide == Guide.FAR_SIDE ? -1 : 1) * SimShotDatabase.CELL_OFFSET_IN,
+                side * SimShotDatabase.RED_INIT_Y, SHOOTER_FACING_DEG, vx, vy);
+    }
+
+    private static double[] aim(double[] pose, double x, double y, double facing, double vx, double vy) {
+        double dx = x - pose[0], dy = y - pose[1], r = Math.hypot(dx, dy);
+        if (r < 6) return null;                              // on top of it: no way to face
+        double there = Math.atan2(dy, dx) - pose[2];         // the cell's direction from the robot's front
+        return new double[]{wrap(there - Math.toRadians(facing) + Math.asin(AIM_EXIT_RIGHT_IN / r)),
+                (vx * Math.sin(there) - vy * Math.cos(there)) / r};
+    }
+
+    /** {x, y, heading} in the frame the marks are in. */
+    private static double[] marksPose(Localizer loc, FieldStart start, boolean field) {
+        if (!field || loc.isOnField()) return new double[]{loc.getX(), loc.getY(), loc.getHeading()};
+        return new double[]{start.fieldX(loc.getOdomX(), loc.getOdomY()), start.fieldY(loc.getOdomX(), loc.getOdomY()),
+                loc.getOdomHeading() + start.heading};
+    }
+
     /** {x, y, heading} on the field from a Limelight pose, or from odometry and where INIT was. */
     double[] fieldPose(double x, double y, double heading, boolean fieldFix, FieldStart start) {
         if (fieldFix) return new double[]{x, y, heading};
@@ -204,14 +243,9 @@ public class ShotLight {
             state = "YELLOW: no marks | GP2 START to mark, left stick click for sim presets";
             return;
         }
-        double x = loc.getX(), y = loc.getY(), h = loc.getHeading();
-        if (field && !loc.isOnField()) {
-            x = start.fieldX(loc.getOdomX(), loc.getOdomY());
-            y = start.fieldY(loc.getOdomX(), loc.getOdomY());
-            h = loc.getOdomHeading() + start.heading;
-        }
-        if (field) updateFieldMark(x, y, h);
-        else show("marked", markedZone(x, y, h, loc.toFieldX(hx, hy), loc.toFieldY(hx, hy),
+        double[] p = marksPose(loc, start, field);
+        if (field) updateFieldMark(p[0], p[1], p[2]);
+        else show("marked", markedZone(p[0], p[1], p[2], loc.toFieldX(hx, hy), loc.toFieldY(hx, hy),
                 loc.toFieldHeading(markAxis), loc.isOnField()));
     }
 

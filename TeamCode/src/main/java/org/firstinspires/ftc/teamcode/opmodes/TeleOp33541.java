@@ -46,6 +46,8 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *                     aim; per-pollen control (BURST_PER_POLLEN) then holds each next pollen until
  *                     the flywheel is at ITS aim (see BurstController), until released
  *   left trigger      hold: intake + supply reverse (spit out / unjam)
+ *   right bumper      auto aim ON / OFF: the robot turns to the hive cell picked on gamepad 2 and stays on
+ *                     it, also while the left stick drives. The right stick turns it off.
  *   START (alone)     speed by distance ON / OFF. ON: the A speed follows how far (and at what angle)
  *                     the robot is from the cell picked on gamepad 2; with the back against the
  *                     wall it is the tuned speed. OFF, marked spots, no position, or Y: it doesn't.
@@ -80,6 +82,7 @@ public class TeleOp33541 extends LinearOpMode {
         MODEL_CONTROL = true;
         FIELD_CENTRIC = true;
         POSITION_HOLD = true;
+        boolean autoAim = false;
         SHOT_SPEED_BY_DISTANCE = true;
         Robot robot = new Robot(hardwareMap);
         BurstController burst = new BurstController();
@@ -102,6 +105,7 @@ public class TeleOp33541 extends LinearOpMode {
         telemetry.addLine("  " + robot.localizer.describe());
         telemetry.addLine("  Presets: Limelight fix, then web INIT. Otherwise INIT facing your hive, back against the wall.");
         telemetry.addLine("  Speed follows the distance to the cell (GP1 START = off).");
+        telemetry.addLine("  GP1 right bumper: auto aim at that cell (right stick = off).");
         telemetry.addLine("  GP2 right stick click: preset alliance red / blue (starts red).");
         telemetry.addLine("  GP2 left stick cycles cells and saved marks. Shooter off previews A or last shot.");
         telemetry.addLine("  " + robot.shooter.model.describe());
@@ -135,12 +139,17 @@ public class TeleOp33541 extends LinearOpMode {
             }
             if (gamepad1.dpad_left && !prev.dpad_left) FIELD_CENTRIC = !FIELD_CENTRIC;
             if (gamepad1.dpad_right && !prev.dpad_right) POSITION_HOLD = !POSITION_HOLD;
+            // Auto aim: right bumper on / off, the right stick takes the turn back (off).
+            double turn = deadband(gamepad1.right_stick_x);
+            if (gamepad1.right_bumper && !prev.right_bumper) autoAim = !autoAim;
+            if (turn != 0) autoAim = false;
+            double[] aim = autoAim ? robot.shotLight.aim(robot.localizer) : null;
             double driveScale = gamepad1.left_bumper ? DRIVE_SLOW_SCALE : 1.0;
             assist.drive(
                     driveScale * deadband(-gamepad1.left_stick_y),
                     driveScale * deadband(gamepad1.left_stick_x),
-                    driveScale * deadband(gamepad1.right_stick_x),
-                    feed.shooting, robot.localizer, robot.drive);
+                    driveScale * turn,
+                    feed.shooting, aim, robot.localizer, robot.drive);
             assist.publishView(robot.localizer);
 
             // ------------------------------------------------ shooter
@@ -201,6 +210,9 @@ public class TeleOp33541 extends LinearOpMode {
             telemetry.addData("Drive", robot.drive.isAvailable()
                     ? (gamepad1.left_bumper ? "SLOW" : "full speed")
                     : "OFF - " + robot.drive.getMissing() + " not in the configuration");
+            telemetry.addData("Auto aim", !autoAim ? "off (GP1 right bumper)" : aim == null
+                    ? "CAN'T AIM: no position (check Pinpoint and Odometry Setup) or no marks"
+                    : String.format(Locale.US, "%s | %+.1f deg left to turn", assist.isAimed() ? "AIMED" : "turning", Math.toDegrees(aim[0])));
             assist.addTelemetry(telemetry, robot.localizer, robot.drive);
             robot.localizer.addTelemetry(telemetry);
             telemetry.addData("Shot light", robot.shotLight.describe());

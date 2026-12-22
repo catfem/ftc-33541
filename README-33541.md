@@ -34,6 +34,7 @@ the shooter is on (A / Y), so a burst never waits for it.
 | Right trigger | Shooter off: load (intake + supply). Shooter on: a burst (below). Hold it until all 4 pollen are out. Turning the shooter on while loading starts a fresh spin-up wait: the supply never feeds before the flywheel is ready |
 | Left trigger | Reverse (unjam) |
 | X | Model control on/off (off = plain PIDF) |
+| Right bumper (tap) | Auto aim on/off: turns the robot to the hive cell selected on gamepad 2 and stays on it, see [Auto aim](#auto-aim-22-dec-2026) |
 | START (tap, alone) | Speed by distance on/off (on at every INIT): the A speed follows how far the robot is from the hive, see [Shot light](#shot-light-21-dec-2026) |
 
 **Drive motors:** `LF`, `RF`, `LB`, `RB` (mecanum, brake when the sticks are let go).
@@ -1023,6 +1024,35 @@ in of 4):
 Too close costs far more than too far: under 30 in the pollen are still climbing past the lip. Within
 6° of aim the burst keeps 2.3 or more, so the cue is ±6° (it was ±10°). A manual mark only proves
 its own spot, so it stays ±2 in (`SHOT_LIGHT_DIST_IN`).
+
+## Auto aim (22 Dec 2026)
+
+Tap **gamepad 1 right bumper** and the robot turns to the hive cell selected on gamepad 2 (left stick
+click = cell, right stick click = alliance). It stays on the cell while the left stick drives. Any
+right-stick input gives the turn back to the driver and switches auto aim off, and so does a second tap.
+The Driver Station shows "AIMED" within 2.5° (`AIM_DONE_DEG`), or how far it still has to turn.
+
+- It uses the same position as the shot light: Limelight, then web INIT, then sim INIT. With a wrong
+  starting place it aims at the wrong place. Without a position it says so and does nothing. With saved marks
+  selected it aims at the marked hive.
+- The shooter's exit is 0.95 in right of the point the odometry tracks (CAD, `AIM_EXIT_RIGHT_IN`), so
+  the robot aims about 1–2° further left than straight at the cell.
+- It is the heading hold with the hive as its target, using the same gains. The turn rate needed to
+  stay on the cell while driving is added directly, so it doesn't lag behind.
+- It only aims. The burst does not wait for it: watch for "AIMED" before pulling the trigger.
+
+Simulated with `python tools/physim/drivesim2d.py aim` on 17 robot variants (9–20 kg, different grip and
+loop times); median, worst in brackets:
+
+| | On the cell within 2° after | Turns past it by | Error 1 s later |
+|---|---|---|---|
+| Standing, 20° off | 0.36 s (0.41) | 0° (1.2) | 0.9° (1.2) |
+| Standing, 45° off | 0.49 s (0.72) | 0° (3.3) | 0.9° (1.7) |
+| Standing, 90° off | 0.64 s (0.96) | 0° (9.1) | 1.0° (1.5) |
+| Standing, 179° off | 0.83 s (1.37) | 0° (28.8) | 1.1° (28.8) |
+| Driving past at full stick, 45 in away | 0.45 s (1.57) | 1.2° (7.8) | 1.7° (4.1) |
+
+The worst cases in the big turns are the heaviest, most slippery robot. Not yet tried on the real robot.
 
 ## What the robot learns, and when
 

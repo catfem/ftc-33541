@@ -24,6 +24,9 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *    brakes the turn (HEADING_BRAKE_KD) and locks the heading only once it has stopped turning
  *    (HEADING_LOCK_RATE), so it never swings back to where the stick was let go; then it keeps
  *    that heading (bumps, uneven wheels, shots and hits can't turn it).
+ *  - Auto aim (gamepad 1 right bumper): the heading hold's target is the hive cell instead of where
+ *    the right stick was let go, every loop, so it also stays on it while the left stick drives
+ *    (the turn rate that takes is fed forward). The right stick takes over at once.
  *  - Position hold, the "counter hit" (POSITION_HOLD, pods + gyro, needs the setup): sticks released and the robot
  *    stopped -> its spot and heading are locked; hit from any side (front, back, sides,
  *    corners) it drives back to the spot and turns back to the heading. An off-centre hit also
@@ -60,6 +63,8 @@ public class DriveAssist {
     private static final double RUNAWAY_CMD = 0.4, RUNAWAY_OMEGA = 1.5, RUNAWAY_S = 0.2, RUNAWAY_PAUSE_S = 2.0;
 
     private boolean headingLocked = false, posLocked = false;
+    /** Auto aim: what is left to turn (rad, NaN: not aiming). */
+    private double aimError = Double.NaN;
     private double headingTarget = 0, holdX = 0, holdY = 0;
     private final ElapsedTime turnIdle = new ElapsedTime();
     private final ElapsedTime loopClock = new ElapsedTime();
@@ -84,8 +89,9 @@ public class DriveAssist {
      * @param strafe   + = right
      * @param turn     right stick, + = clockwise
      * @param shooting a burst is running (position hold gentle)
+     * @param aim      auto aim: {turn left to do (rad, + = left), its rate (rad/s)} (ShotLight.aim), or null
      */
-    public void drive(double forward, double strafe, double turn, boolean shooting,
+    public void drive(double forward, double strafe, double turn, boolean shooting, double[] aim,
                       Localizer loc, Drivetrain drive) {
         double dt = Math.min(loopClock.seconds(), 0.1);
         loopClock.reset();
@@ -96,8 +102,19 @@ public class DriveAssist {
         boolean turning = turn != 0;
 
         // ---------------- heading hold
-        double turnOut = turn;
-        if (turning || !HEADING_HOLD || !headingOk) {
+        double turnOut = turn, targetRate = 0;
+        if (aim == null && !Double.isNaN(aimError) && !isAimed()) {
+            headingLocked = false;                        // switched off in mid-turn: stop here, don't finish it
+            turnIdle.reset();
+        }
+        aimError = Double.NaN;
+        if (aim != null && !turning && headingOk) {
+            headingLocked = true;                         // auto aim: the target is the hive, every loop
+            headingTarget = loc.getOdomHeading() + aim[0];
+            aimError = aim[0];
+            targetRate = aim[1];
+        }
+        if (turning || !(HEADING_HOLD || aim != null) || !headingOk) {
             headingLocked = false;
             turnIdle.reset();
         } else {
@@ -113,9 +130,7 @@ public class DriveAssist {
             }
             if (headingLocked) {
                 double err = Localizer.wrap(headingTarget - loc.getOdomHeading());   // + = must turn left
-                double ccw = Math.abs(err) < HEADING_DEADBAND_RAD ? -HEADING_KD * loc.getOmega()
-                        : HEADING_KP * err - HEADING_KD * loc.getOmega() + HEADING_KS * Math.signum(err);
-                turnOut = Math.max(-1, Math.min(1, -ccw));                            // + = clockwise
+                turnOut = -headingPower(err, loc.getOmega(), targetRate);             // + = clockwise
             }
             if ((braking || headingLocked) && !loc.isSetUp()) {
                 // guard: pushing hard one way, gyro says turning fast the other way, not slowing
@@ -198,9 +213,21 @@ public class DriveAssist {
             state = moving || turning ? "driver" : (headingLocked ? "holding heading" : "settling");
         }
 
+        if (!Double.isNaN(aimError)) state += isAimed() ? " | AIMED" : " | turning to aim";
         if (clockS < pinNoteUntilS) state += " | " + pinNote;
         drive.driveRobotCentric(f, s, turnOut);
     }
+
+    /** Turn power (+ = left): error and turn rate in rad and rad/s, + = left; targetRate = how fast the target turns. */
+    public static double headingPower(double err, double omega, double targetRate) {
+        double freeTurn = DRIVE_FREE_RPM * 2 * Math.PI / 60 * DRIVE_WHEEL_RADIUS_MM / DRIVE_TURN_ARM_MM;   // rad/s at full power
+        double power = targetRate / freeTurn - HEADING_KD * (omega - targetRate);
+        if (Math.abs(err) >= HEADING_DEADBAND_RAD) power += HEADING_KP * err + HEADING_KS * Math.signum(err);
+        return Math.max(-1, Math.min(1, power));
+    }
+
+    /** Auto aim is on the hive (within AIM_DONE_DEG). */
+    public boolean isAimed() { return Math.abs(aimError) <= Math.toRadians(AIM_DONE_DEG); }
 
     /**
      * Pin guard. The counter hit pushes but doesn't get back to its spot: is it pressing on

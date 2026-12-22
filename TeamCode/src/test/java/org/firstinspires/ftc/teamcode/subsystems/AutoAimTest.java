@@ -1,0 +1,91 @@
+package org.firstinspires.ftc.teamcode.subsystems;
+
+import org.firstinspires.ftc.teamcode.RobotConstants;
+import org.firstinspires.ftc.teamcode.control.DriveAssist;
+import org.firstinspires.ftc.teamcode.web.FieldStart;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+
+import static org.junit.Assert.*;
+
+public class AutoAimTest {
+    private boolean persist;
+
+    @Before public void noFiles() {
+        persist = ShotLight.persist;
+        ShotLight.persist = false;
+    }
+
+    @After public void restore() { ShotLight.persist = persist; }
+
+    @Test public void turnsTheShotOntoTheSelectedCellForBothCellsAndAlliances() {
+        for (int blue = 0; blue < 2; blue++) for (int far = 0; far < 2; far++) {
+            ShotLight light = new ShotLight(null);
+            if (blue == 1) light.toggleAlliance();
+            if (far == 1) light.nextGuide();
+            double side = blue == 1 ? -1 : 1, out = far == 1 ? -side : side;
+            double cellX = out * SimShotDatabase.CELL_OFFSET_IN, cellY = side * SimShotDatabase.RED_INIT_Y;
+            for (double bearing : new double[]{-60, -20, 0, 45}) for (double heading = -170; heading < 190; heading += 40) {
+                double a = Math.toRadians(bearing) + (out > 0 ? 0 : Math.PI);
+                double[] robot = {cellX + 40 * Math.cos(a), cellY + 40 * Math.sin(a), Math.toRadians(heading)};
+                double left = Math.abs(settle(light, robot, 0, 0));
+                assertTrue("still " + left + " rad off", left < 0.01);
+                assertTrue("misses by " + miss(robot, cellX, cellY), miss(robot, cellX, cellY) < 0.4);
+            }
+        }
+    }
+
+    @Test public void staysOnTheCellWhileTheRobotDrivesPast() {
+        ShotLight light = new ShotLight(null);
+        double cellX = SimShotDatabase.CELL_OFFSET_IN, cellY = SimShotDatabase.RED_INIT_Y;
+        double[] robot = {cellX + 45, cellY - 40, Math.PI};
+        double left = settle(light, robot, 0, 40);                // 40 in/s along the wall for 1.5 s
+        assertTrue("lags by " + Math.toDegrees(left) + " deg", Math.abs(left) < Math.toRadians(2));
+        assertTrue(miss(robot, cellX, cellY) < 2);
+    }
+
+    @Test public void everyReferenceAimsAtTheSamePlace() {
+        ShotLight light = new ShotLight(null);
+        FieldStart start = FieldStart.parse("40,-20,90");
+        double[] web = light.fieldPose(10, 5, 0.3, false, start), limelight = light.fieldPose(web[0], web[1], web[2], true, start);
+        assertEquals(light.presetAim(web, 0, 0)[0], light.presetAim(limelight, 0, 0)[0], 1e-9);
+        // At INIT (back against the wall, in line with the hive) only the exit's offset is left: a little to the left.
+        double[] init = light.presetAim(light.fieldPose(0, 0, 0, false, null), 0, 0);
+        assertEquals(Math.asin(RobotConstants.AIM_EXIT_RIGHT_IN / SimShotDatabase.WALL_RANGE_IN), init[0], 1e-3);
+        light.toggleAlliance();
+        assertEquals(init[0], light.presetAim(light.fieldPose(0, 0, 0, false, null), 0, 0)[0], 1e-9);
+        assertNull(light.presetAim(new double[]{-SimShotDatabase.CELL_OFFSET_IN, 12, 0}, 0, 0));     // on top of the cell
+    }
+
+    @Test public void powerTurnsTowardsTheTargetAndNeverOverFull() {
+        assertTrue(DriveAssist.headingPower(0.5, 0, 0) > 0);       // target to the left: turn left
+        assertTrue(DriveAssist.headingPower(-0.5, 0, 0) < 0);
+        assertTrue(DriveAssist.headingPower(0.1, 3, 0) < 0);       // almost there and fast: brake
+        assertEquals(1, DriveAssist.headingPower(3, 0, 0), 0);
+        assertEquals(-1, DriveAssist.headingPower(-3, 0, 0), 0);
+        assertEquals(0, DriveAssist.headingPower(0, 0, 0), 0);
+    }
+
+    /** Turns a made-up robot {x, y, heading} with the real aim and power for 1.5 s, driving at (vx, vy) on the field. */
+    private static double settle(ShotLight light, double[] robot, double vx, double vy) {
+        double omega = 0, left = 0;
+        for (int i = 0; i < 150; i++) {
+            double c = Math.cos(robot[2]), s = Math.sin(robot[2]);
+            double[] aim = light.presetAim(robot, vx * c + vy * s, -vx * s + vy * c);
+            left = aim[0];
+            omega += (9 * DriveAssist.headingPower(aim[0], omega, aim[1]) - omega) * 0.1;
+            robot[2] += omega * 0.01;
+            robot[0] += vx * 0.01;
+            robot[1] += vy * 0.01;
+        }
+        return left;
+    }
+
+    /** How far beside the cell's middle the shot passes (in); huge if it flies the other way. */
+    private static double miss(double[] robot, double cellX, double cellY) {
+        double c = Math.cos(robot[2]), s = Math.sin(robot[2]), right = RobotConstants.AIM_EXIT_RIGHT_IN;
+        double dx = cellX - (robot[0] + right * s), dy = cellY - (robot[1] - right * c);
+        return dx * c + dy * s > 0 ? Math.abs(-dx * s + dy * c) : 1e9;
+    }
+}

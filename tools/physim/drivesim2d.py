@@ -30,6 +30,7 @@ Robot side (copied from the Java, same names):
 Usage: python drivesim2d.py            (baseline vs tuned, all scenarios)
        python drivesim2d.py tune       (search the gains; slow, uses all cores)
        python drivesim2d.py pins       (pin guard: ours pressing on a braced robot vs others pushing / pinning ours)
+       python drivesim2d.py aim        (auto aim: turning to the hive from any angle, and keeping on it while driving / hit)
        python drivesim2d.py real       (the robot's own loop, 21 Dec log: standing still, does the heading swing?)
 """
 import math
@@ -57,6 +58,7 @@ FREE_IPS = 435 * 2 * math.pi / 60 * 52 / 25.4
 TURN_ARM_IN = 252 / 25.4
 
 DT = 0.0005
+AIM_EXIT_RIGHT_IN = 0.95         # the exit is this far right of the tracked point (CAD)
 
 
 def wrap(a):
@@ -134,6 +136,7 @@ class Robot:
         s.pinNext = -1.0
         s.letGo = []             # times the pin guard let go
         s.fights = 0             # checks that ended in "fight on"
+        s.aim = None             # auto aim: function t -> (x, y) of the hive cell, odometry frame (in), or None
 
     # ------------------------------------------------------------------ Localizer.update
     def localize(s, now, pp):
@@ -176,6 +179,15 @@ class Robot:
         # ---- heading hold (tc = the hold's turn, a correction; the driver's turn is 'turn')
         tc = 0.0
         active = False
+        cell = s.aim(now) if s.aim else None
+        rate = 0.0
+        if cell and not turning and s.has_pose and not s.backwards:      # auto aim: face the cell
+            dx, dy = cell[0] - s.ox, cell[1] - s.oy
+            face = math.atan2(dy, dx) - s.heading
+            r = math.hypot(dx, dy)
+            rate = (-s.vy * math.cos(face) + s.vx * math.sin(face)) / r  # how fast that way turns, rad/s
+            s.hLocked = True
+            s.hTarget = s.heading + wrap(face + math.asin(min(1.0, AIM_EXIT_RIGHT_IN / r)))
         if turning or s.backwards or now < s.pauseUntil:
             s.hLocked = False
             s.turnIdleT = now
@@ -194,9 +206,10 @@ class Robot:
             if s.hLocked:
                 err = wrap(s.hTarget - s.heading)
                 if abs(err) < g['H_DB']:
-                    ccw = -g['H_KD'] * s.omega
+                    ccw = -g['H_KD'] * (s.omega - rate)
                 else:
-                    ccw = g['H_KP'] * err - g['H_KD'] * s.omega + g['H_KS'] * sgn(err)
+                    ccw = g['H_KP'] * err - g['H_KD'] * (s.omega - rate) + g['H_KS'] * sgn(err)
+                ccw += rate * TURN_ARM_IN / FREE_IPS * g.get('AIM_FF', 1.0)      # the power that turn rate takes
                 tc = clamp(-ccw, -1, 1)
                 active = True
             if active and not s.has_pose:   # guard (no setup only): pushing one way, gyro turning the other
@@ -983,6 +996,61 @@ def backwards_test(g):
                                                         max(math.hypot(p[4], p[5]) for p in tr if p[0] > 0.7)))
 
 
+def _aim_one(args):
+    """One auto aim run. sc: name, cell (in, robot starts at 0, 0 facing +x), sticks, hits, end, t0
+    (aim on at 0.5 s; errors count from t0). -> time to within 2 deg for good, overshoot, worst
+    error and swing after t0 + 1 s (deg), how far it moved standing (in)"""
+    g, wkw, sc = args
+    name, cell, sticks, hits, end, t0 = sc
+    w = World(**wkw)
+    r = Robot(g, True)
+    r.aim = lambda t: cell if t >= 0.5 else None
+    tr = w.run(r, sticks, end, hits)
+    err = []
+    for p in tr:
+        dx, dy = cell[0] - p[1], cell[1] - p[2]
+        want = math.atan2(dy, dx) + math.asin(AIM_EXIT_RIGHT_IN / math.hypot(dx, dy))
+        err.append((p[0], math.degrees(wrap(want - math.radians(p[3])))))
+    first = next(e for t, e in err if t >= 0.5)
+    late = [t for t, e in err if t >= t0 and abs(e) > 2.0]
+    over = max([0.0] + [-e * sgn(first) for t, e in err if t >= t0])
+    tail = [e for t, e in err if t >= t0 + 1.0]
+    return dict(t=(late[-1] - t0 if late else 0.0), over=over, worst=max(map(abs, tail)), swing=max(tail) - min(tail))
+
+
+def aim_test(g):
+    """python drivesim2d.py aim: auto aim on all our robots (weights, grips, loops)."""
+    from multiprocessing import Pool
+    still = DriveSticks(0, 0, 0, 0)
+    at = lambda deg, r=40.0: (r * math.cos(math.radians(deg)), r * math.sin(math.radians(deg)))
+    scen = [('standing, %d deg off' % d, at(d), still, [], 3.5, 0.5) for d in (5, 20, 45, 90, -135, 179)]
+    scen += [('standing 28 in away, 60 deg off', at(60, 28.0), still, [], 3.5, 0.5),
+             ('driving past at half stick, 45 in away', (45.0, 30.0), DriveSticks(0.0, -0.5, 0.5, 1.7), [], 3.5, 0.5),
+             ('driving past at full stick, 45 in away', (45.0, 40.0), DriveSticks(0.0, -1.0, 0.5, 1.6), [], 3.5, 0.5),
+             ('driving at it at an angle, then letting go', (70.0, 25.0), DriveSticks(0.7, 0.0, 0.5, 1.2), [], 3.5, 1.2),
+             ('aimed, hit on a corner (150 N, 0.15 s)', at(0), still, [hit(1.5, 150, 0.15, 90, 0.15)], 4.0, 1.5)]
+    robots = ROBOTS + ROBUST + REAL
+    with Pool() as pool:
+        for label, gg in (('without the turn-rate feedforward', dict(g, AIM_FF=0.0)), ('auto aim', g)):
+            res = pool.map(_aim_one, [(gg, w, sc) for sc in scen for w in robots], chunksize=4)
+            print('\n=== %s, %d robots: median (worst)' % (label, len(robots)))
+            print('%-44s %18s %16s %20s %16s' % ('', 'on it within 2 deg', 'past it', 'off 1 s later', 'swing then'))
+            for i, sc in enumerate(scen):
+                rs = res[i * len(robots):(i + 1) * len(robots)]
+                m = lambda k: (sorted(x[k] for x in rs)[len(rs) // 2], max(x[k] for x in rs))
+                print('%-44s %8.2f (%4.2f) s %7.1f (%4.1f) deg %9.2f (%5.2f) deg %6.2f (%4.2f) deg' % ((sc[0],) + m('t') + m('over') + m('worst') + m('swing')))
+
+
+class DriveSticks:
+    """The driver holds this left stick from t0 to t1 (a class: the process pool must copy it)."""
+    def __init__(s, forward, strafe, t0, t1):
+        s.v = (forward, strafe, 0)
+        s.t0, s.t1 = t0, t1
+
+    def __call__(s, t):
+        return s.v if s.t0 <= t < s.t1 else (0, 0, 0)
+
+
 def variant(**kw):
     g = dict(BASE)
     g.update(kw)
@@ -995,6 +1063,9 @@ if __name__ == '__main__':
         sys.exit(0)
     if len(sys.argv) > 1 and sys.argv[1] == 'backwards':
         backwards_test(dict(TUNED))
+        sys.exit(0)
+    if len(sys.argv) > 1 and sys.argv[1] == 'aim':
+        aim_test(dict(TUNED))
         sys.exit(0)
     if len(sys.argv) > 1 and sys.argv[1] == 'pins':
         pin_test(dict(TUNED))
