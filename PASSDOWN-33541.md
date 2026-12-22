@@ -28,7 +28,7 @@ need a field check. See [Shot light](README-33541.md#shot-light-21-dec-2026) for
 
 ## In one minute
 
-- **On the robot now:** commit `a828ea4` (flower servos on gamepad 1 X: up released, down 0.66 / 0.63), installed 22 Dec 14:56 (APK md5 `bf4cdc2e`, compared with the hub). Before it: `0c40f5d` (14:51, down 0.48 / 0.45 by mistake), `527fc8f` (14:42), `5af7424` (14:39), `9875d6a` (14:24), `fd0dd2c` (14:10), `cbf8ec3` (13:44), `227aba6` (12:42), `984ddfc` (11:48), `d60df64` (11:26), `faa5a10` (11:00), `2cb7df0` (09:53), and
+- **On the robot now:** commit `31eafc9` (color sensor counts balls, light breathes after INIT), installed 22 Dec 15:15 (APK md5 `3bcf226a`, compared with the hub). The robot start took 6 s instead of 1 s: not looked into, maybe an I2C sensor that doesn't answer. Before it: `a828ea4` (14:56, flowers down 0.66 / 0.63), `0c40f5d` (14:51, down 0.48 / 0.45 by mistake), `527fc8f` (14:42), `5af7424` (14:39), `9875d6a` (14:24), `fd0dd2c` (14:10), `cbf8ec3` (13:44), `227aba6` (12:42), `984ddfc` (11:48), `d60df64` (11:26), `faa5a10` (11:00), `2cb7df0` (09:53), and
   `12d2d3f`, installed 21 Dec 12:08 (md5 `c07bdf1a`), which has
   everything merged to `master` (PR #1 and PR #2), the new Odometry Setup (`9a3f682`) and the
   fix for **the chassis swinging back and forth while standing still** (`8aff067`: the heading
