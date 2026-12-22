@@ -112,14 +112,26 @@ public class RobotConstants {
     public static double SHOOTER_FACING_DEG = 0;
     /**
      * Default distance from the robot's centre to the middle of the raised cell's opening when a
-     * burst scores (in): the best straight-on spot at the usual ~4400 rpm start speed (tools/physim/
-     * shot_presets.cjs). Used with one mark; two or more marks from different angles measure it.
+     * burst scores (in): the robot's back against the wall, where every reported burst was shot from.
+     * Used with one mark; two or more marks from different angles measure it.
      */
-    public static double SHOT_RANGE_IN = 36;
+    public static double SHOT_RANGE_IN = 48;
     /** Weight of that default against the marks (1 = as much as one mark's position). */
     public static double SHOT_RANGE_PRIOR_WEIGHT = 0.2;
+    /**
+     * SPEED BY DISTANCE (22 Dec 2026, team: "the robot should be able to shoot at any distance"): with a
+     * position and a selected cell, every pollen's aim follows the distance and angle to it
+     * (subsystems/DistanceSpeed). 0 change with the back against the wall, where the scoring window
+     * was learned. Gamepad 1 START toggles it; the Y speed and marked spots never follow.
+     */
+    public static boolean SHOT_SPEED_BY_DISTANCE = true;
+    /** Red when the speed needed here is this much above what the battery gives (rpm). */
+    public static double SHOT_LIGHT_SHORT_RPM = 60;
+    /** A report of a burst shot away from the wall moves that distance's speed by this much when all
+     *  reported pollen were LOW (up) or HIGH (down), less when only some were (rpm). */
+    public static double DISTANCE_LEARN_RPM = 120;
     /** Marked spots: green within this distance of the mark (in). A mark only proves its own spot; the
-     *  presets carry their own, wider areas (at 4400 rpm straight on: 31-45 in). */
+     *  presets carry their own, wider areas (at 4400 rpm straight on: 32-51 in). */
     public static double SHOT_LIGHT_DIST_IN = 2.0;
     /** Manually marked zone either side of the mark. Presets use the simulated angular spans. */
     public static double SHOT_ZONE_HALF_ANGLE_DEG = 45;

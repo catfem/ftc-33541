@@ -589,24 +589,28 @@ with its radius (1.4 in) clear of the edges. Fitted to the 120 reports of 19–2
 18 LOW, 10 HIGH), middle of the fit with its 16–84% range:
 
 ```
-launch angle                68.5°   (66.7–71.0)
-exit speed / rolling speed  0.99    (0.98–1.01)     rolling speed = roller surface speed / 2
-landing scatter             188 rpm (174–202)
-scoring window              4101–4598 rpm
-pollen 2, 3, 4 land like    −16, −131, −135 rpm     compared with pollen 1
-exit to opening, usual spot 44 in   (38–48)         not measured: the reports don't say
+launch angle                67.5°   (65.5–69.6)
+exit speed / rolling speed  1.01    (1.00–1.02)     rolling speed = roller surface speed / 2
+landing scatter             177 rpm (161–195)
+scoring window              4140–4580 rpm
+pollen 2, 3, 4 land like    −16, −106, −135 rpm     compared with pollen 1
+robot centre to opening     48.3 in                 back against the wall: 72 − 7.95 − 15.76
 ```
 
 **Speed against distance is a U, not a line.** Close in, the steep shot has to be fast to still be
-climbing over the lip. Far out, it has to be fast to reach. For a shot through the middle:
+climbing over the lip. Far out, it has to be fast to reach. Best speed for the burst, straight on, as a
+change from the speed at the wall (robot centre to opening; `SimShotDatabase.SPEED`):
 
 ```
-exit to pivot 44 in         ~4850 rpm
-50 to 66 in                 ~4300–4400 rpm  (nearly flat: distance hardly matters)
-80 in                       ~4600 rpm
+28 in   +206 rpm      36 in   −56 rpm      44 in   −51 rpm
+30 in   +114          38 in   −70          46 in   −29
+32 in    +30          40 in   −72          48.3 in    0   (back against the wall)
+34 in    −25          42 in   −66          60 in at 45°  +184
 ```
 
-The usual ~4400 rpm is on the flat part, which is why its green area is the widest (31–45 in).
+The burst uses `aim = wall aim + table(distance, angle) + learned(distance)` for every pollen. How sure
+the table is (16–84% of the fitted shots): 36–48 in within ~110 rpm, 32 in −150 to +238, 30 in −100 to +425,
+28 in −25 to +700. Closer than 28 in the best speed gets fewer than 2 of 4 in.
 A second, separately written flight check (RK4) agreed on 484 of 486 test shots.
 
 ---

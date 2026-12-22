@@ -5,19 +5,21 @@ Full detail is in [README-33541.md](README-33541.md) (controls, every tuning res
 and [SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md) (the shooter's physics and math).
 `TeamCode/README.md` covers the team's own OpModes (Shooter Bot, Hardware Check).
 
-**Local shot-light update since this handoff.** TeleOp now includes 589 simulated best spots at
-27 speeds, redone 22 Dec with the manual's hive (the first 20 zones were in the wrong place at most
-speeds). They use the Limelight-corrected field pose after a valid fix, otherwise the field
-page's saved INIT placement and heading. With neither, INIT aligned with your hive, robot
-centre 9 in inward from the wall on the initially raised cell's side, front facing the hive.
+**Since this handoff (22 Dec, on this laptop only, not installed).** The A speed now follows the
+robot's distance and angle to the selected hive cell ("speed by distance", gamepad 1 START turns it
+off). With the back against the wall it is the tuned burst, unchanged. The light is green wherever
+the right speed gets 2 of 4 or more in: 28 in from the opening out to the wall, up to 69 in at an angle.
+Reports of bursts shot away from the wall teach the speed for that distance and leave the wall tune alone.
+**To check on the robot:** a few reported bursts from 28–34 in, where the simulated speed is least sure.
+With it off, the light uses 511 fixed-speed best spots at 23 speeds (32–51 in straight on at 4,400 rpm).
+Both use the Limelight-corrected field pose after a valid fix, otherwise the field page's saved INIT
+placement and heading. With neither, INIT in line with your hive, the robot's back against the wall
+on the initially raised cell's side, front facing the hive.
 Presets start on red each run. Click the gamepad 2 right stick for blue. The light works with
 the shooter off, previewing A first and keeping the last aim after B. Without saved marks it
 starts on the start-side cell. Gamepad 2's left stick cycles cells and any saved marks.
 The field page labels both hives, outlines the target cell, dots the best spots and shows the
-nearest one with a diamond and heading. Presets scan 360° and exclude blocked approaches.
-Green means the robot centre is in the green area (31–45 in straight on at 4,400 rpm). Aim is
-separate, within 6°. **To tighten the presets:** tape-measure robot centre to under the hive's pivot
-at the usual shooting spot, type it into `MEASURED_SPOT_IN` in `tools/physim/shot_presets.cjs`, run it.
+nearest one with a diamond and heading. Aim is separate, within 6°.
 With a field pose, select the cell and tap gamepad 2 START at a scoring spot to set the
 circle radius and midpoint of a manual ±45° arc. Run **33541: RGB Test**
 for a red/yellow/green cycle every 2 seconds. The physical LED and preset locations still

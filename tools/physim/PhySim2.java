@@ -58,6 +58,9 @@ import java.util.*;
  *   -Dtail3=p (pollen 3 and 4 need 20-50 ms more supply running: stress test)
  *   -Dweak=f (with -Dplant=today: the motor pushes only f x what the robot's model says)
  *   -Dbattrim=rpm (BATTERY_START_RPM_PER_V; 0 = no high-battery trim)
+ *   -Drange=in [-Dbearing=deg] (22 Dec): shoot from this distance to the opening. The robot adds
+ *     DistanceSpeed to its aims, and the landing window moves by the table's change + -Dshoterr=rpm
+ *     (how wrong the table is there; with mode learn the reports must find it)
  *   -Dwbuild=name (SHOT_WINDOW_BUILD; not dec19 = a fresh window, no 19 Dec seed)
  *   -Dvread=0.25 (battery read every 0.25 s, as
  *   Robot.java)  -Dssagon=1 -Dssag=V (the supply's battery sag only while the supply runs)
@@ -244,7 +247,7 @@ public class PhySim2 {
         double e;
         if (!AUTO.isEmpty()) {           // a new Auto run: from rest, trigger held from the start
             rpm = 0; meas = 0; hist.clear(); power = 0; planned = Double.NaN; pid.reset();
-            burst = new BurstController();
+            burst = newBurst();
             e = t;
         } else if (COLD) {               // shooter was off: from rest, A, then the trigger
             rpm = 0; meas = 0; hist.clear(); power = 0;
@@ -372,11 +375,22 @@ public class PhySim2 {
     // -Dcollide=s: pollen 4 > 150 rpm faster than pollen 3 knocks it LOW only when it follows within s
     static final double COLLIDE_S = d("collide", 99);
 
+    // -Drange=, -Dbearing=, -Dshoterr=: a burst from somewhere else than the wall (NaN: today's burst)
+    static final double RANGE = d("range", Double.NaN), BEARING = d("bearing", 0);
+    static double farther = 0;
+    static BurstController newBurst() {
+        BurstController b = new BurstController();
+        if (Double.isNaN(RANGE)) return b;
+        b.setSpot(RANGE, BEARING);
+        farther = new org.firstinspires.ftc.teamcode.subsystems.DistanceSpeed().rpm(RANGE, BEARING) + d("shoterr", 0);
+        return b;
+    }
+
     static BallReport.Status[] land() {
         BallReport.Status[] st = new BallReport.Status[4];
         for (int k = 0; k < 4; k++) {
             double base = LAND_TRUE ? trueExit[k] + BIAS[k] : !Double.isNaN(measExit[k]) ? measExit[k] : trueExit[k];
-            double x = base + (B19 && stackAt[k] ? STACK * vfAt[k] : 0) + SHIFT[k] + SIGMA * g();
+            double x = base - farther + (B19 && stackAt[k] ? STACK * vfAt[k] : 0) + SHIFT[k] + SIGMA * g();
             st[k] = x < LO ? BallReport.Status.LOW : x > HI ? BallReport.Status.HIGH : BallReport.Status.IN;
             if (rnd3.nextDouble() < RANDOM) {                                // lands at random (19 Dec fit)
                 double u = rnd3.nextDouble();
@@ -433,7 +447,7 @@ public class PhySim2 {
         model.applyGains();
         // -Dwindow=file: start from a saved scoring window (e.g. backups/v17dec-learned/33541_shooter_window.txt)
         if (System.getProperty("window") != null) ShotWindow.simLoadFile = new File(System.getProperty("window"));
-        burst = new BurstController();
+        burst = newBurst();
         if (mode.equals("win")) {                 // print what a saved window plans, then stop
             ShotWindow w = new ShotWindow();
             w.load();

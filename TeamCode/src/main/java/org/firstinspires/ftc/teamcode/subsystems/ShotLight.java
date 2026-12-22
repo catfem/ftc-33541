@@ -40,6 +40,9 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * the field they are used in place of the start-spot marks.
  * Saved in FIRST/settings/33541_shot_spots.txt.
  *
+ * With the speed following the distance (BurstController.followsDistance) the presets' green is every
+ * spot some speed scores from, not one speed's area; red too where the battery can't give that speed.
+ *
  * Gamepad 2 left stick click selects the simulated presets instead of marks. They use
  * a Limelight field fix, then a web-placed INIT, then the sim's hive-aligned INIT as fallback.
  */
@@ -148,15 +151,49 @@ public class ShotLight {
         marks.add(new double[]{1, x, y, heading, cellX, cellY});
     }
 
-    /** Every loop: the colour for where the robot is now. */
-    public void update(Localizer loc, double startRpm) {
+    /**
+     * Where the robot stands from the selected preset cell: {inches from its opening, degrees off the
+     * way it faces}, or null (no position, or marked spots selected).
+     */
+    public double[] spot(Localizer loc) {
+        if (guide == Guide.MARKS || !loc.hasPose()) return null;
+        boolean fixed = loc.isOnField();
+        double[] p = fieldPose(fixed ? loc.getX() : loc.getOdomX(), fixed ? loc.getY() : loc.getOdomY(), 0,
+                fixed, FieldView.getStart());
+        return spot(p[0], p[1]);
+    }
+
+    double[] spot(double fieldX, double fieldY) {
+        double side = blueAlliance ? -1 : 1;
+        double cellX = side * (guide == Guide.FAR_SIDE ? -1 : 1) * SimShotDatabase.CELL_OFFSET_IN;
+        double dx = fieldX - cellX, dy = fieldY - side * SimShotDatabase.RED_INIT_Y;
+        return new double[]{Math.hypot(dx, dy), Math.toDegrees(wrap(Math.atan2(dy, dx) - (cellX > 0 ? 0 : Math.PI)))};
+    }
+
+    /** {x, y, heading} on the field from a Limelight pose, or from odometry and where INIT was. */
+    double[] fieldPose(double x, double y, double heading, boolean fieldFix, FieldStart start) {
+        if (fieldFix) return new double[]{x, y, heading};
+        if (start != null) return new double[]{start.fieldX(x, y), start.fieldY(x, y), heading + start.heading};
+        // Place the whole run in FTC coordinates, even with only the simulator start.
+        double side = blueAlliance ? -1 : 1;
+        return new double[]{side * (SimShotDatabase.RED_INIT_X - x), side * (SimShotDatabase.RED_INIT_Y - y),
+                blueAlliance ? heading : heading + Math.PI};
+    }
+
+    /**
+     * Every loop: the colour for where the robot is now. startRpm = pollen 1's planned speed;
+     * byDistance = it follows the distance; shortRpm = how much of it this battery can't give.
+     */
+    public void update(Localizer loc, double startRpm, boolean byDistance, double shortRpm) {
         green = false;
         zone = null;
         if (!SHOT_LIGHT_ON) { set(LIGHT_OFF); state = "off (SHOT_LIGHT_ON = false)"; return; }
         if (!loc.hasPose()) { set(LIGHT_YELLOW); state = "YELLOW: no position (check Pinpoint and Odometry Setup)"; return; }
         if (guide != Guide.MARKS) {
             boolean fixed = loc.isOnField();
-            updatePreset(startRpm, fixed ? loc.getX() : loc.getOdomX(), fixed ? loc.getY() : loc.getOdomY(),
+            if (byDistance) updateAnySpeed(startRpm, shortRpm, fixed ? loc.getX() : loc.getOdomX(),
+                    fixed ? loc.getY() : loc.getOdomY(), fixed ? loc.getHeading() : loc.getOdomHeading(), fixed, FieldView.getStart());
+            else updatePreset(startRpm, fixed ? loc.getX() : loc.getOdomX(), fixed ? loc.getY() : loc.getOdomY(),
                     fixed ? loc.getHeading() : loc.getOdomHeading(), fixed, FieldView.getStart());
             return;
         }
@@ -188,9 +225,7 @@ public class ShotLight {
     }
 
     void updatePreset(double rpm, double x, double y, double heading, boolean fieldFix, FieldStart start) {
-        boolean startSide = guide == Guide.START_SIDE;
-        String reference = fieldFix ? "Limelight" : start != null ? "web INIT" : "sim INIT";
-        String name = (blueAlliance ? "blue " : "red ") + (startSide ? "start-side" : "far-side") + " | " + reference;
+        String name = presetName(fieldFix, start);
         double[] speeds = SimShotDatabase.RPM;
         int closest = -1;
         double bestDifference = Double.POSITIVE_INFINITY;
@@ -210,24 +245,33 @@ public class ShotLight {
                             rpm, speeds[0], speeds[speeds.length - 1]));
             return;
         }
-        name += String.format(Locale.US, " %.0f rpm", speeds[closest]);
-        double side = blueAlliance ? -1 : 1;
-        double cellOffset = (startSide ? 1 : -1) * SimShotDatabase.CELL_OFFSET_IN;
-        if (!fieldFix && start != null) {
-            double fieldX = start.fieldX(x, y);
-            y = start.fieldY(x, y);
-            x = fieldX;
-            heading += start.heading;
-        } else if (!fieldFix) {
-            // Place the whole run in FTC coordinates, even with only the simulator start.
-            x = side * (SimShotDatabase.RED_INIT_X - x);
-            y = side * (SimShotDatabase.RED_INIT_Y - y);
-            if (!blueAlliance) heading += Math.PI;
+        int table = 2 * closest + (guide == Guide.FAR_SIDE ? 1 : 0);
+        show(name + String.format(Locale.US, " %.0f rpm", speeds[closest]), presetZone(
+                fieldPose(x, y, heading, fieldFix, start), SimShotDatabase.ARCS[table], SimShotDatabase.SPOTS[table]));
+    }
+
+    /** The speed follows the distance: green wherever some speed scores, and the battery gives it. */
+    void updateAnySpeed(double rpm, double shortRpm, double x, double y, double heading, boolean fieldFix, FieldStart start) {
+        int cell = guide == Guide.FAR_SIDE ? 1 : 0;
+        show(presetName(fieldFix, start) + String.format(Locale.US, " %.0f rpm for here", rpm), presetZone(
+                fieldPose(x, y, heading, fieldFix, start), SimShotDatabase.ANY_ARCS[cell], SimShotDatabase.ANY_SPOTS[cell]));
+        if (green && shortRpm > SHOT_LIGHT_SHORT_RPM) {
+            green = false;
+            set(LIGHT_RED);
+            state = String.format(Locale.US, "RED: this battery is %.0f rpm short of the %.0f rpm needed here | easier at %.0f in (now %.0f)",
+                    shortRpm, rpm, zone.radius, zone.distance);
         }
-        int table = 2 * closest + (startSide ? 0 : 1);
-        show(name, new ShotZone(x, y, heading, Math.toRadians(SHOOTER_FACING_DEG),
-                side * cellOffset, side * SimShotDatabase.RED_INIT_Y, side * cellOffset > 0 ? 0 : Math.PI,
-                true, SimShotDatabase.ARCS[table], SimShotDatabase.SPOTS[table]));
+    }
+
+    private String presetName(boolean fieldFix, FieldStart start) {
+        return (blueAlliance ? "blue " : "red ") + (guide == Guide.FAR_SIDE ? "far-side" : "start-side") + " | "
+                + (fieldFix ? "Limelight" : start != null ? "web INIT" : "sim INIT");
+    }
+
+    private ShotZone presetZone(double[] pose, double[][] arcs, double[][] spots) {
+        double side = blueAlliance ? -1 : 1, cellX = side * (guide == Guide.FAR_SIDE ? -1 : 1) * SimShotDatabase.CELL_OFFSET_IN;
+        return new ShotZone(pose[0], pose[1], pose[2], Math.toRadians(SHOOTER_FACING_DEG),
+                cellX, side * SimShotDatabase.RED_INIT_Y, cellX > 0 ? 0 : Math.PI, true, arcs, spots);
     }
 
     private void show(String name, ShotZone current) {

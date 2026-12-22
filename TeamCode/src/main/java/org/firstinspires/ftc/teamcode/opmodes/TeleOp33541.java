@@ -46,6 +46,9 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *                     aim; per-pollen control (BURST_PER_POLLEN) then holds each next pollen until
  *                     the flywheel is at ITS aim (see BurstController), until released
  *   left trigger      hold: intake + supply reverse (spit out / unjam)
+ *   START (alone)     speed by distance ON / OFF. ON: the A speed follows how far (and at what angle)
+ *                     the robot is from the cell picked on gamepad 2; with the back against the
+ *                     wall it is the tuned speed. OFF, marked spots, no position, or Y: it doesn't.
  *   X                 model control ON / OFF (OFF = plain PIDF with the saved gains)
  *
  * GAMEPAD 2 - after each burst (it rumbles), report how pollen 1-4 landed (see BallReport):
@@ -55,8 +58,8 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *   START held 1.5 s = clear those spots (after starting from a different spot).
  *   Left stick click = cycle shot light: marks, sim start-side cell, sim far-side cell.
  *   Right stick click = toggle preset hive between red (default) and blue.
- *   This is the ONLY thing the robot learns from: the scoring window, which plans the next
- *   burst's start speed. Nothing else changes while you drive.
+ *   This is the ONLY thing the robot learns from: a burst shot at the wall teaches the scoring
+ *   window, one shot from anywhere else teaches the speed for that distance.
  *
  * Shot light ("rgb", goBILDA RGB Indicator Light): GREEN = a burst from here can go in, RED =
  * it can't, YELLOW = no position or no spot yet (see subsystems/ShotLight).
@@ -77,12 +80,14 @@ public class TeleOp33541 extends LinearOpMode {
         MODEL_CONTROL = true;
         FIELD_CENTRIC = true;
         POSITION_HOLD = true;
+        SHOT_SPEED_BY_DISTANCE = true;
         Robot robot = new Robot(hardwareMap);
         BurstController burst = new BurstController();
         FeedControl feed = new FeedControl();
         DriveAssist assist = new DriveAssist();
         BallReport ballReport = new BallReport();
         Gamepad prev = new Gamepad();
+        boolean startAlone = false;
         boolean wasReady = false;
         boolean guideButtonDown = false;
         boolean allianceButtonDown = false;
@@ -95,7 +100,8 @@ public class TeleOp33541 extends LinearOpMode {
         if (!robot.drive.isAvailable())
             telemetry.addLine("  !! NO DRIVING: " + robot.drive.getMissing() + " not in the robot configuration !!");
         telemetry.addLine("  " + robot.localizer.describe());
-        telemetry.addLine("  Presets: Limelight fix, then web INIT. Otherwise INIT on hive line, 9 in from wall, facing hive.");
+        telemetry.addLine("  Presets: Limelight fix, then web INIT. Otherwise INIT facing your hive, back against the wall.");
+        telemetry.addLine("  Speed follows the distance to the cell (GP1 START = off).");
         telemetry.addLine("  GP2 right stick click: preset alliance red / blue (starts red).");
         telemetry.addLine("  GP2 left stick cycles cells and saved marks. Shooter off previews A or last shot.");
         telemetry.addLine("  " + robot.shooter.model.describe());
@@ -151,6 +157,12 @@ public class TeleOp33541 extends LinearOpMode {
                 if (!MODEL_CONTROL) ShooterGainStore.load();   // back to the saved fixed gains
             }
 
+            // On letting go, and only alone: START + A / B is how the Driver Station assigns gamepads.
+            if (gamepad1.start) startAlone = (startAlone || !prev.start) && !gamepad1.a && !gamepad1.b;
+            else if (prev.start && startAlone) SHOT_SPEED_BY_DISTANCE = !SHOT_SPEED_BY_DISTANCE;
+            double[] standing = robot.shotLight.spot(robot.localizer);
+            burst.setSpot(standing == null ? Double.NaN : standing[0], standing == null ? Double.NaN : standing[1]);
+
             // ------------------------------------------------ intake + supply + burst, report
             feed.update(gamepad1, robot, burst);
             String report = ballReport.update(gamepad2, burst);
@@ -163,7 +175,8 @@ public class TeleOp33541 extends LinearOpMode {
             String spot = robot.shotLight.button(gamepad2.start, runClock.seconds(), robot.localizer);
             if (spot != null) lastSpot = spot;
             if (report == null) report = spot;
-            robot.shotLight.update(robot.localizer, burst.getShotStartRpm(robot.shooter.getTargetRpm()));
+            robot.shotLight.update(robot.localizer, burst.getShotStartRpm(robot.shooter.getTargetRpm()),
+                    burst.followsDistance(), burst.getShortRpm());
             robot.shotLight.publishView(robot.shooter.isEnabled());
             robot.localizer.publishView(assist.getState());
 

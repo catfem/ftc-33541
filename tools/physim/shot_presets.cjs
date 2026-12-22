@@ -3,7 +3,7 @@
 // Hive:   Competition Manual figures 9-8 to 9-11. The raised cell's opening is a house-shaped window
 //         tilted 30 degrees back from vertical: 20 in wide, lip 53.5 in up, peak 65.6 in up.
 // Shot:   the pollen leaves the CAD's exit 10.6 in up and flies with drag and topspin.
-// Fit:    launch angle, exit speed and the usual shooting distance are not measured. Hundreds of
+// Fit:    launch angle and exit speed are not measured. Hundreds of
 //         combinations are weighed by how well they explain the team's 120 reported pollen; the
 //         presets average over the ones that do, so a spot is good only if it is good for all of them.
 // Score:  expected pollen in, out of 4, with the measured landing scatter and small aim errors.
@@ -23,13 +23,15 @@ const W0 = (53.5 - PIVOT_Z - U1 * S30) / C30;         // its floor, above the be
 const WALL_H = 7.61, PEAK_H = 14, HALF_W = 10;        // side walls, roof peak, half width
 const LIP_X = U1 * C30 - W0 * S30, PEAK_X = LIP_X - PEAK_H * S30;
 const CELL_X = (LIP_X + PEAK_X) / 2;                  // the middle of the opening, seen from above
-const WALL = 72, ROBOT_HALF = 9;
+const WALL = 72;
 const FLOWERS = [[-69.25, -24], [-24, 69.25], [69.25, 24], [24, -69.25]];
-const INIT_X = 63;                                    // robot centre 9 in off the wall, facing its hive
 
 // ---- robot: the exit from the point the odometry tracks. CAD: exit 105 mm ahead of the sideways pod
 // and 52 mm right of the forward pod; the 21 Dec setup put those 170 mm behind and 28 mm left of it.
 const EXIT_AHEAD = -2.5, EXIT_LEFT = -0.95, EXIT_Z = 10.6;
+// CAD outline from that same point: back plate 5.4 in behind the exit, intake out, 14.6 in wide.
+const BACK = 7.95, FRONT = 12.8, HALF_WIDTH = 7.3;
+const INIT_X = WALL - BACK;                           // back against the wall, facing its hive
 
 // ---- the team's reports since the new window (19-21 Dec): speed read, In / Low / High, pollen 0-3
 const REPORTS = (
@@ -43,9 +45,9 @@ const REPORTS = (
     '4286I1 4200I2 4414L3 4414H0 4414I1 4329I2 4371L3 4371I0 4371H0 4200H1 4371I2 4371I3 4286I0 4329I0 4329I0 '
 ).trim().split(' ').map(s => ({ rpm: parseInt(s, 10), result: s.at(-2), pollen: +s.at(-1) }))
     .filter(r => r.rpm > 4100 && r.rpm < 4600);       // 4 more came from the cross-bar that was taken off
-// Where the robot stood for them was not recorded. A tape measure fixes it: robot centre to the point on
-// the floor under the hive's pivot, in inches. null = unknown, anywhere straight ahead that fits the field.
-const MEASURED_SPOT_IN = null;
+// The team shot all of them with the robot's back against the field wall, straight at the hive: robot
+// centre to the floor under the hive's pivot, in inches.
+const REPORT_SPOT_IN = INIT_X;
 const SIGMA = [100, 210];                             // landing scatter (rpm), fitted; 21 Dec fit: 134
 
 const RPM0 = 3600, RPM_STEP = 40, RPM_N = 56;         // rolling-speed grid (share x rpm)
@@ -55,6 +57,9 @@ const MIN_R = 14, MAX_R = 80, BEARING_STEP = 2.5, BEARINGS = 360 / BEARING_STEP;
 const SPOT_STEP = 10;                                 // a best spot every this many degrees
 // Green: at least 90% of what the best spot at that speed gets, and never under 2 of 4.
 const GREEN_SHARE = 0.9, GREEN_MIN = 2;
+// Speed by distance: the best speed at every spot, as rpm more or less than at the reports' spot. The
+// flywheel holds ~4700 on a charged battery with room to recover, so no spot may ask for more.
+const TOP_RPM = 4700, AIM_R0 = 14, AIM_R_STEP = 2, AIM_ROWS = 34, AIM_B0 = -60, AIM_B_STEP = 10, AIM_COLS = 13;
 
 function rng(a) {
     return () => {
@@ -109,9 +114,9 @@ function fitShots() {
         const angle = 67.8 + 2.3 * gauss(), spin = Math.min(1, 0.81 + 0.12 * gauss()), cd = 0.45 + 0.15 * random();
         const margin = 0.3 + 0.9 * random(), sigma = SIGMA[0] + (SIGMA[1] - SIGMA[0]) * random();
         const flights = Array.from({ length: RPM_N }, (_, i) => flight(RPM0 + i * RPM_STEP, angle, spin, cd));
-        // straight in front of the cell, at several distances: which rolling speeds go in
-        for (let distance = 42; distance <= INIT_X - EXIT_AHEAD + 1; distance += 2) {
-            if (MEASURED_SPOT_IN !== null && Math.abs(distance + EXIT_AHEAD - MEASURED_SPOT_IN) > 1) continue;
+        // straight in front of the cell: which rolling speeds go in
+        for (const off of [-1, 0, 1]) {                // the wall and the CAD are good to about an inch
+            const distance = REPORT_SPOT_IN - EXIT_AHEAD + off;
             let lo = NaN, hi = NaN;
             flights.forEach((f, i) => {
                 if (straightIn(f, distance, margin) === 0) { if (isNaN(lo)) lo = i; hi = i; }
@@ -232,25 +237,31 @@ function goesIn(f, ex, ey, cos, sin, margin, mirror) {
     return true;
 }
 
-// The robot (18 in square) fits here: walls, and 0.5 in clear of the frame's base bars and the flowers.
-function fits(x, y, heading) {
-    const c = Math.cos(heading), s = Math.sin(heading), reach = ROBOT_HALF * (Math.abs(c) + Math.abs(s));
-    if (Math.max(Math.abs(x), Math.abs(y)) + reach > WALL + 1e-6) return false;
+// The robot fits here: walls, and 0.5 in clear of the frame's base bars and the flowers. The green area
+// allows SLACK more: the position is not perfect, and a robot against the wall must not read red.
+const SLACK = 3;
+function fits(x, y, heading, slack) {
+    const c = Math.cos(heading), s = Math.sin(heading), ahead = (FRONT - BACK) / 2, half = (FRONT + BACK) / 2;
+    x += ahead * c - EXIT_LEFT * s; y += ahead * s + EXIT_LEFT * c;      // the middle of its outline
+    const rx = half * Math.abs(c) + HALF_WIDTH * Math.abs(s), ry = half * Math.abs(s) + HALF_WIDTH * Math.abs(c);
+    if (Math.max(Math.abs(x) + rx, Math.abs(y) + ry) > WALL + 0.05 + slack) return false;
     const boxes = [[0, -24.73, 19.98, 1.25], [0, 24.73, 19.98, 1.25], ...FLOWERS.map(([a, b]) => [a, b, 3.25, 3.25])];
     return !boxes.some(([bx, by, hx, hy]) => {
         const dx = bx - x, dy = by - y;
-        return Math.abs(dx) < hx + reach && Math.abs(dy) < hy + reach &&
-            Math.abs(dx * c + dy * s) < ROBOT_HALF + hx * Math.abs(c) + hy * Math.abs(s) &&
-            Math.abs(-dx * s + dy * c) < ROBOT_HALF + hx * Math.abs(s) + hy * Math.abs(c);
+        return Math.abs(dx) < hx + rx - slack && Math.abs(dy) < hy + ry - slack &&
+            Math.abs(dx * c + dy * s) < half - slack + hx * Math.abs(c) + hy * Math.abs(s) &&
+            Math.abs(-dx * s + dy * c) < HALF_WIDTH - slack + hx * Math.abs(s) + hy * Math.abs(c);
     });
 }
 
-// Expected pollen in at every speed, from one spot. cell 0 = the +x cell (start side), 1 = the -x one.
+// Expected pollen in at every speed, from one spot. cell 0 = the +x cell (start side), 1 = the -x one,
+// 2 = the +x cell without asking whether the robot fits there.
 // The -x cell is the same hive seen in a mirror, so only the flowers and the robot's place change.
 function scoreSpot(shots, cell, range, bearing) {
-    const mirror = cell ? -1 : 1, a = bearing * RAD * mirror;          // bearing: CCW from the cell's outward axis
+    const mirror = cell === 1 ? -1 : 1, a = bearing * RAD * mirror;          // bearing: CCW from the cell's outward axis
     const x = CELL_X + range * Math.cos(a), y = -HIVE_Y + range * Math.sin(a);
-    if (!fits(mirror * x, y, cell ? Math.PI - (a + Math.PI) : a + Math.PI)) return null;
+    const heading = cell === 1 ? -a : a + Math.PI;
+    if (cell !== 2 && !fits(mirror * x, y, heading, SLACK)) return null;
     const score = new Float64Array(SPEEDS.length);
     for (const shot of shots) for (const [error, weight] of AIM) {
         const h = a + Math.PI + error * RAD, c = Math.cos(h), s = Math.sin(h), left = EXIT_LEFT * mirror;
@@ -260,7 +271,9 @@ function scoreSpot(shots, cell, range, bearing) {
             for (let v = 0; v < SPEEDS.length; v++) score[v] += weight * shot.mass[v * RPM_N + i];
         }
     }
-    return score.map(v => v / shots.length);
+    const mean = score.map(v => v / shots.length);
+    mean.fits = cell === 2 || fits(mirror * x, y, heading, 0);
+    return mean;
 }
 function prepare(shots) {
     for (const s of shots) {
@@ -278,23 +291,30 @@ function prepare(shots) {
 
 if (!isMainThread) {
     const shots = prepare(workerData.shots), out = [];
-    for (const [cell, range, b] of workerData.spots) out.push([cell, range, b, scoreSpot(shots, cell, range, b * BEARING_STEP - 180)]);
+    for (const [cell, range, b] of workerData.spots) {
+        const score = scoreSpot(shots, cell, range, b * BEARING_STEP - 180);
+        out.push([cell, range, b, score, score?.fits]);
+    }
     parentPort.postMessage(out);
 } else if (require.main === module) {
     main();
 }
-module.exports = { fitShots, prepare, scoreSpot, flight, goesIn, SPEEDS, AIM, CELL_X, LIP_X, PEAK_X };   // for checks
+module.exports = { fitShots, prepare, scoreSpot, bestSpeed, flight, goesIn, SPEEDS, AIM, CELL_X, LIP_X, PEAK_X, REPORT_SPOT_IN };   // for checks
 
 async function survey(shots) {
     const spots = [];
     for (let cell = 0; cell < 2; cell++) for (let r = MIN_R; r <= MAX_R; r++) for (let b = 0; b < BEARINGS; b++) spots.push([cell, r, b]);
+    for (let i = 0; i < AIM_ROWS; i++) for (let j = 0; j < AIM_COLS; j++) spots.push([2, AIM_R0 + i * AIM_R_STEP, (AIM_B0 + j * AIM_B_STEP + 180) / BEARING_STEP]);
     const threads = Math.max(1, Math.min(9, os.cpus().length - 3));
     const parts = await Promise.all(Array.from({ length: threads }, (_, t) => new Promise((done, fail) => {
         const w = new Worker(__filename, { workerData: { shots, spots: spots.filter((_, i) => i % threads === t) } });
         w.on('message', done); w.on('error', fail);
     })));
-    const map = [[], []];
-    for (const [cell, r, b, score] of parts.flat()) (map[cell][r] ??= [])[b] = score;
+    const map = [[], [], []];
+    for (const [cell, r, b, score, fits] of parts.flat()) {
+        if (score) score.fits = fits;
+        (map[cell][r] ??= [])[b] = score;
+    }
     return map;
 }
 
@@ -312,9 +332,10 @@ function arcsAt(row, v, green) {
     if (!isNaN(low)) pairs.push(low, 180);
     return pairs.map(d => Number(d.toFixed(1)));
 }
-// The best spot on one bearing: the middle of the ranges around the peak within 0.05 pollen of it.
+// The best spot on one bearing where the robot fits: the middle of the ranges around the peak within
+// 0.05 pollen of it.
 function bestAt(rows, b, v, green) {
-    const at = r => rows[r]?.[b]?.[v] ?? 0;
+    const at = r => { const s = rows[r]?.[b]; return s && s.fits ? s[v] : 0; };
     let peak = MIN_R;
     for (let r = MIN_R; r <= MAX_R; r++) if (at(r) > at(peak)) peak = r;
     if (at(peak) < green) return null;
@@ -325,6 +346,38 @@ function bestAt(rows, b, v, green) {
     return [range, at(range)];
 }
 
+// The middle of the speeds within 0.05 pollen of the best one, up to TOP_RPM: [rpm, pollen in].
+function bestSpeed(score) {
+    const top = SPEEDS.indexOf(TOP_RPM);
+    let m = 0;
+    for (let v = 0; v <= top; v++) if (score[v] > score[m]) m = v;
+    let a = m, b = m;
+    while (a > 0 && score[a - 1] >= score[m] - 0.05) a--;
+    while (b < top && score[b + 1] >= score[m] - 0.05) b++;
+    return [(SPEEDS[a] + SPEEDS[b]) / 2, score[m]];
+}
+// Best speed per range (rows) and bearing (columns) minus the one at the reports' spot. Spots where next
+// to nothing goes in take their neighbour's, so the flywheel never jumps while driving through them.
+function speedTable(rows, wallRpm) {
+    const grid = Array.from({ length: AIM_ROWS }, (_, i) => Array.from({ length: AIM_COLS }, (_, j) => {
+        const [rpm, pollen] = bestSpeed(rows[AIM_R0 + i * AIM_R_STEP][(AIM_B0 + j * AIM_B_STEP + 180) / BEARING_STEP]);
+        return pollen >= 1 ? rpm : NaN;
+    }));
+    const fill = (line, get, set) => {                // nearest known value along one line
+        const known = line.filter(i => !isNaN(get(i)));
+        if (known.length) line.filter(i => isNaN(get(i))).map(i => [i, get(known.reduce((a, b) => Math.abs(b - i) < Math.abs(a - i) ? b : a))]).forEach(([i, v]) => set(i, v));
+    };
+    const all = n => Array.from({ length: n }, (_, i) => i);
+    for (const j of all(AIM_COLS)) fill(all(AIM_ROWS), i => grid[i][j], (i, v) => { grid[i][j] = v; });
+    for (const i of all(AIM_ROWS)) fill(all(AIM_COLS), j => grid[i][j], (j, v) => { grid[i][j] = v; });
+    const at = (i, j) => grid[Math.max(0, Math.min(AIM_ROWS - 1, i))][Math.max(0, Math.min(AIM_COLS - 1, j))];
+    return grid.map((row, i) => row.map((_, j) => {    // smoothed over the neighbours: the steps are 12.5 rpm
+        let sum = 0;
+        for (const [di, wi] of [[-1, 1], [0, 2], [1, 1]]) for (const [dj, wj] of [[-1, 1], [0, 2], [1, 1]]) sum += wi * wj * at(i + di, j + dj);
+        return Math.round(sum / 16 - wallRpm);
+    }));
+}
+
 async function main() {
     const t0 = Date.now(), shots = fitShots();
     const spread = f => { const a = shots.map(f).sort((x, y) => x - y); return [0.16, 0.5, 0.84].map(q => a[Math.floor(q * a.length)]); };
@@ -332,12 +385,35 @@ async function main() {
     console.log(`${REPORTS.length} reports; fitted shot, 16% / middle / 84%:`);
     show('launch angle (deg)', s => s.angle, 1);
     show('exit speed / rolling speed', s => s.share, 3);
-    show('usual exit to cell opening (in)', s => s.distance - CELL_X, 0);
     show('landing scatter (rpm)', s => s.sigma, 0);
     show('scoring window low (rpm)', s => s.lo, 0);
     show('scoring window high (rpm)', s => s.hi, 0);
     console.log('pollen 2-4 land like pollen 1 at', [1, 2, 3].map(k => spread(s => s.offset[k])[1].toFixed(0)).join(' / '), 'rpm');
-    const map = await survey(shots);
+    const [start, far, free] = await survey(shots), map = [start, far];
+
+    // speed by distance
+    const wall = REPORT_SPOT_IN - CELL_X, k = (wall - AIM_R0) / AIM_R_STEP, i0 = Math.floor(k);
+    let speeds = speedTable(free, 0);
+    const mid = -AIM_B0 / AIM_B_STEP, wallRpm = speeds[i0][mid] + (k - i0) * (speeds[i0 + 1][mid] - speeds[i0][mid]);
+    speeds = speeds.map(row => row.map(v => Math.round(v - wallRpm)));
+    const anySpeed = map.map(rows => {
+        const best = rows.map(row => row?.map(score => score && Object.assign([bestSpeed(score)[1]], { fits: score.fits }))), arcs = [], spots = [];
+        for (let r = MIN_R; r <= MAX_R; r++) { const pairs = arcsAt(best[r], 0, GREEN_MIN); if (pairs.length) arcs.push([r, ...pairs]); }
+        for (let deg = -180; deg < 180; deg += SPOT_STEP) {
+            const spot = bestAt(best, (deg + 180) / BEARING_STEP, 0, GREEN_MIN);
+            if (spot && arcs.some(a => a[0] === spot[0] && a.some((low, i) => i % 2 && low <= deg && deg <= a[i + 1]))) spots.push([deg, spot[0], Number(spot[1].toFixed(1))]);
+        }
+        return { arcs, spots };
+    });
+    console.log(`speed by distance: reports' spot ${wall.toFixed(1)} in from the opening, ${wallRpm.toFixed(0)} rpm; straight on:`);
+    for (let r = 20; r <= 48; r += 2) {
+        const [rpm, pollen] = bestSpeed(free[r][180 / BEARING_STEP]);
+        console.log(`  ${r} in: ${String(speeds[(r - AIM_R0) / AIM_R_STEP][mid]).padStart(4)} rpm (${rpm}), ${pollen.toFixed(2)} of 4`);
+    }
+    anySpeed.forEach((c, i) => {
+        const ranges = c.arcs.filter(a => a.some((low, i) => i % 2 && low <= 0 && a[i + 1] >= 0)).map(a => a[0]);
+        console.log(`  ${i ? 'far' : 'start'} side green ${ranges[0]}-${ranges.at(-1)} in straight on, ${c.arcs[0][0]}-${c.arcs.at(-1)[0]} in overall, ${c.spots.length} spots (${c.spots[0][0]}..${c.spots.at(-1)[0]} deg)`);
+    });
 
     const presets = [];
     SPEEDS.forEach((rpm, v) => {
@@ -360,11 +436,11 @@ async function main() {
         console.log(`${rpm} rpm | best ${best.toFixed(2)} of 4 | ` + (straight ? `straight ${straight[1]} in, green ${ranges[0]}-${ranges.at(-1)} in` : 'nothing straight on') +
             ` | spots ${cells.map(c => c.spots.length + (c.spots.length ? ` (${c.spots[0][0]}..${c.spots.at(-1)[0]} deg)` : '')).join(' + ')}`);
     });
-    if (!process.argv.includes('--dry')) write(presets);
+    if (!process.argv.includes('--dry')) write(presets, anySpeed, speeds, wall);
     console.log(`${presets.length} speeds, ${presets.reduce((n, p) => n + p.cells[0].spots.length + p.cells[1].spots.length, 0)} spots, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 }
 
-function write(presets) {
+function write(presets, anySpeed, speeds, wall) {
     const file = path.resolve(__dirname, '../../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/SimShotDatabase.java');
     const cell = c => c.arcs.map(a => a.join(' ')).join(';') + '|' + c.spots.map(s => s.join(' ')).join(';');
     const lines = text => text.match(/.{1,100}/g).map(t => `            + "${t}"`).join('\n').replace('            + ', '              ');
@@ -373,7 +449,10 @@ function write(presets) {
 // Generated by node tools/physim/shot_presets.cjs: change the numbers there, not here.
 // Inches in FTC field coordinates; ranges and bearings are from the middle of the raised cell's opening.
 public final class SimShotDatabase {
+    /** Robot centre with its back against the wall, straight at the red hive: INIT there without a field
+     *  reference. The team's reports, which the scoring window learned from, were shot there too. */
     public static final double RED_INIT_X = ${INIT_X}, RED_INIT_Y = ${-HIVE_Y};
+    public static final double WALL_RANGE_IN = ${wall.toFixed(2)};
     public static final double CELL_OFFSET_IN = ${CELL_X.toFixed(2)};
     public static final double CELL_HALF_X = ${((LIP_X - PEAK_X) / 2).toFixed(2)}, CELL_HALF_Y = ${HALF_W};
     public static final double RPM_STEP = ${SPEEDS[1] - SPEEDS[0]}, RANGE_STEP_IN = 1;
@@ -386,18 +465,31 @@ public final class SimShotDatabase {
     /** Best spots per speed and cell: {bearing deg, range, pollen expected in out of 4}. */
     static final double[][][] SPOTS;
 
+    /** The same for the best speed at each spot (0 start side, 1 far side): green = 2 of 4 or more. */
+    static final double[][][] ANY_ARCS, ANY_SPOTS;
+    /** That best speed, rpm more than at WALL_RANGE_IN straight on. Rows: range, from SPEED_R0 every
+     *  SPEED_R_STEP; columns: bearing, from SPEED_B0 every SPEED_B_STEP degrees. */
+    static final double SPEED_R0 = ${AIM_R0}, SPEED_R_STEP = ${AIM_R_STEP}, SPEED_B0 = ${AIM_B0}, SPEED_B_STEP = ${AIM_B_STEP};
+    static final short[][] SPEED = {
+${speeds.map(row => `            {${row.join(', ')}}`).join(',\n')}
+    };
+
     // Text, because a Java class can't initialise this many numbers one by one: "arcs|spots".
     private static final String[] DATA = {
-${presets.flatMap(p => p.cells.map((c, i) => `            // ${p.rpm} rpm, ${i ? 'far' : 'start'} side\n` + lines(cell(c)))).join(',\n')}
+${presets.flatMap(p => p.cells.map((c, i) => `            // ${p.rpm} rpm, ${i ? 'far' : 'start'} side\n` + lines(cell(c)))).join(',\n')},
+${anySpeed.map((c, i) => `            // best speed, ${i ? 'far' : 'start'} side\n` + lines(cell(c))).join(',\n')}
     };
 
     static {
-        ARCS = new double[DATA.length][][];
-        SPOTS = new double[DATA.length][][];
+        int fixed = 2 * RPM.length;
+        ARCS = new double[fixed][][];
+        SPOTS = new double[fixed][][];
+        ANY_ARCS = new double[2][][];
+        ANY_SPOTS = new double[2][][];
         for (int i = 0; i < DATA.length; i++) {
             String[] parts = DATA[i].split("[|]");
-            ARCS[i] = rows(parts[0]);
-            SPOTS[i] = rows(parts[1]);
+            (i < fixed ? ARCS : ANY_ARCS)[i < fixed ? i : i - fixed] = rows(parts[0]);
+            (i < fixed ? SPOTS : ANY_SPOTS)[i < fixed ? i : i - fixed] = rows(parts[1]);
         }
     }
 

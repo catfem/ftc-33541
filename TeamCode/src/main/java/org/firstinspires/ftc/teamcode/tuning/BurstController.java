@@ -5,6 +5,7 @@ import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.control.FlywheelModel;
+import org.firstinspires.ftc.teamcode.subsystems.DistanceSpeed;
 import org.firstinspires.ftc.teamcode.subsystems.Shooter;
 
 import java.util.Arrays;
@@ -46,9 +47,14 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * 1. the structural change, the strucutre added a gecko wheel list after the wheel which allow supply to birng more up to shooter.
  *
  *
+ * DISTANCE (SHOT_SPEED_BY_DISTANCE, 22 Dec 2026): setSpot() says where the robot stands. Every
+ * pollen's aim is then the wall's aim + DistanceSpeed.rpm (0 at the wall, where the window was
+ * learned). Fixed when a burst starts. No spot, the Y speed, or no window yet: the wall's aims.
+ *
  * LEARNING: only a gamepad 2 report (applyReport) changes anything: the reported pollen go into
  * the scoring window (edges + burst shape), which plans the next start speed. A burst on its own
- * changes nothing. A second report of the same burst replaces the first; undoReport takes it back.
+ * changes nothing. A burst shot away from the wall teaches its distance (DistanceSpeed), not the
+ * window. A second report of the same burst replaces the first; undoReport takes it back.
  * A burst with fewer than 4 pollen counted teaches pollen 1 only (two pollen close together can
  * look like one hit, and then the later speeds belong to the wrong pollen).
  */
@@ -74,6 +80,15 @@ public class BurstController {
     /** The window the last burst was planned from: its report teaches that window. */
     private String lastTag = null;
     private double planT = -10, topRpm = 0, liveTarget = 0;
+    /** Pollen 1's best speed at the wall if the battery had no limit (NaN: no window). */
+    private double freeStart = Double.NaN;
+
+    // ---- speed by distance: where the robot stands (NaN: unknown), and where the last burst was shot
+    private final DistanceSpeed distance = new DistanceSpeed();
+    private double range = Double.NaN, bearing = Double.NaN;
+    private double burstRange = Double.NaN, burstBearing = Double.NaN, burstDistanceRpm = 0;
+    private double lastRange = Double.NaN, lastBearing = Double.NaN, lastDistanceRpm = 0;
+    private boolean learnedDistance = false, aKnown = false;
 
     // ---- battery (start-speed trim) and the flywheel now
     private double startVolts = 0, rpmNow = 0;
@@ -139,6 +154,42 @@ public class BurstController {
 
     public BurstController() {
         window.load();
+        distance.load();
+        windowChanged();
+    }
+
+    /** The A window was loaded or taught: is there one, and pollen 1's best speed from it. */
+    private void windowChanged() {
+        aKnown = window.known("A");
+        freeStart = aKnown ? window.planPerPollen("A", SHOOTER_MAX_RPM, SHOOTER_MAX_RPM).start : Double.NaN;
+        planT = -10;                                         // re-plan now
+    }
+
+    /**
+     * Where the robot stands: inches from its centre to the cell's opening, and degrees off the way
+     * the opening faces (NaN, NaN: unknown). Call every loop before update().
+     */
+    public void setSpot(double range, double bearing) {
+        this.range = range;
+        this.bearing = bearing;
+    }
+
+    /** The aims follow the distance now. */
+    public boolean followsDistance() {
+        return SHOT_SPEED_BY_DISTANCE && perPollen() && aKnown && tagFor(liveTarget).equals("A")
+                && !Double.isNaN(range + bearing);
+    }
+
+    /** Rpm added to every pollen's aim for the distance (0: at the wall, or not following it). */
+    public double getDistanceRpm() {
+        return followsDistance() ? distance.rpm(range, bearing) : 0;
+    }
+
+    /** How far pollen 1's best speed here is above what the flywheel reaches on this battery (rpm, 0: it does). */
+    public double getShortRpm() {
+        if (topRpm <= 0 || Double.isNaN(freeStart)) return 0;
+        return Math.max(0, freeStart + getDistanceRpm() + POLLEN_TRIM_RPM[0] - startBatteryTrim()
+                - Math.min(reachStart(), SHOOTER_MAX_RPM));
     }
 
     /** Per-pollen speed control on (RobotConstants.BURST_PER_POLLEN, needs MODEL_CONTROL). */
@@ -290,6 +341,9 @@ public class BurstController {
             liveBurstNo = bursts + 1;
             lastExitRpm = Double.NaN;
             readySince = steadySince = -1;
+            burstRange = followsDistance() ? range : Double.NaN;
+            burstBearing = followsDistance() ? bearing : Double.NaN;
+            burstDistanceRpm = getDistanceRpm();
             startAim = startRpm(target);
             for (int k = 0; k < N; k++) aims[k] = perPollen() ? pollenAim(k, target)
                     : plan != null ? startAim - window.offset(k) : Double.NaN;
@@ -384,13 +438,15 @@ public class BurstController {
         if (!burstActive && (now - planT > 0.25 || !tagFor(target).equals(planTag))) {
             planTag = tagFor(target);
             plan = !MODEL_CONTROL ? null
-                    : perPollen() ? window.planPerPollen(planTag, reachStart(), reach())
+                    // the window counts in the wall's rpm, so the flywheel's limits do too
+                    : perPollen() ? window.planPerPollen(planTag, reachStart() - getDistanceRpm(), reach() - getDistanceRpm())
                     : window.plan(planTag, reachStart() + 30);   // plan: at most top - 30
             planT = now;
             // The same plan with no battery limit: what the battery costs (driver warning).
             ShotWindow.Plan free = plan == null ? null
                     : perPollen() ? window.planPerPollen(planTag, SHOOTER_MAX_RPM, SHOOTER_MAX_RPM)
                     : window.plan(planTag, SHOOTER_MAX_RPM);
+            freeStart = free == null ? Double.NaN : free.start;
             batteryCostIn = free == null ? 0 : Math.max(0, free.expectedIn - plan.expectedIn);
         }
 
@@ -459,12 +515,12 @@ public class BurstController {
 
     /**
      * Per-pollen aim of pollen k: the window's best speed for it (no window yet: the A / Y speed),
-     * plus its trim, minus the high-battery trim; at most what the flywheel can reach.
+     * plus its trim and the distance's, minus the high-battery trim; at most what the flywheel can reach.
      */
     private double pollenAim(int k, double target) {
         double base = plan != null ? plan.speeds[k] : target;
         double max = k == 0 ? reachStart() : reach();
-        return Range.clip(base + POLLEN_TRIM_RPM[k] - startBatteryTrim(), 0, Math.min(max, SHOOTER_MAX_RPM));
+        return Range.clip(base + getDistanceRpm() + POLLEN_TRIM_RPM[k] - startBatteryTrim(), 0, Math.min(max, SHOOTER_MAX_RPM));
     }
 
     private static double hold(FlywheelModel model, double aim, double rpm, double voltage) {
@@ -495,7 +551,8 @@ public class BurstController {
         if (pollenLog != null) {
             for (int k = 0; k < N; k++) {
                 pollenLog.pollen(now(), bursts, k + 1, aims[k], perPollen() ? POLLEN_TRIM_RPM[k] : Double.NaN,
-                        exits[k], gapMs[k], waitMs[k], leadMs[k], startVolts, target, earlyMs[k]);
+                        exits[k], gapMs[k], waitMs[k], leadMs[k], startVolts, target, earlyMs[k],
+                        burstRange, burstBearing, burstDistanceRpm);
             }
         }
         // Fewer than 4 counted: two pollen close together may have looked like one hit (then the
@@ -504,6 +561,9 @@ public class BurstController {
         if (lastUnsure) for (int k = 1; k < N; k++) lastExits[k] = Double.NaN;
         lastGapMs = gapMs.clone();
         lastTarget = target;
+        lastRange = burstRange;
+        lastBearing = burstBearing;
+        lastDistanceRpm = burstDistanceRpm;
         lastTag = planTag;                                   // planTag is fixed while a burst runs
         lastAction = got + " pollen in " + getLastBurstInfo() + (lastUnsure ? " (count unsure: only pollen 1 is learned)" : "")
                 + " - report them on gamepad 2 (RB = submit)";
@@ -544,11 +604,22 @@ public class BurstController {
         if (pollenLog != null) pollenLog.report(now(), bursts, st);
 
         String tag = lastTag != null ? lastTag : tagFor(lastTarget);
-        if (learnedBurst == bursts) window.undoLast();       // replaces this burst's earlier report
-        window.learn(tag, codes, lastExits);
+        if (learnedBurst == bursts) undoLearned();           // replaces this burst's earlier report
         learnedBurst = bursts;
+        learnedDistance = !Double.isNaN(lastRange) && !DistanceSpeed.atWall(lastRange, lastBearing);
+        if (learnedDistance) {
+            // Shot from somewhere else: this distance learns, the wall's tuned window stays as it is.
+            double change = distance.learn(lastRange, codes);
+            distance.save();
+            lastAction = String.format(Locale.US, "Report %d/%d IN learned for %.0f in: %+.0f rpm there (wall speeds unchanged)",
+                    in, reported, lastRange, change);
+            return;
+        }
+        double[] wallExits = lastExits.clone();              // the window counts in the wall's rpm
+        for (int k = 0; k < N; k++) wallExits[k] -= lastDistanceRpm;
+        window.learn(tag, codes, wallExits);
         window.save();
-        planT = -10;                                         // re-plan now
+        windowChanged();
         ShotWindow.Plan p = perPollen() ? window.planPerPollen(tag, reachStart(), reach()) : window.plan(tag, reachStart() + 30);
         lastAction = p == null
                 ? String.format(Locale.US, "Report %d/%d IN learned - window %s needs an IN first", in, reported, tag)
@@ -580,11 +651,20 @@ public class BurstController {
             countedCodes = null;
         }
         if (pollenLog != null) pollenLog.undo(now(), learnedBurst);
-        window.undoLast();
-        window.save();
+        undoLearned();
         learnedBurst = -1;
-        planT = -10;
         lastAction = "Undid the last report";
+    }
+
+    private void undoLearned() {
+        if (learnedDistance) {
+            distance.undoLast();
+            distance.save();
+        } else {
+            window.undoLast();
+            window.save();
+        }
+        windowChanged();
     }
 
     /** Gamepad 1 A (far = false) or Y (far = true) was pressed: plan from and learn into that window. */
@@ -627,6 +707,11 @@ public class BurstController {
                             planTag, plan.lo, plan.hi, topRpm, plan.expectedIn)
                     : String.format(Locale.US, "  PER-POLLEN | no window for %s yet: aims = target + trim | top speed now %.0f",
                             planTag, topRpm));
+            t.addLine(followsDistance()
+                    ? String.format(Locale.US, "  SPEED BY DISTANCE: %.0f in, %+.0f deg -> %+.0f rpm from the wall's speeds%s",
+                            range, bearing, getDistanceRpm(), getShortRpm() > 0
+                                    ? String.format(Locale.US, " | !! %.0f rpm more than this battery gives", getShortRpm()) : "")
+                    : "  Speed by distance OFF: the wall's speeds");
             t.addLine("  pollen   aim  trim  last  wait   IN/LOW/HIGH");
             for (int k = 0; k < N; k++) {
                 t.addLine(String.format(Locale.US, "    %d    %5.0f %+5.0f %5s %5s   %3d/%3d/%3d", k + 1,
@@ -709,7 +794,9 @@ public class BurstController {
 
     /** Preview A before spin-up, then remember the last first-pollen aim through shooter stops. */
     public double getShotStartRpm(double target) {
-        if (target > 0) {
+        if (target <= 0 && followsDistance()) {
+            previewRpm = freeStart + getDistanceRpm() + POLLEN_TRIM_RPM[0];
+        } else if (target > 0) {
             previewRpm = MODEL_CONTROL ? (burstActive ? startAim : startRpm(target)) : target;
         } else if (Double.isNaN(previewRpm)) {
             ShotWindow.Plan initial = MODEL_CONTROL && perPollen()

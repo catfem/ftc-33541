@@ -25,11 +25,13 @@ import java.util.Locale;
  *            roller): set RobotConstants.POLLEN_LEAD_S (per pollen) to about the typical lead_ms - 40 ms
  *   early_ms ms the supply stopped before this pollen's hit was sure, on a likely touch
  *            (RobotConstants.POLLEN_EARLY_STOP; NaN: no early stop, pollen 4 never has one)
+ *   range    in from the robot centre to the cell's opening, bearing = deg off the way it faces, when
+ *            the speed followed the distance (NaN: it didn't); dist_rpm = what that added to the aim
  */
 public class PollenLog {
 
     public static final String PREFIX = "33541_pollen_";
-    public static final String HEADER = "t,kind,burst,pollen,aim,trim,exit,gap_ms,wait_ms,lead_ms,volts,target,result,early_ms";
+    public static final String HEADER = "t,kind,burst,pollen,aim,trim,exit,gap_ms,wait_ms,lead_ms,volts,target,result,early_ms,range,bearing,dist_rpm";
 
     private final File file;
     private BufferedWriter out;
@@ -50,9 +52,10 @@ public class PollenLog {
     }
 
     public void pollen(double t, int burst, int pollen, double aim, double trim, double exit,
-                       double gapMs, double waitMs, double leadMs, double volts, double target, double earlyMs) {
-        write(String.format(Locale.US, "%.3f,POLLEN,%d,%d,%.0f,%.0f,%.0f,%.0f,%.0f,%.0f,%.2f,%.0f,,%.0f",
-                t, burst, pollen, aim, trim, exit, gapMs, waitMs, leadMs, volts, target, earlyMs));
+                       double gapMs, double waitMs, double leadMs, double volts, double target, double earlyMs,
+                       double range, double bearing, double distanceRpm) {
+        write(String.format(Locale.US, "%.3f,POLLEN,%d,%d,%.0f,%.0f,%.0f,%.0f,%.0f,%.0f,%.2f,%.0f,,%.0f,%.1f,%.0f,%.0f",
+                t, burst, pollen, aim, trim, exit, gapMs, waitMs, leadMs, volts, target, earlyMs, range, bearing, distanceRpm));
     }
 
     public void report(double t, int burst, BallReport.Status[] st) {
