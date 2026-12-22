@@ -34,6 +34,7 @@ public class Drivetrain {
     // wheel speed / free speed at 12 V, from the ground speed (odometry); order fl, bl, fr, br
     private final double[] e = new double[4];
     private final double[] u = new double[4];
+    private final double[] sent = {Double.NaN, Double.NaN, Double.NaN, Double.NaN};   // what the hub was told last
     private boolean groundKnown = false;
     private double volts = NOMINAL_VOLTAGE;
     private int capped = 0;
@@ -109,10 +110,22 @@ public class Drivetrain {
                 u[k] = c;
             }
         }
-        fl.setPower(u[0]);
-        bl.setPower(u[1]);
-        fr.setPower(u[2]);
-        br.setPower(u[3]);
+        send();
+    }
+
+    /** Every command takes ~0.7 ms of the loop: only what the wheels would notice (MOTOR_STEP). */
+    private void send() {
+        DcMotorEx[] motors = {fl, bl, fr, br};
+        for (int k = 0; k < 4; k++) if (isNews(u[k], sent[k])) {
+            motors[k].setPower(u[k]);
+            sent[k] = u[k];
+        }
+    }
+
+    /** This power is worth a command: MOTOR_STEP away from the last one, or a stop, a start, full power or a reversal. */
+    static boolean isNews(double power, double sent) {
+        if (power == sent) return false;
+        return Double.isNaN(sent) || Math.abs(power - sent) >= MOTOR_STEP || power == 0 || Math.abs(power) == 1 || power * sent <= 0;
     }
 
     /**
@@ -151,6 +164,7 @@ public class Drivetrain {
     public void stop() {
         if (!isAvailable()) return;
         java.util.Arrays.fill(u, 0);
+        java.util.Arrays.fill(sent, 0);
         for (DcMotorEx m : new DcMotorEx[]{fl, fr, bl, br}) m.setPower(0);
     }
 }

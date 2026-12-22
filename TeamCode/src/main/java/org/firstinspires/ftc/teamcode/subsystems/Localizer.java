@@ -28,9 +28,9 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *
  * The Pinpoint reads both pods and its own gyro ~1500 times a second and works out the pose of
  * the turning centre itself (it needs the pods' offsets and directions: the "33541 Odometry
- * Setup" OpMode measures them). Reading it is an I2C read (~1-2 ms), so it is read every
- * ODO_PERIOD_S and the pose is carried on with the last speeds in between. The Pinpoint is found
- * by its TYPE in the configuration, whatever its name.
+ * Setup" OpMode measures them). A read takes ~10 ms, so a thread reads it every ODO_PERIOD_S
+ * (PinpointReader) and the pose is carried on with the last speeds in between. The Pinpoint is
+ * found by its TYPE in the configuration, whatever its name.
  *
  * The counter hit doesn't use the position on the field but what the pods counted (PodCount); see HoldSpot.
  *
@@ -59,7 +59,7 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  */
 public class Localizer {
 
-    private final GoBildaPinpointDriver pinpoint;
+    private final PinpointReader pinpoint;               // null: none, or it didn't answer at init
     private final String pinpointName;
     /** Configured but nothing answered on its I2C bus at init: not touched again this run. */
     private final String pinpointSilent;
@@ -68,18 +68,17 @@ public class Localizer {
     private final boolean setUp;
 
     // Pinpoint: last read (odometry frame) and the speeds from consecutive reads
-    private double ppX = 0, ppY = 0, ppH = 0, ppReadT = -1, ppTryT = -1;
+    private double ppX = 0, ppY = 0, ppH = 0, ppReadT = -1;
     private double ppVx = 0, ppVy = 0, ppW = 0;          // field (odometry) frame, in/s and rad/s
     private double ppOwnVx = 0, ppOwnVy = 0;             // the Pinpoint's own speeds (its frame, in/s)
-    private GoBildaPinpointDriver.DeviceStatus ppStatus = GoBildaPinpointDriver.DeviceStatus.NOT_READY;
+    private String ppStatus = "NOT_READY";
     private boolean ppReady = false;
-    private int ppFailures = 0;
+    private int ppNumber = 0;                            // of the last reading used
 
     private boolean ppOk = false;                        // read recently, READY
 
     private final PodDirections pods;
     private final PodCount count = new PodCount();
-    private int badReads = 0;                            // in a row
     private double impossibleT = -9;                     // the position's last leap
     private double powerForward = 0, powerLeft = 0, volts = NOMINAL_VOLTAGE;
     private final PositionBlend blend = new PositionBlend();
@@ -138,7 +137,8 @@ public class Localizer {
                 pp = null;
             }
         }
-        pinpoint = pp;
+        GoBildaPinpointDriver found = pp;
+        pinpoint = pp != null ? new PinpointReader(into -> ask(found, into), clock::seconds) : null;
         pinpointName = pp != null ? nameOf(hw, pp) : "";
 
         Limelight3A ll = hw.tryGet(Limelight3A.class, LIMELIGHT_NAME);
@@ -152,7 +152,25 @@ public class Localizer {
             }
         }
         limelight = ll;
-        clock.reset();
+    }
+
+    /** One read of the Pinpoint, in the reader's thread. */
+    private static void ask(GoBildaPinpointDriver pp, PinpointReader.Reading into) {
+        pp.update();
+        GoBildaPinpointDriver.DeviceStatus status = pp.getDeviceStatus();
+        into.status = status.toString();
+        into.ready = status == GoBildaPinpointDriver.DeviceStatus.READY;
+        into.x = pp.getPosX(DistanceUnit.INCH);
+        into.y = pp.getPosY(DistanceUnit.INCH);
+        into.h = pp.getHeading(UnnormalizedAngleUnit.RADIANS);
+        into.w = pp.getHeadingVelocity(UnnormalizedAngleUnit.RADIANS);       // its gyro
+        into.vx = pp.getVelX(DistanceUnit.INCH);                 // its own speeds: only logged
+        into.vy = pp.getVelY(DistanceUnit.INCH);
+        into.forward = pp.getEncoderX();                         // the pods' own counts
+        into.sideways = pp.getEncoderY();
+        // Nothing came back: the SDK hands out zeros then. They are not the position (0, 0) (22 Dec logs: the
+        // position and the heading froze for 1-2 s after every one).
+        into.ok = status != GoBildaPinpointDriver.DeviceStatus.FAULT_BAD_READ && pp.getLoopTime() > 0;
     }
 
     /** The configuration's goBILDA Pinpoint, found by type (any name), or null. */
@@ -209,9 +227,13 @@ public class Localizer {
         double now = clock.seconds();
 
         if (pinpoint != null) {
-            // stopped answering (cable out?): back off to 1 read a second instead of 50
-            double period = ppReady || now < 2.0 ? ODO_PERIOD_S : 1.0;
-            if (ppTryT < 0 || now - ppTryT >= period) readPinpoint(now);
+            PinpointReader.Reading r = pinpoint.get();
+            if (r != null && r.number != ppNumber) {
+                ppNumber = r.number;
+                if (r.ok) useReading(r);
+            }
+            if (pinpoint.getMisses() >= PinpointReader.MISSES) ppReady = false;
+            now = clock.seconds();                             // a reading may be newer than the start of this loop
             ppOk = ppReady && ppReadT >= 0 && now - ppReadT < 0.25;
         }
 
@@ -234,36 +256,16 @@ public class Localizer {
         if (limelight != null) useLimelight(now);
     }
 
-    private void readPinpoint(double now) {
-        double x, y, h, wp;
-        int rawForward, rawSideways;
-        ppTryT = now;
-        try {
-            pinpoint.update();
-            ppStatus = pinpoint.getDeviceStatus();
-            x = pinpoint.getPosX(DistanceUnit.INCH);
-            y = pinpoint.getPosY(DistanceUnit.INCH);
-            h = pinpoint.getHeading(UnnormalizedAngleUnit.RADIANS);
-            wp = pinpoint.getHeadingVelocity(UnnormalizedAngleUnit.RADIANS);   // its gyro, same bulk read
-            ppOwnVx = pinpoint.getVelX(DistanceUnit.INCH);       // its own speeds, same bulk read: only logged
-            ppOwnVy = pinpoint.getVelY(DistanceUnit.INCH);
-            rawForward = pinpoint.getEncoderX();                 // the pods' own counts, same bulk read
-            rawSideways = pinpoint.getEncoderY();
-        } catch (RuntimeException e) {
-            badRead();
-            return;
-        }
-        // Nothing came back: the SDK hands out zeros then. They are not the position (0, 0) (22 Dec logs: the
-        // position and the heading froze for 1-2 s after every one).
-        if (ppStatus == GoBildaPinpointDriver.DeviceStatus.FAULT_BAD_READ || pinpoint.getLoopTime() <= 0) { badRead(); return; }
-        badReads = 0;
+    private void useReading(PinpointReader.Reading r) {
+        double x = r.x, y = r.y, h = r.h, wp = r.w, now = r.t;   // now = when it was measured
         rawX = x; rawY = y; rawH = h;
-        ppReady = ppStatus == GoBildaPinpointDriver.DeviceStatus.READY;
-        if (Double.isNaN(x) || Double.isNaN(y) || Double.isNaN(h)) { badRead(); return; }
+        ppOwnVx = r.vx; ppOwnVy = r.vy;
+        ppStatus = r.status;
+        ppReady = r.ready;
         boolean gyroRate = ODO_GYRO_RATE && !Double.isNaN(wp);
         double dt = ppReadT >= 0 ? now - ppReadT : 0;
         pods.update(dt, x, y, h, powerForward, powerLeft, driven);
-        count.update(dt, rawForward, rawSideways, x, y, h, wp, pods.getWayForward(), pods.getWayLeft());
+        count.update(dt, r.forward, r.sideways, x, y, h, wp, pods.getWayForward(), pods.getWayLeft());
         if (!count.isPositionPossible()) impossibleT = now;
         if (!count.isPositionPossible() && !count.isCaughtUp() && ppReadT >= 0) {     // it leapt: go on with what the pods counted
             leapX += count.getDx() - pods.getDx();
@@ -304,12 +306,6 @@ public class Localizer {
                 pods, blend.getStillS() >= 0.3, driven, sayWall)) wallsSaid++;
         sayWall = false;
         blend.corrected(walls.getAddX() - wasX, walls.getAddY() - wasY);
-    }
-
-    /** Try again at once, but a Pinpoint that stays silent only once a second (hammering one hung the hub, 19 Dec). */
-    private void badRead() {
-        ppFailures++;
-        if (++badReads >= 5) ppReady = false;
     }
 
     private void remember(double now) {
@@ -502,7 +498,7 @@ public class Localizer {
         if (pinpoint != null && !ppReady) t.addData("Pinpoint", "%s%s", ppStatus,
                 setUp ? "" : " (setup not run)");
         if (limelight != null) t.addData("Limelight", llInfo);
-        if (ppFailures > 0) t.addData("Pinpoint", "%d failed reads", ppFailures);
+        if (pinpoint != null && pinpoint.getAllMisses() > 0) t.addData("Pinpoint", "%d failed reads", pinpoint.getAllMisses());
     }
 
     /**
@@ -530,6 +526,7 @@ public class Localizer {
     }
 
     public void stop() {
+        if (pinpoint != null) pinpoint.stop();
         if (limelight != null) {
             try { limelight.stop(); } catch (RuntimeException ignored) { }
         }

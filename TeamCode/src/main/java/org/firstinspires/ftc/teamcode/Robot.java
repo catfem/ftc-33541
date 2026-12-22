@@ -97,7 +97,7 @@ public class Robot {
         drive.setGroundSpeed(localizer.getVx(), localizer.getVy(), localizer.getOmega(), voltage,
                 localizer.hasPose() && localizer.isDirectionOk());
 
-        // Battery: a read is a separate hub command (~1-2 ms), so read often only while the
+        // Battery: a read is a separate hub command (~3-4 ms), so read often only while the
         // shooter needs it, and carry the reading with the currents the robot can see.
         double ampsNow = drive.batteryAmps(voltage) + shooter.batteryAmps(voltage);
         double period = shooter.isEnabled() ? VOLT_PERIOD_SHOOTING_S : VOLT_PERIOD_S;

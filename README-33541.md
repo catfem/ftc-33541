@@ -315,17 +315,17 @@ Now the supply stops when the pollen on its way must have touched (`POLLEN_STOP_
 runs on, and does not stop ahead again for that pollen. The supply always runs at full power. A held
 pollen is let go at most 15 rpm below its aim (`POLLEN_TOL_RPM`, was 60).
 
-Simulated (6 seeds × 60 bursts, 25 ms loop; scatter = how much one shot's landing varies):
+Simulated (8 seeds × 60 bursts, 25 ms loop; scatter = how much one shot's landing varies):
 
 | | 4 of 4 before | 4 of 4 now | Trigger → pollen 4 before | now |
 |---|---|---|---|---|
-| 13.2 V, scatter 40 rpm | 75% | 94% | 0.71 s | 0.84 s |
-| 13.2 V, scatter 80 rpm | 74% | 88% | 0.72 s | 0.85 s |
-| 12.4 V, scatter 40 rpm | 86% | 95% | 1.04 s | 1.28 s |
-| 12.4 V, scatter 80 rpm | 70% | 85% | 1.05 s | 1.31 s |
-| 13.2 V, scatter 150 rpm (loose screws) | 38% | 42% | 0.71 s | 0.81 s |
-| 13.0 V, feed 20% faster than measured | 50% | 80% | 0.69 s | 0.77 s |
-| 13.0 V, feed 25% slower than measured | 94% | 98% | 0.89 s | 1.08 s |
+| 13.2 V, scatter 40 rpm | 76% | 92% | 0.71 s | 0.82 s |
+| 13.2 V, scatter 80 rpm | 72% | 85% | 0.72 s | 0.83 s |
+| 12.4 V, scatter 40 rpm | 86% | 94% | 1.04 s | 1.27 s |
+| 12.4 V, scatter 80 rpm | 71% | 84% | 1.05 s | 1.25 s |
+| 13.2 V, scatter 150 rpm (loose screws) | 37% | 43% | 0.72 s | 0.83 s |
+| 13.0 V, feed 20% faster than measured | 49% | 79% | 0.68 s | 0.78 s |
+| 13.0 V, feed 25% slower than measured | 95% | 98% | 0.87 s | 1.05 s |
 
 So a burst takes 0.1-0.25 s longer. To go back: `POLLEN_STOP_AHEAD = false`, `POLLEN_TOL_RPM = 60`.
 What is left are pollen that slip past the standing supply (~4%) and the scatter itself: no code
@@ -627,7 +627,7 @@ and the Pinpoint into an I2C port (team, 20 Dec). A pod plugged straight into an
 read: the plug fits, but an I2C port talks a different signal. Add the Pinpoint to the
 configuration on its I2C port as "goBILDA Pinpoint Odometry Computer" (any name: the code finds it
 by type). The Pinpoint reads both pods and its own gyro ~1500 times a second and keeps the pose
-itself. `subsystems/Localizer` reads it every 20 ms (`ODO_PERIOD_S`, an I2C read of ~1–2 ms, the
+itself. A thread reads it every 20 ms (`subsystems/PinpointReader`, `ODO_PERIOD_S`, ~10 ms per read, the
 same cost as the hub IMU before) and carries the pose on with the last speeds in between.
 
 **Heading = the Pinpoint's own gyro.** No other gyro is used: the hub IMU was dropped on 19 Dec
@@ -1022,6 +1022,24 @@ on the flywheel.
 New log columns in `33541_shooter_*.csv`: `vread` (last real reading; `volts` is now the corrected
 value), `amps` (current the robot can see), `x`, `y`, `heading`, `drive` (drive state).
 
+### Loop time (23 Dec 2026)
+
+**Not measured on the robot yet**: the TeleOp shows its loop time, compare it with the numbers here.
+
+Measured in the logs of 21-22 Dec: 20-28 ms per loop with driving and position, ~10 ms without. What
+it went into, and what changed:
+
+| Cost per loop | | Now |
+|---|---|---|
+| Pinpoint read | ~10 ms, more while the color sensor is read | in its own thread (`PinpointReader`): the loop takes the newest reading and never waits. The position is carried on from when it was measured |
+| Supply speed (nothing else is read from its hub) | ~5 ms | every loop only while the intake PID needs it, every 0.1 s in a burst |
+| Battery | ~3-4 ms, every loop while shooting | every 50 ms while shooting (`VOLT_PERIOD_SHOOTING_S`; simulated: the same 4 of 4) |
+| Drive and supply powers | ~0.7 ms per motor | only sent when they change by 0.01 or more (`MOTOR_STEP`); stop, start, full power and reversing always |
+
+The hub still answers one command at a time, so the thread's reads slow the loop a little: expect
+12-18 ms, not 10. In the simulator a faster loop alone does not make more bursts 4 of 4 ("Stop
+ahead" does); it helps the holds and the driving.
+
 ## Live field view (20 Dec 2026)
 
 Two views of where the robot thinks it is. Both are fed by `web/FieldView`: each loop, the TeleOp
@@ -1405,7 +1423,7 @@ The learned state from 17 Dec is backed up in `backups/v17dec-learned/`.
 | Path | Contents |
 |---|---|
 | `RobotConstants.java` | Every name and number, with the reason behind it |
-| `subsystems/` | Intake, Supply (full power), Shooter (PIDF + battery compensation), Drivetrain (+ reversal cap), Localizer (Pinpoint pods + gyro, Limelight), PodDirections (which way each pod counts, blind ones), PositionBlend (pods weighed against the prediction), FieldWalls (walls correct the position), PodCount (the pods' own count for the counter hit), Flowers (the mirrored servos), CarriedPose (from Auto to TeleOp), ShotLight (can a burst score from here), StatusLight (the RGB light) |
+| `subsystems/` | Intake, Supply (full power), Shooter (PIDF + battery compensation), Drivetrain (+ reversal cap), Localizer (Pinpoint pods + gyro, Limelight), PinpointReader (its reads, in a thread), PodDirections (which way each pod counts, blind ones), PositionBlend (pods weighed against the prediction), FieldWalls (walls correct the position), PodCount (the pods' own count for the counter hit), Flowers (the mirrored servos), CarriedPose (from Auto to TeleOp), ShotLight (can a burst score from here), StatusLight (the RGB light) |
 | `control/` | `FlywheelModel` (motor + flywheel physics), `PIDFController`, `DriveAssist` (field-centric, heading hold, counter hit), `Auto` (one auto, and the ready-made ones), `PathPlan` (its way: places, headings, speeds, times, points, what is in the way), `PathFollower` (drives it), `PathEvents` (loads, waits, shoots on it) |
 | `tuning/` | `BurstController` (one burst: per-pollen aims, supply hold, spin-up, flywheel power, counting, reports, counters), `PollenDetector`, `ShotWindow`, `BallReport`, `ShooterCalibrator`, `ShooterGainStore`, `ShooterLog`, `PollenLog`, `PathLog`, `AutoStore` (the saved autos and the choice, `/sdcard/FIRST/settings/33541_autos.txt`) |
 | `opmodes/` | The OpModes above; `FeedControl` = the trigger logic shared by TeleOp, the test and Auto |

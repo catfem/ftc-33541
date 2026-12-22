@@ -101,7 +101,7 @@ public class RobotConstants {
      * motors' plugs had left / right the wrong way round. Right way round: ahead, counting forwards.)
      */
     public static final double SHOT_REF_FORWARD_LEFT_MM = 28.2, SHOT_REF_SIDEWAYS_AHEAD_MM = 169.6;
-    /** Read the Pinpoint (an I2C read, ~1-2 ms) at most this often; the pose is carried on in between. */
+    /** Read the Pinpoint (a read takes ~10 ms, in its own thread: PinpointReader) this often; the pose is carried on in between. */
     public static double ODO_PERIOD_S = 0.02;
     /** Seconds of clear driving on an axis that decide which way its pod counts (old and rough setups). */
     public static double ODO_CHECK_S = 0.4;
@@ -346,8 +346,13 @@ public class RobotConstants {
      * (A healthy battery and wiring is ~0.08 ohm: this one loses 1.7 V per 10 A.)
      */
     public static double BATTERY_OHMS = 0.166;
-    /** Read the battery every this many seconds while the shooter is on / otherwise. */
-    public static double VOLT_PERIOD_SHOOTING_S = 0.02, VOLT_PERIOD_S = 0.25;
+    /**
+     * Read the battery every this many seconds while the shooter is on / otherwise. A read costs the loop ~3-4 ms. 0.05
+     * since 23 Dec 2026, before: 0.02 (simulated: the same 4 of 4 up to 0.12).
+     */
+    public static double VOLT_PERIOD_SHOOTING_S = 0.05, VOLT_PERIOD_S = 0.25;
+    /** Drive and supply motors: a smaller change of power than this is not sent (each command ~0.7 ms of the loop). */
+    public static double MOTOR_STEP = 0.01;
     /**
      * Between readings, move the last reading by BATTERY_OHMS x the change in the current the
      * robot can see (drive from odometry + flywheel): the shooter sees a drive-caused sag in the
@@ -573,7 +578,7 @@ public class RobotConstants {
     public static double POLLEN_TRIM_STEP = 25;
     /**
      * A held pollen is let go when the flywheel will be at most this far below its aim on arrival, or POLLEN_OVER_RPM above.
-     * 15 since 23 Dec 2026 (simulator, with the stop ahead: 4 of 4 in 94 % of the bursts, 93 % at 30, 86 % at 60); before: 60.
+     * 15 since 23 Dec 2026 (simulator, with the stop ahead: 4 of 4 in ~93 % of the bursts, 92 % at 30, 86 % at 60); before: 60.
      */
     public static double POLLEN_TOL_RPM = 15;
     public static double POLLEN_OVER_RPM = 60;
@@ -612,7 +617,7 @@ public class RobotConstants {
      * before the next one could, and waits for the hit; no hit within POLLEN_AHEAD_WAIT_S: it runs on, and does not stop ahead
      * again for that pollen. The supply itself always runs at full power. And the time to the next touch counts what the
      * supply already ran since the last one.
-     * Simulated (README "Stop ahead"): 4 of 4 in 92-95 % of the bursts instead of 73-86 %, the burst 0.1-0.25 s longer.
+     * Simulated (README "Stop ahead"): 4 of 4 in 84-94 % of the bursts instead of 71-86 %, the burst 0.1-0.25 s longer.
      * false (with POLLEN_TOL_RPM 60): as before.
      */
     public static boolean POLLEN_STOP_AHEAD = true;
