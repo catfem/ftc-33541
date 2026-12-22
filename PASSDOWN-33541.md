@@ -419,7 +419,7 @@ noted):
 - **Push `team33541-odometry-sideways`** and open a PR, when the team asks.
 - **The "2/2-looking" fix:** the team fixed it. Record what was changed (mech or settings).
 - **Shot light:** configure `rgb` and mark spots (step 7 above).
-- **Color sensor (22 Dec, not tried on the robot):** run 33541: Color Sensor Test, load 4 a few times, compare the count, pull
+- **Color sensor: works (log 22 Dec 15:16: 4 pollen one at a time, 4 counted, 0.5-0.75 in away). Still to try:** 4 in one go, red / blue nectar, spitting out. Run 33541: Color Sensor Test, compare the count, pull
   `33541_color_*.csv` and tune `COLOR_*` in `BallCounterTest`'s simulation. It stops or reverses nothing: ask the team before it does.
 - **Not approved, do not build:** the web page off by default, the gate at START, a time limit
   on the counter hit.

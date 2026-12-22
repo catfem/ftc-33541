@@ -81,7 +81,12 @@ power, up to full. **Shooting is unchanged: a burst feeds at full power.**
 
   So mount it within about 1 in of the balls. Balls that touch each other are harder (0.8 in: 100 % at 1 m/s, 77 % at 2 m/s),
   and it sees only what passes right in front of it.
-- **Not tried on the robot yet.** Run **33541: Color Sensor Test** first: triggers run the intake and supply, the screen
+- **On the robot (Color Sensor Test, 22 Dec 15:16): 4 pollen seen, 4 counted, each once and as pollen.** They were loaded one at a time.
+  They pass 0.5-0.75 in from the sensor (good); nothing in front reads 5.3 in. The two quick ones were in view 83 and 203 ms, 8 and 20
+  readings; the 4th stays in front of the sensor (about 1 in) and is not counted again. The same readings replayed 2 to 8 times faster still give 4.
+  Balls right behind each other, made from these readings: 4 of 4, except with no gap at all at 3 times the speed or more.
+  **Still to try:** 4 in one go, red and blue nectar, spitting one out.
+- **33541: Color Sensor Test:** triggers run the intake and supply, the screen
   shows distance, color and count, and every reading goes into `33541_color_<time>.csv`. With nothing in front, the
   distance must be more than `COLOR_BALL_IN` (3 in). The shooter log has `color_near`, `color_red`, `color_green`, `color_blue`, `balls`.
 - If the supply's encoder cable is out, it reads 0 rpm and runs at full power, as before.
