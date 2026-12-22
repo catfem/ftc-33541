@@ -1,16 +1,18 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
+import static org.firstinspires.ftc.teamcode.RobotConstants.*;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import com.qualcomm.robotcore.hardware.PwmControl;
 import com.qualcomm.robotcore.hardware.Servo;
 
-import org.firstinspires.ftc.teamcode.RobotConstants;
 import org.junit.Test;
 
 import java.lang.reflect.Proxy;
 
-/** flower1 and flower2: 0 at START, always opposite ways. */
+/** flower1 and flower2: up at START, opposite ways, hold when down, released when up. */
 public class FlowersTest {
 
     /** What a servo was told; real = where its shaft goes (REVERSE counts from the other end, like the SDK). */
@@ -18,9 +20,13 @@ public class FlowersTest {
         Servo.Direction direction;
         double position = Double.NaN;
         int writes = 0;
-        final Servo servo = (Servo) Proxy.newProxyInstance(Servo.class.getClassLoader(), new Class<?>[]{Servo.class}, (p, m, a) -> {
+        boolean holds = false;
+        final Servo servo = (Servo) Proxy.newProxyInstance(Servo.class.getClassLoader(),
+                new Class<?>[]{Servo.class, PwmControl.class}, (p, m, a) -> {
             if (m.getName().equals("setDirection")) direction = (Servo.Direction) a[0];
-            if (m.getName().equals("setPosition")) { position = (Double) a[0]; writes++; }
+            if (m.getName().equals("setPosition")) { position = (Double) a[0]; holds = true; writes++; }
+            if (m.getName().equals("setPwmEnable")) holds = true;
+            if (m.getName().equals("setPwmDisable")) holds = false;
             return null;
         });
         double real() { return direction == Servo.Direction.REVERSE ? 1 - position : position; }
@@ -28,39 +34,61 @@ public class FlowersTest {
 
     private final Fake one = new Fake(), two = new Fake();
 
-    @Test
-    public void nothingMovesBeforeStartAndThenBothGoToZeroOnce() {
-        Flowers flowers = new Flowers(one.servo, two.servo);
-        assertEquals(0, one.writes + two.writes);
-        for (int i = 0; i < 5; i++) flowers.start();
-        assertEquals(0, one.position, 0);
-        assertEquals(0, two.position, 0);
-        assertEquals(1, one.writes);
-        assertEquals(1, two.writes);
+    private static void run(Flowers flowers, double from, double to) {
+        for (double t = from; t < to; t += 0.02) flowers.update(t);
     }
 
     @Test
-    public void eachGoesToItsOwnPositionInOppositeDirections() {
+    public void upAtStartAndReleasedOnceThere() {
         Flowers flowers = new Flowers(one.servo, two.servo);
-        flowers.start();
+        assertEquals("nothing moves at INIT", 0, one.writes + two.writes);
+        run(flowers, 100, 100 + FLOWER_RELEASE_S - 0.05);
+        assertEquals(FLOWER_UP, one.position, 0);
+        assertEquals(FLOWER_UP, two.position, 0);
+        assertTrue("still on its way", one.holds && two.holds);
+        run(flowers, 100 + FLOWER_RELEASE_S, 110);
+        assertFalse(one.holds || two.holds);
+        assertEquals("sent once", 2, one.writes + two.writes);
+    }
+
+    @Test
+    public void downTheyHoldInOppositeDirections() {
+        Flowers flowers = new Flowers(one.servo, two.servo);
+        run(flowers, 100, 105);
         double from1 = one.real(), from2 = two.real();
-        flowers.toggle();
-        assertEquals(RobotConstants.FLOWER_1_MOVED, one.position, 0);
-        assertEquals(RobotConstants.FLOWER_2_MOVED, two.position, 0);
+        flowers.toggle(105);
+        run(flowers, 105, 130);
+        assertEquals(FLOWER_1_DOWN, one.position, 0);
+        assertEquals(FLOWER_2_DOWN, two.position, 0);
         assertTrue(one.real() > from1);
         assertTrue(two.real() < from2);
-        flowers.toggle();
+        assertTrue("holds as long as it is down", one.holds && two.holds);
+        flowers.toggle(130);
+        assertTrue("driven up", one.holds && two.holds);
+        run(flowers, 130, 132);
         assertEquals(from1, one.real(), 1e-9);
-        assertEquals(from2, two.real(), 1e-9);
+        assertFalse(one.holds || two.holds);
+    }
+
+    @Test
+    public void downAgainBeforeTheReleaseStaysHeld() {
+        Flowers flowers = new Flowers(one.servo, two.servo);
+        flowers.toggle(100);
+        flowers.toggle(101);
+        run(flowers, 101, 101.3);
+        flowers.toggle(101.3);
+        run(flowers, 101.3, 110);
+        assertEquals(FLOWER_1_DOWN, one.position, 0);
+        assertTrue(one.holds && two.holds);
     }
 
     @Test
     public void aMissingServoIsLeftOut() {
         Flowers flowers = new Flowers(one.servo, (Servo) null);
-        flowers.start();
-        flowers.toggle();
-        assertEquals(2, one.writes);
+        run(flowers, 100, 105);
+        flowers.toggle(105);
+        assertEquals(FLOWER_1_DOWN, one.position, 0);
         assertTrue(flowers.getStatus().contains("flower2"));
-        assertTrue(!flowers.getStatus().contains("flower1"));
+        assertFalse(flowers.getStatus().contains("flower1"));
     }
 }

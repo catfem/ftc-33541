@@ -54,8 +54,7 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *   START (alone)     speed by distance ON / OFF. ON: the A speed follows how far (and at what angle)
  *                     the robot is from the cell picked on gamepad 2; with the back against the
  *                     wall it is the tuned speed. OFF, marked spots, no position, or Y: it doesn't.
- *   X                 flowers: flower1 and flower2 (opposite ways) between 0 (at START) and
- *                     FLOWER_1_MOVED / FLOWER_2_MOVED
+ *   X                 flowers (flower1 and flower2, opposite ways) UP (at START, not held) / DOWN (held)
  *
  * GAMEPAD 2 - after each burst (it rumbles), report how pollen 1-4 landed (see BallReport):
  *   A / X / Y / B = IN / LOW / HIGH / MISS, right bumper = submit, share / back = undo,

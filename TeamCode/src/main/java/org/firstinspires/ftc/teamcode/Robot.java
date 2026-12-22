@@ -99,7 +99,7 @@ public class Robot {
 
         shooter.update(voltage);
         gate.setOpen(shooter.isEnabled());    // open while the shooter is on, brake while it is off
-        flowers.start();                      // the first loop after START: both to 0
+        flowers.update();                     // the first loop after START: both up (0), then released
     }
 
     public void stopAll() {

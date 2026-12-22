@@ -114,7 +114,7 @@ The local `master` now tracks `origin/master`. It used to track `upstream/master
 | Ball gate | servo `ballin` | closed `BALLIN_BRAKE` 0.2 at init and with the shooter off; open `BALLIN_OPEN` 0 with the shooter on |
 | Odometry | `pinpoint` (goBILDA Pinpoint, Control Hub I2C bus 1) | 2 pods; the heading is the Pinpoint's own gyro (the navX code was removed 20 Dec) |
 | Shot light | servo `rgb` (goBILDA RGB Indicator Light) | must be in the configuration; if it's missing there's just no light |
-| Flowers | servos `flower1` `flower2` | mirrored: opposite ways. 0 at START, gamepad 1 X switches to 0.68 / 0.65 (`FLOWER_1_MOVED`, `FLOWER_2_MOVED`) and back (22 Dec). Model control on/off moved from X to gamepad 2 both triggers |
+| Flowers | servos `flower1` `flower2` | mirrored: opposite ways. Up (0) at START and then not held; gamepad 1 X = down 0.48 / 0.45 (`FLOWER_1_DOWN`, `FLOWER_2_DOWN`), held, and back up (22 Dec). Model control on/off moved from X to gamepad 2 both triggers |
 | Not used, ask first | `color` sensor | |
 
 - There's no `imu` in the config, and the code doesn't need one. The Control Hub's built-in

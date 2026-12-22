@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.hardware.PwmControl;
 import com.qualcomm.robotcore.hardware.Servo;
 
 import java.util.Locale;
@@ -8,19 +9,22 @@ import java.util.Locale;
 import static org.firstinspires.ftc.teamcode.RobotConstants.*;
 
 /**
- * Servos "flower1" and "flower2" (team, 22 Dec 2026): a mirrored pair: flower2
- * counts its position the other way round, so the two move in opposite directions.
+ * Servos "flower1" and "flower2" (team, 22 Dec 2026): a mirrored pair, flower2 counts its position the other way round,
+ * so the two move in opposite directions.
  *
- * Nothing moves at INIT. At START both go to FLOWER_START (0): Robot.update() calls start() every loop, only the first
- * call does something. Gamepad 1 X switches between FLOWER_START and FLOWER_1_MOVED / FLOWER_2_MOVED, like X in
- * "33541: Shooter Bot" (same directions). They hold where they are until STOP.
+ *  - UP (FLOWER_UP, 0): they drive there, get FLOWER_RELEASE_S to arrive, and are then released: no holding power, so they
+ *    can be moved by hand (or by their own weight). FLOWER_HOLD_UP = true: they hold there too.
+ *  - DOWN (FLOWER_1_DOWN / FLOWER_2_DOWN): they hold.
+ *
+ * Nothing moves at INIT. At START both go up: Robot.update() calls update() every loop. Gamepad 1 X switches up / down.
  *
  * Optional: a servo that is missing from the configuration is left out, the rest of the robot still works.
  */
 public class Flowers {
 
     private final Servo one, two;
-    private boolean started = false, moved = false;
+    private boolean started = false, down = false, released = false;
+    private double sentT = 0;
 
     public Flowers(HardwareMap hw) {
         this(hw.tryGet(Servo.class, FLOWER_1), hw.tryGet(Servo.class, FLOWER_2));
@@ -33,31 +37,54 @@ public class Flowers {
         if (two != null) two.setDirection(Servo.Direction.REVERSE);       // the other way round
     }
 
-    /** After START: both to 0, once. */
-    public void start() {
-        if (started) return;
+    /** Every loop after START. */
+    public void update() { update(System.nanoTime() / 1e9); }
+
+    void update(double now) {
+        if (!started) {
+            started = true;
+            send(now);
+        } else if (!down && !released && !FLOWER_HOLD_UP && now - sentT >= FLOWER_RELEASE_S) {
+            released = true;
+            release(one);
+            release(two);
+        }
+    }
+
+    /** Up <-> down. */
+    public void toggle() { toggle(System.nanoTime() / 1e9); }
+
+    void toggle(double now) {
+        down = !down;
         started = true;
-        send();
+        send(now);
     }
 
-    /** From 0 to FLOWER_1_MOVED / FLOWER_2_MOVED or back. */
-    public void toggle() {
-        moved = !moved;
-        started = true;
-        send();
+    private void send(double now) {
+        released = false;
+        sentT = now;
+        move(one, down ? FLOWER_1_DOWN : FLOWER_UP);
+        move(two, down ? FLOWER_2_DOWN : FLOWER_UP);
     }
 
-    private void send() {
-        if (one != null) one.setPosition(moved ? FLOWER_1_MOVED : FLOWER_START);
-        if (two != null) two.setPosition(moved ? FLOWER_2_MOVED : FLOWER_START);
+    /** The position first, then the power: a released servo doesn't jump to the old one. */
+    private static void move(Servo servo, double position) {
+        if (servo == null) return;
+        servo.setPosition(position);
+        if (servo instanceof PwmControl) ((PwmControl) servo).setPwmEnable();
     }
 
-    public boolean isMoved() { return moved; }
+    private static void release(Servo servo) {
+        if (servo instanceof PwmControl) ((PwmControl) servo).setPwmDisable();
+    }
+
+    public boolean isDown() { return down; }
 
     /** Driver Station line. */
     public String getStatus() {
         String missing = (one == null ? " " + FLOWER_1 : "") + (two == null ? " " + FLOWER_2 : "");
-        return String.format(Locale.US, "%.2f / %.2f (GP1 X)%s", moved ? FLOWER_1_MOVED : FLOWER_START, moved ? FLOWER_2_MOVED : FLOWER_START,
+        return String.format(Locale.US, "%s %.2f / %.2f%s (GP1 X)%s", down ? "DOWN" : "UP", down ? FLOWER_1_DOWN : FLOWER_UP,
+                down ? FLOWER_2_DOWN : FLOWER_UP, released ? ", released" : "",
                 missing.isEmpty() ? "" : " | MISSING in the configuration:" + missing);
     }
 }
