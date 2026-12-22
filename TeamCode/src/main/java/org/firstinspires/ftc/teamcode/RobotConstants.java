@@ -28,6 +28,10 @@ public class RobotConstants {
     public static double BALLIN_BRAKE = 0.2;
     /** ballin position while the shooter is on (open: pollen can go through). */
     public static double BALLIN_OPEN  = 0.0;
+    // Flower servos: a mirrored pair, flower2 moves the other way (subsystems/Flowers).
+    public static final String FLOWER_1 = "flower1", FLOWER_2 = "flower2";
+    /** Both at START, and where gamepad 2 right trigger moves them (0.7: as in Shooter Bot). */
+    public static double FLOWER_START = 0.0, FLOWER_MOVED = 0.7;
 
     // ---------------------------------------------------------------- motor directions
     // Flip these if a mechanism spins the wrong way.

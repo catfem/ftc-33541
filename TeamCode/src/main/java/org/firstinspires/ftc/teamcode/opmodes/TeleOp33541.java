@@ -63,6 +63,7 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *   START held 1.5 s = clear those spots (after starting from a different spot).
  *   Left stick click = cycle shot light: marks, sim start-side cell, sim far-side cell.
  *   Right stick click = toggle preset hive between red (default) and blue.
+ *   Right trigger = flowers: flower1 and flower2 (opposite ways) between 0 (at START) and FLOWER_MOVED.
  *   This is the ONLY thing the robot learns from: a burst shot at the wall teaches the scoring
  *   window, one shot from anywhere else teaches the speed for that distance.
  *
@@ -98,6 +99,7 @@ public class TeleOp33541 extends LinearOpMode {
         int wallsSaid = 0;
         double wallButtonT = 0;
         boolean wallSaid = false;
+        boolean flowerButtonDown = false;
         boolean guideButtonDown = false;
         boolean allianceButtonDown = false;
         String lastSpot = "";
@@ -193,6 +195,11 @@ public class TeleOp33541 extends LinearOpMode {
             feed.update(gamepad1, robot, burst);
             String report = ballReport.update(gamepad2, burst);
 
+            // ------------------------------------------------ flowers
+            boolean flowerButton = gamepad2.right_trigger > (flowerButtonDown ? 0.2 : 0.5);
+            if (flowerButton && !flowerButtonDown) robot.flowers.toggle();
+            flowerButtonDown = flowerButton;
+
             // ------------------------------------------------ shot light (gamepad 2 START: this spot scored)
             if (gamepad2.left_stick_button && !guideButtonDown) robot.shotLight.nextGuide();
             guideButtonDown = gamepad2.left_stick_button;
@@ -248,6 +255,7 @@ public class TeleOp33541 extends LinearOpMode {
             telemetry.addData("  power", "%.2f", robot.shooter.getPower());
             telemetry.addData("Intake", "%.2f", robot.intake.getPower());
             telemetry.addData("Ball gate", robot.gate.getStatus());
+            telemetry.addData("Flowers", robot.flowers.getStatus());
             telemetry.addData("Supply", feed.spinWait
                     ? burst.spinUpStatus(feed.sinceTrigger())
                     : (feed.feeding ? "FEEDING" : robot.supply.getStatus()));

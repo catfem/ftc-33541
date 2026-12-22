@@ -8,6 +8,7 @@ import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.teamcode.subsystems.BallGate;
 import org.firstinspires.ftc.teamcode.subsystems.Drivetrain;
+import org.firstinspires.ftc.teamcode.subsystems.Flowers;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.Localizer;
 import org.firstinspires.ftc.teamcode.subsystems.Shooter;
@@ -39,6 +40,7 @@ public class Robot {
     public final Shooter shooter;
     public final Drivetrain drive;
     public final BallGate gate;
+    public final Flowers flowers;
     public final Localizer localizer;
     public final ShotLight shotLight;
 
@@ -64,6 +66,7 @@ public class Robot {
         shooter = new Shooter(hw);
         drive = new Drivetrain(hw);
         gate = new BallGate(hw);              // ballin goes to its brake position (0) now, at init
+        flowers = new Flowers(hw);            // flower1 / flower2, if configured: still until START
         localizer = new Localizer(hw);
         shotLight = new ShotLight(hw);        // "rgb" light, if configured: yellow until it knows
     }
@@ -96,6 +99,7 @@ public class Robot {
 
         shooter.update(voltage);
         gate.setOpen(shooter.isEnabled());    // open while the shooter is on, brake while it is off
+        flowers.start();                      // the first loop after START: both to 0
     }
 
     public void stopAll() {

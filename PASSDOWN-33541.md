@@ -114,7 +114,8 @@ The local `master` now tracks `origin/master`. It used to track `upstream/master
 | Ball gate | servo `ballin` | closed `BALLIN_BRAKE` 0.2 at init and with the shooter off; open `BALLIN_OPEN` 0 with the shooter on |
 | Odometry | `pinpoint` (goBILDA Pinpoint, Control Hub I2C bus 1) | 2 pods; the heading is the Pinpoint's own gyro (the navX code was removed 20 Dec) |
 | Shot light | servo `rgb` (goBILDA RGB Indicator Light) | must be in the configuration; if it's missing there's just no light |
-| Not used, ask first | `flower1` / `flower2` servos, `color` sensor | the team's Shooter Bot uses the flowers; TeleOp doesn't |
+| Flowers | servos `flower1` `flower2` | mirrored: same position, opposite ways. 0 at START, gamepad 2 right trigger switches to `FLOWER_MOVED` 0.7 and back (22 Dec) |
+| Not used, ask first | `color` sensor | |
 
 - There's no `imu` in the config, and the code doesn't need one. The Control Hub's built-in
   BHI260AP answers on I2C bus 0, but nothing uses it.
@@ -414,8 +415,7 @@ noted):
 - **Push `team33541-odometry-sideways`** and open a PR, when the team asks.
 - **The "2/2-looking" fix:** the team fixed it. Record what was changed (mech or settings).
 - **Shot light:** configure `rgb` and mark spots (step 7 above).
-- **Unknown:** what the `color` sensor is for in TeleOp. Ask before using it, or `flower1` /
-  `flower2`.
+- **Unknown:** what the `color` sensor is for in TeleOp. Ask before using it.
 - **Not approved, do not build:** the web page off by default, the gate at START, a time limit
   on the counter hit.
 

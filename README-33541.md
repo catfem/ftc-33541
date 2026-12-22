@@ -69,6 +69,7 @@ power, up to full. **Shooting is unchanged: a burst feeds at full power.**
 | dpad up / down | That pollen's trim ±25 rpm (`POLLEN_TRIM_RPM`, saved) |
 | Right bumper | Submit |
 | Left bumper | Clear |
+| Right trigger | Flowers: `flower1` and `flower2` between 0 and 0.7 (`FLOWER_MOVED`), opposite ways. Both go to 0 at START, nothing moves at INIT |
 | share / back | Undo |
 | START (tap) | A burst scored from this spot: the shot light learns where the hive is |
 | START (hold 1.5 s) | Clear the shot spots (after starting from a different spot) |
@@ -1231,7 +1232,7 @@ The learned state from 17 Dec is backed up in `backups/v17dec-learned/`.
 | Path | Contents |
 |---|---|
 | `RobotConstants.java` | Every name and number, with the reason behind it |
-| `subsystems/` | Intake, Supply (full power), Shooter (PIDF + battery compensation), Drivetrain (+ reversal cap), Localizer (Pinpoint pods + gyro, Limelight), PodDirections (which way each pod counts, blind ones), PositionBlend (pods weighed against the prediction), FieldWalls (walls correct the position), PodCount (the pods' own count for the counter hit), ShotLight (the green / red light) |
+| `subsystems/` | Intake, Supply (full power), Shooter (PIDF + battery compensation), Drivetrain (+ reversal cap), Localizer (Pinpoint pods + gyro, Limelight), PodDirections (which way each pod counts, blind ones), PositionBlend (pods weighed against the prediction), FieldWalls (walls correct the position), PodCount (the pods' own count for the counter hit), Flowers (the mirrored servos), ShotLight (the green / red light) |
 | `control/` | `FlywheelModel` (motor + flywheel physics), `PIDFController`, `DriveAssist` (field-centric, heading hold, counter hit) |
 | `tuning/` | `BurstController` (one burst: per-pollen aims, supply hold, spin-up, flywheel power, counting, reports, counters), `PollenDetector`, `ShotWindow`, `BallReport`, `ShooterCalibrator`, `ShooterGainStore`, `ShooterLog`, `PollenLog` |
 | `opmodes/` | The OpModes above; `FeedControl` = the trigger logic shared by TeleOp, the test and Auto |
