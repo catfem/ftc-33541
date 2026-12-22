@@ -54,6 +54,16 @@ need a field check. See [Shot light](README-33541.md#shot-light-21-dec-2026) for
   point, sideways pod 151.1 mm behind it, counting down going left. On 21 Dec, pushed by hand: 28.2 and 169.6 mm, the same directions.
 - **22 Dec, installed 11:26: position from the pods alone again.** `faa5a10` also filled in what a pod missed on a bump
   with an estimate from the motors. The team found that too inaccurate; it is out of the code. Not tried yet since.
+- **OPEN, 22 Dec: the forward odometry pod does not count BACKWARD. Keep the counter hit off (gamepad 1 dpad right) until it is fixed.**
+  Logs 22 Dec 10:33-11:25: forward pod ~9300 in forward, ~117 in backward; straight back at full power, no strafing: 0 where the motors
+  say 237 in. The sideways pod counts both ways, and strafing doesn't move the forward pod. On 21 Dec (last log 10:28) it still counted
+  backward, so something changed between then and 22 Dec 10:33. So the position creeps forward, and a hold that has to drive back never
+  sees itself arrive (11:08: backward at 0.94 power, 9-13 in "off"). Check the pod, its spring and height, its cable and its Pinpoint plug.
+  Then run the Odometry Setup again: the 11:05 one only drove forward and left, so it couldn't notice.
+- **OPEN, 22 Dec: the Pinpoint's I2C cable fails now and then** (11:07, 11:09, 11:16, 11:18, 11:19, 11:22: `SDA_STUCK`, no data; no position at all
+  in the 11:14 run). Heading and position then freeze for 1-2 s: once the Pinpoint isn't READY, the code only tries once a second. Expansion Hub 2 (LF,
+  LB, intake, supply) also stopped answering at 11:18: check the cable between the hubs.
+- The motor estimate of `faa5a10` changed the position by 0.6 in in all runs together: it was not what made it inaccurate.
 - **Next:** test standing still and the counter hit on the real robot (step 3 below).
 - **Not pushed:** branch `team33541-odometry-sideways` (`9a3f682`, `8aff067`, `12d2d3f` and this
   page) is only on this laptop. `master` on GitHub is `8429866`.
