@@ -21,10 +21,10 @@ import java.util.Locale;
  *   exit     the speed it really left at (rpm right before its hit; NaN: not seen)
  *   gap_ms   ms since the pollen before it (pollen 1: since the supply started)
  *   wait_ms  ms the supply held it so the flywheel could get to its aim (NaN: not held)
- *   lead_ms  ms from the supply letting it go to its hit being seen (~40 ms after it touched the
- *            roller): set RobotConstants.POLLEN_LEAD_S (per pollen) to about the typical lead_ms - 40 ms
- *   early_ms ms the supply stopped before this pollen's hit was sure, on a likely touch
- *            (RobotConstants.POLLEN_EARLY_STOP; NaN: no early stop, pollen 4 never has one)
+ *   lead_ms  ms from the supply letting it go to its hit being seen (~60 ms after it touched the
+ *            roller; it takes about RobotConstants.POLLEN_TRAVEL_S minus what the supply ran since the last touch)
+ *   early_ms ms the supply stopped before this pollen's hit was sure: on a likely touch (POLLEN_EARLY_STOP) or ahead,
+ *            when it must have touched (POLLEN_STOP_AHEAD). NaN: it did not; pollen 4 never has one
  *   range    in from the robot centre to the cell's opening, bearing = deg off the way it faces, when
  *            the speed followed the distance (NaN: it didn't); dist_rpm = what that added to the aim
  */

@@ -227,9 +227,9 @@ new bar on; a "Shooter Test + Log" with the old bar would replace it.
 Every pollen has its own aim speed: the scoring window's best speed for that pollen
 (`ShotWindow.planPerPollen`) plus its trim. Pollen 1 waits at its aim before the supply starts.
 After each pollen's hit, the supply holds the next one until the flywheel model says the flywheel
-will be at that pollen's aim when it touches the roller (`POLLEN_LEAD_S` after the supply
-restarts, within `POLLEN_TOL_RPM`); then it runs until that pollen's hit. When the flywheel is
-already there, the supply doesn't stop. This only works because the push wheel is now driven.
+will be at that pollen's aim when it touches the roller (within `POLLEN_TOL_RPM`); then it runs
+until that pollen must have touched ("Stop ahead" below; before 23 Dec: until its hit was seen).
+This only works because the push wheel is now driven.
 
 The Driver Station shows a table per pollen: aim, trim, last speed, how long the supply held it,
 and this run's IN / LOW / HIGH counter.
@@ -302,6 +302,34 @@ The random landings cap any controller near 2.8 IN per burst and ~24% all 4. `PO
 (supply restart → touch) is a guess (0.06 s): in the simulator 0.03 s gave 2.36 IN (13% all 4,
 0.79 s) and 0.10 s gave 1.87. Measure it: the Driver Station and the pollen log show "supply
 restart → hit seen" per pollen; the hit is seen ~40 ms after the touch.
+
+### Stop ahead (23 Dec 2026): 4 of 4 more often
+
+**Only simulated so far, not tried on the robot.** Asked for: "4/4 every time". With the pollen
+landing evenly (the robot since its screws are tight), most bursts that were not 4 of 4 had pollen 3
+or 4 slip in right behind the one before: the robot sees a hit ~60 ms after the touch, and pollen 3
+needs only ~72 ms of supply behind pollen 2. A faster loop alone does not help.
+
+Now the supply stops when the pollen on its way must have touched (`POLLEN_STOP_AHEAD`), waits up to
+75 ms to see the hit, and holds the next pollen as before. No hit seen (a gap, a jam, no ball): it
+runs on, and does not stop ahead again for that pollen. The supply always runs at full power. A held
+pollen is let go at most 15 rpm below its aim (`POLLEN_TOL_RPM`, was 60).
+
+Simulated (6 seeds × 60 bursts, 25 ms loop; scatter = how much one shot's landing varies):
+
+| | 4 of 4 before | 4 of 4 now | Trigger → pollen 4 before | now |
+|---|---|---|---|---|
+| 13.2 V, scatter 40 rpm | 75% | 94% | 0.71 s | 0.84 s |
+| 13.2 V, scatter 80 rpm | 74% | 88% | 0.72 s | 0.85 s |
+| 12.4 V, scatter 40 rpm | 86% | 95% | 1.04 s | 1.28 s |
+| 12.4 V, scatter 80 rpm | 70% | 85% | 1.05 s | 1.31 s |
+| 13.2 V, scatter 150 rpm (loose screws) | 38% | 42% | 0.71 s | 0.81 s |
+| 13.0 V, feed 20% faster than measured | 50% | 80% | 0.69 s | 0.77 s |
+| 13.0 V, feed 25% slower than measured | 94% | 98% | 0.89 s | 1.08 s |
+
+So a burst takes 0.1-0.25 s longer. To go back: `POLLEN_STOP_AHEAD = false`, `POLLEN_TOL_RPM = 60`.
+What is left are pollen that slip past the standing supply (~4%) and the scatter itself: no code
+gets to 100%. A full battery and tight screws help more than any setting.
 
 ### Where the burst time goes (19 Dec evening, old cross-bar, 4/4 tune)
 

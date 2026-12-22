@@ -154,10 +154,8 @@ public class PhySim2 {
     // -Dcold=1: shooter off between bursts (as the team shoots): A, then the trigger 0.8-2.6 s later
     // (logs: 1.55 +- 0.4 s). Default: 2 s at the target first.
     static final boolean COLD = System.getProperty("cold", "0").equals("1");
-    // -Dauto=burst: each burst is a new Auto run (Auto33541ShootPreload, AUTO_BURST): flywheel at
-    // rest, a new BurstController (window from the file, nothing learned), trigger held from the
-    // start. -Dauto=old: the fixed-time Auto (AUTO_SPINUP_TIME of speed control, then the supply
-    // runs nonstop). "trigger -> pollen 4" is then measured from Auto's start.
+    // -Dauto=burst: each burst is a new run like 33541 Auto shooting its preload: flywheel at rest, a new BurstController
+    // (window from the file, nothing learned), trigger held from the start.
     static final String AUTO = System.getProperty("auto", "");
     static double sumBurstS = 0; static int nBurstS = 0;
     static final List<Double> rtList = new ArrayList<>();   // trigger -> pollen 4 contact, s, every burst
@@ -258,9 +256,7 @@ public class PhySim2 {
         } else e = t + 2.0;
         while (t < e) loop(false, false, "TELEOP");
         double t0 = t;
-        boolean oldAuto = AUTO.equals("old");
-        if (oldAuto) while (t < t0 + AUTO_SPINUP_TIME) loop(false, false, "AUTO");
-        else while (!burst.startReady(t - t0) && t < t0 + 5) loop(false, true, "TELEOP");
+        while (!burst.startReady(t - t0) && t < t0 + 5) loop(false, true, "TELEOP");
         double feedStart = t;
         feedStartT = t;
         Arrays.fill(measExit, Double.NaN);
@@ -300,14 +296,16 @@ public class PhySim2 {
             boolean hold = burst.holdSupply();          // per-pollen control (FeedControl's order)
             if (hold && !wasHold) {
                 holdStart = t;
-                // feed model B: the first stop before pollen `next` costs the restart extra running
-                if (G19RUN != null && B19 && next >= 1 && next < 4 && !stopCost[next]) {
+                if (next >= 1 && next <= 3 && !Double.isNaN(arrT[next - 1])) touchStop.add(t - arrT[next - 1]);
+            }
+            if (!hold && wasHold && next >= 1 && next <= 3) {
+                restartT[next] = t;
+                // feed model B: the first restart before pollen `next` costs extra running (the stack settled back while it stood)
+                if (G19RUN != null && B19 && !stopCost[next]) {
                     stopCost[next] = true;
                     need19[next] += Math.max(0, G19[Math.min(next - 1, G19.length - 1)] - G19RUN[Math.min(next - 1, G19RUN.length - 1)]);
                 }
-                if (next >= 1 && next <= 3 && !Double.isNaN(arrT[next - 1])) touchStop.add(t - arrT[next - 1]);
             }
-            if (!hold && wasHold && next >= 1 && next <= 3) restartT[next] = t;
             wasHold = hold;
             // the stack still moving just after the stop (coast, and the old one-loop delay)
             boolean coasting = hold && t - holdStart < COAST + (FC_SAME ? 0 : FC_DELAY);
@@ -354,11 +352,11 @@ public class PhySim2 {
                 if (next == 4) { end = t + 0.25; rtToLast += t - t0; nRt++; rtList.add(t - t0); }
             }
             if (t > feedStart + 3) end = t;       // safety
-            if (burstNo == (int) d("trace", -1) && ((int) Math.round(1000 * (t - feedStart))) % 10 < 4)
+            if (burstNo == (int) d("trace", -1) && (LOOP > 0 || ((int) Math.round(1000 * (t - feedStart))) % 10 < 4))
                 System.out.printf(Locale.US, "    t %4.0f hold %s prog %3.0f lag %2.0f next %d hits %d meas %4.0f true %4.0f commit3 %s%n",
                         1000 * (t - feedStart), hold ? "Y" : "-", 1000 * prog, 1000 * Math.max(0, lag), next, burst.getNextBall(), meas, rpm,
                         Double.isNaN(commit3) ? "-" : String.format(Locale.US, "%.0f", 1000 * (commit3 - feedStart)));
-            loop(true, !oldAuto, "TELEOP");             // old Auto: no burst control, speed control only
+            loop(true, true, "TELEOP");
             vmin = Math.min(vmin, volts);
             int h = burst.getNextBall();
             if (h > seen && h <= 4) { measExit[h - 1] = burst.getLastExit(); detT[h - 1] = t; seen = h; }
@@ -441,6 +439,14 @@ public class PhySim2 {
         SHOT_WINDOW_BUILD = System.getProperty("wbuild", SHOT_WINDOW_BUILD);   // -Dwbuild=dec19b: fresh window
         String tr = System.getProperty("trims");           // -Dtrims=a,b,c,d (per-pollen trims)
         if (tr != null) { String[] q = tr.split(","); for (int k = 0; k < 4; k++) POLLEN_TRIM_RPM[k] = Double.parseDouble(q[k]); }
+        // -Dset=NAME=value;NAME=value,value,...: any number of RobotConstants
+        for (String s : System.getProperty("set", "").split(";")) if (s.contains("=")) {
+            java.lang.reflect.Field f = org.firstinspires.ftc.teamcode.RobotConstants.class.getField(s.substring(0, s.indexOf('=')));
+            String v = s.substring(s.indexOf('=') + 1);
+            if (f.getType() == boolean.class) f.setBoolean(null, v.equals("1") || v.equals("true"));
+            else if (f.getType() == double[].class) f.set(null, Arrays.stream(v.split(",")).mapToDouble(Double::parseDouble).toArray());
+            else f.setDouble(null, Double.parseDouble(v));
+        }
         MODEL_CONTROL = true;
         // -Dhead1=rpm: BURST_START_HEADROOM_RPM (pollen 1 at most this far below full power)
         BURST_START_HEADROOM_RPM = d("head1", BURST_START_HEADROOM_RPM);

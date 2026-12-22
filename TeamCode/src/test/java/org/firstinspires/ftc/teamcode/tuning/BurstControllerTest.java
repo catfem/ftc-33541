@@ -1,0 +1,84 @@
+package org.firstinspires.ftc.teamcode.tuning;
+
+import org.firstinspires.ftc.teamcode.control.FlywheelModel;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+
+import java.util.ArrayDeque;
+
+import static org.firstinspires.ftc.teamcode.RobotConstants.*;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+/** The supply in a burst: it stops before the next pollen can follow the last one, and never keeps on stopping. */
+public class BurstControllerTest {
+
+    private static final FlywheelModel MODEL = new FlywheelModel(13272.8, 2781.9, 104.6);
+    private static final double STEP = 0.001, VOLTS = 12.8;
+
+    @Before public void noFiles() { ShooterGainStore.persist = false; }
+    @After public void filesAgain() { ShooterGainStore.persist = true; }
+
+    private int touched, stops;
+    private double lastStop;
+    private final double[] left = new double[4], aim = new double[4];
+
+    /** A burst with this many pollen in the robot: they need the measured supply travel, and take 330 rpm each. */
+    private void shoot(int pollen, double loop, double seconds) {
+        BurstController burst = new BurstController();
+        burst.setPreset(false);
+        ArrayDeque<double[]> last = new ArrayDeque<>();
+        double rpm = 4400, u = 0.9, next = 0, travelled = 0, standing = 0, touchT = -1;
+        boolean runs = false, stoppedBefore = false;
+        touched = stops = 0;
+        lastStop = -1;
+        for (double t = 0; t < seconds; t += STEP) {
+            rpm = MODEL.predict(rpm, u, STEP, VOLTS);
+            if (t - touchT < 0.03 && touched > 0) rpm -= 330 * STEP / 0.03;
+            standing = runs ? standing + STEP : 0;
+            if (standing > SUPPLY_RESTART_S || runs && touched == 0) travelled += STEP;
+            double travel = touched == 0 ? 0.03 : (stoppedBefore ? POLLEN_TRAVEL_S : POLLEN_TRAVEL_RUN_S)[Math.min(touched, 3)];
+            if (touched < pollen && travelled >= travel) {
+                left[touched++] = rpm;
+                touchT = t;
+                travelled = 0;
+                stoppedBefore = false;
+            }
+            last.addLast(new double[]{t, rpm});
+            while (last.peekFirst()[0] < t - 0.05) last.removeFirst();
+            if (t < next) continue;
+            next = t + loop;
+            double sum = 0;
+            for (double[] r : last) sum += r[1];
+            double read = Math.round(sum / last.size() / 42.857) * 42.857;
+            double p = burst.update(t, true, 4600, read, u, VOLTS, MODEL, true, true);
+            u = Double.isNaN(p) ? 0.9 : p;
+            boolean run = !burst.holdSupply();
+            if (runs && !run) {
+                stops++;
+                lastStop = t;
+                stoppedBefore = true;
+            }
+            runs = run;
+            for (int k = 0; k < 4; k++) aim[k] = burst.getAims()[k];
+        }
+    }
+
+    @Test public void eachPollenLeavesAtItsAim() {
+        for (double loop : new double[]{0.010, 0.015, 0.020, 0.025}) {
+            shoot(4, loop, 2);
+            assertEquals("loop " + loop, 4, touched);
+            for (int k = 1; k < 4; k++) assertEquals("loop " + loop + ", pollen " + (k + 1), aim[k], left[k], 90);
+        }
+    }
+
+    @Test public void theSupplyRunsOnWhenNoPollenComes() {
+        for (int pollen = 0; pollen <= 2; pollen++) {
+            shoot(pollen, 0.020, 3);
+            assertEquals(pollen, touched);
+            // for each pollen one stop ahead and one when its hit is seen, and one ahead for the pollen that never comes
+            assertTrue(pollen + " pollen: " + stops + " stops, the last at " + lastStop + " s", stops <= 2 * pollen + 1 && lastStop < 1.5);
+        }
+    }
+}
