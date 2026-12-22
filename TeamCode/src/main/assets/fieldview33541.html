@@ -7,13 +7,14 @@
 <!--
   FTC 33541 live field view. Served by the Control Hub's own web server
   (web/FieldViewWeb.java): http://192.168.43.1:8080/33541 . Data: /33541/pose (FieldView.json).
+  "Edit path" draws the path that the OpMode "33541 Auto: Drive Path" drives (control/PathPlan.java).
   HOME / PRACTICE ONLY: at an event no laptop or phone may join the robot's Wi-Fi (R704).
   Preview without the robot: python tools/fieldview_mock.py
 -->
 <style>
   :root {
     --bg: #121418; --panel: #1b1e23; --line: #2b2f37; --text: #e7e9ec; --dim: #98a0aa;
-    --trail: #4fb3ff; --robot: #ffaa3b; --hold: #6fdc7c; --warn: #ff6b6b; --ok: #3ddc84;
+    --path: #d59bff; --trail: #4fb3ff; --robot: #ffaa3b; --hold: #6fdc7c; --warn: #ff6b6b; --ok: #3ddc84;
     --tileA: #23262c; --tileB: #282c33; --seam: #3a404a; --wall: #8b939f;
   }
   * { box-sizing: border-box; }
@@ -52,6 +53,11 @@
   button:hover, select:hover { border-color: #4a515c; }
   button.on { border-color: var(--trail); color: var(--trail); }
   .note { color: var(--dim); font-size: 12px; margin: 4px 0 0; }
+  .ctl label { display: inline-flex; align-items: center; gap: 5px; color: var(--dim); }
+  .ctl input { width: 58px; background: #262a31; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; font: inherit; }
+  button:disabled { opacity: .45; cursor: default; }
+  aside.editing .live { display: none; }
+  #pathWarn { color: var(--warn); }
   .legend i { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin: 0 4px 0 8px; }
   @media (max-width: 760px) {
     main { flex-direction: column; height: auto; }
@@ -65,7 +71,7 @@
   <div id="wrap"><canvas id="c" aria-label="Field with the robot, red and blue hives, and shooting zone"></canvas><div id="cursor"></div></div>
   <aside>
     <div class="card" id="status"><span class="dot"></span><span id="statusText">Connecting...</span></div>
-    <section class="card" id="shot">
+    <section class="card live" id="shot">
       <strong>Shot light · <span id="shotColor">Waiting</span></strong>
       <div id="shotInfo"></div>
       <div id="shotPoint" hidden>
@@ -73,7 +79,7 @@
       </div>
       <div class="note" id="shotMode"></div>
     </section>
-    <div class="card">
+    <div class="card live">
       <div class="big">
         <div><span>x (in)</span><b id="vx">-</b></div>
         <div><span>y (in)</span><b id="vy">-</b></div>
@@ -81,7 +87,7 @@
       </div>
       <p class="note" id="posNote"></p>
     </div>
-    <div class="card">
+    <div class="card live">
       <dl>
         <dt>Speed</dt><dd id="vspd">-</dd>
         <dt>Turning</dt><dd id="vturn">-</dd>
@@ -93,6 +99,26 @@
         <dt>Trail</dt><dd id="vtrail">-</dd>
       </dl>
     </div>
+    <section class="card" id="path">
+      <div class="ctl"><span>Path for "33541 Auto: Drive Path"</span><div>
+        <button id="pEdit">Edit path</button><button id="pUndo">Undo</button><button id="pTurn" title="The same path from the other alliance's side">Other alliance</button><button id="pClear">Clear path</button></div></div>
+      <div id="pTools" hidden>
+        <p class="note" id="pHelp"></p>
+        <div class="ctl" id="pWay"><span>Way to this point</span><div>
+          <button data-bends="0">Line</button><button data-bends="1">Curve</button><button data-bends="2">S curve</button></div></div>
+        <div class="ctl" id="pMode"><span>The robot points</span><div>
+          <button data-mode="h">Turning evenly</button><button data-mode="f">Front first</button><button data-mode="b">Back first</button></div></div>
+        <div class="ctl"><span id="pName"></span><div>
+          <label>x <input id="pX" type="number" min="-72" max="72" step="1"></label>
+          <label>y <input id="pY" type="number" min="-72" max="72" step="1"></label>
+          <label>&deg; <input id="pH" type="number" min="0" max="359" step="5"></label>
+          <button id="pDel">Delete point</button></div></div>
+        <div class="ctl"><span>Speed (start low, then go up)</span><div id="pSpeed">
+          <button data-speed="30">30 %</button><button data-speed="50">50 %</button><button data-speed="75">75 %</button><button data-speed="100">100 %</button></div></div>
+      </div>
+      <p class="note" id="pInfo"></p>
+      <p class="note" id="pathWarn"></p>
+    </section>
     <div class="card">
       <div class="ctl"><span>View</span><div>
         <button id="bField" class="on">Whole field</button><button id="bFollow">Follow, 4 ft</button><button id="bPause">Pause</button></div></div>
@@ -104,7 +130,7 @@
       <div class="ctl"><span>Where the robot stood at INIT (used until a Limelight fix)</span><div>
         <button id="bPlace">Place...</button><button id="bRot">Turn 90&deg;</button><button id="bCentre">Centre</button><button id="bUnset">Clear placement</button></div></div>
       <p class="note" id="startNote"></p>
-      <p class="note legend"><i style="background:var(--robot)"></i>robot <i style="background:var(--trail)"></i>trail <i style="background:var(--hold)"></i>hold<br>
+      <p class="note legend"><i style="background:var(--robot)"></i>robot <i style="background:var(--trail)"></i>trail <i style="background:var(--hold)"></i>hold <i style="background:var(--path)"></i>path<br>
         <i style="background:var(--ok)"></i>shooting zone &nbsp; • best spots &nbsp; ◇ the nearest one &nbsp; ◎ target cell</p>
     </div>
     <p class="note">Home / practice only. At an event no laptop or phone may join the robot's Wi-Fi
@@ -119,7 +145,7 @@ const $ = id => document.getElementById(id);
 const cv = $("c"), ctx = cv.getContext("2d"), wrap = $("wrap");
 const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const C = {};
-for (const k of ["bg", "trail", "robot", "hold", "warn", "ok", "dim", "tileA", "tileB", "seam", "wall", "text"]) C[k] = css("--" + k);
+for (const k of ["bg", "path", "trail", "robot", "hold", "warn", "ok", "dim", "tileA", "tileB", "seam", "wall", "text"]) C[k] = css("--" + k);
 
 let run = -1, seq = 0, pts = [], last = null, failures = 0, offline = false;
 let follow = false, paused = false, placing = false, trailS = 30;
@@ -166,6 +192,226 @@ async function syncStart(remote) {
     legacyStart = null;
     try { localStorage.removeItem("fv33541.start"); } catch (e) { /* storage unavailable */ }
   }
+}
+
+// ---------------------------------------------------------------- path (saved on the hub, starts at the INIT spot)
+// Text, as control/PathPlan.java reads it: speed;x,y,heading,mode[,cx,cy[,cx,cy]];...
+let path = null, editing = false, picked = -1, drag = null, pendingPath = null, retryPathAt = 0;   // picked: -1 = INIT spot
+let undo = [];
+const inch = v => Math.round(Math.max(-HALF, Math.min(HALF, v)));
+const turnOf = d => ((Math.round(d) % 360) + 360) % 360;
+function readPath(text) {
+  if (!text) return null;
+  const parts = text.split(";");
+  return { speed: +parts[0], points: parts.slice(1).map(p => {
+    const f = p.split(","), n = f.filter((_, i) => i !== 3).map(Number), bends = [];
+    for (let i = 3; i < n.length; i += 2) bends.push({ x: n[i], y: n[i + 1] });
+    return { x: n[0], y: n[1], h: n[2], mode: f[3], bends };
+  }) };
+}
+function pathText(p) {
+  return !p || !p.points.length ? "clear" : [p.speed, ...p.points.map(q =>
+      [q.x, q.y, q.h, q.mode, ...q.bends.flatMap(b => [b.x, b.y])].join(","))].join(";");
+}
+/** The INIT spot the path starts from: the placed one, else the preset start on the red wall. */
+function pathStart() {
+  if (placed) return start;
+  const l = hiveLayout();
+  return { x: Math.round(l.initX), y: Math.round(l.redY), h: 180 };
+}
+function snapshot() { return { path: pathText(path), start: pathStart() }; }
+function remember(was) {
+  const now = snapshot();
+  if (was.path !== now.path || JSON.stringify(was.start) !== JSON.stringify(now.start)) undo.push(was);
+  if (undo.length > 100) undo.shift();
+}
+function sendPath() {
+  pendingPath = { text: pathText(path) };
+  retryPathAt = 0;
+  if (path && path.points.length && !placed) saveStart(pathStart());
+}
+/** One change by hand: f changes path / start, then it is saved. */
+function change(f) {
+  const was = snapshot();
+  f();
+  remember(was);
+  if (path && !path.points.length) path = null;
+  if (picked >= (path ? path.points.length : 0)) picked = (path ? path.points.length : 0) - 1;
+  sendPath();
+  draw(); panel();
+}
+async function syncPath(remote) {
+  if (!pendingPath) {
+    if (!drag) path = readPath(remote && remote.text);
+    return;
+  }
+  if (Date.now() < retryPathAt || drag) return;
+  const edit = pendingPath;
+  try {
+    const r = await fetch("/33541/path?points=" + encodeURIComponent(edit.text), { method: "POST", headers: { "X-33541-Start": "1" } });
+    if (!r.ok) throw Error(r.status);
+    if (pendingPath === edit) pendingPath = null;
+  } catch (e) { retryPathAt = Date.now() + 1500; }
+}
+function curve(from, to) { return [from, ...to.bends, to]; }
+function onCurve(c, t) {
+  let p = c.map(q => [q.x, q.y]);
+  while (p.length > 1) p = p.slice(1).map((q, i) => [p[i][0] + (q[0] - p[i][0]) * t, p[i][1] + (q[1] - p[i][1]) * t]);
+  return p[0];
+}
+/** Places along the way to each point: [[x, y, heading deg], ...] per point, headings as in PathPlan.java. */
+function places() {
+  const out = [];
+  if (!path) return out;
+  let from = pathStart(), h = from.h;
+  for (const q of path.points) {
+    const c = curve(from, q), way = [], N = 60;
+    let [x0, y0] = [from.x, from.y], total = 0;
+    for (let i = 1; i <= N; i++) {
+      const [x, y] = onCurve(c, i / N), d = Math.hypot(x - x0, y - y0);
+      if (d < 1e-6) continue;
+      total += d;
+      way.push({ x, y, s: total, dir: Math.atan2(y - y0, x - x0) * 180 / Math.PI });
+      [x0, y0] = [x, y];
+    }
+    if (way.length) {
+      if (q.mode === "h") {
+        const turn = wrapDeg(q.h - h);
+        for (const w of way) w.h = h + turn * w.s / total;
+      } else {
+        const back = q.mode === "b" ? 180 : 0, off = wrapDeg(h - way[0].dir - back), blend = Math.min(total, Math.abs(off) * Math.PI / 18);
+        for (const w of way) w.h = w.dir + back + (w.s < blend ? off * (1 - w.s / blend) : 0);
+      }
+      h = way[way.length - 1].h;
+    }
+    out.push(way);
+    from = q;
+  }
+  return out;
+}
+/** Handle that turns a point: 13 in in front of it, kept inside the drawing. */
+function nose(p, h) {
+  const a = h * Math.PI / 180, lim = v => Math.max(-HALF, Math.min(HALF, v));
+  return { x: lim(p.x + 13 * Math.cos(a)), y: lim(p.y + 13 * Math.sin(a)) };
+}
+function drawPath() {
+  if (!path && !editing) return;
+  const ways = places(), s = pathStart();
+  ctx.save();
+  if (editing) {                                   // what stands on the floor (PathPlan.THINGS): the hive's frame, the flowers
+    ctx.fillStyle = C.wall;
+    for (const [x, y, hx, hy] of [[-24.73, 0, 0.75, 19.48], [24.73, 0, 0.75, 19.48], [-24, 69.25, 2.75, 2.75],
+        [69.25, 24, 2.75, 2.75], [24, -69.25, 2.75, 2.75], [-69.25, -24, 2.75, 2.75]])
+      ctx.fillRect(px(x - hx), py(y + hy), 2 * hx * K, 2 * hy * K);
+  }
+  ctx.lineJoin = ctx.lineCap = "round";
+  let next = 12, before = 0;                       // the robot's outline about every foot
+  ctx.strokeStyle = C.path;
+  ctx.lineWidth = 1;
+  ctx.globalAlpha = editing ? 0.45 : 0.2;
+  for (const way of ways) {
+    for (const w of way) if (before + w.s >= next) { poly(robotPath(w.x, w.y, w.h * Math.PI / 180)); ctx.stroke(); next += 12; }
+    before += way.length ? way[way.length - 1].s : 0;
+  }
+  ctx.globalAlpha = 1;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(px(s.x), py(s.y));
+  for (const way of ways) for (const w of way) ctx.lineTo(px(w.x), py(w.y));
+  ctx.stroke();
+  const pts = path ? path.points : [];
+  const spots = [s, ...pts], heads = [s.h, ...pts.map((q, i) => q.mode === "h" || !ways[i].length ? q.h : ways[i][ways[i].length - 1].h)];
+  ctx.font = "bold 11px system-ui";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  for (let i = 0; i < spots.length; i++) {
+    const p = spots[i], on = editing && picked === i - 1, n = nose(p, heads[i]);
+    if (editing) {
+      ctx.strokeStyle = C.path;
+      ctx.lineWidth = on ? 2 : 1;
+      poly(robotPath(p.x, p.y, heads[i] * Math.PI / 180));
+      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(px(p.x), py(p.y)); ctx.lineTo(px(n.x), py(n.y)); ctx.stroke();
+      if (i === 0 || p.mode === "h") {             // turn handle
+        ctx.fillStyle = C.bg;
+        ctx.beginPath(); ctx.arc(px(n.x), py(n.y), 5, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+      }
+      if (on && i > 0 && p.bends.length) {         // bend handles
+        ctx.setLineDash([3, 4]);
+        ctx.beginPath();
+        curve(spots[i - 1], p).forEach((c, k) => k ? ctx.lineTo(px(c.x), py(c.y)) : ctx.moveTo(px(c.x), py(c.y)));
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = C.text;
+        for (const b of p.bends) ctx.fillRect(px(b.x) - 5, py(b.y) - 5, 10, 10);
+      }
+    }
+    ctx.fillStyle = on ? C.text : C.path;
+    ctx.beginPath(); ctx.arc(px(p.x), py(p.y), editing ? 9 : 4, 0, 2 * Math.PI); ctx.fill();
+    if (editing) { ctx.fillStyle = C.bg; ctx.fillText(i ? String(i) : "S", px(p.x), py(p.y) + 0.5); }
+  }
+  ctx.restore();
+}
+/** What is under the pointer: a bend of the picked point, then turn handles, then the points. */
+function grab(cx, cy, reach) {
+  const hit = p => Math.hypot(px(p.x) - cx, py(p.y) - cy) <= reach;
+  const pts = path ? path.points : [], q = pts[picked];
+  if (q) for (let k = 0; k < q.bends.length; k++) if (hit(q.bends[k])) return { i: picked, bend: k };
+  const order = [picked, ...pts.map((_, i) => i), -1].filter((v, i, a) => a.indexOf(v) === i);
+  for (const i of order) if (hit(i < 0 ? pathStart() : pts[i])) return { i };
+  for (const i of order) {
+    const p = i < 0 ? pathStart() : pts[i];
+    if ((i < 0 || p.mode === "h") && hit(nose(p, p.h))) return { i, turn: true };
+  }
+  return null;
+}
+function moveGrabbed(x, y) {
+  const p = drag.i < 0 ? { ...pathStart() } : path.points[drag.i];
+  if (drag.bend != null) p.bends[drag.bend] = { x: inch(x), y: inch(y) };
+  else if (drag.turn) {
+    const d = Math.atan2(y - p.y, x - p.x) * 180 / Math.PI, s = Math.round(d / 15) * 15;
+    p.h = turnOf(Math.abs(d - s) < 4 ? s : d);     // catches every 15 degrees
+  } else { p.x = inch(x); p.y = inch(y); }
+  if (drag.i < 0) { start = p; placed = true; }
+}
+function setBends(n) {
+  const i = picked, q = path.points[i], a = i ? path.points[i - 1] : pathStart(), next = path.points[i + 1];
+  const dx = q.x - a.x, dy = q.y - a.y;
+  if (n === 0) q.bends = [];
+  else if (n === 1) q.bends = [{ x: inch(a.x + dx / 2 - dy / 4), y: inch(a.y + dy / 2 + dx / 4) }];
+  else {
+    // leaves the way it came and arrives the way it goes on, so there is no corner
+    const prev = i > 1 ? path.points[i - 2] : i === 1 ? pathStart() : null, len = Math.hypot(dx, dy) / 3 || 1;
+    const unit = (x, y) => { const l = Math.hypot(x, y) || 1; return [x / l * len, y / l * len]; };
+    const from = i ? path.points[i - 1].bends.slice(-1)[0] || prev : null;
+    const [ux, uy] = from ? unit(a.x - from.x, a.y - from.y) : unit(dx, dy);
+    const [vx, vy] = next ? unit(next.x - a.x, next.y - a.y) : unit(dx, dy);
+    q.bends = [{ x: inch(a.x + ux), y: inch(a.y + uy) }, { x: inch(q.x - vx), y: inch(q.y - vy) }];
+  }
+}
+function pathPanel() {
+  const n = path ? path.points.length : 0, q = path && path.points[picked], sel = q || pathStart(), remote = last && last.path;
+  $("pEdit").textContent = editing ? "Done" : "Edit path";
+  $("pEdit").classList.toggle("on", editing);
+  $("pUndo").disabled = !undo.length;
+  $("pClear").disabled = $("pTurn").disabled = !n;
+  $("pTools").hidden = !editing;
+  $("pHelp").textContent = n >= 20 ? "20 points is the most." : "Tap the field: next point. Drag a point to move it, the small circle to turn the robot"
+      + (q && q.bends.length ? ", the white squares to bend the way." : ".");
+  for (const b of $("pWay").querySelectorAll("button")) { b.disabled = !q; b.classList.toggle("on", !!q && q.bends.length === +b.dataset.bends); }
+  for (const b of $("pMode").querySelectorAll("button")) { b.disabled = !q; b.classList.toggle("on", !!q && q.mode === b.dataset.mode); }
+  for (const b of $("pSpeed").querySelectorAll("button")) b.classList.toggle("on", (path ? path.speed : 50) === +b.dataset.speed);
+  $("pName").textContent = q ? "Point " + (picked + 1) + " of " + n : "S: where the robot stands at INIT";
+  $("pDel").disabled = !q;
+  const way = q && q.mode !== "h" && places()[picked];   // front / back first: the heading comes from the way
+  for (const [id, v] of [["pX", sel.x], ["pY", sel.y], ["pH", way && way.length ? turnOf(way[way.length - 1].h) : sel.h]]) if (document.activeElement !== $(id)) $(id).value = v;
+  $("pH").disabled = !!q && q.mode !== "h";
+  const same = remote && remote.text === pathText(path) && !pendingPath && !pendingStart;
+  $("pInfo").textContent = pendingPath ? "Waiting for the hub to save the path."
+      : !n ? "No path yet. Edit path, then tap the field."
+      : same && remote.in ? "Saved on the hub: " + remote.in + " in, about " + remote.s + " s at " + path.speed + " %."
+          + " The robot drives it with the OpMode, never from here." : "";
+  $("pathWarn").textContent = same && remote.warn ? "The robot " + remote.warn + "." : "";
 }
 function onField() { return !!(last && last.field); }
 // Before the first response (and in old log replays): the manual's hives, as in SimShotDatabase.
@@ -228,6 +474,7 @@ function draw() {
   drawShotZone();
   drawHives();
   drawTrail();
+  drawPath();
   drawHold();
   drawRobot();
   drawShotPoint();
@@ -517,6 +764,7 @@ function setStatus(kind, text) {
 function fmt(v, d) { return v == null || !isFinite(v) ? "-" : (v >= 0 ? "" : "\u2212") + Math.abs(v).toFixed(d); }
 
 function panel() {
+  pathPanel();
   const shot = isLive() && last.shot;
   const colors = {green: C.ok, red: C.warn, yellow: "#ffd166", off: C.dim};
   $("shot").style.setProperty("--signal", shot ? colors[shot.color] : C.dim);
@@ -601,7 +849,8 @@ async function poll() {
     if (!r.ok) throw new Error("HTTP " + r.status);
     const data = await r.json();
     take(data);
-    await syncStart(data.start);
+    if (!drag) await syncStart(data.start);
+    await syncPath(data.path);
     failures = 0;
     offline = false;
   } catch (e) {
@@ -613,13 +862,13 @@ async function poll() {
 }
 
 // ---------------------------------------------------------------- controls
-function setFollow(on) { follow = on; $("bFollow").classList.toggle("on", on); $("bField").classList.toggle("on", !on); draw(); }
+function setFollow(on) { if (on) setEditing(false); follow = on; $("bFollow").classList.toggle("on", on); $("bField").classList.toggle("on", !on); draw(); }
 $("bField").onclick = () => setFollow(false);
 $("bFollow").onclick = () => setFollow(true);
 $("trail").onchange = e => { trailS = +e.target.value; draw(); };
 $("bClear").onclick = () => { pts = []; draw(); panel(); };
 $("bPause").onclick = () => { paused = !paused; $("bPause").classList.toggle("on", paused); $("bPause").textContent = paused ? "Resume" : "Pause"; draw(); panel(); };
-$("bPlace").onclick = () => { placing = !placing; $("bPlace").classList.toggle("on", placing); if (placing) setFollow(false); draw(); };
+$("bPlace").onclick = () => { placing = !placing; if (placing) setEditing(false); $("bPlace").classList.toggle("on", placing); if (placing) setFollow(false); draw(); };
 $("bRot").onclick = () => {
   const pose = viewStart();
   // Web placements use whole inches. The simulated start can be on a half inch.
@@ -636,6 +885,90 @@ cv.addEventListener("click", e => {
   saveStart({x: Math.round(Math.max(-HALF, Math.min(HALF, x))),
              y: Math.round(Math.max(-HALF, Math.min(HALF, y))), h: viewStart().h});
 });
+function setEditing(on) {
+  if (editing === on) return;
+  editing = on;
+  document.querySelector("aside").classList.toggle("editing", on);
+  drag = null;
+  if (on) {
+    if (follow) setFollow(false);
+    placing = false;
+    $("bPlace").classList.remove("on");
+    picked = path ? path.points.length - 1 : -1;
+  }
+  draw(); panel();
+}
+$("pEdit").onclick = () => setEditing(!editing);
+$("pUndo").onclick = () => {
+  const was = undo.pop();
+  if (!was) return;
+  path = readPath(was.path === "clear" ? null : was.path);
+  picked = path ? Math.min(picked, path.points.length - 1) : -1;
+  saveStart(was.start);
+  sendPath();
+  draw(); panel();
+};
+$("pClear").onclick = () => change(() => { path = null; });
+$("pTurn").onclick = () => change(() => {          // half a turn around the field's middle
+  const flip = p => { p.x = -p.x || 0; p.y = -p.y || 0; };
+  const s = { ...pathStart() };
+  flip(s); s.h = turnOf(s.h + 180);
+  for (const q of path.points) { flip(q); q.h = turnOf(q.h + 180); q.bends.forEach(flip); }
+  saveStart(s);
+});
+for (const b of $("pWay").querySelectorAll("button")) b.onclick = () => change(() => setBends(+b.dataset.bends));
+for (const b of $("pMode").querySelectorAll("button")) b.onclick = () => change(() => {
+  const q = path.points[picked], way = places()[picked];
+  if (b.dataset.mode === "h" && way.length) q.h = turnOf(way[way.length - 1].h);      // keeps the way it pointed
+  q.mode = b.dataset.mode;
+});
+for (const b of $("pSpeed").querySelectorAll("button")) b.onclick = () => change(() => { path = path || { speed: 50, points: [] }; path.speed = +b.dataset.speed; });
+$("pDel").onclick = () => change(() => { path.points.splice(picked, 1); });
+for (const id of ["pX", "pY", "pH"]) $(id).onchange = e => {
+  const v = parseFloat(e.target.value);
+  if (!isFinite(v)) return panel();
+  change(() => {
+    const p = picked < 0 ? { ...pathStart() } : path.points[picked];
+    if (id === "pH") p.h = turnOf(v); else p[id === "pX" ? "x" : "y"] = inch(v);
+    if (picked < 0) saveStart(p);
+  });
+  e.target.value = id === "pH" ? turnOf(v) : inch(v);
+};
+cv.addEventListener("pointerdown", e => {
+  if (!editing || e.button) return;
+  const r = cv.getBoundingClientRect(), cx = e.clientX - r.left, cy = e.clientY - r.top, [x, y] = world(cx, cy);
+  const was = snapshot(), found = grab(cx, cy, e.pointerType === "touch" ? 20 : 12);
+  if (!found) {
+    if (Math.abs(x) > HALF || Math.abs(y) > HALF || path && path.points.length >= 20) return;
+    path = path || { speed: 50, points: [] };
+    const before = path.points[path.points.length - 1], way = places().pop();
+    const h = before ? before.mode === "h" ? before.h : turnOf(way[way.length - 1].h) : pathStart().h;
+    path.points.push({ x: inch(x), y: inch(y), h, mode: before ? before.mode : "h", bends: [] });
+    drag = { i: path.points.length - 1, was };
+  } else drag = { ...found, was };
+  picked = drag.i;
+  cv.setPointerCapture(e.pointerId);
+  draw(); panel();
+});
+cv.addEventListener("pointermove", e => {
+  if (!drag) return;
+  const r = cv.getBoundingClientRect(), [x, y] = world(e.clientX - r.left, e.clientY - r.top);
+  drag.moved = true;
+  moveGrabbed(x, y);
+  draw(); panel();
+});
+function drop() {
+  if (!drag) return;
+  const d = drag;
+  drag = null;
+  remember(d.was);
+  if (d.i < 0 && d.moved) saveStart(start);
+  if (snapshot().path !== d.was.path) sendPath();
+  draw(); panel();
+}
+cv.addEventListener("pointerup", drop);
+cv.addEventListener("pointercancel", drop);
+
 cv.addEventListener("mousemove", e => {
   const r = cv.getBoundingClientRect(), [x, y] = world(e.clientX - r.left, e.clientY - r.top);
   $("cursor").textContent = "cursor x " + x.toFixed(1) + "  y " + y.toFixed(1) + " in";

@@ -660,4 +660,24 @@ public class RobotConstants {
     public static boolean AUTO_BURST = true;
     public static double AUTO_SPINUP_TIME = 1.5;
     public static double AUTO_FEED_TIME   = 3.0;
+
+    // ---------------------------------------------------------------- driving a path (22 Dec 2026)
+    /**
+     * "33541 Auto: Drive Path" drives the path drawn on the field web page (control/PathPlan, control/PathFollower). The
+     * numbers are tuned in the simulator with the real follower code (PathSim in the tests), on the 6 aluminium robots that
+     * drive like ours in the logs of 22 Dec and checked on the 10 wooden ones. The page's speed (percent) scales the top speed.
+     *
+     * PATH_POWER: motor power the plan counts on (less than 1 leaves the rest for corrections). PATH_TURN_MAX: fastest turn on the way (rad/s).
+     * PATH_ACCEL / BRAKE / SIDE_IPS2: speeding up, braking, and in curves (in/s2). PATH_CUT_IN: a corner is cut by about this much (in).
+     */
+    public static double PATH_POWER = 1.0, PATH_TURN_MAX = 2.5;
+    public static double PATH_ACCEL_IPS2 = 85, PATH_BRAKE_IPS2 = 115, PATH_SIDE_IPS2 = 50, PATH_CUT_IN = 1.5;
+    /**
+     * PATH_KP: back to the path, in/s per inch off it, at most PATH_BACK_MAX_IPS. PATH_KV: correction per in/s too slow or too fast
+     * (1 = as if the robot were that much slower than it should be). PATH_LEAD: share of the drive's lag that is
+     * pushed ahead of. PATH_DELAY_S: age of the position when the power arrives. PATH_AHEAD_IPS: the asked speed runs ahead of the real one by this
+     * much at most. PATH_CREEP_IPS: slowest asked speed.
+     */
+    public static double PATH_KP = 6.5, PATH_BACK_MAX_IPS = 25, PATH_KV = 2.0, PATH_LEAD = 0.7;
+    public static double PATH_DELAY_S = 0.03, PATH_AHEAD_IPS = 10, PATH_CREEP_IPS = 6;
 }

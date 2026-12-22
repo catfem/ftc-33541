@@ -1,0 +1,350 @@
+package org.firstinspires.ftc.teamcode.control;
+
+import org.firstinspires.ftc.teamcode.subsystems.Drivetrain;
+import org.firstinspires.ftc.teamcode.subsystems.PodDirections;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
+import static org.firstinspires.ftc.teamcode.RobotConstants.*;
+
+/**
+ * A simulated robot that drives a path with the real code (PathPlan, PathFollower, TurnLoop, the reversal cap). The physics and
+ * the robots are those of tools/physim/drivesim2d.py: mecanum wheels that slip on tiles, motors, battery, the Pinpoint read
+ * every 20 ms, loop times like the robot's. ALU = the robot now (fitted to the drives of 22 Dec), WOOD = the prototype.
+ */
+final class PathSim {
+
+    private PathSim() { }
+
+    private static final double IN = 0.0254, FREE_W = 435 * 2 * Math.PI / 60, STALL_T = 18.7 * 0.0980665, R_M = 12 / 9.2;
+    private static final double KT = STALL_T / 9.2, KE = (12 - 0.25 * R_M) / FREE_W, WHEEL_R = 0.052, J_W = 5.5e-4, DT = 0.0005, SQ2 = Math.sqrt(2);
+    private static final double[][] WHEELS = {{0.1075, 0.145, 1}, {-0.1075, 0.145, -1}, {0.1075, -0.145, -1}, {-0.1075, -0.145, 1}};
+
+    /** One robot: name=value like in drivesim2d.py. */
+    static final class Robot {
+        double loop = 0.022, readCost = 0.004, jitter = 0.4, lag = 0.005, drag = 7, mass = 14, inertia = 1, mu = 1, voc = 12.6, stick = 0.05,
+                cmdAt = 0.5, velNoise = 0.15, wNoise = 0.004, seed = 1;
+        /** The Pinpoint's drift: share of the way it counts too much. 0 = perfect. */
+        double drift = 0;
+
+        Robot(Object... set) {
+            for (int i = 0; i < set.length; i += 2) {
+                try {
+                    Robot.class.getDeclaredField((String) set[i]).setDouble(this, ((Number) set[i + 1]).doubleValue());
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalArgumentException(e);
+                }
+            }
+        }
+    }
+
+    static final Robot[] ALU = {
+            new Robot("mass", 12, "inertia", 0.78, "stick", 0.105, "drag", 8.4, "mu", 0.49, "cmdAt", 0.8, "seed", 71),
+            new Robot("mass", 12, "inertia", 0.40, "stick", 0.13, "drag", 8.4, "mu", 0.49, "cmdAt", 1, "seed", 72),
+            new Robot("mass", 12, "inertia", 1.20, "stick", 0.12, "drag", 6, "mu", 0.44, "cmdAt", 0.8, "voc", 12.0, "seed", 73),
+            new Robot("mass", 11, "inertia", 0.78, "stick", 0.09, "drag", 8.4, "mu", 0.65, "cmdAt", 1, "voc", 13.2, "seed", 74),
+            new Robot("mass", 13, "inertia", 0.78, "stick", 0.12, "drag", 8.4, "mu", 0.40, "cmdAt", 0.6, "velNoise", 0.6, "wNoise", 0.03, "seed", 75),
+            new Robot("mass", 12, "inertia", 0.30, "stick", 0.12, "drag", 8.4, "mu", 0.49, "cmdAt", 1, "loop", 0.028, "lag", 0.012, "seed", 76)};
+    static final Robot[] WOOD = {
+            new Robot("mass", 19, "inertia", 0.60, "stick", 0.11, "cmdAt", 0.8, "seed", 51),
+            new Robot("mass", 19, "inertia", 0.30, "stick", 0.14, "cmdAt", 0.8, "seed", 52),
+            new Robot("mass", 16, "inertia", 0.45, "stick", 0.11, "cmdAt", 1, "mu", 1.2, "voc", 13.2, "seed", 53),
+            new Robot("mass", 19, "inertia", 0.80, "stick", 0.08, "cmdAt", 0.6, "mu", 0.8, "voc", 12.0, "seed", 54),
+            new Robot("mass", 17, "inertia", 0.45, "stick", 0.13, "cmdAt", 0.8, "velNoise", 0.6, "wNoise", 0.03, "seed", 55),
+            new Robot("mass", 14, "inertia", 0.40, "stick", 0.09, "cmdAt", 1, "voc", 13.2, "seed", 56),
+            new Robot("mass", 19, "inertia", 0.20, "stick", 0.14, "cmdAt", 1, "seed", 61),
+            new Robot("mass", 19, "inertia", 0.20, "stick", 0.12, "cmdAt", 1, "loop", 0.028, "seed", 62),
+            new Robot("mass", 14, "inertia", 0.20, "stick", 0.10, "cmdAt", 1, "lag", 0.012, "seed", 63),
+            new Robot("mass", 19, "inertia", 0.30, "stick", 0.11, "cmdAt", 1, "loop", 0.028, "lag", 0.012, "seed", 64)};
+
+    /** A push (N, field) from t0 to t1; or a wall it can't pass: nothing beyond x = wallX (in). */
+    static final class Trouble {
+        double t0 = 9e9, t1, fx, fy, wallX = Double.NaN;
+        /** The position is unknown from here to there (s). */
+        double blind0 = 9e9, blind1;
+    }
+
+    static final class Result {
+        double seconds, worst, mean, end, endDeg, worstDeg, minVolts = 99, back;
+        PathFollower.State state;
+        final List<double[]> trace = new ArrayList<>();
+
+        @Override public String toString() {
+            return String.format(java.util.Locale.US, "%-8s %5.2f s | off the path: worst %4.1f in, average %4.2f | end %4.2f in, %4.1f deg | heading worst %5.1f deg | %.1f V",
+                    state, seconds, worst, mean, end, endDeg, worstDeg, minVolts);
+        }
+    }
+
+    static Result drive(PathPlan plan, Robot r, Trouble trouble) {
+        Random rng = new Random((long) r.seed);
+        PathFollower follower = new PathFollower(plan);
+        PodDirections pods = new PodDirections(true);
+        Result out = new Result();
+        double inertia = r.inertia * r.mass * (0.457 * 0.457 * 2) / 12, fmax = r.mu * r.mass * 9.81 / 4, stick = r.stick * STALL_T;
+        double x = plan.x[0] * IN, y = plan.y[0] * IN, h = plan.h[0], vx = 0, vy = 0, w = 0, volts = r.voc;
+        double[] ww = new double[4], u = new double[4], pend = null;
+        double pendAt = 0, nextLoop = 0, lastLoop = 0, t = 0, readT = -1, tryT = -1, nextHist = 0;
+        double px = 0, py = 0, ph = 0, pvx = 0, pvy = 0, pw = 0, sumOff = 0, driftX = 0, driftY = 0, doneAt = -1;
+        int samples = 0;
+        ArrayDeque<double[]> hist = new ArrayDeque<>();
+        while (t < 40) {
+            if (t >= nextLoop) {
+                if (pend != null) { u = pend; pend = null; }
+                boolean read = tryT < 0 || t - tryT >= ODO_PERIOD_S;
+                if (read) {                                                 // Localizer.readPinpoint
+                    tryT = t;
+                    double[] p = hist.isEmpty() ? new double[]{t, x, y, h, w} : hist.peekFirst();
+                    double nx = p[1] / IN + driftX, ny = p[2] / IN + driftY;
+                    if (readT >= 0) {
+                        pvx = (nx - px) / (t - readT) + r.velNoise * rng.nextGaussian() * 0.3;
+                        pvy = (ny - py) / (t - readT) + r.velNoise * rng.nextGaussian() * 0.3;
+                    }
+                    px = nx; py = ny; ph = p[3]; pw = p[4] + r.wNoise * rng.nextGaussian();
+                    readT = t;
+                }
+                double age = Math.min(t - readT, 0.1), hh = ph + pw * age, c = Math.cos(hh), s = Math.sin(hh);
+                double vf = pvx * c + pvy * s, vl = -pvx * s + pvy * c, dt = Math.min(t - lastLoop, 0.1);
+                lastLoop = t;
+                double[] p;
+                if (t >= trouble.blind0 && t < trouble.blind1) {
+                    follower.paused();
+                    p = new double[3];
+                } else {
+                    p = follower.update(dt, px + pvx * age, py + pvy * age, hh, vf, vl, pw, volts, pods);
+                }
+                // Drivetrain.driveRobotCentric
+                double den = Math.max(1, Math.abs(p[0]) + Math.abs(p[1]) + Math.abs(p[2])), f = p[0] / den, st = -p[1] / den, tn = -p[2] / den;
+                double free = FREE_W * 52 / 25.4, turn = pw * DRIVE_TURN_ARM_MM / 25.4;
+                double[] want = {f + st + tn, f - st + tn, f - st - tn, f + st - tn};
+                double[] e = {(vf - vl - turn) / free, (vf + vl - turn) / free, (vf + vl + turn) / free, (vf - vl + turn) / free};
+                for (int k = 0; k < 4; k++) want[k] = Drivetrain.reversalCap(want[k], e[k], volts);
+                pend = want;
+                pendAt = t + r.cmdAt * r.loop;
+                nextLoop += r.loop * (1 + r.jitter * (rng.nextDouble() - 0.5)) + (read ? r.readCost : 0) + (rng.nextDouble() < 0.02 ? 0.008 + 0.01 * rng.nextDouble() : 0);
+                if (follower.getState() != PathFollower.State.DRIVING && doneAt < 0) doneAt = t;
+                double off = offPath(plan, x / IN, y / IN), hOff = Math.abs(Math.toDegrees(PathPlan.wrap(follower.getTarget()[2] - h)));
+                if (doneAt < 0) {
+                    out.worst = Math.max(out.worst, off);
+                    out.worstDeg = Math.max(out.worstDeg, hOff);
+                    sumOff += off;
+                    samples++;
+                }
+                out.trace.add(new double[]{t, x / IN, y / IN, Math.toDegrees(h), Math.hypot(vx, vy) / IN, follower.getWantedIps(), off, p[0], p[1], p[2], volts, follower.getDone()});
+                if (doneAt >= 0 && t > doneAt + 0.6) break;                  // it may still roll
+            }
+            if (pend != null && t >= pendAt) { u = pend; pend = null; }
+            double c = Math.cos(h), s = Math.sin(h), vf = vx * c + vy * s, vl = -vx * s + vy * c;
+            for (int k = 0; k < 3; k++) {
+                double amps = 0.6;
+                for (int m = 0; m < 4; m++) amps += u[m] * (u[m] * volts - KE * ww[m]) / R_M;
+                volts = r.voc - 0.166 * amps;
+            }
+            out.minVolts = Math.min(out.minVolts, volts);
+            double ff = 0, fl = 0, tau = 0;
+            for (int k = 0; k < 4; k++) {
+                double wx = WHEELS[k][0], wy = WHEELS[k][1], cs = WHEELS[k][2], cx = vf - w * wy, cy = vl + w * wx;
+                double slip = (WHEEL_R * ww[k] - cx + cs * cy) / SQ2, fp = fmax * Math.tanh(slip / 0.03);
+                if (Math.abs(slip) > 0.05) fp *= 0.85;
+                double va = (cs * cx + cy) / SQ2, a = fp / SQ2 - r.drag * va * cs / SQ2, b = -cs * fp / SQ2 - r.drag * va / SQ2;
+                ff += a;
+                fl += b;
+                tau += wx * b - wy * a;
+                double tq = KT * (u[k] * volts - KE * ww[k]) / R_M - WHEEL_R * fp / SQ2;
+                if (Math.abs(ww[k]) < 0.3 && Math.abs(tq) <= stick) ww[k] = 0;
+                else ww[k] += (tq - stick * Math.signum(ww[k] != 0 ? ww[k] : tq)) / J_W * DT;
+            }
+            double fx = ff * c - fl * s, fy = ff * s + fl * c;
+            if (t >= trouble.t0 && t < trouble.t1) { fx += trouble.fx; fy += trouble.fy; }
+            if (x > trouble.wallX * IN) fx -= 2e5 * (x - trouble.wallX * IN) + 1700 * vx;
+            vx += fx / r.mass * DT;
+            vy += fy / r.mass * DT;
+            w += tau / inertia * DT;
+            x += vx * DT;
+            y += vy * DT;
+            h += w * DT;
+            driftX += r.drift * vx * DT / IN;
+            driftY += r.drift * vy * DT / IN;
+            t += DT;
+            if (t >= nextHist) {
+                nextHist += 0.001;
+                hist.addLast(new double[]{t, x, y, h, w});
+                while (hist.size() > 1 && hist.peekFirst()[0] < t - r.lag) hist.removeFirst();
+            }
+        }
+        out.state = follower.getState();
+        out.seconds = doneAt < 0 ? t : doneAt;
+        out.mean = sumOff / Math.max(1, samples);
+        out.end = Math.hypot(x / IN - plan.x[plan.n - 1], y / IN - plan.y[plan.n - 1]);
+        out.endDeg = Math.abs(Math.toDegrees(PathPlan.wrap(h - plan.h[plan.n - 1])));
+        return out;
+    }
+
+    static double offPath(PathPlan plan, double x, double y) {
+        double best = 1e9;
+        for (int i = 0; i + 1 < plan.n; i++) {
+            double len = plan.s[i + 1] - plan.s[i], d = Math.max(0, Math.min(len, (x - plan.x[i]) * plan.ux[i] + (y - plan.y[i]) * plan.uy[i]));
+            best = Math.min(best, Math.hypot(plan.x[i] + plan.ux[i] * d - x, plan.y[i] + plan.uy[i] * d - y));
+        }
+        return best;
+    }
+
+    /** {name, text, start x, y, degrees}. From the red wall and from the middle: lines, curves, corners, turns on the way, there and back. */
+    static final String[][] PATHS = {
+            {"line, front first", "100;0,0,180,h", "60", "0", "180"},
+            {"line, sideways", "100;0,40,180,h", "0", "-40", "180"},
+            {"short line", "100;50,0,180,h", "60", "0", "180"},
+            {"line, turns 180", "100;-50,10,0,h", "50", "10", "180"},
+            {"S curve", "100;-40,40,180,h,0,-30,0,40", "50", "-30", "180"},
+            {"curve, front first", "100;0,50,90,f,0,0", "55", "0", "180"},
+            {"square corner", "100;0,-50,180,h;0,0,180,h", "55", "-50", "180"},
+            {"corner, front first", "100;0,-50,180,f;0,0,90,f", "55", "-50", "180"},
+            {"there and back", "100;10,0,180,h;60,0,180,h", "60", "0", "180"},
+            {"three legs", "100;40,-50,90,h,60,-50;0,-55,180,h;-45,-45,180,h,-30,-60;-50,20,90,f", "63", "-13", "180"},
+            {"three legs, half speed", "50;40,-50,90,h,60,-50;0,-55,180,h;-45,-45,180,h,-30,-60;-50,20,90,f", "63", "-13", "180"},
+    };
+
+    static PathPlan plan(String[] p) {
+        return PathPlan.parse(p[1], Double.parseDouble(p[2]), Double.parseDouble(p[3]), Math.toRadians(Double.parseDouble(p[4])));
+    }
+
+    static Trouble push(double t0, double t1, double fx, double fy) {
+        Trouble t = new Trouble();
+        t.t0 = t0; t.t1 = t1; t.fx = fx; t.fy = fy;
+        return t;
+    }
+
+    static Trouble noPosition(double from, double to) {
+        Trouble t = new Trouble();
+        t.blind0 = from; t.blind1 = to;
+        return t;
+    }
+
+    static Trouble wall(double x) {
+        Trouble t = new Trouble();
+        t.wallX = x;
+        return t;
+    }
+
+    private static void trouble() {
+        for (int i : new int[]{0, 4, 9}) {
+            PathPlan plan = plan(PATHS[i]);
+            for (Robot r : new Robot[]{ALU[0], ALU[4], WOOD[1]}) {
+                System.out.println(PATHS[i][0]);
+                System.out.println("   pushed 120 N, 0.3 s     " + drive(plan, r, push(1, 1.3, 40, 113)));
+                System.out.println("   no position 0.5 s       " + drive(plan, r, noPosition(1, 1.5)));
+            }
+        }
+        PathPlan plan = PathPlan.parse("100;60,0,0,h", 0, 0, 0);
+        for (Robot r : new Robot[]{ALU[0], ALU[4], WOOD[1]}) System.out.println("a wall in the way            " + drive(plan, r, wall(40)));
+    }
+
+    // ------------------------------------------------------------------ search for the settings
+
+    private static final String[] NAMES = {"PATH_POWER", "PATH_TURN_MAX", "PATH_ACCEL_IPS2", "PATH_BRAKE_IPS2", "PATH_SIDE_IPS2", "PATH_CUT_IN",
+            "PATH_KP", "PATH_KV", "PATH_LEAD", "PATH_DELAY_S", "PATH_AHEAD_IPS"};
+    private static final double[] LOW = {0.75, 2, 60, 50, 50, 0.5, 2, 0.2, 0, 0, 5}, HIGH = {1.0, 6, 220, 150, 150, 2.5, 12, 3, 1.5, 0.08, 40};
+
+    private static double[] settings(double[] set) {
+        double[] now = new double[NAMES.length];
+        try {
+            for (int i = 0; i < NAMES.length; i++) {
+                java.lang.reflect.Field f = org.firstinspires.ftc.teamcode.RobotConstants.class.getField(NAMES[i]);
+                if (set != null) f.setDouble(null, set[i]);
+                now[i] = f.getDouble(null);
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+        return now;
+    }
+
+    /** Seconds, plus what being off the path, ending beside the point and turning late are worth. Sees every robot, the wooden ones for a third. */
+    static double cost(boolean print) {
+        double sum = 0, seconds = 0, worst = 0, mean = 0, end = 0, deg = 0;
+        int count = 0;
+        for (int k = 0; k < PATHS.length; k++) {
+            PathPlan plan = plan(PATHS[k]);
+            for (int j = 0; j < 9; j++) {
+                Robot r = j < 6 ? ALU[j] : WOOD[(k + j * 3) % WOOD.length];
+                Result q = drive(plan, r, j == 1 ? push(0.3, 0.5, 60, 80) : new Trouble());
+                double c = q.seconds + 0.25 * q.worst + 0.8 * q.mean + 2 * Math.max(0, q.end - 0.5) + 0.02 * q.worstDeg + 0.3 * Math.max(0, q.endDeg - 1.5)
+                        + (q.state == PathFollower.State.DONE ? 0 : 10);
+                sum += c * (j < 6 ? 1 : 0.33);
+                if (j < 6) { seconds += q.seconds; worst += q.worst; mean += q.mean; end = Math.max(end, q.end); deg = Math.max(deg, q.worstDeg); count++; }
+            }
+        }
+        if (print) System.out.printf(java.util.Locale.US, "cost %.2f | average %.2f s, worst off %.2f in, off %.2f in | most: end %.2f in, heading %.1f deg%n", sum / count, seconds / count, worst / count, mean / count, end, deg);
+        return sum / count;
+    }
+
+    /** Settings on robots that react later, are stronger or weaker and noisier than ours: does it start to swing? Settings as name=value. */
+    private static void late(String[] args) throws ReflectiveOperationException {
+        for (int i = 1; i < args.length; i++) {
+            String[] a = args[i].split("=");
+            org.firstinspires.ftc.teamcode.RobotConstants.class.getField(a[0]).setDouble(null, Double.parseDouble(a[1]));
+        }
+        cost(true);
+        Robot[] odd = {
+                new Robot("mass", 12, "inertia", 0.5, "stick", 0.1, "drag", 8.4, "mu", 0.49, "cmdAt", 1, "loop", 0.04, "lag", 0.03),
+                new Robot("mass", 12, "inertia", 0.5, "stick", 0.05, "drag", 3, "mu", 1.0, "cmdAt", 1, "voc", 13.4, "lag", 0.02),
+                new Robot("mass", 15, "inertia", 1.0, "stick", 0.18, "drag", 14, "mu", 0.4, "cmdAt", 1, "voc", 11.6),
+                new Robot("mass", 12, "inertia", 0.5, "stick", 0.1, "drag", 8.4, "mu", 0.49, "cmdAt", 1, "velNoise", 4, "wNoise", 0.05)};
+        String[] names = {"late", "strong", "weak", "noisy"};
+        for (int k = 0; k < odd.length; k++) {
+            double worst = 0, mean = 0, end = 0, sec = 0, shake = 0;
+            int bad = 0;
+            for (String[] p : PATHS) {
+                Result q = drive(plan(p), odd[k], new Trouble());
+                worst = Math.max(worst, q.worst); mean += q.mean / PATHS.length; end = Math.max(end, q.end); sec += q.seconds / PATHS.length;
+                if (q.state != PathFollower.State.DONE) bad++;
+                double sum = 0;                                               // how much the power jumps from loop to loop
+                for (int i = 1; i < q.trace.size(); i++) sum += Math.abs(q.trace.get(i)[7] - q.trace.get(i - 1)[7]) + Math.abs(q.trace.get(i)[8] - q.trace.get(i - 1)[8]);
+                shake += sum / q.trace.size() / PATHS.length;
+            }
+            System.out.printf(java.util.Locale.US, "   %-7s %.2f s, off %.2f in, worst %.1f in, end %.2f in, power jumps %.3f, not done %d%n", names[k], sec, mean, worst, end, shake, bad);
+        }
+    }
+
+    private static void tune(long seed, double forSeconds) {
+        Random rng = new Random(seed);
+        double[] best = settings(null);
+        double bestCost = cost(true), start = System.nanoTime();
+        while ((System.nanoTime() - start) * 1e-9 < forSeconds) {
+            double left = 1 - (System.nanoTime() - start) * 1e-9 / forSeconds;
+            double[] set = best.clone();
+            for (int i = 0; i < set.length; i++)
+                if (rng.nextDouble() < 0.4) set[i] = Math.max(LOW[i], Math.min(HIGH[i], set[i] + (HIGH[i] - LOW[i]) * (0.03 + 0.2 * left) * rng.nextGaussian()));
+            settings(set);
+            double c = cost(false);
+            if (c < bestCost) { bestCost = c; best = set; }
+        }
+        settings(best);
+        cost(true);
+        for (int i = 0; i < best.length; i++) System.out.printf(java.util.Locale.US, "%s=%.3f ", NAMES[i], best[i]);
+        System.out.println();
+    }
+
+    /** Prints every path on every robot; "alu" / "wood", and a path's number for its trace. */
+    public static void main(String[] args) throws ReflectiveOperationException {
+        if (args.length > 0 && args[0].equals("tune")) { tune(Long.parseLong(args[1]), Double.parseDouble(args[2])); return; }
+        if (args.length > 0 && args[0].equals("late")) { late(args); return; }
+        if (args.length > 0 && args[0].equals("trouble")) { trouble(); return; }
+        Robot[] robots = args.length > 0 && args[0].equals("wood") ? WOOD : ALU;
+        if (args.length > 1) {
+            Result r = drive(plan(PATHS[Integer.parseInt(args[1])]), robots[args.length > 2 ? Integer.parseInt(args[2]) : 0], new Trouble());
+            for (int i = 0; i < r.trace.size(); i += 2) {
+                double[] q = r.trace.get(i);
+                System.out.printf(java.util.Locale.US, "%5.2f  x %6.1f y %6.1f h %6.1f | %5.1f of %5.1f in/s | off %4.1f | f %+.2f l %+.2f t %+.2f | %.1f V %3.0f%%%n", q[0], q[1], q[2], q[3], q[4], q[5], q[6], q[7], q[8], q[9], q[10], 100 * q[11]);
+            }
+            return;
+        }
+        for (String[] p : PATHS) {
+            PathPlan plan = plan(p);
+            System.out.printf(java.util.Locale.US, "%s: %.0f in, planned %.2f s%n", p[0], plan.length(), plan.seconds);
+            for (Robot r : robots) System.out.println("   " + drive(plan, r, new Trouble()));
+        }
+    }
+}

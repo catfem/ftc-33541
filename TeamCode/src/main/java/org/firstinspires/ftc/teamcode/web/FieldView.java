@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.web;
 
+import org.firstinspires.ftc.teamcode.control.PathPlan;
 import org.firstinspires.ftc.teamcode.subsystems.ShotZone;
 import org.firstinspires.ftc.teamcode.subsystems.SimShotDatabase;
 
@@ -25,8 +26,28 @@ public final class FieldView {
     private FieldView() { }
 
     // Web handler publishes a complete immutable placement for the OpMode thread.
-    static volatile FieldStart start;
+    private static volatile FieldStart start;
     public static FieldStart getStart() { return start; }
+
+    // The path drawn on the page. It starts at the INIT spot, so a new spot is a new plan.
+    private static volatile String pathText;
+    private static volatile PathPlan path;
+    /** The path "33541 Auto: Drive Path" drives, null = none drawn or no INIT spot placed. */
+    public static PathPlan getPath() { return path; }
+
+    static synchronized void setStart(FieldStart value) {
+        start = value;
+        plan();
+    }
+
+    static synchronized void setPath(String text) {
+        pathText = text;
+        plan();
+    }
+
+    private static void plan() {
+        path = start == null || pathText == null ? null : PathPlan.parse(pathText, start.x, start.y, start.heading);
+    }
 
     // Same dimensions as the generated presets, available even before an OpMode starts.
     private static final String HIVE_LAYOUT = ",\"hives\":{\"offset\":" + SimShotDatabase.CELL_OFFSET_IN
@@ -184,6 +205,17 @@ public final class FieldView {
         if (placement == null) sb.append("null");
         else sb.append("{\"x\":").append(placement.x).append(",\"y\":").append(placement.y)
                 .append(",\"h\":").append(placement.degrees).append('}');
+        String drawn = pathText;
+        PathPlan plan = path;
+        if (drawn != null) {
+            sb.append(",\"path\":{\"text\":"); str(sb, drawn);
+            if (plan != null) {
+                sb.append(",\"in\":"); num(sb, plan.length(), 0);
+                sb.append(",\"s\":"); num(sb, plan.seconds, 1);
+                sb.append(",\"warn\":"); str(sb, plan.warning);
+            }
+            sb.append('}');
+        }
         sb.append(",\"x\":"); num(sb, px, 2);
         sb.append(",\"y\":"); num(sb, py, 2);
         sb.append(",\"h\":"); num(sb, ph, 4);

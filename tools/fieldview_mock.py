@@ -137,13 +137,34 @@ def make_json(src, run, since):
     }
 
 
+def path_info(text, start):
+    """Like FieldView.json, but roughly (straight between the points): control/PathPlan.java does the real one."""
+    if not start:
+        return {"text": text}
+    speed, *points = text.split(";")
+    way, at = 0, (start["x"], start["y"])
+    for p in points:
+        f = p.split(",")
+        to = float(f[0]), float(f[1])
+        way += math.dist(at, to)
+        at = to
+    return {"text": text, "in": round(way), "s": round(0.6 + way / (0.6 * float(speed)), 1), "warn": ""}
+
+
 def serve(src, port):
     class Handler(BaseHTTPRequestHandler):
         start = None
         start_saved = False
+        path = None
 
         def do_POST(self):
             u = urlparse(self.path)
+            if u.path == "/33541/path" and self.headers.get("X-33541-Start") == "1":
+                points = parse_qs(u.query).get("points", [""])[0]
+                Handler.path = None if points == "clear" else points
+                self.send_response(204)
+                self.end_headers()
+                return
             if u.path != "/33541/start" or self.headers.get("X-33541-Start") != "1":
                 self.send_error(403)
                 return
@@ -175,6 +196,8 @@ def serve(src, port):
                 since = int(q.get("since", ["0"])[0])
                 data = make_json(src, run, since)
                 data["start"] = Handler.start
+                if Handler.path:
+                    data["path"] = path_info(Handler.path, Handler.start)
                 body, kind = json.dumps(data).encode(), "application/json"
             else:
                 self.send_error(404)

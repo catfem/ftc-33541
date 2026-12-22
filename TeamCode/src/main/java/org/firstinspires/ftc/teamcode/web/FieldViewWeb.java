@@ -7,6 +7,7 @@ import com.qualcomm.robotcore.util.WebHandlerManager;
 
 import org.firstinspires.ftc.ftccommon.external.WebHandlerRegistrar;
 import org.firstinspires.ftc.teamcode.RobotConstants;
+import org.firstinspires.ftc.teamcode.control.PathPlan;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -21,6 +22,8 @@ import fi.iki.elonen.NanoHTTPD;
  * "Manage" page on port 8080: nothing new is installed, no new port is opened):
  *   http://192.168.43.1:8080/33541        the page (assets/fieldview33541.html)
  *   http://192.168.43.1:8080/33541/pose   its data (FieldView.json), asked ~20 times a second
+ * It saves two things on the hub: where the robot stands at INIT (/start) and the path drawn on the field (/path,
+ * control/PathPlan). Neither moves the robot: only "33541 Auto: Drive Path" drives the path, after START on the Driver Station.
  * Join the robot's Wi-Fi with a laptop or phone first. HOME / PRACTICE ONLY: see
  * RobotConstants.FIELD_VIEW_WEB (R704 of the competition manual). The robot never sends
  * anything by itself: only an open page asks.
@@ -40,28 +43,52 @@ public final class FieldViewWeb {
     public static void attachWebServer(Context context, WebHandlerManager manager) {
         final Context app = context.getApplicationContext() != null ? context.getApplicationContext() : context;
         SharedPreferences prefs = app.getSharedPreferences("33541_field_view", Context.MODE_PRIVATE);
-        FieldView.start = FieldStart.parse(prefs.getString("start", null));
+        FieldView.setStart(FieldStart.parse(prefs.getString("start", null)));
+        String path = prefs.getString("path", null);
+        FieldView.setPath(PathPlan.isPath(path) ? path : null);
         manager.register(PAGE, session -> servePage(app));
         manager.register(PAGE + "/", session -> servePage(app));
         manager.register(DATA, FieldViewWeb::serveData);
         manager.register(PAGE + "/start", session -> saveStart(session, prefs));
+        manager.register(PAGE + "/path", session -> savePath(session, prefs));
     }
 
     private static synchronized NanoHTTPD.Response saveStart(NanoHTTPD.IHTTPSession session, SharedPreferences prefs) {
         if (!RobotConstants.FIELD_VIEW_WEB) return off();
-        if (session.getMethod() != NanoHTTPD.Method.POST || !"1".equals(session.getHeaders().get("x-33541-start")))
-            return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.FORBIDDEN, NanoHTTPD.MIME_PLAINTEXT, "Use the field view");
+        if (!fromPage(session)) return answer(NanoHTTPD.Response.Status.FORBIDDEN, "Use the field view");
         String value = session.getParms().get("point");
         FieldStart placement = FieldStart.parse(value);
         if (placement == null && !"clear".equals(value))
-            return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.BAD_REQUEST, NanoHTTPD.MIME_PLAINTEXT, "Invalid INIT pose");
+            return answer(NanoHTTPD.Response.Status.BAD_REQUEST, "Invalid INIT pose");
         // An older browser can offer its saved placement once. A newer hub choice (even Clear) wins.
         if (!"1".equals(session.getParms().get("legacy")) || !prefs.contains("start")) {
             if (!prefs.edit().putString("start", value).commit())
-                return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.INTERNAL_ERROR, NanoHTTPD.MIME_PLAINTEXT, "Could not save placement");
-            FieldView.start = placement;
+                return answer(NanoHTTPD.Response.Status.INTERNAL_ERROR, "Could not save placement");
+            FieldView.setStart(placement);
         }
         return NanoHTTPD.newFixedLengthResponse("OK");
+    }
+
+    /** The path drawn on the page (PathPlan's text), "clear" = none. A running OpMode keeps the one it started with. */
+    private static synchronized NanoHTTPD.Response savePath(NanoHTTPD.IHTTPSession session, SharedPreferences prefs) {
+        if (!RobotConstants.FIELD_VIEW_WEB) return off();
+        if (!fromPage(session)) return answer(NanoHTTPD.Response.Status.FORBIDDEN, "Use the field view");
+        String text = session.getParms().get("points");
+        boolean clear = "clear".equals(text);
+        if (!clear && !PathPlan.isPath(text)) return answer(NanoHTTPD.Response.Status.BAD_REQUEST, "Not a path");
+        if (!(clear ? prefs.edit().remove("path") : prefs.edit().putString("path", text)).commit())
+            return answer(NanoHTTPD.Response.Status.INTERNAL_ERROR, "Could not save the path");
+        FieldView.setPath(clear ? null : text);
+        return NanoHTTPD.newFixedLengthResponse("OK");
+    }
+
+    /** Only our page sends this header; another web site can't. */
+    private static boolean fromPage(NanoHTTPD.IHTTPSession session) {
+        return session.getMethod() == NanoHTTPD.Method.POST && "1".equals(session.getHeaders().get("x-33541-start"));
+    }
+
+    private static NanoHTTPD.Response answer(NanoHTTPD.Response.Status status, String text) {
+        return NanoHTTPD.newFixedLengthResponse(status, NanoHTTPD.MIME_PLAINTEXT, text);
     }
 
     private static NanoHTTPD.Response servePage(Context c) throws IOException {

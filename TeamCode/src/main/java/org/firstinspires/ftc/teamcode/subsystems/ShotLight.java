@@ -102,10 +102,14 @@ public class ShotLight {
      * Waits for START like waitForStart(), the light breathing through all its colors: red to violet and back in
      * LIGHT_BREATH_S. (The light can only change color, not brightness.) Yellow again at START.
      */
-    public void breatheUntilStart(LinearOpMode opMode) {
+    public void breatheUntilStart(LinearOpMode opMode) { breatheUntilStart(opMode, () -> { }); }
+
+    /** @param eachTime also done about 50 times a second while it waits */
+    public void breatheUntilStart(LinearOpMode opMode, Runnable eachTime) {
         long start = System.nanoTime();
         while (opMode.opModeInInit()) {
             if (SHOT_LIGHT_ON && LIGHT_BREATH_S > 0) set(breath((System.nanoTime() - start) * 1e-9));
+            eachTime.run();
             opMode.sleep(20);
         }
         set(LIGHT_YELLOW);

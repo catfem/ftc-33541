@@ -14,6 +14,7 @@ the shooter is on (A / Y), so a burst never waits for it.
 | **33541 Shooter Test + Log** | Step test + bursts, then calibrates the flywheel model from its log |
 | **33541 Calibrate from latest log** | Calibrates from the newest log on the hub; START applies it, STOP cancels |
 | **33541 Auto: Shoot Preload** | Spins up from rest and shoots the preload with the TeleOp burst (see Auto below) |
+| **33541 Auto: Drive Path** | Drives the path you drew on the field web page, once (see "Paths" below). Only drives: no intake, no shooter |
 | **33541 Odometry Setup** | Once, all on gamepad 1: the robot drives itself while A is held (turns 3 times left and right, then ~20 in forward and left), you say if it went the right way, Y saves. Measures the 2 odometry pods, checks their plugs and the gyro (see "Drive, position and battery" below) |
 
 ## Controls (TeleOp)
@@ -1040,6 +1041,37 @@ http://127.0.0.1:8033/33541 with a made-up run (it drives, stops, gets hit and c
 every loop since 20 Dec. Tested so far only that way and on a PC (`FieldView`'s data and map),
 not yet on the robot.
 
+## Paths: draw on the web page, drive in Auto (22 Dec 2026)
+
+Made after the example of [Pedro Pathing](https://pedropathing.com) (lines and Bézier curves, heading that follows the place on the
+path and not the clock, braking planned ahead), but written for this robot: the library is not installed. It uses our position
+(pods + prediction + walls), our gyro turning loop and the drive model fitted to our own logs. **Tested only in the simulator so far.**
+
+**Draw it (home / practice only, like the whole page):** open http://192.168.43.1:8080/33541 and press **Edit path**.
+
+- **S** is the INIT spot, the same one as "Place...". Drag it to where the robot will stand, and its small circle to turn it.
+- Tap the field for the next point (20 at most). Drag a point to move it, its small circle to turn the robot there.
+- **Way to this point:** Line, Curve or S curve. Drag the white squares to bend it. S curve leaves the last point without a corner.
+- **The robot points:** turning evenly to the point's heading, front first or back first along the way.
+- **Speed:** 30, 50 (the default), 75 or 100 %. Start low, then go up.
+- Undo, Delete point, Clear path. **Other alliance** turns the path and S half a turn around the middle of the field.
+
+The gray bars and squares are the hive's frame and the flowers. The page says so when the robot would come within 1 in of one of
+them or go into a wall. Every change is saved on the hub at once, with the length and the time the hub expects.
+
+**Drive it:** put the robot on S, facing the way it shows, pick **33541 Auto: Drive Path**, INIT, read the line on the Driver Station
+(length, seconds, where to stand, warnings), START. The page can't move the robot. The OpMode doesn't need the page, only the saved path.
+It stops with the motors off at the end, when it can't move for 1 s, or when it is more than 18 in off the path. Without a position
+(Pinpoint dropout) it stands still and goes on when the position is back. It writes `/sdcard/FIRST/data/33541_path_<time>.csv`.
+
+- Repair the forward pod first (it doesn't count backward since 22 Dec): until then driving backward runs on the prediction alone.
+- TeleOp after it starts counting at S again, although the robot stands at the path's end: move S there, or use the walls / Limelight.
+
+**Simulated** (`control/PathSim`, in the unit tests: 11 paths; 6 robots like ours, 10 like the wooden one; slipping wheels, battery,
+loop times as in the logs), at 100 %: all arrive. Ours: 0.1–0.5 in beside the end point; off the path 0 in on lines, 0.5 in in curves, 1.5 in in square
+corners (it cuts them on purpose, `PATH_CUT_IN`); 202 in with curves and corners in 6.2–6.6 s. The settings are the `PATH_*` numbers in
+`RobotConstants`, found by a search over all robots at once.
+
 ## Shot light (21 Dec 2026)
 
 **After INIT, until START, the light breathes through all its colors** (22 Dec): red to violet and back in 6 s
@@ -1262,10 +1294,10 @@ The learned state from 17 Dec is backed up in `backups/v17dec-learned/`.
 |---|---|
 | `RobotConstants.java` | Every name and number, with the reason behind it |
 | `subsystems/` | Intake, Supply (full power), Shooter (PIDF + battery compensation), Drivetrain (+ reversal cap), Localizer (Pinpoint pods + gyro, Limelight), PodDirections (which way each pod counts, blind ones), PositionBlend (pods weighed against the prediction), FieldWalls (walls correct the position), PodCount (the pods' own count for the counter hit), Flowers (the mirrored servos), ShotLight (the green / red light) |
-| `control/` | `FlywheelModel` (motor + flywheel physics), `PIDFController`, `DriveAssist` (field-centric, heading hold, counter hit) |
-| `tuning/` | `BurstController` (one burst: per-pollen aims, supply hold, spin-up, flywheel power, counting, reports, counters), `PollenDetector`, `ShotWindow`, `BallReport`, `ShooterCalibrator`, `ShooterGainStore`, `ShooterLog`, `PollenLog` |
+| `control/` | `FlywheelModel` (motor + flywheel physics), `PIDFController`, `DriveAssist` (field-centric, heading hold, counter hit), `PathPlan` (a drawn path: places, headings, speeds, what is in the way), `PathFollower` (drives it) |
+| `tuning/` | `BurstController` (one burst: per-pollen aims, supply hold, spin-up, flywheel power, counting, reports, counters), `PollenDetector`, `ShotWindow`, `BallReport`, `ShooterCalibrator`, `ShooterGainStore`, `ShooterLog`, `PollenLog`, `PathLog` |
 | `opmodes/` | The OpModes above; `FeedControl` = the trigger logic shared by TeleOp, the test and Auto |
-| `web/` | `FieldView` (live pose, trail, the Driver Station map, the page's data), `FieldViewWeb` (the page on the Control Hub's web server; the page itself is `TeamCode/src/main/assets/fieldview33541.html`) |
+| `web/` | `FieldView` (live pose, trail, the drawn path, the Driver Station map, the page's data), `FieldViewWeb` (the page on the Control Hub's web server; the page itself is `TeamCode/src/main/assets/fieldview33541.html`) |
 
 Every run logs each loop to `/sdcard/FIRST/data/33541_shooter_<time>.csv`, and one row per pollen
 (aim, trim, speed, gap, supply hold, restart → hit, early stop) plus every report to

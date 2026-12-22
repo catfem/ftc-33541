@@ -83,6 +83,9 @@ need a field check. See [Shot light](README-33541.md#shot-light-21-dec-2026) for
   left stick held down 0.5 s = "standing flat against a wall now". Real logs: a 9 min drive no longer spreads over 418 in but 188 (the field allows ~128).
   Simulated with good pods: no worse than before. **To do:** repair the forward pod; measure the field wall to wall and the robot from its turning point to its front, left and right
   (`FIELD_SIZE_IN`, `ROBOT_*_IN`, then `ROBOT_SIZE_UNSURE_IN` = 0); a log of 3 s pushing on a wall forward, sideways and backward.
+- **22 Dec evening, not installed yet: paths** (README "Paths"). Draw a path on the field web page (Edit path), it is saved on the hub,
+  and **33541 Auto: Drive Path** drives it. Made after Pedro Pathing's example; the library itself is not installed. Simulator only so far.
+  First runs: 30 or 50 %, free space, a hand on STOP. Repair the forward pod before a path that drives backward.
 - **The robot is aluminium now, ~12 kg** (it was a wooden prototype). The simulator has both: last word `alu` or `wood`.
 - **Next:** test standing still and the counter hit on the real robot (step 3 below).
 - **Not pushed:** branch `team33541-odometry-sideways` (`9a3f682`, `8aff067`, `12d2d3f` and this
@@ -132,6 +135,7 @@ The local `master` now tracks `origin/master`. It used to track `upstream/master
 | **33541 Shooter Test + Log** | ours | Step test + bursts, then fits the flywheel model from its log |
 | **33541 Calibrate from latest log** | ours | Refits from the newest log on the hub: START applies, STOP cancels |
 | **33541 Auto: Shoot Preload** | ours | Spins up and shoots the preload with the TeleOp burst |
+| **33541 Auto: Drive Path** | ours | Drives the path drawn on the web page, once; writes `33541_path_<time>.csv` |
 | **Motor Test** | ours | One motor at a time |
 | **33541: Shooter Bot** | team (PR #2) | The team's simpler TeleOp: latched A stop, B shooter, RT feed, Y blocker, X flowers |
 | **33541: Hardware Check** | team (PR #2) | One wheel at a time at 15%, shooter encoder count check |
