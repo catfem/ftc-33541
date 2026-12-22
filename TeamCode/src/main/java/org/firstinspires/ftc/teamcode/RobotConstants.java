@@ -680,4 +680,11 @@ public class RobotConstants {
      */
     public static double PATH_KP = 6.5, PATH_BACK_MAX_IPS = 25, PATH_KV = 2.0, PATH_LEAD = 0.7;
     public static double PATH_DELAY_S = 0.03, PATH_AHEAD_IPS = 10, PATH_CREEP_IPS = 6;
+    /**
+     * Shooting and loading on the way (control/PathEvents). PATH_SPINUP_S: the flywheel starts this long before a shooting point.
+     * PATH_AIM_MAX_S: not aimed after this long at the point, it shoots anyway. PATH_INTAKE_MORE_S: intake and supply run on
+     * this long after the point they were on for. PATH_LAST_GAP_S: 3 pollen counted and none for this long: the burst is over (in
+     * the logs of 19-21 Dec the 4th came at most 1 s after the 3rd). PATH_SHOT_S: only for the page's time, a stop with a burst.
+     */
+    public static double PATH_SPINUP_S = 1.5, PATH_AIM_MAX_S = 2.0, PATH_INTAKE_MORE_S = 0.3, PATH_LAST_GAP_S = 1.0, PATH_SHOT_S = 1.9;
 }

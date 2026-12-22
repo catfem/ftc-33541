@@ -17,6 +17,7 @@ import java.util.Locale;
  *     ODO_PREDICT_*), corrected by how much too slow or too fast the robot is (PATH_KV).
  *  4. Heading: TurnLoop, like the heading hold and the auto aim. It gets its power first.
  *  5. The last inches: like the counter hit goes back to its spot (HoldSpot.power).
+ *  6. At a shooting point it stops the same way (AT_SHOT) and waits for goOn(). PathEvents and the OpMode shoot.
  *
  * It gives up (motors off) if it can't get on (BLOCKED: something is in the way, don't press on it) or is far
  * off the path (the position leaped, or the robot was carried away).
@@ -25,9 +26,11 @@ import java.util.Locale;
  */
 public class PathFollower {
 
-    public enum State { DRIVING, DONE, BLOCKED, LOST }
+    public enum State { DRIVING, AT_SHOT, DONE, BLOCKED, LOST }
 
     private static final double END_IN = 2.5, END_OK_IN = 0.6, END_OK_RAD = Math.toRadians(1.5), END_STILL_IPS = 2, END_MAX_S = 1.5;
+    /** Near enough to a shooting point: the aiming holds the rest of it, and the speed follows the distance. */
+    private static final double SHOT_OK_IN = 1.5, SHOT_OK_IPS = 6;
     private static final double BLOCKED_S = 1.0, LOST_IN = 18;
 
     private final PathPlan plan;
@@ -36,6 +39,8 @@ public class PathFollower {
     private int at = 0;                          // the place in the plan it has reached ...
     private double s = 0;                        // ... and the exact distance
     private double wanted = 0;                   // the speed along the path that is asked for now
+    private int shot = 0;                        // the next shooting point (or the one it is at)
+    private int end;                             // the place where it stops next: that point, else the path's end
     private boolean ending = false;
     private double endS = 0, okS = 0, stuckS = 0, off = 0;
     private double targetX, targetY, targetH;
@@ -45,6 +50,23 @@ public class PathFollower {
         targetX = plan.x[0];
         targetY = plan.y[0];
         targetH = plan.h[0];
+        end = stop();
+        if (end == 0) state = State.AT_SHOT;
+    }
+
+    private int stop() { return shot < plan.shots.length ? plan.shots[shot] : plan.n - 1; }
+
+    /** The burst is over: on to the next point. */
+    public void goOn() {
+        if (state != State.AT_SHOT) return;
+        at = end;
+        s = plan.s[at];
+        shot++;
+        end = stop();
+        ending = false;
+        endS = okS = 0;
+        paused();
+        state = at == plan.n - 1 ? State.DONE : State.DRIVING;
     }
 
     /**
@@ -60,7 +82,7 @@ public class PathFollower {
         double nx = x + vx * PATH_DELAY_S, ny = y + vy * PATH_DELAY_S;
         advance(nx, ny);
         int i = at;
-        double d = s - plan.s[i], length = plan.length();
+        double d = s - plan.s[i];
         targetX = plan.x[i] + plan.ux[i] * d;
         targetY = plan.y[i] + plan.uy[i] * d;
         targetH = plan.h[i] + plan.hRate[i] * d;
@@ -71,17 +93,18 @@ public class PathFollower {
 
         double[] out;
         double along = vx * plan.ux[i] + vy * plan.uy[i], turnRate = 0;
-        if (!ending && length - s <= END_IN && Math.hypot(vx, vy) < 0.5 * END_IN / 0.1) ending = true;
+        if (!ending && plan.s[end] - s <= END_IN && Math.hypot(vx, vy) < 0.5 * END_IN / 0.1) ending = true;
         if (ending) {
             // 5. the last inches
-            targetX = plan.x[plan.n - 1];
-            targetY = plan.y[plan.n - 1];
-            targetH = plan.h[plan.n - 1];
+            targetX = plan.x[end];
+            targetY = plan.y[end];
+            targetH = plan.h[end];
             turnErr = PathPlan.wrap(targetH - h);
             double tx = targetX - x, ty = targetY - y;
             off = Math.hypot(tx, ty);
             out = HoldSpot.power(new double[]{tx * c + ty * sn, -tx * sn + ty * c}, vf, vl, 1, pods);
             endS += dt;
+            if (shot < plan.shots.length && (off < SHOT_OK_IN && Math.hypot(vf, vl) < SHOT_OK_IPS || endS >= END_MAX_S)) return stop(State.AT_SHOT);
             okS = off < END_OK_IN && Math.abs(turnErr) < END_OK_RAD && Math.hypot(vf, vl) < END_STILL_IPS ? okS + dt : 0;
             if (okS >= 0.1 || endS >= END_MAX_S) return stop(State.DONE);
         } else {
@@ -120,7 +143,7 @@ public class PathFollower {
     private void advance(double x, double y) {
         double best = Double.MAX_VALUE, bestS = s, limit = s + 12;
         int bestAt = at;
-        for (int i = at; i < plan.n - 1 && plan.s[i] <= limit; i++) {
+        for (int i = at; i < end && plan.s[i] <= limit; i++) {
             if (i > at && plan.corner[i] && (x - plan.x[i]) * plan.ux[i - 1] + (y - plan.y[i]) * plan.uy[i - 1] < -1.5 * PATH_CUT_IN) break;   // not there yet
             double len = plan.s[i + 1] - plan.s[i];
             double d = Math.max(0, Math.min(len, (x - plan.x[i]) * plan.ux[i] + (y - plan.y[i]) * plan.uy[i]));
@@ -139,7 +162,8 @@ public class PathFollower {
     }
 
     private double speedAt(int i, double d) {
-        double len = plan.s[i + 1] - plan.s[i], a = plan.v[i], b = plan.v[i + 1];
+        // from a shooting point: speeding up is the follower's part (PATH_ACCEL_IPS2)
+        double len = plan.s[i + 1] - plan.s[i], b = plan.v[i + 1], a = shot > 0 && i == plan.shots[shot - 1] ? b : plan.v[i];
         return Math.sqrt(Math.max(0, a * a + (b * b - a * a) * d / len));
     }
 
@@ -147,7 +171,7 @@ public class PathFollower {
     private double slope(int i, double d) {
         double now = speedAt(i, d), on = s + Math.max(0.5, now * 0.05);
         int j = i;
-        while (j < plan.n - 2 && plan.s[j + 1] < on) j++;
+        while (j < end - 1 && plan.s[j + 1] < on) j++;
         double then = speedAt(j, Math.min(on, plan.s[j + 1]) - plan.s[j]);
         return Math.max(-PATH_BRAKE_IPS2 / Math.max(1, now), Math.min(PATH_ACCEL_IPS2 / Math.max(1, now), (then - now) / (on - s)));
     }
@@ -156,7 +180,7 @@ public class PathFollower {
     private double bend(int i) {
         int j = i;
         double sum = 0;
-        while (j < plan.n - 2 && plan.s[j] - plan.s[i] < 1.5 && !plan.corner[j + 1]) {
+        while (j < end - 1 && plan.s[j] - plan.s[i] < 1.5 && !plan.corner[j + 1]) {
             sum += Math.atan2(plan.ux[j] * plan.uy[j + 1] - plan.uy[j] * plan.ux[j + 1], plan.ux[j] * plan.ux[j + 1] + plan.uy[j] * plan.uy[j + 1]);
             j++;
         }
@@ -177,7 +201,13 @@ public class PathFollower {
 
     public State getState() { return state; }
     /** Share of the path that is done, 0-1. */
-    public double getDone() { return ending || state == State.DONE ? 1 : s / plan.length(); }
+    public double getDone() { return (ending ? plan.s[end] : s) / plan.length(); }
+    PathPlan plan() { return plan; }
+    /** The place in the plan it has reached, and the place of its next burst (-1: none). */
+    int getAt() { return at; }
+    int getShotAt() { return shot < plan.shots.length ? plan.shots[shot] : -1; }
+    /** The next burst, or the one it is at (0 = the first). */
+    public int getShot() { return shot; }
     /** Inches between the robot and where it should be on the path. */
     public double getOff() { return off; }
     public double getWantedIps() { return wanted; }
@@ -186,6 +216,7 @@ public class PathFollower {
 
     public String describe() {
         switch (state) {
+            case AT_SHOT: return String.format(Locale.US, "path %.0f %%, at shooting point %d of %d", 100 * getDone(), shot + 1, plan.shots.length);
             case DONE:    return String.format(Locale.US, "path done, %.1f in off the last point", off);
             case BLOCKED: return String.format(Locale.US, "STOPPED at %.0f %%: something is in the way", 100 * getDone());
             case LOST:    return String.format(Locale.US, "STOPPED at %.0f %%: %.0f in off the path", 100 * getDone(), off);

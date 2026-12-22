@@ -142,13 +142,15 @@ def path_info(text, start):
     if not start:
         return {"text": text}
     speed, *points = text.split(";")
-    way, at = 0, (start["x"], start["y"])
+    way, at, stops = 0, (start["x"], start["y"]), speed.endswith("s")
+    speed = speed.rstrip("s")
     for p in points:
         f = p.split(",")
+        stops += "s" in f[3]
         to = float(f[0]), float(f[1])
         way += math.dist(at, to)
         at = to
-    return {"text": text, "in": round(way), "s": round(0.6 + way / (0.6 * float(speed)), 1), "warn": ""}
+    return {"text": text, "in": round(way), "s": round(0.6 + way / (0.6 * float(speed)) + 1.9 * stops, 1), "warn": ""}
 
 
 def serve(src, port):

@@ -86,6 +86,10 @@ need a field check. See [Shot light](README-33541.md#shot-light-21-dec-2026) for
 - **22 Dec, installed 19:14, not tried on the robot yet: paths** (README "Paths"). Draw a path on the field web page (Edit path), it is saved on the hub,
   and **33541 Auto: Drive Path** drives it. Made after Pedro Pathing's example; the library itself is not installed. Simulator only so far.
   First runs: 30 or 50 %, free space, a hand on STOP. Repair the forward pod before a path that drives backward.
+- **22 Dec, built, not on the robot yet: the path loads and shoots** (README "Intake, supply and shooter on the path"). Per point: "Intake on the way here", "Stop here
+  and shoot" (S too). Red or blue hive and the cell come from where S and the point are. Simulator only (8 autos, 60 bursts). First run: no balls, 30 %, then one burst at S.
+- **Open: the pollen counter misses pollen at ~25 ms per loop** (simulated: 4 counted in 39 of 60 bursts although all 4 went out). It adds up only the last 20 ms
+  (`PollenDetector`). Not changed: TeleOp uses it too. To check on the robot: 4 loaded pollen, one burst, what does "hits" in the log say?
 - **The robot is aluminium now, ~12 kg** (it was a wooden prototype). The simulator has both: last word `alu` or `wood`.
 - **Next:** test standing still and the counter hit on the real robot (step 3 below).
 - **Not pushed:** branch `team33541-odometry-sideways` (`9a3f682`, `8aff067`, `12d2d3f` and this
@@ -135,7 +139,7 @@ The local `master` now tracks `origin/master`. It used to track `upstream/master
 | **33541 Shooter Test + Log** | ours | Step test + bursts, then fits the flywheel model from its log |
 | **33541 Calibrate from latest log** | ours | Refits from the newest log on the hub: START applies, STOP cancels |
 | **33541 Auto: Shoot Preload** | ours | Spins up and shoots the preload with the TeleOp burst |
-| **33541 Auto: Drive Path** | ours | Drives the path drawn on the web page, once; writes `33541_path_<time>.csv` |
+| **33541 Auto: Drive Path** | ours | Drives the path drawn on the web page, once; loads on the way and shoots at the points marked for it; writes `33541_path_<time>.csv` (with bursts also the shooter and pollen logs) |
 | **Motor Test** | ours | One motor at a time |
 | **33541: Shooter Bot** | team (PR #2) | The team's simpler TeleOp: latched A stop, B shooter, RT feed, Y blocker, X flowers |
 | **33541: Hardware Check** | team (PR #2) | One wheel at a time at 15%, shooter encoder count check |

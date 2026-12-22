@@ -2,7 +2,10 @@ package org.firstinspires.ftc.teamcode.control;
 
 import static org.firstinspires.ftc.teamcode.RobotConstants.*;
 
+import org.firstinspires.ftc.teamcode.subsystems.ShotZone;
+
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -10,11 +13,13 @@ import java.util.List;
  * Pedro's: Bezier curves, a heading that belongs to the place on the path and not to the clock, and braking worked
  * out from what the robot can really do. The code is ours, no library.
  *
- * As text (what the page sends and the hub saves):  speed;x,y,heading,mode[,cx,cy[,cx,cy]];...
+ * As text (what the page sends and the hub saves):  speed[s];x,y,heading,mode[i][s][,cx,cy[,cx,cy]];...
  *  - speed: percent of the fastest the robot can drive the path (20-100).
  *  - every point after that: field inches and degrees (whole numbers), how the robot points on the way there, and 0-2
  *    points that bend the way (a line, a quadratic, a cubic Bezier curve).
  *  - mode: h = turns evenly to the point's heading, f = front first, b = back first (then the point's heading is not used).
+ *  - events (team, 22 Dec): i = intake and supply on, on the way to this point; s = it stops there and shoots a burst.
+ *    s after the speed: a burst at the INIT spot, before it drives. PathEvents runs them.
  * The path starts at the INIT spot of the page (FieldStart): one place for both, so they can't disagree.
  *
  * Built once into a table of places a fraction of an inch apart: where, which way, which heading, how fast at most.
@@ -33,16 +38,29 @@ public final class PathPlan {
     final double[] ux, uy;
     /** A corner sharper than CORNER_RAD here: the robot must get there before it goes on. */
     final boolean[] corner;
+    /** Intake and supply on, from this place to the next one. */
+    final boolean[] intake;
+    /** The places where it stops and shoots, in order (0 = the INIT spot). */
+    final int[] shots;
+    /** Planned seconds from START until it gets to each place. */
+    final double[] t;
     final int n;
+    /** It starts on the blue side (x below 0), so it shoots at the blue hive. */
+    public final boolean blue;
     /** Seconds it should take. */
     public final double seconds;
-    /** What the robot would touch, "" = nothing. */
+    /** What the robot would touch and where it can't score from, "" = nothing. */
     public final String warning;
 
     static final double CORNER_RAD = 0.5;
 
-    private PathPlan(List<double[]> places, double speed) {
+    private PathPlan(List<double[]> places, double speed, List<Integer> stops, boolean[] loads) {
         n = places.size();
+        blue = places.get(0)[0] < 0;
+        intake = loads;
+        t = new double[n];
+        shots = new int[stops.size()];
+        for (int i = 0; i < shots.length; i++) shots[i] = stops.get(i);
         s = new double[n]; x = new double[n]; y = new double[n]; h = new double[n];
         v = new double[n]; hRate = new double[n]; ux = new double[n]; uy = new double[n];
         corner = new boolean[n];
@@ -60,8 +78,12 @@ public final class PathPlan {
         ux[n - 1] = ux[n - 2]; uy[n - 1] = uy[n - 2]; hRate[n - 1] = hRate[n - 2];
         limits(speed);
         seconds = time();
-        warning = touches();
+        String touches = touches(), misses = misses(), and = touches.isEmpty() || misses.isEmpty() ? "" : " and ";
+        warning = touches + and + misses + (seconds <= AUTO_S ? "" : (touches + misses).isEmpty() ? "needs longer than the 30 s of Auto" : " and needs longer than the 30 s of Auto");
     }
+
+    /** Auto (s); more than a burst from a flywheel that already spins: one from rest (s). */
+    private static final double AUTO_S = 30, FROM_REST_S = 0.9;
 
     /** The robot's top speed going this way (dir = field direction - heading), turning this much per inch, at full power. */
     static double topSpeed(double dir, double turnPerIn) {
@@ -89,25 +111,52 @@ public final class PathPlan {
             }
         }
         v[n - 1] = 0;
+        for (int i : shots) {
+            v[i] = 0;
+            corner[i] = false;
+        }
         for (int i = n - 2; i >= 0; i--)                                   // slow enough to brake for what comes
             v[i] = Math.min(v[i], Math.sqrt(v[i + 1] * v[i + 1] + 2 * PATH_BRAKE_IPS2 * (s[i + 1] - s[i])));
     }
 
     private double time() {
-        double t = 0.3, now = 0;                                          // 0.3 s: settling on the last point
-        for (int i = 0; i + 1 < n; i++) {
+        double sum = 0, now = 0;
+        for (int i = 0, k = 0; ; i++) {
+            t[i] = sum;
+            if (k < shots.length && shots[k] == i) {
+                sum += PATH_SHOT_S + (i == 0 || intake[i - 1] ? FROM_REST_S : 0);
+                now = 0;
+                k++;
+                if (i == n - 1) return sum;
+            }
+            if (i == n - 1) return sum + 0.3;                             // settling on the last point
             double d = s[i + 1] - s[i];
             // the faster it is, the less the motors can still speed it up
             double top = topSpeed(Math.atan2(uy[i], ux[i]) - h[i], hRate[i]);
             double gain = Math.max(5, Math.min(PATH_ACCEL_IPS2, (top - now) / ODO_PREDICT_FORWARD_LAG_S));
             double next = Math.min(v[i + 1], Math.sqrt(now * now + 2 * gain * d));
-            t += 2 * d / Math.max(2, now + next);
+            sum += 2 * d / Math.max(2, now + next);
             now = next;
         }
-        return t;
     }
 
     public double length() { return s[n - 1]; }
+    /** Bursts on the way. */
+    public int bursts() { return shots.length; }
+    public boolean hasIntake() { return loadsBetween(0, n - 1); }
+    /** The intake runs somewhere between these two places. */
+    boolean loadsBetween(int from, int to) {
+        for (int i = from; i < to; i++) if (intake[i]) return true;
+        return false;
+    }
+    /** Where burst k (0 = the first) is shot from: {x, y, heading}. */
+    public double[] shotPlace(int k) { return new double[]{x[shots[k]], y[shots[k]], h[shots[k]]}; }
+
+    private String misses() {
+        for (int i : shots)
+            if (!ShotZone.at(blue, x[i], y[i], h[i]).inZone) return "can't score from x " + Math.round(x[i]) + ", y " + Math.round(y[i]);
+        return "";
+    }
 
     // ------------------------------------------------------------------ what is in the way
 
@@ -154,13 +203,16 @@ public final class PathPlan {
         String[] parts = text.split(";", -1);
         if (parts.length < 2 || parts.length > MAX_POINTS + 1) return null;
         List<double[]> places = new ArrayList<>();
+        List<Integer> shots = new ArrayList<>(), loads = new ArrayList<>();      // loads: first and last place, first and last ...
         places.add(new double[]{startX, startY, startH});
         try {
-            int speed = Integer.parseInt(parts[0]);
+            boolean first = parts[0].endsWith("s");
+            int speed = Integer.parseInt(first ? parts[0].substring(0, parts[0].length() - 1) : parts[0]);
             if (speed < 20 || speed > 100) return null;
+            if (first) shots.add(0);
             for (int k = 1; k < parts.length; k++) {
                 String[] f = parts[k].split(",", -1);
-                if (f.length != 4 && f.length != 6 && f.length != 8 || f[3].length() != 1 || "hfb".indexOf(f[3].charAt(0)) < 0) return null;
+                if (f.length != 4 && f.length != 6 && f.length != 8 || !f[3].matches("[hfb]i?s?")) return null;
                 double[] from = places.get(places.size() - 1);
                 double[] px = new double[f.length / 2], py = new double[f.length / 2];       // start, bends, end
                 px[0] = from[0];
@@ -174,9 +226,19 @@ public final class PathPlan {
                 }
                 int deg = Integer.parseInt(f[2]);
                 if (deg < 0 || deg >= 360) return null;
+                int before = places.size() - 1;
                 add(places, px, py, f[3].charAt(0), Math.toRadians(deg), from[2]);
+                int now = places.size() - 1;
+                if (f[3].indexOf('i') > 0) {
+                    loads.add(before);
+                    loads.add(now);
+                }
+                if (f[3].indexOf('s') > 0 && !shots.contains(now)) shots.add(now);
             }
-            return places.size() < 3 ? null : new PathPlan(places, speed / 100.0);
+            if (places.size() < 3) return null;
+            boolean[] intake = new boolean[places.size()];
+            for (int k = 0; k < loads.size(); k += 2) Arrays.fill(intake, loads.get(k), loads.get(k + 1), true);
+            return new PathPlan(places, speed / 100.0, shots, intake);
         } catch (NumberFormatException e) {
             return null;
         }

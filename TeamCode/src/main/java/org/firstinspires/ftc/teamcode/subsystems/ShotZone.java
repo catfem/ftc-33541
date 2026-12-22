@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
+import org.firstinspires.ftc.teamcode.RobotConstants;
+
 /** One snapshot shared by the position light, Driver Station and field page.
  * Coordinates are inches, headings are CCW radians from +X.
  *
@@ -19,6 +21,20 @@ public final class ShotZone {
     /** Pollen expected in out of 4 at the suggested spot (NaN: marked spot). */
     public final double expected;
     public final double[][] arcs, spots;
+
+    /**
+     * Shooting from this place on the field with the speed for its distance, at the raised cell of this alliance's hive that
+     * opens to this half of the field (from the other half: the cell that is up after the hive tipped).
+     */
+    public static ShotZone at(boolean blue, double x, double y, double heading) {
+        double cellX = x < 0 ? -SimShotDatabase.CELL_OFFSET_IN : SimShotDatabase.CELL_OFFSET_IN;
+        int cell = isFarCell(blue, x) ? 1 : 0;
+        return new ShotZone(x, y, heading, Math.toRadians(RobotConstants.SHOOTER_FACING_DEG), cellX, (blue ? -1 : 1) * SimShotDatabase.RED_INIT_Y,
+                cellX > 0 ? 0 : Math.PI, true, SimShotDatabase.ANY_ARCS[cell], SimShotDatabase.ANY_SPOTS[cell]);
+    }
+
+    /** That cell is the far-side one (not up at the start of a match). */
+    public static boolean isFarCell(boolean blue, double x) { return (x < 0) != blue; }
 
     /** A marked spot. */
     ShotZone(double robotX, double robotY, double heading, double facing, double x, double y,

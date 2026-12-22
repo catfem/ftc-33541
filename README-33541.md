@@ -14,7 +14,7 @@ the shooter is on (A / Y), so a burst never waits for it.
 | **33541 Shooter Test + Log** | Step test + bursts, then calibrates the flywheel model from its log |
 | **33541 Calibrate from latest log** | Calibrates from the newest log on the hub; START applies it, STOP cancels |
 | **33541 Auto: Shoot Preload** | Spins up from rest and shoots the preload with the TeleOp burst (see Auto below) |
-| **33541 Auto: Drive Path** | Drives the path you drew on the field web page, once (see "Paths" below). Only drives: no intake, no shooter |
+| **33541 Auto: Drive Path** | Drives the path you drew on the field web page, once, loads on the way and shoots where the path says so (see "Paths" below) |
 | **33541 Odometry Setup** | Once, all on gamepad 1: the robot drives itself while A is held (turns 3 times left and right, then ~20 in forward and left), you say if it went the right way, Y saves. Measures the 2 odometry pods, checks their plugs and the gyro (see "Drive, position and battery" below) |
 
 ## Controls (TeleOp)
@@ -1071,6 +1071,38 @@ It stops with the motors off at the end, when it can't move for 1 s, or when it 
 
 - Repair the forward pod first (it doesn't count backward since 22 Dec): until then driving backward runs on the prediction alone.
 - TeleOp after it starts counting at S again, although the robot stands at the path's end: move S there, or use the walls / Limelight.
+
+### Intake, supply and shooter on the path (22 Dec 2026)
+
+Pick a point, then under **Intake, supply and shooter**:
+
+- **Intake on the way here:** intake and supply load on the way to this point (yellow on the page) and 0.3 s more
+  (`PATH_INTAKE_MORE_S`), like the right trigger with the shooter off. The intake is at the front, so **Front first** fits best.
+- **Stop here and shoot:** the robot stops there (white ring, dashed line to the hive), turns to the hive like the auto aim and shoots a
+  burst like A and the right trigger, with the speed for the distance. Then it drives on. S can have it too: that shoots the preload before driving.
+
+What happens by itself (`control/PathEvents`):
+
+- **Which hive:** S on the red side (x above 0) = red, on the blue side = blue. **Which cell:** the one that opens to the half of the field the robot
+  shoots from. On the side where the robot starts, that is the raised cell of the start; the other one is only up after the hive has tipped.
+- **The flywheel** starts 1.5 s before the shooting point (`PATH_SPINUP_S`), but not while the intake is on (the shooter opens the ball gate).
+- **It shoots** once it points at the hive and stands still, or after 2 s anyway (`PATH_AIM_MAX_S`).
+- **The burst is over** 0.5 s after the 4th pollen is counted, 1 s after the 3rd if no 4th is seen (`PATH_LAST_GAP_S`), or after 3 s of feeding (`AUTO_FEED_TIME`).
+- The page warns when it can't score from a shooting point, or when the path needs more than the 30 s of Auto.
+- The color sensor doesn't stop the intake: draw the path for 4 balls at most (G407), and stay on your own side in Auto (G402).
+
+With bursts it also writes the shooter and pollen logs (stage `AUTO`). The path log says what it was doing (`doing`, `rpm`, `aim`, `hits`, `balls`).
+
+Simulated (`PathSim autos`, 8 autos, 6 robots like ours, 60 bursts, one battery for driving and shooting): all arrive, every burst empties the robot,
+at most 2.5° off the hive and 1.2 in off the point. From rest (at S) feeding starts after 1.1–1.3 s, at a point on the way after 0.2 s (typical) to 1.5 s (just after loading).
+A flywheel start of 1.0 s or more before the point all came out the same; 0.6 s cost 0.2 s per burst.
+
+**The pollen counter misses pollen at today's loop time.** Driving, position and shooting together take about 25 ms per loop. In these simulations all 4 went out every time, but the
+robot counted 4 in only 39 of 60 bursts, 3 in 18, 2 in 3. The counter adds up the missing speed of the last 20 ms, and at 25 ms that is a single reading.
+On the robot, held bursts of 19–21 Dec (also ~25 ms) often end at 2 or 3 counted too, but nobody wrote down how many pollen were loaded. A missed one
+costs Auto about 0.5–1.7 s here. The counter itself is unchanged: TeleOp's bursts use it too.
+
+### Simulated driving
 
 **Simulated** (`control/PathSim`, in the unit tests: 11 paths; 6 robots like ours, 10 like the wooden one; slipping wheels, battery,
 loop times as in the logs): all arrive. Ours at 100 %: 0.5 in or less beside the end point; off the path 0 in on lines, up to 0.7 in in curves, 1.5 in in square

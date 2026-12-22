@@ -14,7 +14,7 @@
 <style>
   :root {
     --bg: #121418; --panel: #1b1e23; --line: #2b2f37; --text: #e7e9ec; --dim: #98a0aa;
-    --path: #d59bff; --trail: #4fb3ff; --robot: #ffaa3b; --hold: #6fdc7c; --warn: #ff6b6b; --ok: #3ddc84;
+    --path: #d59bff; --intake: #ffe066; --trail: #4fb3ff; --robot: #ffaa3b; --hold: #6fdc7c; --warn: #ff6b6b; --ok: #3ddc84;
     --tileA: #23262c; --tileB: #282c33; --seam: #3a404a; --wall: #8b939f;
   }
   * { box-sizing: border-box; }
@@ -108,6 +108,8 @@
           <button data-bends="0">Line</button><button data-bends="1">Curve</button><button data-bends="2">S curve</button></div></div>
         <div class="ctl" id="pMode"><span>The robot points</span><div>
           <button data-mode="h">Turning evenly</button><button data-mode="f">Front first</button><button data-mode="b">Back first</button></div></div>
+        <div class="ctl"><span>Intake, supply and shooter (the intake is at the front)</span><div>
+          <button id="pIntake">Intake on the way here</button><button id="pShoot">Stop here and shoot</button></div></div>
         <div class="ctl"><span id="pName"></span><div>
           <label>x <input id="pX" type="number" min="-72" max="72" step="1"></label>
           <label>y <input id="pY" type="number" min="-72" max="72" step="1"></label>
@@ -130,7 +132,7 @@
       <div class="ctl"><span>Where the robot stood at INIT (used until a Limelight fix)</span><div>
         <button id="bPlace">Place...</button><button id="bRot">Turn 90&deg;</button><button id="bCentre">Centre</button><button id="bUnset">Clear placement</button></div></div>
       <p class="note" id="startNote"></p>
-      <p class="note legend"><i style="background:var(--robot)"></i>robot <i style="background:var(--trail)"></i>trail <i style="background:var(--hold)"></i>hold <i style="background:var(--path)"></i>path<br>
+      <p class="note legend"><i style="background:var(--robot)"></i>robot <i style="background:var(--trail)"></i>trail <i style="background:var(--hold)"></i>hold <i style="background:var(--path)"></i>path <i style="background:var(--intake)"></i>path, intake on<br>
         <i style="background:var(--ok)"></i>shooting zone &nbsp; • best spots &nbsp; ◇ the nearest one &nbsp; ◎ target cell</p>
     </div>
     <p class="note">Home / practice only. At an event no laptop or phone may join the robot's Wi-Fi
@@ -145,7 +147,7 @@ const $ = id => document.getElementById(id);
 const cv = $("c"), ctx = cv.getContext("2d"), wrap = $("wrap");
 const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const C = {};
-for (const k of ["bg", "path", "trail", "robot", "hold", "warn", "ok", "dim", "tileA", "tileB", "seam", "wall", "text"]) C[k] = css("--" + k);
+for (const k of ["bg", "path", "intake", "trail", "robot", "hold", "warn", "ok", "dim", "tileA", "tileB", "seam", "wall", "text"]) C[k] = css("--" + k);
 
 let run = -1, seq = 0, pts = [], last = null, failures = 0, offline = false;
 let follow = false, paused = false, placing = false, trailS = 30;
@@ -195,7 +197,7 @@ async function syncStart(remote) {
 }
 
 // ---------------------------------------------------------------- path (saved on the hub, starts at the INIT spot)
-// Text, as control/PathPlan.java reads it: speed;x,y,heading,mode[,cx,cy[,cx,cy]];...
+// Text, as control/PathPlan.java reads it: speed[s];x,y,heading,mode[i][s][,cx,cy[,cx,cy]];...   i = intake on the way, s = shoots there
 let path = null, editing = false, picked = -1, drag = null, pendingPath = null, retryPathAt = 0;   // picked: -1 = INIT spot
 let undo = [];
 const inch = v => Math.round(Math.max(-HALF, Math.min(HALF, v)));
@@ -203,21 +205,33 @@ const turnOf = d => ((Math.round(d) % 360) + 360) % 360;
 function readPath(text) {
   if (!text) return null;
   const parts = text.split(";");
-  return { speed: +parts[0], points: parts.slice(1).map(p => {
+  return { speed: parseInt(parts[0]), shoot: parts[0].endsWith("s"), points: parts.slice(1).map(p => {
     const f = p.split(","), n = f.filter((_, i) => i !== 3).map(Number), bends = [];
     for (let i = 3; i < n.length; i += 2) bends.push({ x: n[i], y: n[i + 1] });
-    return { x: n[0], y: n[1], h: n[2], mode: f[3], bends };
+    return { x: n[0], y: n[1], h: n[2], mode: f[3][0], intake: f[3].includes("i"), shoot: f[3].includes("s"), bends };
   }) };
 }
 function pathText(p) {
-  return !p || !p.points.length ? "clear" : [p.speed, ...p.points.map(q =>
-      [q.x, q.y, q.h, q.mode, ...q.bends.flatMap(b => [b.x, b.y])].join(","))].join(";");
+  return !p || !p.points.length ? "clear" : [p.speed + (p.shoot ? "s" : ""), ...p.points.map(q =>
+      [q.x, q.y, q.h, q.mode + (q.intake ? "i" : "") + (q.shoot ? "s" : ""), ...q.bends.flatMap(b => [b.x, b.y])].join(","))].join(";");
 }
 /** The INIT spot the path starts from: the placed one, else the preset start on the red wall. */
 function pathStart() {
   if (placed) return start;
   const l = hiveLayout();
   return { x: Math.round(l.initX), y: Math.round(l.redY), h: 180 };
+}
+/** The raised cell a burst from here goes at, as in ShotZone.at: our hive (S on the red or the blue side), the cell that opens to this half. */
+function cellFrom(p) {
+  const l = hiveLayout();
+  return { x: p.x < 0 ? -l.offset : l.offset, y: pathStart().x < 0 ? -l.redY : l.redY };
+}
+/** Shooting points point at the cell. (Front / back first: the robot turns there.) */
+function aimShots() {
+  if (path) for (const q of path.points) if (q.shoot && q.mode === "h") {
+    const c = cellFrom(q);
+    q.h = turnOf(Math.atan2(c.y - q.y, c.x - q.x) * 180 / Math.PI);
+  }
 }
 function snapshot() { return { path: pathText(path), start: pathStart() }; }
 function remember(was) {
@@ -234,6 +248,7 @@ function sendPath() {
 function change(f) {
   const was = snapshot();
   f();
+  aimShots();
   remember(was);
   if (path && !path.points.length) path = null;
   if (picked >= (path ? path.points.length : 0)) picked = (path ? path.points.length : 0) - 1;
@@ -320,6 +335,23 @@ function drawPath() {
   for (const way of ways) for (const w of way) ctx.lineTo(px(w.x), py(w.y));
   ctx.stroke();
   const pts = path ? path.points : [];
+  ctx.strokeStyle = C.intake;                      // the intake is on
+  for (let i = 0; i < ways.length; i++) if (pts[i].intake && ways[i].length) {
+    const a = i ? pts[i - 1] : s;
+    ctx.beginPath();
+    ctx.moveTo(px(a.x), py(a.y));
+    for (const w of ways[i]) ctx.lineTo(px(w.x), py(w.y));
+    ctx.stroke();
+  }
+  ctx.strokeStyle = C.text;                        // the shots
+  ctx.lineWidth = 1.5;
+  for (const p of [path && path.shoot ? s : null, ...pts]) if (p && (p === s || p.shoot)) {
+    const c = cellFrom(p);
+    ctx.setLineDash([2, 5]);
+    ctx.beginPath(); ctx.moveTo(px(p.x), py(p.y)); ctx.lineTo(px(c.x), py(c.y)); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath(); ctx.arc(px(p.x), py(p.y), editing ? 13 : 8, 0, 2 * Math.PI); ctx.stroke();
+  }
   const spots = [s, ...pts], heads = [s.h, ...pts.map((q, i) => q.mode === "h" || !ways[i].length ? q.h : ways[i][ways[i].length - 1].h)];
   ctx.font = "bold 11px system-ui";
   ctx.textAlign = "center";
@@ -332,7 +364,7 @@ function drawPath() {
       poly(robotPath(p.x, p.y, heads[i] * Math.PI / 180));
       ctx.stroke();
       ctx.beginPath(); ctx.moveTo(px(p.x), py(p.y)); ctx.lineTo(px(n.x), py(n.y)); ctx.stroke();
-      if (i === 0 || p.mode === "h") {             // turn handle
+      if (i === 0 || p.mode === "h" && !p.shoot) { // turn handle
         ctx.fillStyle = C.bg;
         ctx.beginPath(); ctx.arc(px(n.x), py(n.y), 5, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
       }
@@ -361,7 +393,7 @@ function grab(cx, cy, reach) {
   for (const i of order) if (hit(i < 0 ? pathStart() : pts[i])) return { i };
   for (const i of order) {
     const p = i < 0 ? pathStart() : pts[i];
-    if ((i < 0 || p.mode === "h") && hit(nose(p, p.h))) return { i, turn: true };
+    if ((i < 0 || p.mode === "h" && !p.shoot) && hit(nose(p, p.h))) return { i, turn: true };
   }
   return null;
 }
@@ -373,6 +405,7 @@ function moveGrabbed(x, y) {
     p.h = turnOf(Math.abs(d - s) < 4 ? s : d);     // catches every 15 degrees
   } else { p.x = inch(x); p.y = inch(y); }
   if (drag.i < 0) { start = p; placed = true; }
+  aimShots();
 }
 function setBends(n) {
   const i = picked, q = path.points[i], a = i ? path.points[i - 1] : pathStart(), next = path.points[i + 1];
@@ -400,16 +433,22 @@ function pathPanel() {
       + (q && q.bends.length ? ", the white squares to bend the way." : ".");
   for (const b of $("pWay").querySelectorAll("button")) { b.disabled = !q; b.classList.toggle("on", !!q && q.bends.length === +b.dataset.bends); }
   for (const b of $("pMode").querySelectorAll("button")) { b.disabled = !q; b.classList.toggle("on", !!q && q.mode === b.dataset.mode); }
+  $("pIntake").disabled = !q;
+  $("pIntake").classList.toggle("on", !!q && q.intake);
+  $("pShoot").disabled = !n;
+  $("pShoot").classList.toggle("on", !!(q ? q.shoot : path && path.shoot));
   for (const b of $("pSpeed").querySelectorAll("button")) b.classList.toggle("on", (path ? path.speed : 50) === +b.dataset.speed);
   $("pName").textContent = q ? "Point " + (picked + 1) + " of " + n : "S: where the robot stands at INIT";
   $("pDel").disabled = !q;
   const way = q && q.mode !== "h" && places()[picked];   // front / back first: the heading comes from the way
   for (const [id, v] of [["pX", sel.x], ["pY", sel.y], ["pH", way && way.length ? turnOf(way[way.length - 1].h) : sel.h]]) if (document.activeElement !== $(id)) $(id).value = v;
-  $("pH").disabled = !!q && q.mode !== "h";
+  $("pH").disabled = !!q && (q.mode !== "h" || q.shoot);
   const same = remote && remote.text === pathText(path) && !pendingPath && !pendingStart;
+  const bursts = n ? path.points.filter(p => p.shoot).length + (path.shoot ? 1 : 0) : 0;
   $("pInfo").textContent = pendingPath ? "Waiting for the hub to save the path."
       : !n ? "No path yet. Edit path, then tap the field."
-      : same && remote.in ? "Saved on the hub: " + remote.in + " in, about " + remote.s + " s at " + path.speed + " %."
+      : same && remote.in ? "Saved on the hub: " + remote.in + " in, about " + remote.s + " s at " + path.speed + " %"
+          + (bursts ? ", " + bursts + (bursts > 1 ? " bursts" : " burst") + " at the " + (pathStart().x < 0 ? "blue" : "red") + " hive" : "") + "."
           + " The robot drives it with the OpMode, never from here." : "";
   $("pathWarn").textContent = same && remote.warn ? "The robot " + remote.warn + "." : "";
 }
@@ -922,6 +961,8 @@ for (const b of $("pMode").querySelectorAll("button")) b.onclick = () => change(
   if (b.dataset.mode === "h" && way.length) q.h = turnOf(way[way.length - 1].h);      // keeps the way it pointed
   q.mode = b.dataset.mode;
 });
+$("pIntake").onclick = () => change(() => { const q = path.points[picked]; q.intake = !q.intake; });
+$("pShoot").onclick = () => change(() => { const q = picked < 0 ? path : path.points[picked]; q.shoot = !q.shoot; });
 for (const b of $("pSpeed").querySelectorAll("button")) b.onclick = () => change(() => { path = path || { speed: 50, points: [] }; path.speed = +b.dataset.speed; });
 $("pDel").onclick = () => change(() => { path.points.splice(picked, 1); });
 for (const id of ["pX", "pY", "pH"]) $(id).onchange = e => {
