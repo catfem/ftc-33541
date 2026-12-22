@@ -28,7 +28,7 @@ need a field check. See [Shot light](README-33541.md#shot-light-21-dec-2026) for
 
 ## In one minute
 
-- **On the robot now:** commit `227aba6`, installed 22 Dec 12:42 (APK md5 `0ee4d300`), not tried yet. Before it: `984ddfc` (11:48), `d60df64` (11:26), `faa5a10` (11:00), `2cb7df0` (09:53), and
+- **On the robot now:** commit `cbf8ec3`, installed 22 Dec 13:44 (APK md5 `8dc721d1`), not tried yet. Before it: `227aba6` (12:42), `984ddfc` (11:48), `d60df64` (11:26), `faa5a10` (11:00), `2cb7df0` (09:53), and
   `12d2d3f`, installed 21 Dec 12:08 (md5 `c07bdf1a`), which has
   everything merged to `master` (PR #1 and PR #2), the new Odometry Setup (`9a3f682`) and the
   fix for **the chassis swinging back and forth while standing still** (`8aff067`: the heading
@@ -78,7 +78,7 @@ need a field check. See [Shot light](README-33541.md#shot-light-21-dec-2026) for
   position has 30 % and none while it is impossible, failed reads are thrown away, and it stops pushing a way a pod counts nothing in.
   Tested on the PC and against today's logs only.
 - The motor estimate of `faa5a10` changed the position by 0.6 in in all runs together: it was not what made it inaccurate.
-- **22 Dec afternoon, in the code, NOT on the robot yet: the position gets a prediction and the walls** (README "The position: pods + prediction + walls").
+- **22 Dec, installed 13:44, not tried on the robot yet: the position gets a prediction and the walls** (README "The position: pods + prediction + walls").
   Where a pod is off the floor or counts nothing one way, the way the motors should have moved the robot counts; pushing on a wall corrects the position; gamepad 1
   left stick held down 0.5 s = "standing flat against a wall now". Real logs: a 9 min drive no longer spreads over 418 in but 188 (the field allows ~128).
   Simulated with good pods: no worse than before. **To do:** repair the forward pod; measure the field wall to wall and the robot from its turning point to its front, left and right
