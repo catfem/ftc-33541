@@ -1037,6 +1037,26 @@ on the flywheel.
 New log columns in `33541_shooter_*.csv`: `vread` (last real reading; `volts` is now the corrected
 value), `amps` (current the robot can see), `x`, `y`, `heading`, `drive` (drive state).
 
+### Full speed sideways (23 Dec 2026)
+
+**Only simulated so far, not tried on the robot.** Asked for: full speed when strafing. The four
+motors share `|forward| + |sideways| + |turn| <= 1`, so everything that is not along the way driven
+costs speed. In 99 full-stick strafes of the 22 Dec logs only 75% of the power went sideways:
+
+- **14% went into the other axis**: the stick or the robot was a few degrees off. Now, near full
+  stick, up to 8 degrees off the robot's own axes are left out (`DRIVE_STRAIGHT_DEG`); further off
+  it is stretched, so nothing jumps. Below 70% stick the robot goes exactly where the stick says.
+- **11% went into turning back.** Driving right always turns our robot clockwise (80% of the
+  strafes). That fits its weight being ~0.5 in **in front of** the middle of the wheels. The drive
+  now counters it before the gyro sees it (`DRIVE_YAW_FF`).
+
+Simulated with that weight (`python tools/physim/drivesim2d.py strafe`): 4% further in 1.2 s, 5% in
+2 s. In the first half second the grip of the wheels is the limit, no code changes that.
+
+**What brings more is mechanical: the weight half an inch further back** makes the robot ~6% faster
+sideways, on top of the above. The battery (~0.6 kg) moved 10 in back does it. Then set
+`DRIVE_YAW_FF = 0`. To check: heading hold off, full stick sideways: it should not turn.
+
 ### Loop time (23 Dec 2026)
 
 **Not measured on the robot yet**: the TeleOp shows its loop time, compare it with the numbers here.

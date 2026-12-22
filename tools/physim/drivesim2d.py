@@ -113,6 +113,9 @@ BASE = dict(
     BLIND_S=0.4,         # a hold pushed a way the pod never counted in for this long without a count: stop
     BLIND_PART=0.07,     # "without a count": slower than this share of the wheels' free speed at that power
     BLIND_BOTH=False,    # True: only while the pod stands still (moving the other way = being pushed: no check)
+    # full speed sideways (DriveAssist.straighten and DRIVE_YAW_FF; `drivesim2d.py strafe`)
+    SNAP=0.0,            # deg: at full stick this close to straight or sideways (of the robot) = exactly that
+    YAW_FF=0.0,          # turn power against the turn that driving sideways makes, per sideways power
 )
 
 
@@ -307,6 +310,10 @@ class Robot:
             c, sn = math.cos(th), math.sin(th)
             f = forward * c - strafe * sn
             st = forward * sn + strafe * c
+            if not turning and s.hLocked and not (cell and abs(wrap(s.hTarget - s.heading)) > math.radians(2)):
+                f, st = straighten(f, st, math.radians(g['SNAP']))
+            if active and s.hLocked:
+                tc = clamp(tc - g['YAW_FF'] * st / max(1.0, abs(f) + abs(st) + abs(tc)), -1, 1)
         fc = sc = 0.0
         # ---- position hold
         speed = math.hypot(s.vx, s.vy)
@@ -410,6 +417,22 @@ class Robot:
         return u
 
 
+def straighten(f, st, snap):
+    """The stick within `snap` (rad) of the robot's own axes: exactly along them (the motors share |f| + |s| + |t| <= 1,
+    so a few degrees off take 10-15 % of the speed). In between it is stretched, no jumps. Only near full stick."""
+    size = math.hypot(f, st)
+    snap *= clamp((abs(f) + abs(st) - 0.7) / 0.3, 0, 1)
+    if size == 0 or snap <= 0:
+        return f, st
+    small = math.atan2(min(abs(f), abs(st)), max(abs(f), abs(st)))
+    q = math.pi / 4
+    small = max(0.0, small - snap) * q / (q - snap)
+    a, b = size * math.cos(small), size * math.sin(small)
+    if abs(f) < abs(st):
+        a, b = b, a
+    return math.copysign(a, f), math.copysign(b, st)
+
+
 def mix(mode, drv, cor, floor=0.0):
     """'equal': add, and the drivetrain shares the power out (|f|+|s|+|t| <= 1) - a hold's
     correction and the driver's stick are cut by the same factor. 'prio': the holds' corrections
@@ -450,7 +473,7 @@ def mix(mode, drv, cor, floor=0.0):
 class World:
     def __init__(s, mass=14.0, mu=1.0, inertia_k=1.0, voc=12.6, loop=0.010, jitter=0.3,
                  vel_noise=0.15, w_noise=0.004, seed=1, flip=False, odo_fwd=1.0, odo_side=1.0,
-                 pp_lag=0.0, cmd_at=0.5, stick=0.05, read_cost=0.0, drag=3.0, pod_back=1.0):
+                 pp_lag=0.0, cmd_at=0.5, stick=0.05, read_cost=0.0, drag=3.0, pod_back=1.0, cg=0.0):
         s.m = mass
         s.I = inertia_k * mass * (0.457 ** 2 + 0.457 ** 2) / 12
         s.mu = mu
@@ -476,6 +499,9 @@ class World:
         # pod_back: the share the forward pod counts when it rolls BACKWARD (0 = the robot of 22 Dec: its
         # wheel didn't roll on the floor that way)
         s.pod_back = pod_back
+        # cg (in): the centre of mass this far in front of the middle of the wheels (- = behind it). The wheels there
+        # carry more, and driving sideways turns the robot (22 Dec logs: right = clockwise, left = counterclockwise)
+        s.cg = cg * IN
         s.odx = s.ody = 0.0
         s.x = s.y = s.h = 0.0
         s.vX = s.vY = s.w = 0.0
@@ -517,7 +543,7 @@ class World:
         s.press_s = s.press_run = s.press_max = 0.0     # time pressing (> 20 N) on an 'opp' wall
         s.touch_run = s.touch_max = 0.0                 # time touching it (what a PIN count sees)
         n_w = s.m * G / 4
-        fmax = s.mu * n_w
+        load = [1 + sgn(w[0]) * s.cg / LX for w in WHEELS]      # share of the weight on each wheel
         u = [0.0] * 4
         pend = None                     # command waiting to reach the motors
         t = 0.0
@@ -557,6 +583,8 @@ class World:
             Fx = Fy = tau = 0.0
             for k in range(4):
                 px, py, cs = WHEELS[k]
+                px -= s.cg
+                fmax = s.mu * n_w * load[k]
                 vcx = vxr - s.w * py
                 vcy = vyr + s.w * px
                 wk = s.ww[k]
@@ -565,8 +593,8 @@ class World:
                 if abs(slip) > 0.05:
                     fp *= 0.85
                 va = (cs * vcx + vcy) / SQ2
-                fx = fp / SQ2 - cr * va * cs / SQ2
-                fy = -cs * fp / SQ2 - cr * va / SQ2
+                fx = fp / SQ2 - cr * load[k] * va * cs / SQ2
+                fy = -cs * fp / SQ2 - cr * load[k] * va / SQ2
                 Fx += fx
                 Fy += fy
                 tau += px * fy - py * fx
@@ -865,7 +893,8 @@ LOG = dict(loop=0.022, read_cost=0.004, jitter=0.4, pp_lag=0.005, drag=7.0)
 # ALU = the robot now: 12 kg on the team's word. The other numbers of the first one are the best of 1760 tried on 49
 # clean drives of the 22 Dec logs, compared after 0.2, 0.4, 0.8 s and at the end (drivereplay.py): it goes forward 1.09 x,
 # sideways 1.00 x and turns 1.19 x as far as the real one. What the 19 kg robots below got wrong was the grip: 0.49, not 1.
-ALU_LOG = dict(LOG, mass=12.0, inertia_k=0.78, stick=0.105, drag=8.4, mu=0.49)
+# cg: 26 starts sideways of 22 Dec turned 1.8 deg (median) and took 0.11 turn power; so does the weight 0.5 in to the front.
+ALU_LOG = dict(LOG, mass=12.0, inertia_k=0.78, stick=0.105, drag=8.4, mu=0.49, cg=0.5)
 ALU = [
     dict(ALU_LOG, cmd_at=0.8, seed=71),
     dict(ALU_LOG, inertia_k=0.40, stick=0.13, cmd_at=1.0, seed=72),
@@ -1045,7 +1074,8 @@ TUNED = dict(BASE, VEL='mixed', LOCK='brake', MIX='stand',
              H_KP=2.2, H_KD=0.24, H_KS=0.017, H_DB=0.0016, H_KB=0.16, H_LOCK_W=0.47,
              T_KP=0.18, V_NEW=1.0,                         # (then H_KP and H_KD are not used)
              P_KP=0.26, P_KD=0.036, P_KS=0.05, P_DB=0.25, P_FLOOR=0.5, PIN=True,
-             BLIND='ignore', BLIND_BOTH=True, BLIND_S=0.15)
+             BLIND='ignore', BLIND_BOTH=True, BLIND_S=0.15,
+             SNAP=8.0, YAW_FF=0.07)
 
 
 # pin guard (rule G421): 'we' = ours returns to its spot into a robot that shoved it and then stays,
@@ -1220,6 +1250,45 @@ def aim_test(g):
                 print('%-44s %8.2f (%4.2f) s %7.1f (%4.1f) deg %9.2f (%5.2f) deg %6.2f (%4.2f) deg' % ((sc[0],) + m('t') + m('over') + m('worst') + m('swing')))
 
 
+def _strafe_one(args):
+    """Full stick `deg` off straight sideways for `dur` s: {inches along the stick's way, worst heading error (deg),
+    how far off the stick's way it went (deg), turn power needed, sideways power}"""
+    g, wkw, (side, deg, dur) = args
+    a = math.radians(deg)
+    w = World(**wkw)
+    rb = Robot(g, True)
+    sticks = DriveSticks(math.sin(a), side * math.cos(a), 0.3, 0.3 + dur)
+    seen = []
+    plain = rb.wheels
+
+    def wheels(f, st, t, volts):
+        u = plain(f, st, t, volts)
+        seen.append((abs(u[0] + u[1] - u[2] - u[3]) / 4, abs(u[0] - u[1] - u[2] + u[3]) / 4))
+        return u
+    rb.wheels = wheels
+    tr = w.run(rb, sticks, 0.3 + dur)
+    n = [x for x in seen if x[1] > 0.3]
+    e = tr[-1]
+    wx, wy = math.sin(a), -side * math.cos(a)
+    along, off = e[1] * wx + e[2] * wy, e[1] * -wy + e[2] * wx
+    return (along, max(abs(p[3]) for p in tr), abs(math.degrees(math.atan2(off, along))),
+            sum(x[0] for x in n) / len(n), sum(x[1] for x in n) / len(n))
+
+
+def strafe_test(gains):
+    """python drivesim2d.py strafe: full stick sideways, the weight 0.3 and 0.7 in in front of the middle of the wheels (like the 22 Dec starts)."""
+    from multiprocessing import Pool
+    robots = [dict(w, cg=c) for w in ALU for c in (0.3, 0.7)]
+    scen = [(s, d, t) for s in (-1, 1) for d in (-8, 0, 8) for t in (0.6, 1.2)]
+    with Pool() as pool:
+        print('%-34s %16s %16s %14s %14s %10s %10s' % ('', 'inches in 0.6 s', 'inches in 1.2 s', 'heading off', 'way off', 'turn', 'sideways'))
+        for label, g in gains:
+            res = pool.map(_strafe_one, [(g, w, sc) for sc in scen for w in robots], chunksize=4)
+            av = lambda i, dur: (lambda v: sum(v) / len(v))([x[i] for x, sc in zip(res, [sc for sc in scen for _ in robots]) if sc[2] in dur])
+            print('%-34s %16.1f %16.1f %10.1f deg %10.1f deg %10.3f %10.3f' % (label, av(0, (0.6,)), av(0, (1.2,)),
+                  av(1, (0.6, 1.2)), av(2, (0.6, 1.2)), av(3, (0.6, 1.2)), av(4, (0.6, 1.2))), flush=True)
+
+
 class DriveSticks:
     """The driver holds this left stick from t0 to t1 (a class: the process pool must copy it)."""
     def __init__(s, forward, strafe, t0, t1):
@@ -1247,6 +1316,10 @@ if __name__ == '__main__':
         sys.exit(0)
     if len(sys.argv) > 1 and sys.argv[1] == 'aim':
         aim_test(dict(TUNED))
+        sys.exit(0)
+    if len(sys.argv) > 1 and sys.argv[1] == 'strafe':
+        strafe_test([('before', dict(TUNED, SNAP=0.0, YAW_FF=0.0))] + [('snap %g deg, yaw %.2f' % (a, y), dict(TUNED, SNAP=a, YAW_FF=y))
+                                                                      for a, y in ((0, .07), (8, 0), (8, .07), (12, .07))])
         sys.exit(0)
     if len(sys.argv) > 1 and sys.argv[1] == 'hold':
         hold_test(dict(TUNED))

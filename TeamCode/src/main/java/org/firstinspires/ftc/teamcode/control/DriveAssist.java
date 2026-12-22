@@ -19,6 +19,10 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *    "forward" = away from the driver (the way the robot faced at the start, or at gamepad 1
  *    back). The stick's size is kept, so a full stick is full speed in any direction the
  *    mecanum can go (45 deg off the robot's axes the mecanum itself is 1/sqrt(2) as fast).
+ *  - Full speed sideways (23 Dec 2026): the 4 motors share |forward| + |sideways| + |turn| <= 1, so whatever is not
+ *    along the way driven costs speed. Near full stick a few degrees off the robot's own axes are left out
+ *    (straighten, DRIVE_STRAIGHT_DEG), and the turn that driving sideways causes on our robot is countered before the
+ *    gyro sees it (DRIVE_YAW_FF).
  *  - Heading hold (HEADING_HOLD, Pinpoint gyro): right stick turns; released, the robot first
  *    brakes the turn (HEADING_BRAKE_KD) and locks the heading only once it has stopped turning
  *    (HEADING_LOCK_RATE), so it never swings back to where the stick was let go; then it keeps
@@ -178,6 +182,16 @@ public class DriveAssist {
             f = forward * c - strafe * sn;
             s = forward * sn + strafe * c;
         }
+        boolean aiming = !Double.isNaN(aimError) && !isAimed();
+        if (moving && !turning && headingLocked && !aiming) {
+            double[] way = straighten(f, s, Math.toRadians(DRIVE_STRAIGHT_DEG));
+            f = way[0];
+            s = way[1];
+        }
+        if (moving && headingLocked) {
+            double share = s / Math.max(1, Math.abs(f) + Math.abs(s) + Math.abs(turnOut));
+            turnOut = Math.max(-1, Math.min(1, turnOut - DRIVE_YAW_FF * share));
+        }
 
         // ---------------- position hold (counter hit)
         if (moving || turning || !POSITION_HOLD || !loc.hasPose() || !loc.isDirectionOk() || headingBackwards) {
@@ -224,6 +238,22 @@ public class DriveAssist {
         if (!Double.isNaN(aimError)) state += isAimed() ? " | AIMED" : " | turning to aim";
         if (clockS < pinNoteUntilS) state += " | " + pinNote;
         drive.driveRobotCentric(f, s, turnOut);
+    }
+
+    /**
+     * The stick within `snap` (rad) of the robot's own axes drives exactly along them; further off it is stretched, so
+     * nothing jumps, and 45 deg stays 45 deg. Only near full stick (from 70 % on): slow driving goes exactly where the stick says.
+     * @return {forward, sideways}, as long as before
+     */
+    static double[] straighten(double f, double s, double snap) {
+        double a = Math.abs(f), b = Math.abs(s), quarter = Math.PI / 4;
+        snap *= Math.max(0, Math.min(1, (a + b - 0.7) / 0.3));
+        if (snap <= 0) return new double[]{f, s};
+        double size = Math.hypot(a, b), off = Math.atan2(Math.min(a, b), Math.max(a, b));
+        off = Math.max(0, off - snap) * quarter / (quarter - snap);
+        double main = size * Math.cos(off), other = size * Math.sin(off);
+        return a >= b ? new double[]{Math.copySign(main, f), Math.copySign(other, s)}
+                : new double[]{Math.copySign(other, f), Math.copySign(main, s)};
     }
 
     /** The Odometry Setup's steering (the holds: TurnLoop). Turn power (+ = left): error and turn rate in rad and rad/s, + = left; targetRate = how fast the target turns. */

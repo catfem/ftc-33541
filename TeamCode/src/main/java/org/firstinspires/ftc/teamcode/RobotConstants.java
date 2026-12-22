@@ -247,6 +247,16 @@ public class RobotConstants {
     public static double TURN_PER_RAD = 8.5, TURN_BRAKE = 9, TURN_MAX = 7, TURN_KP = 0.18;
     public static double TURN_KI = 1.0, TURN_PUSH_MAX = 0.15, TURN_PUSH_BELOW = 0.6;
     /**
+     * Full speed sideways (DriveAssist, 23 Dec 2026). In the full-stick strafes of 22 Dec only 75 % of the motors' power went
+     * sideways: 14 % went into the other axis (stick or heading a few degrees off), 11 % into turning back.
+     * DRIVE_STRAIGHT_DEG: at full stick, this close to straight or sideways (of the robot) = exactly that way. 0 = off.
+     * DRIVE_YAW_FF: turn power per sideways power, against the turn it causes: our weight is ~0.5 in in front of the
+     * middle of the wheels, so driving right turns the robot clockwise (80 % of 99 strafes). Weight moved? Moved back until
+     * it strafes straight by itself: 0 here, and ~6 % faster sideways.
+     * Tuned with drivesim2d.py strafe: 4 % further in 1.2 s, 5 % in 2 s.
+     */
+    public static double DRIVE_STRAIGHT_DEG = 8, DRIVE_YAW_FF = 0.07;
+    /**
      * Right stick released while the robot still turns: brake the turn first (turn power per
      * rad/s), and lock the heading only once it turns slower than HEADING_LOCK_RATE (rad/s), or
      * after HEADING_LOCK_MAX_S. (Before: locked after 0.25 s wherever it was, and a heavy robot
