@@ -617,8 +617,10 @@ INIT, press START. Gamepad 1:
   time to make room; in the middle of a movement that starts the movement over. B starts from the beginning.
 - **The questions matter.** If a motor direction and a pod direction are both wrong, the numbers look right
   to the robot. X stops the setup and says what to change.
-- It also stops with the reason if the pod plugs are swapped, a pod doesn't touch the floor, the Pinpoint is
-  upside down or the robot doesn't turn.
+- **An uneven floor doesn't stop it** (22 Dec): pods that miss counts give a warning and it goes on. If a drive
+  doesn't show which way a pod counts, hold A to try again, or press **Y = use it as it is**.
+- Only wiring mistakes stop it, with the reason: pod plugs swapped, Pinpoint upside down, the robot doesn't
+  turn, or you answer X. Those would make the robot run away.
 - About 25 s of driving. In the drive simulator (13 robots) it measures both pods within 2.5 mm with four
   equal motors. With one or two weak motors it finds another turning point 8–23 mm beside the middle. The
   position is still right: it is then the position of that point. (`OdometryCalibrationTest` runs the real code on made-up robots.)
@@ -637,13 +639,38 @@ power, and keeps going. More PID gain can't fix that: it only pushes the wrong w
 - **22 Dec: the other half of it was the strafe itself.** The logs only show that the strafe motors and the
   sideways pod disagreed. With left / right wired the wrong way round (see "Drive motors"), the setup pushed by
   hand on 21 Dec made them agree by having the pod backwards too, so the position was mirrored sideways. With
-  the wiring right, that setup would run away again. So no setup saved before 22 Dec is used any more
-  (`setup=pinpoint`, `pinpoint2` in `33541_odometry.txt`): no position, counter hit, auto aim or speed by
-  distance until the setup is run again (it saves `setup=pinpoint3`). The screen says "the saved setup is
-  the OLD one". Field-centric and the heading hold still work.
+  the wiring right, that setup would run away again, so TeleOp doesn't trust the directions in it: see the next part.
 - Not added: a guard that stops the counter hit when it speeds away from its spot. Without
   encoders on the drive motors, a robot shoving ours looks the same, and in the sim it tripped
   in 79 of 396 runs of real hits, shoves and pins, even only beyond 20 in from the spot.
+
+**Any setup works, and the pods are weighed against the motors (22 Dec 2026).** Team idea: work out from the motor
+powers, their time and the heading where the robot should have gone, and weigh that with the real odometry
+(`subsystems/OdometryBlend`). It does two things:
+1. **Which way does each pod count?** With an old setup, or one saved "as it is", the first ~0.4 s of clear driving
+   forward and sideways decide. A pod that counts backwards is turned round for this run, with everything it
+   counted so far. The counter hit waits for that; the Driver Station line "Pods" says what is missing. Nothing
+   is saved. With a checked setup, "the other way" means the motors are wired wrong: the counter hit stays off.
+2. **What did a pod miss on a bump?** A pod that stops *and* comes back faster than the robot can brake and speed up
+   was off the floor. That part is put back, half from the motors' estimate, half from the pod's speed
+   before and after (`ODO_MOTOR_WEIGHT`). Otherwise the pods count 100 %.
+
+Why the motors don't get a fixed weight: pushing on a wall, or pushed by a robot, they "drive" without moving.
+Inches off after 25 s of driving (`tools/physim/odoblend.py`, mean of 20 drives):
+
+| | good pods, open | short bumps, open | good pods, walls + hits | short bumps, walls + hits |
+|---|---|---|---|---|
+| pods alone | 0.0 | 23.7 | 0.0 | 10.6 |
+| fixed 10 % motors | 5.2 | 18.2 | 26.5 | 26.2 |
+| motors alone | 52 | 52 | 265 | 265 |
+| **on the robot** | **0.0** | **8.7** | **0.0** | **6.9** |
+
+- The bumps are made up (a pod loses 0.04-0.25 s of its motion every 0.8-3 s). How often ours really does is not
+  known: the shooter log now has `odo_filled` (inches put back) and the drive powers `cmd_forward`,
+  `cmd_right`, `cmd_turn`.
+- It can't fix a pod that always reads a few percent short, and long lifts near walls get no better. Only
+  something that sees the field can (the Limelight).
+- Only while the driver drives. The counter hit uses the pods alone. `ODO_FILL_GAPS = false` = pods alone always.
 
 **21 Dec: the heading swung back and forth standing still.** The 21 Dec hub logs show it
 swinging ±1.5–3° about 6.5 times a second while holding the heading. It started mostly right
@@ -678,8 +705,8 @@ the pin guard are unchanged. Re-checked with the new gains:
 - **Backwards-heading guard:** no false trips. It catches an upside-down Pinpoint a little later
   (above).
 
-Until it is saved there is no position and no counter hit, so a pod that counts the wrong way
-can never push the robot off. Field-centric and the heading hold work without it (20 Dec): they
+Without any setup there is no position and no counter hit; with an old or rough one the counter hit waits until
+the pods and the motors agree. So a pod that counts the wrong way can never push the robot off. Field-centric and the heading hold work without it (20 Dec): they
 need only the Pinpoint's gyro, which zeroes itself at INIT (keep the robot still then).
 Field-centric "forward" is the way the robot faces when START is pressed (or at gamepad 1 back).
 
@@ -1099,8 +1126,8 @@ Nothing changes while you drive. Settings change only when:
 - **You change a pollen's trim** (gamepad 2 dpad up / down). Saved at once. Submitting the same burst
   again replaces its report, and share/back undoes it.
 - **The odometry setup is run** ("33541 Odometry Setup", Y to save): pod directions and positions,
-  in `33541_odometry.txt`. Nothing else writes it. A file from before 21 Dec is not used (see
-  "21 Dec: the counter hit flew off towards a push").
+  in `33541_odometry.txt`. Nothing else writes it. Directions from a file before 22 Dec are
+  checked while driving, every run (see "Any setup works").
 - **A calibration is run.** "Shooter Test + Log" or "Calibrate from latest log" refits the flywheel
   model (`control/FlywheelModel`, which sets the PIDF gains) and the burst gap. Run one after
   anything on the shooter changes (roller, chain, motor, friction).
@@ -1121,7 +1148,7 @@ The learned state from 17 Dec is backed up in `backups/v17dec-learned/`.
 | Path | Contents |
 |---|---|
 | `RobotConstants.java` | Every name and number, with the reason behind it |
-| `subsystems/` | Intake, Supply (full power), Shooter (PIDF + battery compensation), Drivetrain (+ reversal cap), Localizer (Pinpoint pods + gyro, Limelight), ShotLight (the green / red light) |
+| `subsystems/` | Intake, Supply (full power), Shooter (PIDF + battery compensation), Drivetrain (+ reversal cap), Localizer (Pinpoint pods + gyro, Limelight), OdometryBlend (pods weighed against the motors), ShotLight (the green / red light) |
 | `control/` | `FlywheelModel` (motor + flywheel physics), `PIDFController`, `DriveAssist` (field-centric, heading hold, counter hit) |
 | `tuning/` | `BurstController` (one burst: per-pollen aims, supply hold, spin-up, flywheel power, counting, reports, counters), `PollenDetector`, `ShotWindow`, `BallReport`, `ShooterCalibrator`, `ShooterGainStore`, `ShooterLog`, `PollenLog` |
 | `opmodes/` | The OpModes above; `FeedControl` = the trigger logic shared by TeleOp, the test and Auto |

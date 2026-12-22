@@ -72,9 +72,10 @@ public class Robot {
     public void update() {
         for (LynxModule hub : hubs) hub.clearBulkCache();
 
+        localizer.setMotors(drive.getPowerForward(), drive.getPowerLeft(), voltage);   // since the last loop
         localizer.update();
         drive.setGroundSpeed(localizer.getVx(), localizer.getVy(), localizer.getOmega(), voltage,
-                localizer.hasPose());
+                localizer.hasPose() && localizer.isDirectionOk());
 
         // Battery: a read is a separate hub command (~1-2 ms), so read often only while the
         // shooter needs it, and carry the reading with the currents the robot can see.

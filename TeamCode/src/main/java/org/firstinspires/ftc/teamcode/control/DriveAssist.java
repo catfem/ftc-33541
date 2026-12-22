@@ -6,7 +6,6 @@ import com.qualcomm.robotcore.util.RobotLog;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.subsystems.Drivetrain;
 import org.firstinspires.ftc.teamcode.subsystems.Localizer;
-import org.firstinspires.ftc.teamcode.tuning.OdometryStore;
 import org.firstinspires.ftc.teamcode.web.FieldView;
 
 import java.util.Locale;
@@ -100,6 +99,7 @@ public class DriveAssist {
         boolean headingOk = loc.hasHeading() && !headingBackwards && pauseLeftS <= 0;
         boolean moving = forward != 0 || strafe != 0;
         boolean turning = turn != 0;
+        loc.setDriven(moving);
 
         // ---------------- heading hold
         double turnOut = turn, targetRate = 0;
@@ -170,7 +170,7 @@ public class DriveAssist {
         }
 
         // ---------------- position hold (counter hit)
-        if (moving || turning || !POSITION_HOLD || !loc.hasPose() || headingBackwards) {
+        if (moving || turning || !POSITION_HOLD || !loc.hasPose() || !loc.isDirectionOk() || headingBackwards) {
             posLocked = false;
             pinStage = 0;                            // the driver's: a check stops
             pinStillS = 0;
@@ -306,9 +306,8 @@ public class DriveAssist {
                 FIELD_CENTRIC && !headingOk(loc) ? (headingBackwards ? " (heading runs BACKWARDS)"
                         : pauseLeftS > 0 ? " (heading hold paused: turned the wrong way)" : " (no heading: Pinpoint not answering)") : "",
                 HEADING_HOLD && headingOk(loc) ? "on" : "off",
-                POSITION_HOLD && loc.hasPose() && !headingBackwards ? "on"
-                        : (POSITION_HOLD ? (loc.hasPose() ? "off" : OdometryStore.oldSetup ? "off (old setup: run the Odometry Setup again)"
-                                : "off (no position: run the setup)") : "off"));
+                POSITION_HOLD && loc.hasPose() && loc.isDirectionOk() && !headingBackwards ? "on"
+                        : !POSITION_HOLD || headingBackwards ? "off" : !loc.hasPose() ? "off (no position: run the setup)" : "waits (see Pods)");
         if (headingBackwards)
             t.addLine("!! HEADING RUNS BACKWARDS: the hold turned the robot one way, the gyro said the other."
                     + " Is the Pinpoint upside down? Heading hold, field-centric, counter hit OFF. Run 33541 Odometry Setup.");

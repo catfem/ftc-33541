@@ -47,9 +47,11 @@ need a field check. See [Shot light](README-33541.md#shot-light-21-dec-2026) for
   all it has. The battery dropped as much with the old build (1.1-1.5 V), so it most likely jammed before the
   PID too. It sticks with only 2 pollen in (team), so it is a real
   jam, not a full supply. The team is fixing it mechanically; no code change. No shots were fired today.
-- **Next: run 33541 Odometry Setup once.** The setup saved on 21 Dec was measured with the
-  drive motors wired the wrong way round and is ignored: without a new one there is no position, counter hit,
-  auto aim or speed by distance.
+- **22 Dec, not installed yet: any Odometry Setup works.** The team's floor makes the pods inexact, and the setup
+  used to refuse then. Now it warns and goes on (Y = use it as it is), old setups count too, and TeleOp checks each pod's direction against the motors
+  in the first moments of driving (forward and sideways; the counter hit waits). The pods are also weighed
+  against the motors: what a pod missed on a bump is put back (`OdometryBlend`, README "Any setup works").
+  Simulated only. The build on the robot (`2cb7df0`) still ignores the 21 Dec setup.
 - **Next:** test standing still and the counter hit on the real robot (step 3 below).
 - **Not pushed:** branch `team33541-odometry-sideways` (`9a3f682`, `8aff067`, `12d2d3f` and this
   page) is only on this laptop. `master` on GitHub is `8429866`.

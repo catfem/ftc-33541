@@ -21,6 +21,8 @@ public class OdometryCalibrationTest {
         double strafeTurn = 0;                                                  // strafing also turns it (rad/s)
         double x, y, h, vf, vl, w, podX, podY;
         final Random random = new Random(33541);
+        Random bumps = null;                                                    // a pod off the floor now and then
+        double upX = 0, upY = 0;
 
         void step(double forward, double strafe, double turn, double dt) {
             double wantW = -turn * 9.4 * turnDir - strafe * strafeTurn, wantF = forward * 2370 * forwardDir, wantL = -strafe * 1900 * strafeDir;
@@ -32,8 +34,14 @@ public class OdometryCalibrationTest {
             h += w * dt;
             x += (bf * Math.cos(h) - bl * Math.sin(h)) * dt;
             y += (bf * Math.sin(h) + bl * Math.cos(h)) * dt;
-            podX += forwardPodUp ? 0 : fwdSign * (bf - w * leftMm) * dt;
-            podY += sideSign * (bl + w * aheadMm) * dt;
+            if (bumps != null) {                                                // ~20 % of the time, 0.05-0.3 s each
+                if (upX <= 0 && bumps.nextDouble() < dt / 0.8) upX = 0.05 + 0.25 * bumps.nextDouble();
+                if (upY <= 0 && bumps.nextDouble() < dt / 0.8) upY = 0.05 + 0.25 * bumps.nextDouble();
+                upX -= dt;
+                upY -= dt;
+            }
+            podX += forwardPodUp || upX > 0 ? 0 : fwdSign * (bf - w * leftMm) * dt;
+            podY += upY > 0 ? 0 : sideSign * (bl + w * aheadMm) * dt;
         }
 
         int count(double mm) { return (int) Math.round(mm * RobotConstants.ODO_TICKS_PER_MM); }
@@ -46,10 +54,14 @@ public class OdometryCalibrationTest {
     /** A driver who holds A, lets go when asked, and says what they saw. */
     private OdometryCalibration run(Bot bot, double seconds) {
         OdometryCalibration cal = new OdometryCalibration();
-        Step seen = null;
-        double since = 0;
         t = 0;
-        while (t < seconds && cal.getStep() != Step.DONE && cal.getStep() != Step.FAILED) {
+        return keepGoing(cal, bot, seconds);
+    }
+
+    private OdometryCalibration keepGoing(OdometryCalibration cal, Bot bot, double seconds) {
+        Step seen = null;
+        double since = t, end = t + seconds;
+        while (t < end && cal.getStep() != Step.DONE && cal.getStep() != Step.FAILED) {
             Step step = cal.getStep();
             if (step != seen && !(step == Step.SPIN_RIGHT)) since = t;           // new instruction: let go, read it
             seen = step;
@@ -114,9 +126,6 @@ public class OdometryCalibrationTest {
         bot.turnDir = 0;
         failsWith(run(bot), "doesn't turn");
         bot = new Bot();
-        bot.forwardPodUp = true;
-        failsWith(run(bot), "touching the floor");
-        bot = new Bot();
         bot.strafeDir = -1;                                                     // only the driver's eyes can tell
         failsWith(run(bot), "LF <-> LB");
         bot = new Bot();
@@ -134,6 +143,36 @@ public class OdometryCalibrationTest {
         OdometryCalibration cal = run(bot, 20);
         assertEquals(Step.FORWARD, cal.getStep());
         assertTrue(cal.warn, cal.warn.contains("try again"));
+        assertTrue(cal.isUnclear());
+    }
+
+    @Test public void aBadFloorDoesNotStopIt() {
+        for (int seed = 0; seed < 20; seed++) {                                 // pods that keep losing the floor
+            Bot bot = new Bot();
+            bot.sideSign = seed % 2 == 0 ? 1 : -1;
+            bot.bumps = new Random(seed);
+            OdometryCalibration cal = run(bot);
+            assertEquals(seed + " " + cal.warn, Step.DONE, cal.getStep());
+            assertTrue(cal.directionsChecked);
+            assertEquals(1, cal.forwardSign, 0);
+            assertEquals(bot.sideSign, cal.sidewaysSign, 0);
+            assertEquals(bot.aheadMm, cal.aheadMm, 45);                         // rough, but on the right side
+        }
+    }
+
+    @Test public void aPodThatShowsNothingCanBeUsedAsItIs() {
+        Bot bot = new Bot();
+        bot.forwardPodUp = true;
+        OdometryCalibration cal = run(bot, 25);
+        assertEquals(cal.warn, Step.FORWARD, cal.getStep());
+        assertTrue(cal.isUnclear());
+        cal.useAsIs();
+        assertEquals(Step.CONFIRM_FORWARD, cal.getStep());
+        bot.forwardPodUp = false;
+        keepGoing(cal, bot, 30);
+        assertEquals(cal.warn, Step.DONE, cal.getStep());
+        assertFalse("TeleOp must check it", cal.directionsChecked);
+        assertEquals(1, cal.sidewaysSign, 0);
     }
 
     @Test public void lettingGoStopsAtOnceAndGoesOnLaterAndTheSticksStartItOver() {

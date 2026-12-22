@@ -36,7 +36,7 @@ public class ShooterLog {
     public static final String PREFIX = "33541_shooter_";
     /** gap = ms between the last detected pollen and the one before (pollen 1: since the supply started). */
     public static final String HEADER = "t,stage,power,volts,rpm,target,feeding,burst,hits,exit,aim,dist,gap,supply"
-            + ",vread,amps,x,y,heading,drive,supply_rpm,supply_power";
+            + ",vread,amps,x,y,heading,drive,supply_rpm,supply_power,cmd_forward,cmd_right,cmd_turn,odo_filled";
 
     // Extra columns (20 Dec 2026), set by setExtra() before log(); NaN / "" when not set:
     // vread = last real battery reading (volts = the corrected estimate), amps = battery current
@@ -44,6 +44,16 @@ public class ShooterLog {
     private double xVread = Double.NaN, xAmps = Double.NaN, xX = Double.NaN, xY = Double.NaN, xH = Double.NaN;
     private String xDrive = "";
     private double xSupplyRpm = Double.NaN, xSupplyPower = Double.NaN;
+
+    private double xForward = Double.NaN, xRight = Double.NaN, xTurn = Double.NaN, xFilled = Double.NaN;
+
+    /** Drive power sent (-1 to 1; + = forward, right, clockwise), inches a pod missed and got back (22 Dec), before log(). */
+    public void setDrive(double forward, double right, double turn, double filled) {
+        xForward = forward;
+        xRight = right;
+        xTurn = turn;
+        xFilled = filled;
+    }
 
     /** Supply motor speed and power (22 Dec 2026), before log(). */
     public void setSupply(double rpm, double power) {
@@ -81,10 +91,10 @@ public class ShooterLog {
         if (out == null) return;
         try {
             out.write(String.format(Locale.US, "%.4f,%s,%.4f,%.3f,%.1f,%.0f,%d,%d,%d,%.1f,%.1f,%d,%.0f,%d"
-                            + ",%.3f,%.2f,%.2f,%.2f,%.1f,%s,%.0f,%.2f",
+                            + ",%.3f,%.2f,%.2f,%.2f,%.1f,%s,%.0f,%.2f,%.2f,%.2f,%.2f,%.1f",
                     t, stage, power, volts, rpm, target, feeding ? 1 : 0, burst, hits,
                     exit, aim, disturbed ? 1 : 0, gapMs, supply, xVread, xAmps, xX, xY, xH, xDrive,
-                    xSupplyRpm, xSupplyPower));
+                    xSupplyRpm, xSupplyPower, xForward, xRight, xTurn, xFilled));
             out.newLine();
             lines++;
             // Flush twice a second (and at once for a report) so a PC can follow it live over adb.

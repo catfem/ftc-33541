@@ -41,7 +41,10 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * and the spin check passes either way, but the wrong one makes a push that way read BACKWARDS:
  * the counter hit then drives away from its spot, towards the push, and keeps going
  * (tools/physim/drivesim2d.py backwards: 85-128 in from any hit). A setup saved before 22 Dec is from
- * before the drive motors were rewired and is not used any more (OdometryStore "pinpoint3").
+ * before the drive motors were rewired: TeleOp uses it, but checks the directions while driving first.
+ *
+ * A bad floor doesn't stop it (team, 22 Dec): pods that miss counts give a warning. If a drive doesn't show
+ * which way a pod counts: HOLD A again, or Y = use it as it is.
  */
 @TeleOp(name = "33541 Odometry Setup", group = "33541")
 public class OdometrySetup33541 extends LinearOpMode {
@@ -146,7 +149,7 @@ public class OdometrySetup33541 extends LinearOpMode {
                         double turned = h - hCheck, moved = Math.hypot(px - cx0, py - cy0);
                         if (checking && turned >= CHECK_TURNS * 2 * Math.PI) {
                             check = String.format(Locale.US, "Check: the position moved %.2f in over %.0f turns - %s", moved, CHECK_TURNS,
-                                    moved < 1.0 ? "GOOD" : "TOO MUCH: pods touching the floor? B = again");
+                                    moved < 1.0 ? "GOOD" : "a lot: uneven floor, or a pod lifts off? Y = save anyway, B = again");
                             checking = false;
                         } else if (checking && a) {
                             turnOut = -SPIN_POWER;             // - = counter-clockwise
@@ -164,8 +167,12 @@ public class OdometrySetup33541 extends LinearOpMode {
                 ODO_SIDEWAYS_SIGN = cal.sidewaysSign;
                 ODO_FORWARD_LEFT_MM = cal.leftMm;
                 ODO_SIDEWAYS_AHEAD_MM = cal.aheadMm;
+                OdometryStore.checked = cal.directionsChecked;
                 saved = OdometryStore.save();
                 if (!saved) check = "!! Could not write the settings file.";
+            } else if (gamepad1.y && !prev.y && cal.isUnclear()) {
+                drive.stop();
+                cal.useAsIs();
             }
 
             switch (cal.getStep()) {

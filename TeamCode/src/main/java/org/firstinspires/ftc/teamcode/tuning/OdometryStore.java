@@ -14,12 +14,12 @@ import java.util.Locale;
  * Odometry Setup" OpMode (the team runs it on purpose); read when the robot starts. Nothing else
  * changes it.
  *
- * "setup=pinpoint3" (22 Dec 2026): measured with the drive motors, after the team rewired them (left /
- * right was the wrong way round). Which way the sideways pod counts and which way the robot strafes must
- * agree, or the counter hit drives away from its spot (towards the push) instead of back. The older
- * files are from before: "pinpoint" (sideways pod guessed from the CAD) ran away with the old wiring,
- * "pinpoint2" (pushed by hand, the other way round) would run away with the new one. They are NOT
- * used: no position until the setup is run again.
+ * Any setup is used (team, 22 Dec 2026). Which way a pod counts and which way the motors drive must agree,
+ * or the counter hit drives away from its spot (towards the push) instead of back. Only "setup=pinpoint3"
+ * with "directions=checked" (measured with the drive motors on 22 Dec or later) is sure of that. The older
+ * files ("pinpoint": sideways pod guessed from the CAD, "pinpoint2": pushed by hand, before the drive motors
+ * were rewired) and a setup saved "as it is" on a bad floor are not: OdometryBlend checks them against the
+ * motors in the first moments of driving, and the counter hit waits for that.
  */
 public final class OdometryStore {
 
@@ -27,8 +27,8 @@ public final class OdometryStore {
 
     /** false = never touch the file (PC tests). */
     public static boolean persist = true;
-    /** The saved setup is from before the drive motors were rewired: run the setup again. */
-    public static boolean oldSetup = false;
+    /** The setup made sure which way the pods count (false: an old or a rough one). */
+    public static boolean checked = false;
 
     private OdometryStore() {}
 
@@ -42,13 +42,14 @@ public final class OdometryStore {
         try {
             File f = file();
             if (!f.exists()) return false;
-            boolean pinpoint = false;
-            oldSetup = false;
+            boolean pinpoint = false, sure = true;
+            checked = false;
             for (String line : ReadWriteFile.readFile(f).split("\n")) {
                 String[] kv = line.trim().split("=");
                 if (kv.length != 2) continue;
                 String k = kv[0].trim(), s = kv[1].trim();
-                if (k.equals("setup")) { pinpoint = s.equals("pinpoint3"); oldSetup = !pinpoint; continue; }
+                if (k.equals("setup")) { pinpoint = s.startsWith("pinpoint"); sure &= s.equals("pinpoint3"); continue; }
+                if (k.equals("directions")) { sure &= s.equals("checked"); continue; }
                 double v;
                 try {
                     v = Double.parseDouble(s);
@@ -64,6 +65,7 @@ public final class OdometryStore {
                     default: break;                      // (old files: gyroSign = the removed navX)
                 }
             }
+            checked = pinpoint && sure;
             return pinpoint;
         } catch (RuntimeException e) {
             return false;
@@ -74,8 +76,8 @@ public final class OdometryStore {
         if (!persist) return true;
         try {
             ReadWriteFile.writeFile(file(), String.format(Locale.US,
-                    "setup=pinpoint3\nforwardSign=%s\nsidewaysSign=%s\nforwardLeftMm=%s\nsidewaysAheadMm=%s\n",
-                    RobotConstants.ODO_FORWARD_SIGN, RobotConstants.ODO_SIDEWAYS_SIGN,
+                    "setup=pinpoint3\ndirections=%s\nforwardSign=%s\nsidewaysSign=%s\nforwardLeftMm=%s\nsidewaysAheadMm=%s\n",
+                    checked ? "checked" : "unchecked", RobotConstants.ODO_FORWARD_SIGN, RobotConstants.ODO_SIDEWAYS_SIGN,
                     RobotConstants.ODO_FORWARD_LEFT_MM, RobotConstants.ODO_SIDEWAYS_AHEAD_MM));
             return true;
         } catch (RuntimeException e) {

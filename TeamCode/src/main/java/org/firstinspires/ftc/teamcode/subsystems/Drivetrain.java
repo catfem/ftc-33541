@@ -139,6 +139,11 @@ public class Drivetrain {
         return i;
     }
 
+    /** Power of the last command, all 4 motors together: forward and to the left (-1 to 1). */
+    public double getPowerForward() { return (u[0] + u[1] + u[2] + u[3]) / 4; }
+    public double getPowerLeft()    { return (u[1] + u[2] - u[0] - u[3]) / 4; }
+    public double getPowerTurn()    { return (u[0] + u[1] - u[2] - u[3]) / 4; }   // + = clockwise
+
     /** Motors held by the reversal cap in the last command (0-4). */
     public int getCapped() { return capped; }
 
