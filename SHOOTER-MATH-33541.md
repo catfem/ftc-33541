@@ -571,9 +571,43 @@ topspin on vs off           −5 cm    = −82 rpm      (grip-limited shots spin
 entry speed +1 m/s          (§13)    =  28 rpm
 ```
 
-The goal's distance and height aren't in this repository, so the scoring window can't be
-turned into centimetres here. With them, IN means `goal bottom < y(x_goal) < goal top`, and
-dy/d(rpm) above converts the 320 rpm window into the opening.
+### 15a. The hive, and the shot fitted to the reports (22 Dec, `tools/physim/shot_presets.cjs`)
+
+The Competition Manual (TU08, figures 9-8 to 9-11) gives the goal, and the CAD gives the exit:
+
+```
+hive pivot                  43.95 in up; hives 25.5 in apart (centres at y = ±12.75 in)
+raised cell                 tilted 30°, opening 20 in wide, 7.61 in side walls, 14 in peak
+lip  (lower edge)           53.5 in up, 19.26 in out from the pivot
+peak (upper edge)           65.6 in up, 12.26 in out from the pivot
+middle of the opening       15.76 in out from the pivot
+our exit                    10.6 in up
+```
+
+IN means that the pollen crosses the tilted plane between the lip and the peak, inside the walls,
+with its radius (1.4 in) clear of the edges. Fitted to the 120 reports of 19–21 Dec (92 IN,
+18 LOW, 10 HIGH), middle of the fit with its 16–84% range:
+
+```
+launch angle                68.5°   (66.7–71.0)
+exit speed / rolling speed  0.99    (0.98–1.01)     rolling speed = roller surface speed / 2
+landing scatter             188 rpm (174–202)
+scoring window              4101–4598 rpm
+pollen 2, 3, 4 land like    −16, −131, −135 rpm     compared with pollen 1
+exit to opening, usual spot 44 in   (38–48)         not measured: the reports don't say
+```
+
+**Speed against distance is a U, not a line.** Close in, the steep shot has to be fast to still be
+climbing over the lip. Far out, it has to be fast to reach. For a shot through the middle:
+
+```
+exit to pivot 44 in         ~4850 rpm
+50 to 66 in                 ~4300–4400 rpm  (nearly flat: distance hardly matters)
+80 in                       ~4600 rpm
+```
+
+The usual ~4400 rpm is on the flat part, which is why its green area is the widest (31–45 in).
+A second, separately written flight check (RK4) agreed on 484 of 486 test shots.
 
 ---
 

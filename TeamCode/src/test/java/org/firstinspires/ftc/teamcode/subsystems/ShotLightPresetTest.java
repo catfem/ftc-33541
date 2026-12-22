@@ -24,23 +24,48 @@ public class ShotLightPresetTest {
         ShotLight.persist = previousPersist;
     }
 
+    /** Range of the straight-on best spot. */
+    private static double straight(int speed, int cell) {
+        for (double[] spot : SimShotDatabase.SPOTS[2 * speed + cell]) if (spot[0] == 0) return spot[1];
+        throw new AssertionError("no straight-on spot at " + SimShotDatabase.RPM[speed]);
+    }
+
     @Test public void eachCellRequiresItsOwnRangeRegardlessOfHeading() {
-        for (double[] point : SimShotDatabase.POINTS) {
-            light.updatePreset(point[0], point[1], 0, 0, false, null);
+        for (int i = 0; i < SimShotDatabase.RPM.length; i++) {
+            double rpm = SimShotDatabase.RPM[i], forward = 63 - 15.76 - straight(i, 0);
+            light.updatePreset(rpm, forward, 0, 0, false, null);
             assertTrue(light.isGreen());
-            light.updatePreset(point[0], point[1] + 3, 0, 0, false, null);
+            light.updatePreset(rpm, 63 - 15.76 - 24, 0, 0, false, null);      // too close at every speed
             assertFalse(light.isGreen());
-            light.updatePreset(point[0], point[1], 0, Math.toRadians(15), false, null);
+            light.updatePreset(rpm, forward, 0, Math.toRadians(15), false, null);
             assertTrue(light.isGreen());
             assertTrue(light.describe().contains("turn"));
         }
         light.nextGuide();
-        for (double[] point : SimShotDatabase.POINTS) {
-            light.updatePreset(point[0], point[1], 0, Math.PI, false, null);
+        for (int i = 0; i < SimShotDatabase.RPM.length; i++) {
+            double rpm = SimShotDatabase.RPM[i];
+            light.updatePreset(rpm, 63 - 15.76 - straight(i, 0), 0, Math.PI, false, null);
             assertFalse(light.isGreen());
-            light.updatePreset(point[0], point[2], 0, -Math.PI, false, null);
+            light.updatePreset(rpm, 63 + 15.76 + straight(i, 1), 0, -Math.PI, false, null);
             assertTrue(light.isGreen());
         }
+    }
+
+    @Test public void theTableHasTheManualsHivesAndManySpots() {
+        // Competition Manual figure 9-10: lip 53.5 in up, 25.5 in between the hives. The opening's
+        // middle is 15.76 in from the pivot (42.91 in long hive, tilted 30 degrees).
+        assertEquals(-12.75, SimShotDatabase.RED_INIT_Y, 0);
+        assertEquals(15.76, SimShotDatabase.CELL_OFFSET_IN, 0);
+        assertTrue(SimShotDatabase.RPM.length >= 25);
+        assertEquals(2 * SimShotDatabase.RPM.length, SimShotDatabase.ARCS.length);
+        assertEquals(2 * SimShotDatabase.RPM.length, SimShotDatabase.SPOTS.length);
+        int spots = 0;
+        for (double[][] cell : SimShotDatabase.SPOTS) for (double[] spot : cell) {
+            spots++;
+            assertEquals(3, spot.length);
+            assertTrue(spot[2] >= 2 && spot[2] <= 4);
+        }
+        assertTrue(spots > 500);
     }
 
     @Test public void previewWorksBeforeSpinUpAndAfterStopping() {
@@ -53,17 +78,20 @@ public class ShotLightPresetTest {
             assertTrue(initial > 0);
             double aim = controller.getShotStartRpm(4400);
             assertEquals(aim, controller.getShotStartRpm(0), 0);
-            light.updatePreset(aim, 16.56, 0, 0, false, null);
+            light.updatePreset(aim, 11.24, 0, 0, false, null);
             light.publishView(false);
             String json = FieldView.json(-1, 0);
             assertTrue(json.contains("\"color\":\"green\""));
             assertTrue(json.contains("\"enabled\":false"));
-            assertTrue(json.contains("\"radius\":31"));
-            assertTrue(json.contains("\"hives\":{\"offset\":15.44"));
-            assertTrue(json.contains("\"point\":[46.44,-13.5,"));
-            assertTrue(json.contains("\"arcs\":[[29,"));
-            assertTrue(light.describe().contains("nearest (46.4, -13.5)"));
-            assertFalse(json.contains("nearest ("));
+            assertTrue(json.contains("\"radius\":36,"));
+            assertTrue(json.contains("\"hives\":{\"offset\":15.76,\"redY\":-12.75"));
+            assertTrue(json.contains("\"point\":[51.76,-12.75,"));
+            assertTrue(json.contains("\"step\":1,"));
+            assertTrue(json.contains("\"arcs\":[["));
+            assertTrue(json.contains("\"spots\":[["));
+            assertTrue(json.contains("\"expected\":"));
+            assertTrue(light.describe().contains("best spot near you (51.8, -12.8), about "));
+            assertFalse(json.contains("best spot near you"));
             light.updatePreset(aim, 0, 0, 0, false, null);
             light.publishView(false);
             assertTrue(FieldView.json(-1, 0).contains("\"color\":\"red\""));
@@ -74,40 +102,43 @@ public class ShotLightPresetTest {
         assertFalse(FieldView.json(-1, 0).contains("\"shot\":"));
     }
 
-    @Test public void computedArcsIncludeSideShotsAndExcludeBlockedDirections() {
-        for (double deg : new double[]{-150, -120, -90, -45, 45, 60, 90, 130, 175}) {
+    @Test public void theOpeningFacesOutwardSoOnlyShotsFromInFrontAreGreen() {
+        for (double deg : new double[]{-150, -120, -90, -60, -45, -30, 0, 30, 45, 60, 90, 130, 175}) {
             double bearing = Math.toRadians(deg);
-            double x = 47.56 - 31 * Math.cos(bearing);
-            double y = -31 * Math.sin(bearing);
+            double x = 63 - 15.76 - 36 * Math.cos(bearing);
+            double y = -36 * Math.sin(bearing);
             light.updatePreset(4400, x, y, bearing, false, null);
-            boolean clear = (deg >= -120 && deg <= 60) || deg == 130;
-            assertEquals(clear, light.isGreen());
+            assertEquals(deg + " deg", Math.abs(deg) <= 45, light.isGreen());
             light.updatePreset(4400, x, y, 0, false, null);
-            assertEquals(clear, light.isGreen());
+            assertEquals(deg + " deg", Math.abs(deg) <= 45, light.isGreen());
         }
     }
 
-    @Test public void everyPresetHasReachablePointsAndBothAlliancesUseTheSameRelativeAngles() {
+    @Test public void everyPresetIsGreenInItsAreaAndSpotsForBothAlliances() {
         ShotLight blue = new ShotLight(null);
         blue.toggleAlliance();
         for (int cell = 0; cell < 2; cell++) {
-            double sign = cell == 0 ? 1 : -1;
-            for (int i = 0; i < SimShotDatabase.POINTS.length; i++) {
-                double rpm = SimShotDatabase.POINTS[i][0];
-                double[][] rows = SimShotDatabase.ARCS[2 * i + cell];
-                assertTrue(rows.length > 0);
+            for (int i = 0; i < SimShotDatabase.RPM.length; i++) {
+                double[][] rows = SimShotDatabase.ARCS[2 * i + cell], spots = SimShotDatabase.SPOTS[2 * i + cell];
+                assertTrue(rows.length > 0 && spots.length > 0);
+                double last = 0;
                 for (double[] row : rows) {
                     assertTrue(row.length >= 3 && row.length % 2 == 1);
+                    assertTrue(row[0] > last);
+                    last = row[0];
                     for (int j = 1; j < row.length; j += 2) {
                         assertTrue(row[j] < row[j + 1]);
-                        double angle = Math.toRadians((row[j] + row[j + 1]) / 2);
-                        double x = sign * (15.44 + row[0] * Math.cos(angle));
-                        double y = -13.5 + sign * row[0] * Math.sin(angle);
-                        light.updatePreset(rpm, x, y, 0, true, null);
-                        blue.updatePreset(rpm, -x, -y, 0, true, null);
-                        assertTrue(light.isGreen());
-                        assertTrue(blue.isGreen());
+                        assertBothGreen(blue, i, cell, row[0], (row[j] + row[j + 1]) / 2);
                     }
+                }
+                for (double[] spot : spots) {
+                    double[] at = assertBothGreen(blue, i, cell, spot[1], spot[0]);
+                    java.util.regex.Matcher shown = java.util.regex.Pattern.compile(
+                            "best spot near you \\((.+), (.+)\\), about (.+) of 4 go in").matcher(light.describe());
+                    assertTrue(light.describe(), shown.find());
+                    assertEquals(at[0], Double.parseDouble(shown.group(1)), 0.051);
+                    assertEquals(at[1], Double.parseDouble(shown.group(2)), 0.051);
+                    assertEquals(spot[2], Double.parseDouble(shown.group(3)), 0);
                 }
             }
             light.nextGuide();
@@ -115,69 +146,102 @@ public class ShotLightPresetTest {
         }
     }
 
-    @Test public void nearestPointWrapsAcrossTheSeamAndFacesTheCell() {
-        double[][] arcs = {{30, -179, -140, 20, 60}};
-        ShotZone zone = new ShotZone(-35, 0.1, 0, 0, 0, 0, 30, 2, 0, 0, true, arcs);
+    private double[] assertBothGreen(ShotLight blue, int speed, int cell, double range, double degrees) {
+        double sign = cell == 0 ? 1 : -1, angle = Math.toRadians(degrees), rpm = SimShotDatabase.RPM[speed];
+        double x = sign * (15.76 + range * Math.cos(angle)), y = -12.75 + sign * range * Math.sin(angle);
+        light.updatePreset(rpm, x, y, 0, true, null);
+        blue.updatePreset(rpm, -x, -y, 0, true, null);
+        assertTrue(rpm + " rpm, " + range + " in, " + degrees + " deg", light.isGreen());
+        assertTrue(blue.isGreen());
+        return new double[]{x, y};
+    }
+
+    @Test public void nearestSpotWrapsAcrossTheSeamAndFacesTheCell() {
+        double[][] arcs = {{30, -180, -140, 20, 60}}, spots = {{-179, 30, 3}, {40, 30, 3}};
+        ShotZone zone = new ShotZone(-35, 0.1, 0, 0, 0, 0, 0, true, arcs, spots);
         assertFalse(zone.inZone);
         assertEquals(30 * Math.cos(Math.toRadians(-179)), zone.pointX, 1e-8);
         assertEquals(30 * Math.sin(Math.toRadians(-179)), zone.pointY, 1e-8);
         assertEquals(Math.toRadians(1), zone.pointHeading, 1e-8);
+        assertEquals(3, zone.expected, 0);
+    }
+
+    @Test public void aGapBetweenANearAndAFarAreaIsRed() {
+        double[][] arcs = {{28, -20, 20}, {29, -20, 20}, {30, -5, 5}, {60, -20, 20}, {61, -20, 20}};
+        double[][] spots = {{0, 29, 2.5}, {0, 60, 2.2}};
+        double[][] expected = {                      // range, bearing, green, green range shown
+                {27.4, 0, 0, 27.5, 30.5}, {27.6, 0, 1, 27.5, 30.5}, {30.4, 0, 1, 27.5, 30.5},
+                {30.4, 10, 0, 27.5, 29.5}, {31, 0, 0, 27.5, 30.5}, {59, 0, 0, 59.5, 61.5},
+                {60, 10, 1, 59.5, 61.5}, {62, 0, 0, 59.5, 61.5}, {30, 90, 0, 27.5, 30.5}};
+        for (double[] e : expected) {
+            double a = Math.toRadians(e[1]);
+            ShotZone zone = new ShotZone(e[0] * Math.cos(a), e[0] * Math.sin(a), 0, 0, 0, 0, 0, true, arcs, spots);
+            assertEquals(e[0] + " in", e[2] > 0, zone.inZone);
+            assertEquals(e[0] + " in", e[3], zone.low, 1e-9);
+            assertEquals(e[0] + " in", e[4], zone.high, 1e-9);
+        }
     }
 
     @Test public void markedArcUsesTheActualCellAndTheMarkedRadiusAndBearing() {
-        // Red start-side cell at (15.44,-13.5). Mark 30 inches away at 30 degrees.
-        light.markField(15.44 + 30 * Math.cos(Math.PI / 6), 1.5, 0);
+        // Red start-side cell at (15.76,-12.75). Mark 30 inches away at 30 degrees.
+        light.markField(15.76 + 30 * Math.cos(Math.PI / 6), 2.25, 0);
         assertTrue(light.fit(true));
         for (double deg : new double[]{-16, -15, 30, 75, 76}) {
             double a = Math.toRadians(deg);
-            light.updateFieldMark(15.44 + 30 * Math.cos(a), -13.5 + 30 * Math.sin(a), 0);
+            light.updateFieldMark(15.76 + 30 * Math.cos(a), -12.75 + 30 * Math.sin(a), 0);
             assertEquals(deg >= -15 && deg <= 75, light.isGreen());
         }
-        light.updateFieldMark(15.44 + 33, -13.5, Math.PI);
+        light.updateFieldMark(15.76 + 33, -12.75, Math.PI);
         assertFalse(light.isGreen());
     }
 
     @Test public void nearestRpmIsUsedAndUnknownRpmClearsGreen() {
-        double[] first = SimShotDatabase.POINTS[0];
-        light.updatePreset(first[0] + 49, first[1], 0, 0, false, null);
+        double first = SimShotDatabase.RPM[0], forward = 63 - 15.76 - straight(0, 0);
+        light.updatePreset(first - 24, forward, 0, 0, false, null);
         assertTrue(light.isGreen());
-        light.updatePreset(first[0] - 51, first[1], 0, 0, false, null);
+        light.updatePreset(first - 26, forward, 0, 0, false, null);
         assertFalse(light.isGreen());
         assertTrue(light.describe().contains("YELLOW"));
-        light.updatePreset(Double.NaN, first[1], 0, 0, false, null);
+        assertTrue(light.describe().contains("no good spot at"));
+        light.updatePreset(Double.NaN, forward, 0, 0, false, null);
         assertTrue(light.describe().contains("select A or Y"));
+        light.updatePreset(4412, 11.24, 0, 0, false, null);
+        assertTrue(light.describe().contains(" 4400 rpm"));
+        light.updatePreset(4413, 11.24, 0, 0, false, null);
+        assertTrue(light.describe().contains(" 4425 rpm"));
     }
 
     @Test public void webStartRotatesAndTranslatesTheRobotToTheFixedRedPoint() {
         FieldStart start = FieldStart.parse("40,-20,90");
-        // At 4400 rpm, red starts at (63,-13.5) facing -X and travels 16.56 inches.
-        light.updatePreset(4400, 6.5, -6.44, Math.PI / 2, false, start);
+        // At 4400 rpm, red starts at (63,-12.75) facing -X and travels 11.24 inches.
+        light.updatePreset(4400, 7.25, -11.76, Math.PI / 2, false, start);
         assertTrue(light.isGreen());
         assertTrue(light.describe().contains("web INIT"));
-        light.updatePreset(4400, 16.56, 0, 0, false, start);
+        assertTrue(light.describe().contains("range 36.0 in"));
+        light.updatePreset(4400, 11.24, -40, 0, false, start);
         assertFalse(light.isGreen());
     }
 
     @Test public void limelightWinsOverWebPlacementAndBlueMirrorsBothCellPoses() {
         FieldStart start = FieldStart.parse("40,-20,90");
-        light.updatePreset(4400, 46.44, -13.5, Math.PI, true, start);
+        light.updatePreset(4400, 51.76, -12.75, Math.PI, true, start);
         assertTrue(light.isGreen());
         assertTrue(light.describe().contains("Limelight"));
         light.toggleAlliance();
-        light.updatePreset(4400, 46.44, -13.5, Math.PI, true, start);
+        light.updatePreset(4400, 51.76, -12.75, Math.PI, true, start);
         assertFalse(light.isGreen());
-        light.updatePreset(4400, -46.44, 13.5, 0, true, null);
+        light.updatePreset(4400, -51.76, 12.75, 0, true, null);
         assertTrue(light.isGreen());
         light.nextGuide();
-        light.updatePreset(4400, 46.44, 13.5, -Math.PI, true, null);
+        light.updatePreset(4400, 51.76, 12.75, -Math.PI, true, null);
         assertTrue(light.isGreen());
     }
 
     @Test public void centreIsAPlacementAndClearingRestoresTheSimFrame() {
         FieldStart centre = FieldStart.parse("0,0,0");
-        light.updatePreset(4400, 46.44, -13.5, Math.PI, false, centre);
+        light.updatePreset(4400, 51.76, -12.75, Math.PI, false, centre);
         assertTrue(light.isGreen());
-        light.updatePreset(4400, 46.44, -13.5, Math.PI, false, FieldStart.parse("clear"));
+        light.updatePreset(4400, 51.76, -12.75, Math.PI, false, FieldStart.parse("clear"));
         assertFalse(light.isGreen());
         assertNull(FieldStart.parse("-73,1,90"));
         assertNull(FieldStart.parse("0,10,NaN"));

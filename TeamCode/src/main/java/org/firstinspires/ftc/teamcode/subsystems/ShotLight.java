@@ -19,8 +19,8 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * Shot light: a goBILDA RGB Indicator Light on a servo port, configured as a servo named "rgb"
  * (SHOT_LIGHT_NAME). Missing from the configuration = no light, nothing else changes.
  *
- *   GREEN  - robot centre inside the shooting band. Aim is reported separately.
- *   RED    - robot centre outside the shooting band
+ *   GREEN  - robot centre inside the shooting area. Aim is reported separately.
+ *   RED    - robot centre outside the shooting area
  *   YELLOW - the robot doesn't know yet: no position (Odometry Setup not saved) or no mark yet
  *
  * With a field pose, START measures range to the selected cell. Without one, estimate
@@ -31,7 +31,7 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *   one mark: R = SHOT_RANGE_IN, the hive SHOT_RANGE_IN ahead of the mark;
  *   two or more marks from different angles: the lines cross at the hive, and R is measured.
  * The newest mark defines the middle of a +/-45 degree arc. Its range is independent
- * of the shooter aim. Simulated presets use the planned speed and a full angular survey.
+ * of the shooter aim. Simulated presets (SimShotDatabase) are whole areas for the planned speed.
  *
  * Frames: without a Limelight fix, positions are relative to where the robot stood at INIT, so a
  * saved mark is right only if the robot starts on the same spot (hold gamepad 2 START 1.5 s to
@@ -40,7 +40,7 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * the field they are used in place of the start-spot marks.
  * Saved in FIRST/settings/33541_shot_spots.txt.
  *
- * Gamepad 2 left stick click selects a simulated point instead of marks. Those points use
+ * Gamepad 2 left stick click selects the simulated presets instead of marks. They use
  * a Limelight field fix, then a web-placed INIT, then the sim's hive-aligned INIT as fallback.
  */
 public class ShotLight {
@@ -174,23 +174,29 @@ public class ShotLight {
             h = loc.getOdomHeading() + start.heading;
         }
         if (field) updateFieldMark(x, y, h);
-        else evaluateZone("marked", x, y, h, loc.toFieldX(hx, hy), loc.toFieldY(hx, hy),
-                range, loc.toFieldHeading(markAxis), loc.isOnField(), facingDeg, null);
+        else show("marked", markedZone(x, y, h, loc.toFieldX(hx, hy), loc.toFieldY(hx, hy),
+                loc.toFieldHeading(markAxis), loc.isOnField()));
     }
 
     void updateFieldMark(double x, double y, double heading) {
-        evaluateZone("marked", x, y, heading, hx, hy, range, markAxis, true, facingDeg, null);
+        show("marked", markedZone(x, y, heading, hx, hy, markAxis, true));
+    }
+
+    private ShotZone markedZone(double x, double y, double heading, double cx, double cy, double axis, boolean field) {
+        return new ShotZone(x, y, heading, Math.toRadians(facingDeg), cx, cy, range, SHOT_LIGHT_DIST_IN,
+                axis, Math.toRadians(SHOT_ZONE_HALF_ANGLE_DEG), field);
     }
 
     void updatePreset(double rpm, double x, double y, double heading, boolean fieldFix, FieldStart start) {
         boolean startSide = guide == Guide.START_SIDE;
         String reference = fieldFix ? "Limelight" : start != null ? "web INIT" : "sim INIT";
         String name = (blueAlliance ? "blue " : "red ") + (startSide ? "start-side" : "far-side") + " | " + reference;
+        double[] speeds = SimShotDatabase.RPM;
         int closest = -1;
         double bestDifference = Double.POSITIVE_INFINITY;
-        for (int i = 0; i < SimShotDatabase.POINTS.length; i++) {
-            double difference = Math.abs(rpm - SimShotDatabase.POINTS[i][0]);
-            if (difference <= 50 && difference < bestDifference) {
+        for (int i = 0; i < speeds.length; i++) {
+            double difference = Math.abs(rpm - speeds[i]);
+            if (difference <= SimShotDatabase.RPM_STEP && difference < bestDifference) {
                 closest = i;
                 bestDifference = difference;
             }
@@ -200,14 +206,13 @@ public class ShotLight {
             zone = null;
             set(LIGHT_YELLOW);
             state = "YELLOW: " + name + (Double.isNaN(rpm) ? " | select A or Y"
-                    : String.format(Locale.US, " | no sim preset at %.0f rpm", rpm));
+                    : String.format(Locale.US, " | no good spot at %.0f rpm (there are at %.0f-%.0f)",
+                            rpm, speeds[0], speeds[speeds.length - 1]));
             return;
         }
-        double[] preset = SimShotDatabase.POINTS[closest];
-        name += String.format(Locale.US, " %.0f rpm", preset[0]);
+        name += String.format(Locale.US, " %.0f rpm", speeds[closest]);
         double side = blueAlliance ? -1 : 1;
         double cellOffset = (startSide ? 1 : -1) * SimShotDatabase.CELL_OFFSET_IN;
-        double radius = Math.abs(SimShotDatabase.RED_INIT_X - cellOffset - preset[startSide ? 1 : 2]);
         if (!fieldFix && start != null) {
             double fieldX = start.fieldX(x, y);
             y = start.fieldY(x, y);
@@ -219,22 +224,21 @@ public class ShotLight {
             y = side * (SimShotDatabase.RED_INIT_Y - y);
             if (!blueAlliance) heading += Math.PI;
         }
-        double[][] arcs = SimShotDatabase.ARCS[2 * closest + (startSide ? 0 : 1)];
-        evaluateZone(name, x, y, heading, side * cellOffset, side * SimShotDatabase.RED_INIT_Y,
-                radius, side * cellOffset > 0 ? 0 : Math.PI, true, SHOOTER_FACING_DEG, arcs);
+        int table = 2 * closest + (startSide ? 0 : 1);
+        show(name, new ShotZone(x, y, heading, Math.toRadians(SHOOTER_FACING_DEG),
+                side * cellOffset, side * SimShotDatabase.RED_INIT_Y, side * cellOffset > 0 ? 0 : Math.PI,
+                true, SimShotDatabase.ARCS[table], SimShotDatabase.SPOTS[table]));
     }
 
-    private void evaluateZone(String name, double x, double y, double heading, double cx, double cy,
-                              double radius, double axis, boolean field, double facing, double[][] arcs) {
-        zone = new ShotZone(x, y, heading, Math.toRadians(facing), cx, cy, radius,
-                SHOT_LIGHT_DIST_IN, axis, Math.toRadians(SHOT_ZONE_HALF_ANGLE_DEG), field, arcs);
+    private void show(String name, ShotZone current) {
+        zone = current;
         double turn = Math.toDegrees(zone.turn);
         green = zone.inZone;
         set(green ? LIGHT_GREEN : LIGHT_RED);
         state = String.format(Locale.US,
                 "%s: %s | %s | range %.1f in (%.1f-%.1f), approach %+.0f deg, %s %+.0f deg",
                 green ? "GREEN" : "RED", name, green ? "IN ZONE" : "OUTSIDE",
-                zone.distance, radius - zone.tolerance, radius + zone.tolerance, Math.toDegrees(zone.approach),
+                zone.distance, zone.low, zone.high, Math.toDegrees(zone.approach),
                 Math.abs(turn) <= SHOT_LIGHT_ANGLE_DEG ? "aligned" : "turn", turn);
     }
 
@@ -246,8 +250,10 @@ public class ShotLight {
     /** One line for the Driver Station. */
     public String describe() {
         // The web page gets the same point and heading as numbers in the zone.
-        return describeStatus() + (zone == null ? "" : String.format(Locale.US, " | %s (%.1f, %.1f)",
-                zone.arcs == null ? "mark" : "nearest", zone.pointX, zone.pointY));
+        return describeStatus() + (zone == null ? "" : zone.arcs == null
+                ? String.format(Locale.US, " | mark (%.1f, %.1f)", zone.pointX, zone.pointY)
+                : String.format(Locale.US, " | best spot near you (%.1f, %.1f), about %.1f of 4 go in",
+                        zone.pointX, zone.pointY, zone.expected));
     }
 
     private String describeStatus() {

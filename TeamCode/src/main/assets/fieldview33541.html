@@ -105,7 +105,7 @@
         <button id="bPlace">Place...</button><button id="bRot">Turn 90&deg;</button><button id="bCentre">Centre</button><button id="bUnset">Clear placement</button></div></div>
       <p class="note" id="startNote"></p>
       <p class="note legend"><i style="background:var(--robot)"></i>robot <i style="background:var(--trail)"></i>trail <i style="background:var(--hold)"></i>hold<br>
-        <i style="background:var(--ok)"></i>shooting zone &nbsp; ◇ shot point &nbsp; ◎ target cell</p>
+        <i style="background:var(--ok)"></i>shooting zone &nbsp; • best spots &nbsp; ◇ the nearest one &nbsp; ◎ target cell</p>
     </div>
     <p class="note">Home / practice only. At an event no laptop or phone may join the robot's Wi-Fi
       (competition manual R704); the Driver Station map (bottom of the TeleOp telemetry) is the one to use there.</p>
@@ -168,9 +168,9 @@ async function syncStart(remote) {
   }
 }
 function onField() { return !!(last && last.field); }
-// Before the first response (and in old log replays), use the game sim's layout.
+// Before the first response (and in old log replays): the manual's hives, as in SimShotDatabase.
 function hiveLayout() {
-  return (last && last.hives) || {offset: 15.44, redY: -13.5, halfX: 6.02, halfY: 10, initX: 63};
+  return (last && last.hives) || {offset: 15.76, redY: -12.75, halfX: 3.5, halfY: 10, initX: 63};
 }
 function usingSimStart() {
   const zone = last && last.shot && last.shot.zone;
@@ -326,7 +326,7 @@ function drawShotZone() {
   const inner = Math.max(0, zone.radius - zone.tolerance);
   const outer = zone.radius + zone.tolerance;
   ctx.save();
-  // The dashed circle shows the marked range. Only the solid band counts as in zone.
+  // The dashed circle shows the suggested range. Only the solid area counts as in zone.
   ctx.strokeStyle = C.dim;
   ctx.lineWidth = 1;
   ctx.setLineDash([4, 5]);
@@ -345,7 +345,7 @@ function drawShotZone() {
   ctx.beginPath();
   if (zone.arcs) {
     for (const row of zone.arcs) {
-      const r0 = Math.max(inner, row[0] - 0.5), r1 = Math.min(outer, row[0] + 0.5);
+      const half = zone.step / 2, r0 = row[0] - half, r1 = row[0] + half;
       for (let i = 1; i < row.length; i += 2) {
         band(r0, r1, axis - row[i + 1] * Math.PI / 180, axis - row[i] * Math.PI / 180);
       }
@@ -355,6 +355,15 @@ function drawShotZone() {
   }
   ctx.fillStyle = "rgba(61,220,132,0.65)";
   ctx.fill();
+  if (zone.spots) {                                // the preset's best spots
+    ctx.fillStyle = C.text;
+    ctx.beginPath();
+    for (const [deg, range] of zone.spots) {
+      const a = axis - deg * Math.PI / 180, sx = px(x) + K * range * Math.cos(a), sy = py(y) + K * range * Math.sin(a);
+      ctx.moveTo(sx + 2, sy); ctx.arc(sx, sy, 2, 0, 2 * Math.PI);
+    }
+    ctx.fill();
+  }
   const [rx, ry] = toView(last.x, last.y);
   ctx.strokeStyle = C.ok;
   ctx.lineWidth = 1.5;
@@ -515,7 +524,7 @@ function panel() {
   const point = shotPoint();
   $("shotPoint").hidden = !point;
   if (point) {
-    $("pointName").textContent = shot.zone.arcs ? "Nearest shot point" : "Saved shot point";
+    $("pointName").textContent = shot.zone.arcs ? "Best spot near you, about " + fmt(shot.zone.expected, 1) + " of 4 go in" : "Saved shot point";
     $("pointPose").textContent = "X " + fmt(point[0], 1) + "  Y " + fmt(point[1], 1) +
         " in  ·  " + fmt(wrapDeg(point[2] * 180 / Math.PI), 1) + "°";
   }

@@ -200,6 +200,7 @@ public final class FieldView {
                 sb.append(",\"y\":"); num(sb, zone.y, 2);
                 sb.append(",\"radius\":"); num(sb, zone.radius, 2);
                 sb.append(",\"tolerance\":"); num(sb, zone.tolerance, 2);
+                sb.append(",\"step\":"); num(sb, SimShotDatabase.RANGE_STEP_IN, 2);
                 sb.append(",\"axis\":"); num(sb, zone.axis, 6);
                 sb.append(",\"halfAngle\":"); num(sb, zone.halfAngle, 6);
                 sb.append(",\"point\":["); num(sb, zone.pointX, 3);
@@ -207,18 +208,9 @@ public final class FieldView {
                 sb.append(','); num(sb, zone.pointHeading, 6);
                 sb.append(']');
                 if (zone.arcs != null) {
-                    sb.append(",\"arcs\":[");
-                    for (int i = 0; i < zone.arcs.length; i++) {
-                        if (i > 0) sb.append(',');
-                        sb.append('[');
-                        double[] row = zone.arcs[i];
-                        for (int j = 0; j < row.length; j++) {
-                            if (j > 0) sb.append(',');
-                            num(sb, row[j], 2);
-                        }
-                        sb.append(']');
-                    }
-                    sb.append(']');
+                    sb.append(",\"expected\":"); num(sb, zone.expected, 1);
+                    sb.append(",\"arcs\":"); rows(sb, zone.arcs);
+                    sb.append(",\"spots\":"); rows(sb, zone.spots);
                 }
                 sb.append('}');
             }
@@ -325,6 +317,19 @@ public final class FieldView {
         double r = Math.round(v * m) / m;
         if (r == Math.rint(r) && Math.abs(r) < 1e15) sb.append((long) r);
         else sb.append(r);
+    }
+
+    private static void rows(StringBuilder sb, double[][] rows) {
+        sb.append('[');
+        for (int i = 0; i < rows.length; i++) {
+            sb.append(i > 0 ? ",[" : "[");
+            for (int j = 0; j < rows[i].length; j++) {
+                if (j > 0) sb.append(',');
+                num(sb, rows[i][j], 1);
+            }
+            sb.append(']');
+        }
+        sb.append(']');
     }
 
     private static void str(StringBuilder sb, String s) {

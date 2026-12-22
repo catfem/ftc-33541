@@ -111,20 +111,21 @@ public class RobotConstants {
     /** Which way the shooter fires, degrees from the robot's front (0 = forward, 180 = backward). */
     public static double SHOOTER_FACING_DEG = 0;
     /**
-     * Default distance from the robot's centre to the hive cell's centre when a burst scores (in):
-     * the flight model at the window's centre (68 deg launch; cell opening 40 in and exit 18 in are
-     * guesses). Used with one mark; two or more marks from different angles measure it.
+     * Default distance from the robot's centre to the middle of the raised cell's opening when a
+     * burst scores (in): the best straight-on spot at the usual ~4400 rpm start speed (tools/physim/
+     * shot_presets.cjs). Used with one mark; two or more marks from different angles measure it.
      */
-    public static double SHOT_RANGE_IN = 33;
+    public static double SHOT_RANGE_IN = 36;
     /** Weight of that default against the marks (1 = as much as one mark's position). */
     public static double SHOT_RANGE_PRIOR_WEIGHT = 0.2;
-    /** Green within this distance of the scoring distance (in). Simulated (no learning): 2.95 IN per burst at
-     *  the right distance, 2.91 at 2 in too close, 2.65 at 2 in too far, under 2 at 4 in too far. */
+    /** Marked spots: green within this distance of the mark (in). A mark only proves its own spot; the
+     *  presets carry their own, wider areas (at 4400 rpm straight on: 31-45 in). */
     public static double SHOT_LIGHT_DIST_IN = 2.0;
     /** Manually marked zone either side of the mark. Presets use the simulated angular spans. */
     public static double SHOT_ZONE_HALF_ANGLE_DEG = 45;
-    /** Separate aim cue within this angle of the hive (deg). */
-    public static double SHOT_LIGHT_ANGLE_DEG = 10;
+    /** Separate aim cue within this angle of the hive (deg). Simulated at the best spot, 4400 rpm: 3.1 of 4
+     *  in when aimed, 2.6-2.8 at 6 deg off, 2.1-2.4 at 10 (was 10). */
+    public static double SHOT_LIGHT_ANGLE_DEG = 6;
     /** Marks this far apart in direction count as measuring the distance (telemetry only). */
     public static double SHOT_LIGHT_MIN_SPREAD_DEG = 15;
     /** Gamepad 2 START held this long: clear all marks. */
