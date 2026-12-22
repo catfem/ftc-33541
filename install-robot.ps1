@@ -36,10 +36,15 @@ $env:ANDROID_SERIAL = ($hub[0] -split '\s+')[0]      # every adb command below g
 # --- OpMode running? (the newest shooter log grows every 0.5 s while one runs; the hub has no
 #     clock battery, so file size is used, not time)
 if (-not $Force) {
-    $cmd = 'f=$(ls -t /sdcard/FIRST/data/33541_shooter_*.csv 2>/dev/null | head -1); [ -n $f ] && stat -c %s $f || echo 0'
-    $s1 = (& $adb shell $cmd | Out-String).Trim()
+    $cmd = 'f=$(ls -t /sdcard/FIRST/data/33541_shooter_*.csv 2>/dev/null | head -1); [ $f ] && stat -c %s $f || echo 0'
+    $s1 = (& $adb shell $cmd 2>$null | Out-String).Trim()
     Start-Sleep -Milliseconds 2500
-    $s2 = (& $adb shell $cmd | Out-String).Trim()
+    $s2 = (& $adb shell $cmd 2>$null | Out-String).Trim()
+    # No number = the USB connection dropped in between; that is not a running OpMode (22 Dec 2026).
+    if ($s1 -notmatch '^\d+$' -or $s2 -notmatch '^\d+$') {
+        Say 'FAIL: lost the USB connection to the hub (check the cable and the plugs), no OpMode seen running.'
+        exit 1
+    }
     if ($s1 -ne $s2) {
         Say 'REFUSED: an OpMode is running (its log is still growing). Stop it first, or use -Force.'
         exit 2
