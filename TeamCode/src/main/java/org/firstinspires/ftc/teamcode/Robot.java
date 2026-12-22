@@ -67,7 +67,7 @@ public class Robot {
         supply = new Supply(hw);
         shooter = new Shooter(hw);
         drive = new Drivetrain(hw);
-        gate = new BallGate(hw);              // ballin goes to its brake position (0) now, at init
+        gate = new BallGate(hw);              // ballin goes to its brake position (closed) now, at init
         flowers = new Flowers(hw);            // flower1 / flower2, if configured: still until START
         balls = new BallSensor(hw);           // "color" at the intake, if configured
         localizer = new Localizer(hw);
