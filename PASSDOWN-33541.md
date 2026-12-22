@@ -45,7 +45,8 @@ need a field check. See [Shot light](README-33541.md#shot-light-21-dec-2026) for
   LB / RF / RB with Hardware Check (wheels off the floor), not the code.
 - **Open: the supply jams while intaking.** Log 09:54: 36 of 64 s at power 1.00 and ~0 rpm, so the PID gives
   all it has. The battery dropped as much with the old build (1.1-1.5 V), so it most likely jammed before the
-  PID too. Not known: jammed, or full (pollen against the closed gate). No shots were fired today.
+  PID too. It sticks with only 2 pollen in (team), so it is a real
+  jam, not a full supply. The team is fixing it mechanically; no code change. No shots were fired today.
 - **Next: run 33541 Odometry Setup once.** The setup saved on 21 Dec was measured with the
   drive motors wired the wrong way round and is ignored: without a new one there is no position, counter hit,
   auto aim or speed by distance.
