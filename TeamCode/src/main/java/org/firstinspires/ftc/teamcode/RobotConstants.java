@@ -30,8 +30,8 @@ public class RobotConstants {
     public static double BALLIN_OPEN  = 0.0;
     // Flower servos: a mirrored pair, flower2 moves the other way (subsystems/Flowers).
     public static final String FLOWER_1 = "flower1", FLOWER_2 = "flower2";
-    /** Both at START, and where gamepad 1 X moves each (0.67 and 0.65: team, 22 Dec). */
-    public static double FLOWER_START = 0.0, FLOWER_1_MOVED = 0.67, FLOWER_2_MOVED = 0.65;
+    /** Both at START, and where gamepad 1 X moves each (0.68 and 0.65: team, 22 Dec). */
+    public static double FLOWER_START = 0.0, FLOWER_1_MOVED = 0.68, FLOWER_2_MOVED = 0.65;
 
     // ---------------------------------------------------------------- motor directions
     // Flip these if a mechanism spins the wrong way.
