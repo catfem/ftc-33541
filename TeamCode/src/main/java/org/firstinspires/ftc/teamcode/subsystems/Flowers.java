@@ -12,8 +12,8 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * counts it the other way round, so the two move in opposite directions.
  *
  * Nothing moves at INIT. At START both go to FLOWER_START (0): Robot.update() calls start() every loop, only the first
- * call does something. Gamepad 2 right trigger switches between FLOWER_START and FLOWER_MOVED, like X in
- * "33541: Shooter Bot" (same positions, same directions).
+ * call does something. Gamepad 1 X switches between FLOWER_START and FLOWER_MOVED, like X in
+ * "33541: Shooter Bot" (same directions). They hold where they are until STOP.
  *
  * Optional: a servo that is missing from the configuration is left out, the rest of the robot still works.
  */
@@ -58,7 +58,7 @@ public class Flowers {
     /** Driver Station line. */
     public String getStatus() {
         String missing = (one == null ? " " + FLOWER_1 : "") + (two == null ? " " + FLOWER_2 : "");
-        return String.format(Locale.US, "%.2f (GP2 right trigger)%s", moved ? FLOWER_MOVED : FLOWER_START,
+        return String.format(Locale.US, "%.2f (GP1 X)%s", moved ? FLOWER_MOVED : FLOWER_START,
                 missing.isEmpty() ? "" : " | MISSING in the configuration:" + missing);
     }
 }

@@ -699,7 +699,7 @@ public class BurstController {
     }
 
     public void addTelemetry(Telemetry t, FlywheelModel model) {
-        t.addLine(String.format(Locale.US, "MODEL CONTROL %s | %s", MODEL_CONTROL ? "ON" : "OFF (gp1 X)", model.describe()));
+        t.addLine(String.format(Locale.US, "MODEL CONTROL %s | %s", MODEL_CONTROL ? "ON" : "OFF (gp2 both triggers)", model.describe()));
         t.addLine(String.format(Locale.US, "  gains kF %.7f kP %.6f kS %.3f", SHOOTER_KF, SHOOTER_KP, SHOOTER_KS));
         if (perPollen()) {
             t.addLine(plan != null

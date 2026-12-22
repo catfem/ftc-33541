@@ -48,7 +48,7 @@ public class ShooterTest33541 extends LinearOpMode {
 
     @Override
     public void runOpMode() {
-        // Statics survive between runs: a TeleOp X press must not leave model control OFF.
+        // Statics survive between runs: switching it off in TeleOp must not leave model control OFF.
         MODEL_CONTROL = true;
         Robot robot = new Robot(hardwareMap);
         BurstController burst = new BurstController();

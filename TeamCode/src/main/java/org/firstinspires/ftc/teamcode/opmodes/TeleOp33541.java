@@ -54,7 +54,7 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *   START (alone)     speed by distance ON / OFF. ON: the A speed follows how far (and at what angle)
  *                     the robot is from the cell picked on gamepad 2; with the back against the
  *                     wall it is the tuned speed. OFF, marked spots, no position, or Y: it doesn't.
- *   X                 model control ON / OFF (OFF = plain PIDF with the saved gains)
+ *   X                 flowers: flower1 and flower2 (opposite ways) between 0 (at START) and FLOWER_MOVED
  *
  * GAMEPAD 2 - after each burst (it rumbles), report how pollen 1-4 landed (see BallReport):
  *   A / X / Y / B = IN / LOW / HIGH / MISS, right bumper = submit, share / back = undo,
@@ -63,7 +63,7 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *   START held 1.5 s = clear those spots (after starting from a different spot).
  *   Left stick click = cycle shot light: marks, sim start-side cell, sim far-side cell.
  *   Right stick click = toggle preset hive between red (default) and blue.
- *   Right trigger = flowers: flower1 and flower2 (opposite ways) between 0 (at START) and FLOWER_MOVED.
+ *   Both triggers together = model control ON (every START) / OFF (plain PIDF with the saved gains).
  *   This is the ONLY thing the robot learns from: a burst shot at the wall teaches the scoring
  *   window, one shot from anywhere else teaches the speed for that distance.
  *
@@ -82,7 +82,7 @@ public class TeleOp33541 extends LinearOpMode {
 
     @Override
     public void runOpMode() {
-        // Statics survive between runs: an X press in the last run must not leave model control OFF.
+        // Statics survive between runs: switching it off in the last run must not leave model control OFF.
         MODEL_CONTROL = true;
         FIELD_CENTRIC = true;
         POSITION_HOLD = true;
@@ -99,7 +99,7 @@ public class TeleOp33541 extends LinearOpMode {
         int wallsSaid = 0;
         double wallButtonT = 0;
         boolean wallSaid = false;
-        boolean flowerButtonDown = false;
+        boolean modelButtonDown = false;
         boolean guideButtonDown = false;
         boolean allianceButtonDown = false;
         String lastSpot = "";
@@ -180,10 +180,12 @@ public class TeleOp33541 extends LinearOpMode {
                 robot.shooter.adjustTargetRpm(SHOOTER_RPM_STEP);
             if (gamepad1.dpad_down && !prev.dpad_down && robot.shooter.isEnabled())
                 robot.shooter.adjustTargetRpm(-SHOOTER_RPM_STEP);
-            if (gamepad1.x && !prev.x) {
+            boolean modelButton = Math.min(gamepad2.left_trigger, gamepad2.right_trigger) > (modelButtonDown ? 0.2 : 0.7);
+            if (modelButton && !modelButtonDown) {
                 MODEL_CONTROL = !MODEL_CONTROL;
                 if (!MODEL_CONTROL) ShooterGainStore.load();   // back to the saved fixed gains
             }
+            modelButtonDown = modelButton;
 
             // On letting go, and only alone: START + A / B is how the Driver Station assigns gamepads.
             if (gamepad1.start) startAlone = (startAlone || !prev.start) && !gamepad1.a && !gamepad1.b;
@@ -196,9 +198,7 @@ public class TeleOp33541 extends LinearOpMode {
             String report = ballReport.update(gamepad2, burst);
 
             // ------------------------------------------------ flowers
-            boolean flowerButton = gamepad2.right_trigger > (flowerButtonDown ? 0.2 : 0.5);
-            if (flowerButton && !flowerButtonDown) robot.flowers.toggle();
-            flowerButtonDown = flowerButton;
+            if (gamepad1.x && !prev.x) robot.flowers.toggle();
 
             // ------------------------------------------------ shot light (gamepad 2 START: this spot scored)
             if (gamepad2.left_stick_button && !guideButtonDown) robot.shotLight.nextGuide();
@@ -236,7 +236,7 @@ public class TeleOp33541 extends LinearOpMode {
             // ------------------------------------------------ telemetry
             double loopMs = loopTimer.milliseconds();
             loopTimer.reset();
-            if (!MODEL_CONTROL) telemetry.addLine("!! MODEL CONTROL OFF (gamepad 1 X): plain PIDF, no start-speed plan !!");
+            if (!MODEL_CONTROL) telemetry.addLine("!! MODEL CONTROL OFF (gamepad 2 both triggers): plain PIDF, no start-speed plan !!");
             telemetry.addData("Drive", robot.drive.isAvailable()
                     ? (gamepad1.left_bumper ? "SLOW" : "full speed")
                     : "OFF - " + robot.drive.getMissing() + " not in the configuration");

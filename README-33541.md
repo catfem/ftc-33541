@@ -34,7 +34,7 @@ the shooter is on (A / Y), so a burst never waits for it.
 | dpad up / down | ±50 rpm (the A / Y window stays) |
 | Right trigger | Shooter off: load (intake + supply). Shooter on: a burst (below). Hold it until all 4 pollen are out. Turning the shooter on while loading starts a fresh spin-up wait: the supply never feeds before the flywheel is ready |
 | Left trigger | Reverse (unjam) |
-| X | Model control on/off (off = plain PIDF) |
+| X | Flowers: `flower1` and `flower2` between 0 and 0.65 (`FLOWER_MOVED`), opposite ways. Both go to 0 at START, nothing moves at INIT; they hold until STOP |
 | Right bumper (tap) | Auto aim on/off: turns the robot to the hive cell selected on gamepad 2 and stays on it, see [Auto aim](#auto-aim-22-dec-2026) |
 | START (tap, alone) | Speed by distance on/off (on at every INIT): the A speed follows how far the robot is from the hive, see [Shot light](#shot-light-21-dec-2026) |
 
@@ -69,7 +69,7 @@ power, up to full. **Shooting is unchanged: a burst feeds at full power.**
 | dpad up / down | That pollen's trim ±25 rpm (`POLLEN_TRIM_RPM`, saved) |
 | Right bumper | Submit |
 | Left bumper | Clear |
-| Right trigger | Flowers: `flower1` and `flower2` between 0 and 0.7 (`FLOWER_MOVED`), opposite ways. Both go to 0 at START, nothing moves at INIT |
+| Both triggers together | Model control on/off (on at every start; off = plain PIDF) |
 | share / back | Undo |
 | START (tap) | A burst scored from this spot: the shot light learns where the hive is |
 | START (hold 1.5 s) | Clear the shot spots (after starting from a different spot) |

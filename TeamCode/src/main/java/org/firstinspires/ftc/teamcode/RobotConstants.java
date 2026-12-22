@@ -30,8 +30,8 @@ public class RobotConstants {
     public static double BALLIN_OPEN  = 0.0;
     // Flower servos: a mirrored pair, flower2 moves the other way (subsystems/Flowers).
     public static final String FLOWER_1 = "flower1", FLOWER_2 = "flower2";
-    /** Both at START, and where gamepad 2 right trigger moves them (0.7: as in Shooter Bot). */
-    public static double FLOWER_START = 0.0, FLOWER_MOVED = 0.7;
+    /** Both at START, and where gamepad 1 X moves them (0.65: team, 22 Dec). */
+    public static double FLOWER_START = 0.0, FLOWER_MOVED = 0.65;
 
     // ---------------------------------------------------------------- motor directions
     // Flip these if a mechanism spins the wrong way.
@@ -457,7 +457,7 @@ public class RobotConstants {
     /**
      * true: the flywheel model (control/FlywheelModel) sets kF / kS / kP, and during a burst the
      * BurstController sets the power (start speed from the scoring window, full power for pollen
-     * 2-4). Gamepad 1 X toggles. false = plain PIDF with the saved gains.
+     * 2-4). On at every start; gamepad 2 both triggers together toggle it. false = plain PIDF with the saved gains.
      */
     public static boolean MODEL_CONTROL = true;
     /** Desired closed-loop time constant (s) for normal speed holding: sets kP. */
