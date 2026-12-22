@@ -303,33 +303,48 @@ The random landings cap any controller near 2.8 IN per burst and ~24% all 4. `PO
 0.79 s) and 0.10 s gave 1.87. Measure it: the Driver Station and the pollen log show "supply
 restart → hit seen" per pollen; the hit is seen ~40 ms after the touch.
 
-### Stop ahead (23 Dec 2026): 4 of 4 more often
+### Stop ahead and aims for time (23 Dec 2026): more 4 of 4, about as fast
 
-**Only simulated so far, not tried on the robot.** Asked for: "4/4 every time". With the pollen
-landing evenly (the robot since its screws are tight), most bursts that were not 4 of 4 had pollen 3
-or 4 slip in right behind the one before: the robot sees a hit ~60 ms after the touch, and pollen 3
-needs only ~72 ms of supply behind pollen 2. A faster loop alone does not help.
+**Only simulated so far, not tried on the robot.** Asked for: 4/4 every time, and the shortest
+burst. What changed, all of it set together in the simulator:
 
-Now the supply stops when the pollen on its way must have touched (`POLLEN_STOP_AHEAD`), waits up to
-75 ms to see the hit, and holds the next pollen as before. No hit seen (a gap, a jam, no ball): it
-runs on, and does not stop ahead again for that pollen. The supply always runs at full power. A held
-pollen is let go at most 15 rpm below its aim (`POLLEN_TOL_RPM`, was 60).
+- **The supply stops ahead** (`POLLEN_STOP_AHEAD`). With the pollen landing evenly (the robot since
+  its screws are tight), most bursts that were not 4 of 4 had pollen 3 or 4 slip in right behind the
+  one before: the robot sees a hit ~60 ms after the touch, and pollen 3 needs only ~72 ms of supply
+  behind pollen 2. Now the supply stops when the pollen on its way must have touched, waits up to
+  50 ms to see the hit, and holds the next pollen as before. No hit seen (a gap, a jam, no ball): it
+  runs on, and does not stop ahead again for that pollen. The supply always runs at full power.
+- **The next pollen goes as soon as it can.** The old code thought the flywheel would go on
+  speeding up until the pollen arrived, although it holds the aim: pollen 4 often waited ~90 ms for
+  nothing. And it no longer waits for the reading to settle after a hit: until then it counts from
+  the speed before the hit, less what a pollen takes (`POLLEN_TAKES_RPM`).
+- **The aims count the time too** (`BURST_TIME_WEIGHT`, `ShotWindow.planPerPollen`). Almost all of a
+  burst is the flywheel winning back the speed each pollen took. So pollen 1 leaves near the top of
+  its window and the later ones lower in theirs. More weight = faster, but more LOW.
+- **The aims follow the battery at once** when the robot stops driving, so the flywheel is ready
+  when it aims (autos: at most 19 rpm short, before up to 100).
 
-Simulated (8 seeds × 60 bursts, 25 ms loop; scatter = how much one shot's landing varies):
+Simulated (5 seeds × 80 bursts, 18 ms loop; scatter = how much one shot's landing varies):
 
 | | 4 of 4 before | 4 of 4 now | Trigger → pollen 4 before | now |
 |---|---|---|---|---|
-| 13.2 V, scatter 40 rpm | 76% | 92% | 0.71 s | 0.82 s |
-| 13.2 V, scatter 80 rpm | 72% | 85% | 0.72 s | 0.83 s |
-| 12.4 V, scatter 40 rpm | 86% | 94% | 1.04 s | 1.27 s |
-| 12.4 V, scatter 80 rpm | 71% | 84% | 1.05 s | 1.25 s |
-| 13.2 V, scatter 150 rpm (loose screws) | 37% | 43% | 0.72 s | 0.83 s |
-| 13.0 V, feed 20% faster than measured | 49% | 79% | 0.68 s | 0.78 s |
-| 13.0 V, feed 25% slower than measured | 95% | 98% | 0.87 s | 1.05 s |
+| 13.2 V, scatter 40 rpm | 80% | 93% | 0.74 s | 0.77 s |
+| 13.2 V, scatter 80 rpm | 74% | 84% | 0.75 s | 0.78 s |
+| 12.8 V, scatter 40 rpm | 75% | 91% | 0.82 s | 0.88 s |
+| 12.8 V, scatter 80 rpm | 73% | 82% | 0.85 s | 0.93 s |
+| 12.4 V, scatter 40 rpm | 72% | 87% | 0.99 s | 1.09 s |
+| 12.4 V, scatter 80 rpm | 69% | 79% | 1.03 s | 1.15 s |
+| 13.2 V, scatter 150 rpm (loose screws) | 43% | 42% | 0.72 s | 0.79 s |
+| 25 ms loop (12.6 and 13.2 V) | 81% | 84% | 0.82 s | 0.82 s |
+| feed 25% faster than measured | 52% | 71% | 0.74 s | 0.76 s |
+| feed 25% slower than measured | 94% | 98% | 0.96 s | 1.09 s |
 
-So a burst takes 0.1-0.25 s longer. To go back: `POLLEN_STOP_AHEAD = false`, `POLLEN_TOL_RPM = 60`.
-What is left are pollen that slip past the standing supply (~4%) and the scatter itself: no code
-gets to 100%. A full battery and tight screws help more than any setting.
+What makes it faster still, in this order: **a full battery** (13.2 instead of 12.4 V: 0.3 s), and
+**reports from shots near the top of pollen 1's window**: raise pollen 1's trim (gamepad 2 dpad) by
+25-75 rpm for a few bursts and report them. If they go in, the robot learns that pollen 1 may leave
+faster, and every 50 rpm saves ~30 ms. To go back to the old burst: `POLLEN_STOP_AHEAD = false`,
+`POLLEN_TOL_RPM = 60`, `BURST_TIME_WEIGHT = 0`. No code gets to 100%: what is left are pollen that
+slip past the standing supply and the scatter itself.
 
 ### Where the burst time goes (19 Dec evening, old cross-bar, 4/4 tune)
 

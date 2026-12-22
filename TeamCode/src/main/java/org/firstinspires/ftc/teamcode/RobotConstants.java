@@ -578,9 +578,9 @@ public class RobotConstants {
     public static double POLLEN_TRIM_STEP = 25;
     /**
      * A held pollen is let go when the flywheel will be at most this far below its aim on arrival, or POLLEN_OVER_RPM above.
-     * 15 since 23 Dec 2026 (simulator, with the stop ahead: 4 of 4 in ~93 % of the bursts, 92 % at 30, 86 % at 60); before: 60.
+     * 8 since 23 Dec 2026 (set together with the others of "Stop ahead" in the simulator); before: 60.
      */
-    public static double POLLEN_TOL_RPM = 15;
+    public static double POLLEN_TOL_RPM = 8;
     public static double POLLEN_OVER_RPM = 60;
     /**
      * Which build's scoring window the robot learns and aims with (ShotWindow). Its reports are
@@ -610,6 +610,16 @@ public class RobotConstants {
      */
     public static double[] POLLEN_LEAD_S = {0, 0.095, 0.037, 0.11};
     /**
+     * How much a second of burst time counts against the chance that all 4 go in (ShotWindow.planPerPollen; team, 23 Dec
+     * 2026: "not only 4/4 in, keep shooting time lowest possible"). 0 = only the chance. More = lower aims for pollen 2-4:
+     * faster, more LOW. Simulated: 0.3 / 0.6 / 1 = 4 of 4 in 88 / 88 / 84 % of the bursts, in 0.92 / 0.89 / 0.87 s.
+     */
+    public static double BURST_TIME_WEIGHT = 0.6;
+    /** One pollen takes this much speed (rpm) within this time (s) of its touch. */
+    public static double POLLEN_TAKES_RPM = 330, POLLEN_CONTACT_S = 0.05;
+    /** The supply can't bring two pollen closer together than this (s). */
+    public static double BURST_LEAST_GAP_S = 0.11;
+    /**
      * STOP AHEAD (23 Dec 2026, team: "optimize the algorithm of shooter to get 4/4 every time"). A hit is seen ~60 ms after the
      * touch, and pollen 3 needs only ~72 ms of supply behind pollen 2: a supply that stops when it sees the hit is often too
      * late, and the next pollen slips in at a slow flywheel (11-14 % of pollen 3 and 4 LOW in the simulator, the main cause of
@@ -617,7 +627,7 @@ public class RobotConstants {
      * before the next one could, and waits for the hit; no hit within POLLEN_AHEAD_WAIT_S: it runs on, and does not stop ahead
      * again for that pollen. The supply itself always runs at full power. And the time to the next touch counts what the
      * supply already ran since the last one.
-     * Simulated (README "Stop ahead"): 4 of 4 in 84-94 % of the bursts instead of 71-86 %, the burst 0.1-0.25 s longer.
+     * Simulated (README "Stop ahead"): 4 of 4 in ~86 % of the bursts instead of ~74 %, the burst ~0.06 s longer.
      * false (with POLLEN_TOL_RPM 60): as before.
      */
     public static boolean POLLEN_STOP_AHEAD = true;
@@ -626,13 +636,16 @@ public class RobotConstants {
     /** ... and without one (measured 19 Dec 2026; both also in tools/physim/PhySim2 as g19, g19run). */
     public static double[] POLLEN_TRAVEL_RUN_S = {0.03, 0.097, 0.072, 0.067};
     /** Full power until the standing supply really turns (s). */
-    public static double SUPPLY_RESTART_S = 0.022;
+    public static double SUPPLY_RESTART_S = 0.008;
     /** Touch until the hit is seen (s). */
     public static double POLLEN_SEEN_S = 0.06;
-    public static double POLLEN_STOP_MARGIN_S = 0.075;
-    public static double POLLEN_AHEAD_WAIT_S  = 0.075;
-    /** After a hit, the speed reading (a 50 ms average) still falls this long: wait it out (s). */
-    public static double POLLEN_DROP_S = 0.03;
+    public static double POLLEN_STOP_MARGIN_S = 0.053;
+    public static double POLLEN_AHEAD_WAIT_S  = 0.05;
+    /**
+     * After a hit, the speed reading (a 50 ms average) still falls this long (s): until then the next pollen's speed is
+     * counted from the speed before the hit, less POLLEN_TAKES_RPM. Before 23 Dec 2026: the supply waited 0.03 s.
+     */
+    public static double POLLEN_DROP_S = 0.045;
     /** Never hold one pollen longer than this (s): flywheel can't get there (battery, rubbing). */
     public static double POLLEN_WAIT_MAX_S = 0.6;
     /** Pollen 2-4 aim at most this far below the full-power speed now, so the flywheel gets there. */

@@ -10,6 +10,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+import static org.firstinspires.ftc.teamcode.RobotConstants.*;
+
 /**
  * THE ONE LEARNER of the robot. Learns the SCORING WINDOW (the flywheel speeds at which a pollen
  * goes in) from the gamepad 2 reports, and picks the burst's start speed that puts the most pollen
@@ -45,6 +47,7 @@ public class ShotWindow {
 
     public static final int LOW = -1, IN = 0, HIGH = 1;
     private static final int MAX_OBS = 120;             // per preset: recent ones only (~30 bursts)
+    private static final double PLAN_STEP = 10;          // rpm, planPerPollen
     private static final double UNKNOWN_EDGE = 100;      // edge never seen: assume this past the INs
 
     private static final class Obs {
@@ -349,14 +352,49 @@ public class ShotWindow {
     }
 
     /**
-     * PER-POLLEN plan (RobotConstants.BURST_PER_POLLEN): every pollen gets ITS OWN best speed, the
-     * middle of the speeds where its chance to go IN (with its own shift) is highest, at most
-     * maxStart for pollen 1 and maxRest for pollen 2-4 (what the flywheel can reach in time).
+     * PER-POLLEN plan (RobotConstants.BURST_PER_POLLEN): every pollen gets ITS OWN speed, at most maxStart for pollen 1
+     * and maxRest for pollen 2-4 (what the flywheel can reach in time).
+     *
+     * All 4 in, and soon (team, 23 Dec 2026: "not only 4/4 in, keep shooting time lowest possible"). Between two pollen the
+     * flywheel must win back what the last one took (POLLEN_TAKES_RPM), plus how much faster the next one has to leave. So
+     * pollen 1 leaves near the top of its window and the later ones lower in theirs. The best 4 speeds together have the
+     * highest   ln(chance that all 4 go in) - BURST_TIME_WEIGHT x seconds.
+     * @param topRpm  the flywheel's speed at full power now      @param tau  its time constant (s)
      */
-    public Plan planPerPollen(String tag, double maxStart, double maxRest) {
+    public Plan planPerPollen(String tag, double maxStart, double maxRest, double topRpm, double tau) {
         if (!known(tag)) return null;
         double[] sp = new double[4];
-        for (int k = 0; k < 4; k++) sp[k] = bestSpeed(tag, k, k == 0 ? maxStart : maxRest);
+        if (BURST_TIME_WEIGHT <= 0) {
+            for (int k = 0; k < 4; k++) sp[k] = bestSpeed(tag, k, k == 0 ? maxStart : maxRest);
+            return new Plan(sp, lo(tag), hi(tag), this, tag);
+        }
+        int n = (int) ((hi(tag) - lo(tag) + 200) / PLAN_STEP) + 1;
+        double[][] speed = new double[4][n], score = new double[4][n];
+        int[][] from = new int[4][n];
+        double[] start = new double[n];
+        for (int k = 0; k < 4; k++) {
+            double max = Math.min(k == 0 ? maxStart : maxRest, topRpm - 50), low = Math.min(lo(tag) - shiftOf(k) - 100, max);
+            for (int i = 0; i < n; i++) {
+                speed[k][i] = Math.min(low + i * PLAN_STEP, max);
+                double ln = Math.log(Math.max(1e-9, chanceIn(tag, speed[k][i], k)));
+                if (k == 0) { score[0][i] = ln; continue; }
+                // full power from speed a to b takes tau x ln((top - a) / (top - b))
+                double end = Math.log(topRpm - speed[k][i]);
+                double best = -Double.MAX_VALUE;
+                for (int j = 0; j < n; j++) {
+                    double s = score[k - 1][j] - BURST_TIME_WEIGHT * Math.max(BURST_LEAST_GAP_S, tau * (start[j] - end));
+                    if (s > best) { best = s; from[k][i] = j; }
+                }
+                score[k][i] = best + ln;
+            }
+            for (int i = 0; i < n; i++) start[i] = Math.log(topRpm - speed[k][i] + POLLEN_TAKES_RPM);
+        }
+        int i = 0;
+        for (int j = 1; j < n; j++) if (score[3][j] > score[3][i]) i = j;
+        for (int k = 3; k >= 0; k--) {
+            sp[k] = speed[k][i];
+            i = from[k][i];
+        }
         return new Plan(sp, lo(tag), hi(tag), this, tag);
     }
 
