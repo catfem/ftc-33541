@@ -60,8 +60,15 @@ need a field check. See [Shot light](README-33541.md#shot-light-21-dec-2026) for
   backward, so something changed between then and 22 Dec 10:33. So the position creeps forward, and a hold that has to drive back never
   sees itself arrive (11:08: backward at 0.94 power, 9-13 in "off"). Check the pod, its spring and height, its cable and its Pinpoint plug.
   Then run the Odometry Setup again: the 11:05 one only drove forward and left, so it couldn't notice.
+  **Log 11:49-11:56: still so (0 in counted where the motors say 247 in back), but the pod's encoder, cable and plug are fine:** at 11:56, robot
+  standing, motors at 0, its wheel was rolled (by hand, it looks like) and counted backward too, up to 4.4 in at 35 in/s. So it is mechanical: driving
+  backward the wheel doesn't roll on the floor. Look at the spring, the arms, the height, the screws, and for something that rubs.
+  The setup of 11:50 was run with this fault as well: run it again after the repair.
+- **OPEN, code (`984ddfc`): sideways the counter hit is too weak while a push forward can't be undone.** The forward error it may not act on
+  still takes the power: 0.06-0.11 sideways where 0.8-0.9 was due. Forward hits: the robot stays where it was pushed (34-96 in in this log), it did
+  not drive there itself.
 - **OPEN, 22 Dec: the Pinpoint's I2C cable fails now and then** (11:07, 11:09, 11:16, 11:18, 11:19, 11:22: `SDA_STUCK`, no data; no position at all
-  in the 11:14 run). Up to `d60df64` heading and position then froze for 1-2 s; since `984ddfc` it reads again at once. Expansion Hub 2 (LF,
+  in the 11:14 run). Up to `d60df64` heading and position then froze for 1-2 s; since `984ddfc` it reads again at once. (11:49-11:56: no freeze, but no failed read either, so not proven yet.) Expansion Hub 2 (LF,
   LB, intake, supply) also stopped answering at 11:18: check the cable between the hubs.
 - **22 Dec, installed 11:48, not tried on the robot yet: the counter hit measures with the pods' own count** (README "The counter hit measures with"): the field
   position has 30 % and none while it is impossible, failed reads are thrown away, and it stops pushing a way a pod counts nothing in.
