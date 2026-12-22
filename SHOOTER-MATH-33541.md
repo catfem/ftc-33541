@@ -605,7 +605,7 @@ change from the speed at the wall (robot centre to opening; `SimShotDatabase.SPE
 28 in   +207 rpm      36 in   −54 rpm      44 in   −53 rpm
 30 in   +114          38 in   −67          46 in   −31
 32 in    +30          40 in   −68          48.3 in    0   (back against the wall)
-34 in    −23          42 in   −65          60 in at 45°  about +180
+34 in    −23          42 in   −65          60 in at 45°  about +190
 ```
 
 The burst uses `aim = wall aim + table(distance, angle) + learned(distance)` for every pollen. How sure
