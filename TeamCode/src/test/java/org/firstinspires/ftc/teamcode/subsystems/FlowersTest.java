@@ -5,6 +5,7 @@ import static org.junit.Assert.assertTrue;
 
 import com.qualcomm.robotcore.hardware.Servo;
 
+import org.firstinspires.ftc.teamcode.RobotConstants;
 import org.junit.Test;
 
 import java.lang.reflect.Proxy;
@@ -39,13 +40,15 @@ public class FlowersTest {
     }
 
     @Test
-    public void theyMoveTheSameWayFarInOppositeDirections() {
+    public void eachGoesToItsOwnPositionInOppositeDirections() {
         Flowers flowers = new Flowers(one.servo, two.servo);
         flowers.start();
         double from1 = one.real(), from2 = two.real();
         flowers.toggle();
+        assertEquals(RobotConstants.FLOWER_1_MOVED, one.position, 0);
+        assertEquals(RobotConstants.FLOWER_2_MOVED, two.position, 0);
         assertTrue(one.real() > from1);
-        assertEquals(-(one.real() - from1), two.real() - from2, 1e-9);
+        assertTrue(two.real() < from2);
         flowers.toggle();
         assertEquals(from1, one.real(), 1e-9);
         assertEquals(from2, two.real(), 1e-9);
