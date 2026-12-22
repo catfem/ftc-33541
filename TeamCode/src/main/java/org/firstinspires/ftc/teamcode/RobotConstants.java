@@ -11,8 +11,9 @@ public class RobotConstants {
 
     // ---------------------------------------------------------------- hardware names
     // These 7 motors, the servo "ballin", the goBILDA Pinpoint (found by its type; configured as
-    // "pinpoint", Control Hub I2C bus 1) plus an optional Limelight "limelight" and an optional
-    // goBILDA RGB Indicator Light "rgb" (servo) are the ONLY devices the code uses. Heading comes from the Pinpoint's own gyro: no hub "imu", no navX.
+    // "pinpoint", Control Hub I2C bus 1) plus, all optional, a Limelight "limelight", a goBILDA RGB
+    // Indicator Light "rgb" (servo), the servos "flower1" / "flower2" and a REV Color Sensor V3 "color"
+    // are the ONLY devices the code uses. Heading comes from the Pinpoint's own gyro: no hub "imu", no navX.
     // They must match the Driver Station configuration exactly (case-sensitive).
     public static final String INTAKE  = "intake";
     public static final String SUPPLY  = "supply";
@@ -35,6 +36,20 @@ public class RobotConstants {
     /** Up they are not held (team, 22 Dec): this long (s) to get there, then no power until X. */
     public static boolean FLOWER_HOLD_UP = false;
     public static double FLOWER_RELEASE_S = 1.0;
+    // REV Color Sensor V3 at the intake (22 Dec): sees which balls go in and out (subsystems/BallSensor).
+    public static final String COLOR_SENSOR = "color";
+    /** Rule G407: never more than 4 balls in the robot. */
+    public static final int MAX_BALLS = 4;
+    /** A ball in front of the sensor is nearer than this (in). "33541: Color Sensor Test" shows the distance. */
+    public static double COLOR_BALL_IN = 3.0;
+    /** It has passed when the reflection drops to this part of its peak; the next one must rise this many times. */
+    public static double COLOR_GONE = 0.6, COLOR_RISE = 1.4;
+    /** A ball standing in front of the sensor this long (s) is in; so long after it passed its color may still come. */
+    public static double COLOR_STAY_S = 0.15, COLOR_LATE_S = 0.045;
+    /** Darker than this (red + green + blue) says nothing about the color. */
+    public static double COLOR_MIN_LIGHT = 60;
+    /** Time between two readings (s). Only while the intake runs, on a thread of its own. */
+    public static double COLOR_PERIOD_S = 0.008;
 
     // ---------------------------------------------------------------- motor directions
     // Flip these if a mechanism spins the wrong way.
@@ -146,7 +161,9 @@ public class RobotConstants {
     public static boolean SHOT_LIGHT_ON = true;
     /** Servo position per colour (goBILDA Product Insight #4: 1100 us red ... 1500 us green; below red = off). */
     // 0.280 gives 1104 us on a standard hub servo port, just above the 1100 us cutoff.
-    public static double LIGHT_OFF = 0.0, LIGHT_RED = 0.280, LIGHT_YELLOW = 0.388, LIGHT_GREEN = 0.500;
+    public static double LIGHT_OFF = 0.0, LIGHT_RED = 0.280, LIGHT_YELLOW = 0.388, LIGHT_GREEN = 0.500, LIGHT_VIOLET = 0.722;
+    /** After INIT, until START: through all the colors and back in this long (s). 0 = just yellow. */
+    public static double LIGHT_BREATH_S = 6;
     /** Which way the shooter fires, degrees from the robot's front (0 = forward, 180 = backward). */
     public static double SHOOTER_FACING_DEG = 0;
     /**

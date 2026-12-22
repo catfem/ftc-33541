@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
+import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ReadWriteFile;
@@ -22,6 +23,7 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *   GREEN  - robot centre inside the shooting area. Aim is reported separately.
  *   RED    - robot centre outside the shooting area
  *   YELLOW - the robot doesn't know yet: no position (Odometry Setup not saved) or no mark yet
+ *   all the colors in turn - after INIT, waiting for START
  *
  * With a field pose, START measures range to the selected cell. Without one, estimate
  * where the hive is from the team's own marks: gamepad 2 START at a spot a burst scored
@@ -73,6 +75,7 @@ public class ShotLight {
     private ShotZone zone;
 
     public void toggleAlliance() { blueAlliance = !blueAlliance; }
+    public boolean isBlueAlliance() { return blueAlliance; }
 
     public void nextGuide() {
         switch (guide) {
@@ -94,6 +97,23 @@ public class ShotLight {
     }
 
     public boolean isAvailable() { return light != null; }
+
+    /**
+     * Waits for START like waitForStart(), the light breathing through all its colors: red to violet and back in
+     * LIGHT_BREATH_S. (The light can only change color, not brightness.) Yellow again at START.
+     */
+    public void breatheUntilStart(LinearOpMode opMode) {
+        long start = System.nanoTime();
+        while (opMode.opModeInInit()) {
+            if (SHOT_LIGHT_ON && LIGHT_BREATH_S > 0) set(breath((System.nanoTime() - start) * 1e-9));
+            opMode.sleep(20);
+        }
+        set(LIGHT_YELLOW);
+    }
+
+    static double breath(double t) {
+        return LIGHT_RED + (LIGHT_VIOLET - LIGHT_RED) * (1 - Math.cos(2 * Math.PI * t / LIGHT_BREATH_S)) / 2;
+    }
     public int getMarkCount() { return marks.size(); }
     public boolean isGreen() { return green; }
 

@@ -115,7 +115,7 @@ The local `master` now tracks `origin/master`. It used to track `upstream/master
 | Odometry | `pinpoint` (goBILDA Pinpoint, Control Hub I2C bus 1) | 2 pods; the heading is the Pinpoint's own gyro (the navX code was removed 20 Dec) |
 | Shot light | servo `rgb` (goBILDA RGB Indicator Light) | must be in the configuration; if it's missing there's just no light |
 | Flowers | servos `flower1` `flower2` | mirrored: opposite ways. Up (0) at START and then not held; gamepad 1 X = down 0.66 / 0.63 (`FLOWER_1_DOWN`, `FLOWER_2_DOWN`), held, and back up (22 Dec). Model control on/off moved from X to gamepad 2 both triggers |
-| Not used, ask first | `color` sensor | |
+| Color sensor | `color` (REV Color Sensor V3, Control Hub I2C 0) | at the intake: counts the balls in and out, only watches (22 Dec). `subsystems/BallSensor`, `BallCounter` |
 
 - There's no `imu` in the config, and the code doesn't need one. The Control Hub's built-in
   BHI260AP answers on I2C bus 0, but nothing uses it.
@@ -135,7 +135,7 @@ The local `master` now tracks `origin/master`. It used to track `upstream/master
 | **Motor Test** | ours | One motor at a time |
 | **33541: Shooter Bot** | team (PR #2) | The team's simpler TeleOp: latched A stop, B shooter, RT feed, Y blocker, X flowers |
 | **33541: Hardware Check** | team (PR #2) | One wheel at a time at 15%, shooter encoder count check |
-| **33541: Color Sensor Test** | team | Reads the `color` sensor |
+| **33541: Color Sensor Test** | ours (was the team's for the AndyMark sensor) | REV sensor `color`: distance, color, count; triggers run intake + supply; writes `33541_color_<time>.csv` |
 
 The controls are in README "Controls (TeleOp)". Gamepad 1 drives and shoots. Gamepad 2 reports
 each burst (A/X/Y/B = IN/LOW/HIGH/MISS per pollen) and taps START where a burst scored, for the
@@ -415,7 +415,8 @@ noted):
 - **Push `team33541-odometry-sideways`** and open a PR, when the team asks.
 - **The "2/2-looking" fix:** the team fixed it. Record what was changed (mech or settings).
 - **Shot light:** configure `rgb` and mark spots (step 7 above).
-- **Unknown:** what the `color` sensor is for in TeleOp. Ask before using it.
+- **Color sensor (22 Dec, not tried on the robot):** run 33541: Color Sensor Test, load 4 a few times, compare the count, pull
+  `33541_color_*.csv` and tune `COLOR_*` in `BallCounterTest`'s simulation. It stops or reverses nothing: ask the team before it does.
 - **Not approved, do not build:** the web page off by default, the gate at START, a time limit
   on the counter hit.
 

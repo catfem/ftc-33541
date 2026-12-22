@@ -1,100 +1,88 @@
 package org.firstinspires.ftc.teamcode;
 
-import com.qualcomm.hardware.andymark.AndyMarkColorSensor;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
-import com.qualcomm.robotcore.util.Range;
+import com.qualcomm.robotcore.hardware.VoltageSensor;
 
-import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
+import org.firstinspires.ftc.robotcore.internal.system.AppUtil;
+import org.firstinspires.ftc.teamcode.subsystems.BallCounter;
+import org.firstinspires.ftc.teamcode.subsystems.BallSensor;
+import org.firstinspires.ftc.teamcode.subsystems.Intake;
+import org.firstinspires.ftc.teamcode.subsystems.Supply;
+
+import static org.firstinspires.ftc.teamcode.RobotConstants.*;
 
 /**
- * Team 33541 test for the AndyMark Proximity & Color Sensor, named "color" in the active
- * robot configuration (device type "AndyMark Proximity & Color Sensor").
+ * Team 33541 test for the REV Color Sensor V3 "color" at the intake: what it sees, and whether every ball is counted.
+ * (Until 22 Dec 2026 this tested the AndyMark sensor.)
  *
- * Shows the three color channels (red, green, blue) on the Driver Station, plus each one's
- * share of the total, which channel is strongest, brightness (alpha), distance, and the
- * SDK's own color guess.
+ * Controls (gamepad 1):
+ *   right trigger - intake + supply in, as in the TeleOp
+ *   left trigger  - intake + supply out
  *
- * Controls (gamepad1):
- *   A             - turn the sensor's LED on/off
- *   Dpad up/down  - raise/lower the color gain (higher = brighter readings)
+ * Every reading goes into /sdcard/FIRST/data/33541_color_<time>.csv.
  */
 @TeleOp(name = "33541: Color Sensor Test", group = "33541")
 public class ColorSensorTest33541 extends LinearOpMode {
 
-    private static final String SENSOR_NAME = "color";
-    private static final float GAIN_STEP = 1.0f;
-    private static final float GAIN_MIN = 1.0f;
-    private static final float GAIN_MAX = 50.0f;
-
     @Override
     public void runOpMode() {
-        AndyMarkColorSensor sensor = hardwareMap.get(AndyMarkColorSensor.class, SENSOR_NAME);
+        BallSensor balls = new BallSensor(hardwareMap);
+        Intake intake = new Intake(hardwareMap);
+        Supply supply = new Supply(hardwareMap);
+        VoltageSensor battery = hardwareMap.voltageSensor.iterator().next();
 
-        boolean ledOn = true;
-        sensor.enableLed(ledOn);
-        float gain = sensor.getGain();
-
-        boolean lastA = false, lastUp = false, lastDown = false;
-
-        telemetry.addData("Sensor", "\"%s\" found - press START", SENSOR_NAME);
+        telemetry.addData("Balls", balls.getStatus());
+        telemetry.addLine("START, then right trigger = INTAKE + SUPPLY RUN, left trigger = reverse.");
         telemetry.update();
-
         waitForStart();
+        if (isStopRequested()) return;
 
+        String file = balls.startLog(AppUtil.ROBOT_DATA_DIR);
+        double nearest = 6, farthest = 0, shownNearest = 6, shownFarthest = 6, sinceT = getRuntime(), rate = 0;
+        int readings = 0;
         while (opModeIsActive()) {
-            if (gamepad1.a && !lastA) {
-                ledOn = !ledOn;
-                sensor.enableLed(ledOn);
-            }
-            lastA = gamepad1.a;
-
-            if (gamepad1.dpad_up && !lastUp) {
-                gain = Range.clip(gain + GAIN_STEP, GAIN_MIN, GAIN_MAX);
-                sensor.setGain(gain);
-            }
-            lastUp = gamepad1.dpad_up;
-            if (gamepad1.dpad_down && !lastDown) {
-                gain = Range.clip(gain - GAIN_STEP, GAIN_MIN, GAIN_MAX);
-                sensor.setGain(gain);
-            }
-            lastDown = gamepad1.dpad_down;
-
-            int red = sensor.red();
-            int green = sensor.green();
-            int blue = sensor.blue();
-            int total = red + green + blue;
-
-            String strongest;
-            if (total == 0) {
-                strongest = "none";
-            } else if (red >= green && red >= blue) {
-                strongest = "RED";
-            } else if (green >= blue) {
-                strongest = "GREEN";
+            if (gamepad1.right_trigger > 0.2) {
+                intake.in();
+                supply.intake(battery.getVoltage());
+            } else if (gamepad1.left_trigger > 0.2) {
+                intake.out();
+                supply.reverse();
             } else {
-                strongest = "BLUE";
+                intake.stop();
+                supply.stop();
+            }
+            balls.update(intake.getPower(), false, true);
+
+            int[] v = balls.getReading();
+            double inches = BallCounter.inches(v[0]), sum = Math.max(1, v[1] + v[2] + v[3]);
+            nearest = Math.min(nearest, inches);
+            farthest = Math.max(farthest, inches);
+            if (getRuntime() - sinceT >= 1) {
+                rate = (balls.getReadings() - readings) / (getRuntime() - sinceT);
+                readings = balls.getReadings();
+                shownNearest = nearest;
+                shownFarthest = farthest;
+                nearest = 6;
+                farthest = 0;
+                sinceT = getRuntime();
             }
 
-            telemetry.addData("Controls", "A=LED on/off  Dpad U/D=gain");
+            telemetry.addData("Balls", balls.getStatus());
+            telemetry.addData("Last one", balls.getLast());
+            telemetry.addData("In front now", balls.isInFront() ? "YES" : "no");
             telemetry.addLine();
-            telemetry.addData("Red", "%5d  (%3.0f%%)", red, percent(red, total));
-            telemetry.addData("Green", "%5d  (%3.0f%%)", green, percent(green, total));
-            telemetry.addData("Blue", "%5d  (%3.0f%%)", blue, percent(blue, total));
-            telemetry.addData("Strongest", strongest);
-            telemetry.addLine();
-            telemetry.addData("Brightness (alpha)", sensor.alpha());
-            telemetry.addData("Distance", "%.1f cm", sensor.getDistance(DistanceUnit.CM));
-            telemetry.addData("SDK color guess", sensor.classifyColor());
-            telemetry.addData("LED", ledOn ? "ON" : "OFF");
-            telemetry.addData("Gain", "%.0f", gain);
+            telemetry.addData("Distance", "%.1f in (a ball: less than %.1f)", inches, COLOR_BALL_IN);
+            telemetry.addData("  last second", "%.1f to %.1f in", shownNearest, shownFarthest);
+            telemetry.addData("Red / green / blue", "%.0f / %.0f / %.0f %%  (light %.0f)",
+                    100 * v[1] / sum, 100 * v[2] / sum, 100 * v[3] / sum, sum);
+            telemetry.addLine("  pollen about 36 / 52 / 11, red 56 / 23 / 11, blue 14 / 43 / 43");
+            telemetry.addData("Readings", "%.0f per second", rate);
+            telemetry.addData("Log", file);
             telemetry.update();
         }
-
-        sensor.enableLed(false);
-    }
-
-    private static double percent(int part, int total) {
-        return total == 0 ? 0 : 100.0 * part / total;
+        intake.stop();
+        supply.stop();
+        balls.stopLog();
     }
 }

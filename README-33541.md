@@ -58,6 +58,31 @@ power, up to full. **Shooting is unchanged: a burst feeds at full power.**
   pollen still stops it at power 1.00, only gearing helps: a slower gearbox has more torque (1150 rpm: +40%).
 - The Driver Station shows "INTAKING 790 of 800 rpm, power 0.62", and the shooter log has `supply_rpm` and
   `supply_power`. Too slow or still slipping: change `SUPPLY_INTAKE_RPM`. 0 = full power as before.
+
+**Color sensor at the intake (22 Dec).** A REV Color Sensor V3 named `color` counts the balls that go in and out
+(`subsystems/BallSensor` reads it, `BallCounter` counts). **It only watches: no motor follows it.**
+- The Driver Station line "Balls" shows how many are in the robot and which, next to be shot first: "3 of 4: pollen pollen RED".
+  A burst takes the shot ones off; after 4 it is 0.
+- **Gamepad 1 blips 3 times at 4 balls**, the most a robot may hold (G407). It rumbles long for the opponent's
+  nectar (G408). Our alliance is red until gamepad 2's right stick is clicked. Pollen preloaded by hand is not counted.
+- Yellow = pollen, red / blue = nectar. Rollers, hands and walls have no ball's color and don't count.
+- A pollen is past the sensor in 20-70 ms. With the SDK's setting (measured every 100 ms) read once per loop, no simulated
+  load was counted right from 1 m/s up. So the sensor measures every 6 ms, and a thread of its own reads it every 8 ms, only
+  while the intake runs. A burst has the hub to itself.
+- Simulated loads of 4 pollen counted as exactly 4 (`BallCounterTest`), balls about 4 in apart, 1 / 2 / 3 / 4 m/s:
+
+  | Sensor to ball | 1 | 2 | 3 | 4 m/s |
+  |---|---|---|---|---|
+  | 0.3 in | 100 % | 100 % | 100 % | 99 % |
+  | 0.8 in | 100 % | 100 % | 100 % | 97 % |
+  | 1.3 in | 100 % | 100 % | 96 % | 90 % |
+  | 1.8 in | 100 % | 98 % | 75 % | 59 % |
+
+  So mount it within about 1 in of the balls. Balls that touch each other are harder (0.8 in: 100 % at 1 m/s, 77 % at 2 m/s),
+  and it sees only what passes right in front of it.
+- **Not tried on the robot yet.** Run **33541: Color Sensor Test** first: triggers run the intake and supply, the screen
+  shows distance, color and count, and every reading goes into `33541_color_<time>.csv`. With nothing in front, the
+  distance must be more than `COLOR_BALL_IN` (3 in). The shooter log has `color_near`, `color_red`, `color_green`, `color_blue`, `balls`.
 - If the supply's encoder cable is out, it reads 0 rpm and runs at full power, as before.
 
 **Gamepad 2 (after each burst it rumbles):**
@@ -1016,6 +1041,10 @@ every loop since 20 Dec. Tested so far only that way and on a PC (`FieldView`'s 
 not yet on the robot.
 
 ## Shot light (21 Dec 2026)
+
+**After INIT, until START, the light breathes through all its colors** (22 Dec): red to violet and back in 6 s
+(`LIGHT_BREATH_S`, 0 = just yellow), in TeleOp, Auto and the shooter test. This light can only change color, not brightness.
+From START on it is the shot light described here.
 
 A goBILDA RGB Indicator Light (PWM) on a servo port, configured as a **servo named `rgb`**.
 Without it in the configuration, TeleOp runs as before.

@@ -7,6 +7,7 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.teamcode.subsystems.BallGate;
+import org.firstinspires.ftc.teamcode.subsystems.BallSensor;
 import org.firstinspires.ftc.teamcode.subsystems.Drivetrain;
 import org.firstinspires.ftc.teamcode.subsystems.Flowers;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
@@ -23,7 +24,7 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * FTC 33541 robot: mecanum drive + intake + supply + PIDF flywheel shooter + localization.
  * Uses only the motors "intake", "supply", "shooter", "LF" / "RF" / "LB" / "RB", the servo
  * "ballin" (gate), the goBILDA Pinpoint "pinpoint" (pods + heading) and an optional Limelight
- * "limelight". The drive is
+ * "limelight", plus the optional servos "rgb", "flower1", "flower2" and color sensor "color". The drive is
  * optional (Drivetrain.isAvailable): without its 4 motors in the configuration the robot still
  * starts, it just can't drive.
  *
@@ -41,6 +42,7 @@ public class Robot {
     public final Drivetrain drive;
     public final BallGate gate;
     public final Flowers flowers;
+    public final BallSensor balls;
     public final Localizer localizer;
     public final ShotLight shotLight;
 
@@ -67,6 +69,7 @@ public class Robot {
         drive = new Drivetrain(hw);
         gate = new BallGate(hw);              // ballin goes to its brake position (0) now, at init
         flowers = new Flowers(hw);            // flower1 / flower2, if configured: still until START
+        balls = new BallSensor(hw);           // "color" at the intake, if configured
         localizer = new Localizer(hw);
         shotLight = new ShotLight(hw);        // "rgb" light, if configured: yellow until it knows
     }
@@ -100,6 +103,7 @@ public class Robot {
         shooter.update(voltage);
         gate.setOpen(shooter.isEnabled());    // open while the shooter is on, brake while it is off
         flowers.update();                     // the first loop after START: both up (0), then released
+        balls.update(intake.getPower(), shooter.isEnabled());
     }
 
     public void stopAll() {

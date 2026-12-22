@@ -81,6 +81,7 @@ public class FeedControl {
             supply = 0;
         }
         burst.update(robot.shooter, feeding, shooting);
+        robot.balls.setFired(burst.getNextBall());
         // A hold that starts this loop (likely touch / sure hit) stops the supply now, not one loop
         // (~10 ms of supply travel) later: the next pollen must stay back from the roller.
         if (feeding && supply == 1 && burst.holdSupply()) {

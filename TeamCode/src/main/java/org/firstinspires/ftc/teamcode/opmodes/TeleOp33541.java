@@ -9,6 +9,7 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.robotcore.internal.system.AppUtil;
 import org.firstinspires.ftc.teamcode.Robot;
 import org.firstinspires.ftc.teamcode.control.DriveAssist;
+import org.firstinspires.ftc.teamcode.subsystems.BallCounter.Ball;
 import org.firstinspires.ftc.teamcode.tuning.BallReport;
 import org.firstinspires.ftc.teamcode.tuning.BurstController;
 import org.firstinspires.ftc.teamcode.tuning.ShooterGainStore;
@@ -56,6 +57,10 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *                     wall it is the tuned speed. OFF, marked spots, no position, or Y: it doesn't.
  *   X                 flowers (flower1 and flower2, opposite ways) UP (at START, not held) / DOWN (held)
  *
+ * Color sensor "color" at the intake: counts the balls going in and out (Driver Station line "Balls"). Gamepad 1
+ * blips 3 times at 4 balls, the most a robot may hold, and rumbles long for the opponent's nectar (the alliance is
+ * the one of gamepad 2's right stick click). It doesn't stop or reverse anything.
+ *
  * GAMEPAD 2 - after each burst (it rumbles), report how pollen 1-4 landed (see BallReport):
  *   A / X / Y / B = IN / LOW / HIGH / MISS, right bumper = submit, share / back = undo,
  *   dpad left / right = pollen, dpad up / down = that pollen's trim (per-pollen control).
@@ -68,7 +73,8 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *   window, one shot from anywhere else teaches the speed for that distance.
  *
  * Shot light ("rgb", goBILDA RGB Indicator Light): GREEN = a burst from here can go in, RED =
- * it can't, YELLOW = no position or no spot yet (see subsystems/ShotLight).
+ * it can't, YELLOW = no position or no spot yet (see subsystems/ShotLight). After INIT it breathes
+ * through all its colors until START.
  *
  * Live position: the Driver Station map at the bottom of the telemetry (allowed at events), and
  * at HOME / PRACTICE ONLY the web page http://192.168.43.1:8080/33541 (laptop or phone on the
@@ -102,6 +108,8 @@ public class TeleOp33541 extends LinearOpMode {
         boolean modelButtonDown = false;
         boolean guideButtonDown = false;
         boolean allianceButtonDown = false;
+        int ballsBefore = 0;
+        boolean wrongBefore = false;
         String lastSpot = "";
         ElapsedTime loopTimer = new ElapsedTime();
         ElapsedTime runClock = new ElapsedTime();
@@ -126,7 +134,7 @@ public class TeleOp33541 extends LinearOpMode {
         if (FIELD_VIEW_WEB)
             telemetry.addLine("  live field view (home / practice only): http://192.168.43.1:8080" + FieldViewWeb.PAGE);
         telemetry.update();
-        waitForStart();
+        robot.shotLight.breatheUntilStart(this);      // waits for START
         // field-centric "forward" = the way the robot faces NOW (it may have been turned since INIT)
         robot.localizer.update();
         robot.localizer.resetDriverForward();
@@ -197,6 +205,14 @@ public class TeleOp33541 extends LinearOpMode {
             feed.update(gamepad1, robot, burst);
             String report = ballReport.update(gamepad2, burst);
 
+            // ------------------------------------------------ balls the color sensor counted in
+            int balls = robot.balls.size();
+            boolean wrongNectar = robot.balls.has(robot.shotLight.isBlueAlliance() ? Ball.RED : Ball.BLUE);
+            if (wrongNectar && !wrongBefore) gamepad1.rumble(700);
+            else if (balls >= MAX_BALLS && ballsBefore < MAX_BALLS) gamepad1.rumbleBlips(3);
+            ballsBefore = balls;
+            wrongBefore = wrongNectar;
+
             // ------------------------------------------------ flowers
             if (gamepad1.x && !prev.x) robot.flowers.toggle();
 
@@ -221,6 +237,7 @@ public class TeleOp33541 extends LinearOpMode {
             log.setDrive(robot.drive.getPowerForward(), -robot.drive.getPowerLeft(), robot.drive.getPowerTurn());
             log.setSpeeds(robot.localizer.getSpeeds());
             log.setFixes(robot.localizer.getFixes());
+            log.setBalls(robot.balls.isReading() ? robot.balls.getReading() : null, balls);
             log.log(runClock.seconds(), report != null ? report : "TELEOP",
                     robot.shooter.getPower(), robot.getVoltage(),
                     robot.shooter.getCurrentRpm(), robot.shooter.isEnabled() ? robot.shooter.getTargetRpm() : 0,
@@ -254,6 +271,8 @@ public class TeleOp33541 extends LinearOpMode {
             if (feed.shooting) telemetry.addData("  next pollen", "%d", burst.getNextBall() + 1);
             telemetry.addData("  power", "%.2f", robot.shooter.getPower());
             telemetry.addData("Intake", "%.2f", robot.intake.getPower());
+            telemetry.addData("Balls", robot.balls.getStatus()
+                    + (wrongNectar ? "  !! THE OPPONENT'S NECTAR (G408): spit it out" : ""));
             telemetry.addData("Ball gate", robot.gate.getStatus());
             telemetry.addData("Flowers", robot.flowers.getStatus());
             telemetry.addData("Supply", feed.spinWait

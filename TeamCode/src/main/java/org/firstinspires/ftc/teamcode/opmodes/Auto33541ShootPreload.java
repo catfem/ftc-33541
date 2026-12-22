@@ -46,7 +46,7 @@ public class Auto33541ShootPreload extends LinearOpMode {
         telemetry.addLine("  " + robot.shooter.model.describe());
         if (AUTO_BURST) telemetry.addLine("  " + burst.describeWindow(SHOOTER_AUTO_RPM));
         telemetry.update();
-        waitForStart();
+        robot.shotLight.breatheUntilStart(this);      // waits for START
 
         ElapsedTime clock = new ElapsedTime();
         ShooterLog log = new ShooterLog(AppUtil.ROBOT_DATA_DIR);
