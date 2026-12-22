@@ -39,7 +39,16 @@ need a field check. See [Shot light](README-33541.md#shot-light-21-dec-2026) for
   800 rpm held by a PID (`SUPPLY_INTAKE_RPM`); bursts still feed at full power. The Odometry Setup now
   drives the robot itself (gamepad 1, hold A) instead of being turned and pushed by hand. Also new: speed
   by distance and auto aim (README).
-- **First thing to do: run 33541 Odometry Setup once.** The setup saved on 21 Dec was measured with the
+- **Open, 22 Dec 10:00: left / right is stuck** (forward and turning work). One side's front and back
+  motors are still swapped, so the wheels cancel out; it is not the drive code. The hub's configuration was
+  changed at 09:42 (Control Hub port 0 = RB, port 1 = RF; before: RF, RB) and LF / LB were not. Logs: strafing
+  moved the robot at 09:41 and was stuck from 09:42 on, also at 10:00. To find the side: wheels off the
+  floor, 33541 TeleOp, left stick to forward-right. Left front + right back should spin; two back wheels = the
+  left side is swapped, two front wheels = the right side.
+- **Open: the supply jams while intaking.** Log 09:54: 36 of 64 s at power 1.00 and ~0 rpm, so the PID gives
+  all it has. The battery dropped as much with the old build (1.1-1.5 V), so it most likely jammed before the
+  PID too. Not known: jammed, or full (pollen against the closed gate). No shots were fired today.
+- **After that: run 33541 Odometry Setup once.** The setup saved on 21 Dec was measured with the
   drive motors wired the wrong way round and is ignored: without a new one there is no position, counter hit,
   auto aim or speed by distance.
 - **Next:** test standing still and the counter hit on the real robot (step 3 below).
