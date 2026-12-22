@@ -25,8 +25,9 @@ public class RobotConstants {
     public static final String BACK_RIGHT  = "RB";
     // Ball gate servo: a brake against pollen overflowing while intaking (subsystems/BallGate).
     public static final String BALLIN = "ballin";
-    /** ballin position at init and while the shooter is off (closed: the brake). Flipped by the team on 22 Dec, was 0.2 closed / 0 open. */
-    public static double BALLIN_BRAKE = 0.0;
+    /** ballin position at init and while the shooter is off (closed: the brake). Flipped by the team on 22 Dec, was 0.2 closed / 0 open;
+     *  then 0 -> -0.03. Below 0 works down to -0.05: BallGate gives this servo a wider signal range. */
+    public static double BALLIN_BRAKE = -0.03;
     /** ballin position while the shooter is on (open: pollen can go through). */
     public static double BALLIN_OPEN  = 0.2;
     // Flower servos: a mirrored pair, flower2 moves the other way (subsystems/Flowers).
