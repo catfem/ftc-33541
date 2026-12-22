@@ -24,7 +24,7 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *
  * An uneven floor doesn't stop it (team, 22 Dec): pods that miss counts give a warning, not a stop. A drive
  * where it isn't clear which way a pod went can be done again or used as it is (useAsIs): TeleOp then finds
- * out while driving (OdometryBlend). Only wiring mistakes stop it: they would make the robot run away.
+ * out while driving (PodDirections). Only wiring mistakes stop it: they would make the robot run away.
  *
  * Every movement runs only while the button is held and stops by itself at the end. The sticks move
  * the robot in between (to make room); in the middle of a movement that starts the movement over.

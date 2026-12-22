@@ -81,20 +81,6 @@ public class RobotConstants {
     public static final double SHOT_REF_FORWARD_LEFT_MM = 28.2, SHOT_REF_SIDEWAYS_AHEAD_MM = 169.6;
     /** Read the Pinpoint (an I2C read, ~1-2 ms) at most this often; the pose is carried on in between. */
     public static double ODO_PERIOD_S = 0.02;
-    /**
-     * Pods weighed against the drive motors (subsystems/OdometryBlend, 22 Dec 2026, team idea): what a pod
-     * missed on a bump is put back. A fixed blend was tried first and made it worse (see there).
-     */
-    public static boolean ODO_FILL_GAPS = true;
-    /** In a gap: this share from the motors' estimate, the rest from the pod's speed before and after it. */
-    public static double ODO_MOTOR_WEIGHT = 0.5;
-    /** The motors' estimate reaches its speed with this lag (s); 11-18 kg robots: 0.18-0.30. */
-    public static double ODO_MOTOR_LAG_S = 0.2;
-    /** A pod whose speed changes by more than this many g (+ the jump, in/s: noise) was off the floor: mecanum on
-     *  tiles manages at most ~1. */
-    public static double ODO_MAX_G = 1.5, ODO_JUMP_IPS = 6;
-    /** Gone longer than this: not put back. */
-    public static double ODO_GAP_MAX_S = 1.5;
     /** Seconds of clear driving on an axis that decide which way its pod counts (old and rough setups). */
     public static double ODO_CHECK_S = 0.4;
     /**

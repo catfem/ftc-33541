@@ -18,7 +18,7 @@ import java.util.Locale;
  * or the counter hit drives away from its spot (towards the push) instead of back. Only "setup=pinpoint3"
  * with "directions=checked" (measured with the drive motors on 22 Dec or later) is sure of that. The older
  * files ("pinpoint": sideways pod guessed from the CAD, "pinpoint2": pushed by hand, before the drive motors
- * were rewired) and a setup saved "as it is" on a bad floor are not: OdometryBlend checks them against the
+ * were rewired) and a setup saved "as it is" on a bad floor are not: PodDirections checks them against the
  * motors in the first moments of driving, and the counter hit waits for that.
  */
 public final class OdometryStore {

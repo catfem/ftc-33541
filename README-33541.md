@@ -644,33 +644,16 @@ power, and keeps going. More PID gain can't fix that: it only pushes the wrong w
   encoders on the drive motors, a robot shoving ours looks the same, and in the sim it tripped
   in 79 of 396 runs of real hits, shoves and pins, even only beyond 20 in from the spot.
 
-**Any setup works, and the pods are weighed against the motors (22 Dec 2026).** Team idea: work out from the motor
-powers, their time and the heading where the robot should have gone, and weigh that with the real odometry
-(`subsystems/OdometryBlend`). It does two things:
-1. **Which way does each pod count?** With an old setup, or one saved "as it is", the first ~0.4 s of clear driving
-   forward and sideways decide. A pod that counts backwards is turned round for this run, with everything it
-   counted so far. The counter hit waits for that; the Driver Station line "Pods" says what is missing. Nothing
-   is saved. With a checked setup, "the other way" means the motors are wired wrong: the counter hit stays off.
-2. **What did a pod miss on a bump?** A pod that stops *and* comes back faster than the robot can brake and speed up
-   was off the floor. That part is put back, half from the motors' estimate, half from the pod's speed
-   before and after (`ODO_MOTOR_WEIGHT`). Otherwise the pods count 100 %.
+**Any setup works (22 Dec 2026).** With an old setup, or one saved "as it is", the first ~0.4 s of clear driving
+forward and sideways show which way each pod counts (`subsystems/PodDirections`). A pod that counts backwards is
+turned round for this run, with everything it counted so far. The counter hit waits for that; the Driver Station
+line "Pods" says what is missing. Nothing is saved. With a checked setup, "the other way" means the motors are
+wired wrong: the counter hit stays off.
 
-Why the motors don't get a fixed weight: pushing on a wall, or pushed by a robot, they "drive" without moving.
-Inches off after 25 s of driving (`tools/physim/odoblend.py`, mean of 20 drives):
-
-| | good pods, open | short bumps, open | good pods, walls + hits | short bumps, walls + hits |
-|---|---|---|---|---|
-| pods alone | 0.0 | 23.7 | 0.0 | 10.6 |
-| fixed 10 % motors | 5.2 | 18.2 | 26.5 | 26.2 |
-| motors alone | 52 | 52 | 265 | 265 |
-| **on the robot** | **0.0** | **8.7** | **0.0** | **6.9** |
-
-- The bumps are made up (a pod loses 0.04-0.25 s of its motion every 0.8-3 s). How often ours really does is not
-  known: the shooter log now has `odo_filled` (inches put back) and the drive powers `cmd_forward`,
-  `cmd_right`, `cmd_turn`.
-- It can't fix a pod that always reads a few percent short, and long lifts near walls get no better. Only
-  something that sees the field can (the Limelight).
-- Only while the driver drives. The counter hit uses the pods alone. `ODO_FILL_GAPS = false` = pods alone always.
+**The position is the pods' alone.** For a few hours on 22 Dec an estimate from the motors (powers x time + heading)
+filled in what a pod missed on a bump. The team found it too inaccurate and it was taken out again (code and
+simulator: commit `07906c6`). The motors are only used to check the pods' directions, as above; they never add
+or remove distance. The shooter log has the drive powers (`cmd_forward`, `cmd_right`, `cmd_turn`).
 
 **21 Dec: the heading swung back and forth standing still.** The 21 Dec hub logs show it
 swinging ±1.5–3° about 6.5 times a second while holding the heading. It started mostly right
@@ -1148,7 +1131,7 @@ The learned state from 17 Dec is backed up in `backups/v17dec-learned/`.
 | Path | Contents |
 |---|---|
 | `RobotConstants.java` | Every name and number, with the reason behind it |
-| `subsystems/` | Intake, Supply (full power), Shooter (PIDF + battery compensation), Drivetrain (+ reversal cap), Localizer (Pinpoint pods + gyro, Limelight), OdometryBlend (pods weighed against the motors), ShotLight (the green / red light) |
+| `subsystems/` | Intake, Supply (full power), Shooter (PIDF + battery compensation), Drivetrain (+ reversal cap), Localizer (Pinpoint pods + gyro, Limelight), PodDirections (which way each pod counts), ShotLight (the green / red light) |
 | `control/` | `FlywheelModel` (motor + flywheel physics), `PIDFController`, `DriveAssist` (field-centric, heading hold, counter hit) |
 | `tuning/` | `BurstController` (one burst: per-pollen aims, supply hold, spin-up, flywheel power, counting, reports, counters), `PollenDetector`, `ShotWindow`, `BallReport`, `ShooterCalibrator`, `ShooterGainStore`, `ShooterLog`, `PollenLog` |
 | `opmodes/` | The OpModes above; `FeedControl` = the trigger logic shared by TeleOp, the test and Auto |

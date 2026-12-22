@@ -31,8 +31,8 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * ODO_PERIOD_S and the pose is carried on with the last speeds in between. The Pinpoint is found
  * by its TYPE in the configuration, whatever its name.
  *
- * The pods are weighed against the drive motors (OdometryBlend): what a pod missed on a bump is put back,
- * and with an old or rough setup the first metres driven show which way each pod counts.
+ * The position is the pods' alone. With an old or rough setup the first metres driven show which way each pod
+ * counts (PodDirections).
  *
  * Heading = the Pinpoint's own gyro (no other gyro is used). It works without the setup (the
  * gyro zeroes itself at INIT, robot still); the position needs the setup. If the Pinpoint stops
@@ -70,8 +70,8 @@ public class Localizer {
 
     private boolean ppOk = false;                        // read recently, READY
 
-    private final OdometryBlend blend;
-    private double motorForward = 0, motorLeft = 0, motorVolts = NOMINAL_VOLTAGE;
+    private final PodDirections pods;
+    private double powerForward = 0, powerLeft = 0;
     private boolean driven = false;
 
     // pose now (odometry frame) and robot-frame speeds
@@ -96,7 +96,7 @@ public class Localizer {
 
     public Localizer(HardwareMap hw) {
         setUp = OdometryStore.load();
-        blend = new OdometryBlend(OdometryStore.checked);
+        pods = new PodDirections(OdometryStore.checked);
 
         // A configured I2C device that doesn't answer is checked ONCE here and then left alone:
         // reading a silent device over and over hung the Control Hub (19 Dec 13:22 hub time).
@@ -163,16 +163,14 @@ public class Localizer {
 
     // ------------------------------------------------------------------ loop
 
-    /** The drive's power since the last loop (forward, left) and the battery; before update(). */
-    public void setMotors(double forward, double left, double volts) {
-        motorForward = forward;
-        motorLeft = left;
-        motorVolts = volts;
+    /** The drive's power since the last loop (forward, left), before update(): only to check which way the pods count. */
+    public void setDrivePower(double forward, double left) {
+        powerForward = forward;
+        powerLeft = left;
     }
 
-    /** The driver's left stick moves the robot now (not a hold): only then the pods are weighed. */
+    /** The driver's left stick moves the robot now (not a hold): only then the pods' directions are checked. */
     public void setDriven(boolean driven) { this.driven = driven; }
-
 
     /** Call once per loop, after the bulk cache has been cleared. */
     public void update() {
@@ -223,13 +221,13 @@ public class Localizer {
         if (Double.isNaN(x) || Double.isNaN(y) || Double.isNaN(h)) { ppFailures++; return; }
         boolean gyroRate = ODO_GYRO_RATE && !Double.isNaN(wp);
         double dt = ppReadT >= 0 ? now - ppReadT : 0;
-        blend.update(dt, x, y, h, motorForward, motorLeft, motorVolts, driven);
-        x = blend.getX();
-        y = blend.getY();
+        pods.update(dt, x, y, h, powerForward, powerLeft, driven);
+        x = pods.getX();
+        y = pods.getY();
         if (ppReadT >= 0) {
             if (dt > 1e-3 && dt < 0.2) {                         // speeds from the pods' motion
-                ppVx += 0.6 * (blend.getDx() / dt - ppVx);
-                ppVy += 0.6 * (blend.getDy() / dt - ppVy);
+                ppVx += 0.6 * (pods.getDx() / dt - ppVx);
+                ppVy += 0.6 * (pods.getDy() / dt - ppVy);
                 if (!gyroRate) ppW += 0.6 * ((h - ppH) / dt - ppW);
             }
         }
@@ -330,10 +328,8 @@ public class Localizer {
     public boolean hasOdometry()  { return pinpoint != null && setUp && ppOk; }
     /** Position AND heading known: the position hold needs this. */
     public boolean hasPose()      { return hasOdometry() && hasHeading(); }
-    /** The counter hit may drive on the position: the pods count the way the motors drive (OdometryBlend). */
-    public boolean isDirectionOk() { return blend.isDirectionOk(); }
-    /** Inches put back that a pod missed, this run. */
-    public double getFilled()     { return blend.getFilled(); }
+    /** The counter hit may drive on the position: the pods count the way the motors drive (PodDirections). */
+    public boolean isDirectionOk() { return pods.isDirectionOk(); }
     public boolean hasLimelight() { return limelight != null; }
     public boolean isOnField()    { return onField; }
     public boolean isSetUp()      { return setUp; }
@@ -374,7 +370,7 @@ public class Localizer {
                 ? String.format(Locale.US, "x %.1f  y %.1f in  heading %.1f deg  %s", getX(), getY(),
                         Math.toDegrees(getHeading()), onField ? "(FIELD)" : "(from start)")
                 : String.format(Locale.US, "heading %.1f deg (no position)", Math.toDegrees(getHeading())));
-        if (hasOdometry() && !blend.describe().isEmpty()) t.addData("Pods", blend.describe());
+        if (hasOdometry() && !pods.describe().isEmpty()) t.addData("Pods", pods.describe());
         if (pinpoint != null && !ppReady) t.addData("Pinpoint", "%s%s", ppStatus,
                 setUp ? "" : " (setup not run)");
         if (limelight != null) t.addData("Limelight", llInfo);

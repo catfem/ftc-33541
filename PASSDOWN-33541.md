@@ -47,11 +47,12 @@ need a field check. See [Shot light](README-33541.md#shot-light-21-dec-2026) for
   all it has. The battery dropped as much with the old build (1.1-1.5 V), so it most likely jammed before the
   PID too. It sticks with only 2 pollen in (team), so it is a real
   jam, not a full supply. The team is fixing it mechanically; no code change. No shots were fired today.
-- **22 Dec, installed 11:00, not tried on the robot yet: any Odometry Setup works.** The team's floor makes the pods inexact, and the setup
-  used to refuse then. Now it warns and goes on (Y = use it as it is), old setups count too, and TeleOp checks each pod's direction against the motors
-  in the first moments of driving (forward and sideways; the counter hit waits). The pods are also weighed
-  against the motors: what a pod missed on a bump is put back (`OdometryBlend`, README "Any setup works").
-  Simulated only. The hub still has the 21 Dec setup (`pinpoint2`): this build uses it and checks it while driving.
+- **22 Dec: any Odometry Setup works** (installed 11:00). The team's floor makes the pods inexact, and the setup used to
+  refuse then. Now it warns and goes on (Y = use it as it is), old setups count too, and TeleOp checks each
+  pod's direction in the first moments of driving (forward and sideways; the counter hit waits). The hub still
+  had the 21 Dec setup (`pinpoint2`) at 11:00: it is used, and checked while driving.
+- **22 Dec, NOT installed yet: position from the pods alone again.** The build on the robot (`faa5a10`) also fills in what a
+  pod missed on a bump with an estimate from the motors. The team found that too inaccurate; it is out of the code.
 - **Next:** test standing still and the counter hit on the real robot (step 3 below).
 - **Not pushed:** branch `team33541-odometry-sideways` (`9a3f682`, `8aff067`, `12d2d3f` and this
   page) is only on this laptop. `master` on GitHub is `8429866`.
