@@ -23,8 +23,15 @@ New-Item -ItemType Directory -Force $tmp | Out-Null
 $env:JAVA_TOOL_OPTIONS = "-Djava.io.tmpdir=$tmp -Djdk.net.unixdomain.tmpdir=$tmp"
 
 # --- hub connected?
-$state = (& $adb get-state 2>$null | Out-String).Trim()
-if ($state -ne 'device') { Say 'FAIL: hub not connected over adb (plug in USB)'; exit 1 }
+# Only a Control Hub: the Driver Hub shows up over adb too, and must never get the robot app.
+$devices = @(& $adb devices -l 2>$null | Where-Object { $_ -match '^\S+\s+device\s' })
+$hub = @($devices | Where-Object { $_ -match 'model:Control_Hub' })
+if ($hub.Count -eq 0) {
+    if ($devices -match 'model:Driver_Hub') { Say 'FAIL: this is the DRIVER Hub. Plug the USB cable into the CONTROL Hub.' }
+    else { Say 'FAIL: Control Hub not connected over adb (plug in USB)' }
+    exit 1
+}
+$env:ANDROID_SERIAL = ($hub[0] -split '\s+')[0]      # every adb command below goes to this hub
 
 # --- OpMode running? (the newest shooter log grows every 0.5 s while one runs; the hub has no
 #     clock battery, so file size is used, not time)
