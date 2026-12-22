@@ -483,7 +483,7 @@ def mix(mode, drv, cor, floor=0.0):
 class World:
     def __init__(s, mass=14.0, mu=1.0, inertia_k=1.0, voc=12.6, loop=0.010, jitter=0.3,
                  vel_noise=0.15, w_noise=0.004, seed=1, flip=False, odo_fwd=1.0, odo_side=1.0,
-                 pp_lag=0.0, cmd_at=0.5, stick=0.05, read_cost=0.0, drag=3.0, pod_back=1.0, cg=0.0):
+                 pp_lag=0.0, cmd_at=0.5, stick=0.05, read_cost=0.0, drag=3.0, pod_back=1.0, cg=0.0, weak_lb=1.0):
         s.m = mass
         s.I = inertia_k * mass * (0.457 ** 2 + 0.457 ** 2) / 12
         s.mu = mu
@@ -512,6 +512,7 @@ class World:
         # cg (in): the centre of mass this far in front of the middle of the wheels (- = behind it). The wheels there
         # carry more, and driving sideways turns the robot (22 Dec logs: right = clockwise, left = counterclockwise)
         s.cg = cg * IN
+        s.push = [1.0, weak_lb, 1.0, 1.0]    # share of the motor's torque that arrives at each wheel (fl, bl, fr, br)
         s.odx = s.ody = 0.0
         s.x = s.y = s.h = 0.0
         s.vX = s.vY = s.w = 0.0
@@ -610,7 +611,7 @@ class World:
                 tau += px * fy - py * fx
                 # wheel
                 i_m = (u[k] * V - KE * wk) / R_M
-                tq = KT * i_m - WHEEL_R * fp / SQ2
+                tq = KT * i_m * s.push[k] - WHEEL_R * fp / SQ2
                 if abs(wk) < 0.3 and abs(tq) <= s.stick_t:
                     s.ww[k] = 0.0
                 else:
@@ -903,8 +904,10 @@ LOG = dict(loop=0.022, read_cost=0.004, jitter=0.4, pp_lag=0.005, drag=7.0)
 # ALU = the robot now: 12 kg on the team's word. The other numbers of the first one are the best of 1760 tried on 49
 # clean drives of the 22 Dec logs, compared after 0.2, 0.4, 0.8 s and at the end (drivereplay.py): it goes forward 1.09 x,
 # sideways 1.00 x and turns 1.19 x as far as the real one. What the 19 kg robots below got wrong was the grip: 0.49, not 1.
-# cg: 26 starts sideways of 22 Dec turned 1.8 deg (median) and took 0.11 turn power; so does the weight 0.5 in to the front.
-ALU_LOG = dict(LOG, mass=12.0, inertia_k=0.78, stick=0.105, drag=8.4, mu=0.49, cg=0.5)
+# weak_lb, cg: the 47 drives of 22 Dec needed turn power the same way every time (forward and right one way, back and left the
+# other). Of 20 explanations the left back wheel pushing 12-20 % less fits best, with the weight ~0.3 in to the front
+# (drivereplay.py: turned meanwhile). In 98.8 % of the resampled drives it is better than 4 equal wheels.
+ALU_LOG = dict(LOG, mass=12.0, inertia_k=0.78, stick=0.105, drag=8.4, mu=0.49, cg=0.3, weak_lb=0.85)
 ALU = [
     dict(ALU_LOG, cmd_at=0.8, seed=71),
     dict(ALU_LOG, inertia_k=0.40, stick=0.13, cmd_at=1.0, seed=72),
@@ -1286,9 +1289,9 @@ def _strafe_one(args):
 
 
 def strafe_test(gains):
-    """python drivesim2d.py strafe: full stick sideways, the weight 0.3 and 0.7 in in front of the middle of the wheels (like the 22 Dec starts)."""
+    """python drivesim2d.py strafe: full stick sideways, the left back wheel 12 and 20 % weaker (like the drives of 22 Dec)."""
     from multiprocessing import Pool
-    robots = [dict(w, cg=c) for w in ALU for c in (0.3, 0.7)]
+    robots = [dict(w, cg=c, weak_lb=k) for w in ALU for c, k in ((0.3, 0.80), (0.3, 0.88))]
     scen = [(s, d, t) for s in (-1, 1) for d in (-8, 0, 8) for t in (0.6, 1.2)]
     with Pool() as pool:
         print('%-34s %16s %16s %14s %14s %10s %10s' % ('', 'inches in 0.6 s', 'inches in 1.2 s', 'heading off', 'way off', 'turn', 'sideways'))

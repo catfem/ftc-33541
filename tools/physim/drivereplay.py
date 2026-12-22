@@ -74,9 +74,11 @@ class Replay:
     has_pose, ppTryT = True, 0.0
     omega = vx = vy = 0.0
     wheels = D.Robot.wheels
+    g = dict(D.TUNED, YAW_FF=0.0, START_S=0.0)             # the logged powers are what the motors got
 
     def __init__(s, seg, world):
         s.seg, s.w, s.k = seg, world, 0
+        s.startT, s.uBefore, s.lastLoop = [None] * 4, [0.0] * 4, 0.0
 
     def localize(s, now, pp):
         c, sn = math.cos(s.w.h), math.sin(s.w.h)
@@ -95,7 +97,8 @@ def one(job):
     w = D.World(**dict(robot, loop=0.012, read_cost=0.0, jitter=0.0, pp_lag=0.0, vel_noise=0.0, w_noise=0.0))
     tr = w.run(Replay(seg, w), lambda t: (0, 0, 0), seg[-1][0] - seg[0][0])
     k = kind(seg)
-    return k[0], abs(moved(seg)[k[1]]), abs(moved([(p[0], p[1], p[2], math.radians(p[3])) for p in tr])[k[1]])
+    a, b = moved(seg), moved([(p[0], p[1], p[2], math.radians(p[3])) for p in tr])
+    return k[0], abs(a[k[1]]), abs(b[k[1]]), a[2], b[2]
 
 
 if __name__ == '__main__':
@@ -112,4 +115,8 @@ if __name__ == '__main__':
         if z:
             a, b = sum(r[1] for r in z), sum(r[2] for r in z)
             print('  %-9s %3d drives: real %7.1f, simulated %7.1f %s   sim/real %.2f' % (
-                n, len(z), a, b, 'rad' if n == 'turning' else 'in ', b / max(a, 1e-9)))
+                n, len(z), a, b, 'rad' if n == 'turning' else 'in ', b / max(a, 1e-9)), end='')
+            if n in ('left', 'right'):                     # with the turn power the hold needed then: the weight's offset (cg)
+                print('   | turned meanwhile (deg, + = left, median): real %+.1f, simulated %+.1f' % tuple(
+                    math.degrees(sorted(r[k] for r in z)[len(z) // 2]) for k in (3, 4)), end='')
+            print()

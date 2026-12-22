@@ -40,6 +40,8 @@ public final class PathSim {
         double drift = 0;
         /** The weight this far in front of the middle of the wheels (in; - = behind). Ours: see drivesim2d.py, ALU_LOG. */
         double cg = 0;
+        /** Share of its torque the left back wheel gets on the floor. */
+        double weakLb = 1;
 
         Robot(Object... set) {
             for (int i = 0; i < set.length; i += 2) {
@@ -53,12 +55,12 @@ public final class PathSim {
     }
 
     static final Robot[] ALU = {
-            new Robot("cg", 0.5, "mass", 12, "inertia", 0.78, "stick", 0.105, "drag", 8.4, "mu", 0.49, "cmdAt", 0.8, "seed", 71),
-            new Robot("cg", 0.5, "mass", 12, "inertia", 0.40, "stick", 0.13, "drag", 8.4, "mu", 0.49, "cmdAt", 1, "seed", 72),
-            new Robot("cg", 0.5, "mass", 12, "inertia", 1.20, "stick", 0.12, "drag", 6, "mu", 0.44, "cmdAt", 0.8, "voc", 12.0, "seed", 73),
-            new Robot("cg", 0.5, "mass", 11, "inertia", 0.78, "stick", 0.09, "drag", 8.4, "mu", 0.65, "cmdAt", 1, "voc", 13.2, "seed", 74),
-            new Robot("cg", 0.5, "mass", 13, "inertia", 0.78, "stick", 0.12, "drag", 8.4, "mu", 0.40, "cmdAt", 0.6, "velNoise", 0.6, "wNoise", 0.03, "seed", 75),
-            new Robot("cg", 0.5, "mass", 12, "inertia", 0.30, "stick", 0.12, "drag", 8.4, "mu", 0.49, "cmdAt", 1, "loop", 0.028, "lag", 0.012, "seed", 76)};
+            new Robot("cg", 0.3, "weakLb", 0.85, "mass", 12, "inertia", 0.78, "stick", 0.105, "drag", 8.4, "mu", 0.49, "cmdAt", 0.8, "seed", 71),
+            new Robot("cg", 0.3, "weakLb", 0.85, "mass", 12, "inertia", 0.40, "stick", 0.13, "drag", 8.4, "mu", 0.49, "cmdAt", 1, "seed", 72),
+            new Robot("cg", 0.3, "weakLb", 0.85, "mass", 12, "inertia", 1.20, "stick", 0.12, "drag", 6, "mu", 0.44, "cmdAt", 0.8, "voc", 12.0, "seed", 73),
+            new Robot("cg", 0.3, "weakLb", 0.85, "mass", 11, "inertia", 0.78, "stick", 0.09, "drag", 8.4, "mu", 0.65, "cmdAt", 1, "voc", 13.2, "seed", 74),
+            new Robot("cg", 0.3, "weakLb", 0.85, "mass", 13, "inertia", 0.78, "stick", 0.12, "drag", 8.4, "mu", 0.40, "cmdAt", 0.6, "velNoise", 0.6, "wNoise", 0.03, "seed", 75),
+            new Robot("cg", 0.3, "weakLb", 0.85, "mass", 12, "inertia", 0.30, "stick", 0.12, "drag", 8.4, "mu", 0.49, "cmdAt", 1, "loop", 0.028, "lag", 0.012, "seed", 76)};
     static final Robot[] WOOD = {
             new Robot("mass", 19, "inertia", 0.60, "stick", 0.11, "cmdAt", 0.8, "seed", 51),
             new Robot("mass", 19, "inertia", 0.30, "stick", 0.14, "cmdAt", 0.8, "seed", 52),
@@ -315,7 +317,7 @@ public final class PathSim {
                 ff += a;
                 fl += b;
                 tau += wx * b - wy * a;
-                double tq = KT * (u[k] * volts - KE * ww[k]) / R_M - WHEEL_R * fp / SQ2;
+                double tq = KT * (u[k] * volts - KE * ww[k]) / R_M * (k == 1 ? r.weakLb : 1) - WHEEL_R * fp / SQ2;
                 if (Math.abs(ww[k]) < 0.3 && Math.abs(tq) <= stick) ww[k] = 0;
                 else ww[k] += (tq - stick * Math.signum(ww[k] != 0 ? ww[k] : tq)) / J_W * DT;
             }

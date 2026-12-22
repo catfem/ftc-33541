@@ -1046,16 +1046,23 @@ costs speed. In 99 full-stick strafes of the 22 Dec logs only 75% of the power w
 - **14% went into the other axis**: the stick or the robot was a few degrees off. Now, near full
   stick, up to 8 degrees off the robot's own axes are left out (`DRIVE_STRAIGHT_DEG`); further off
   it is stretched, so nothing jumps. Below 70% stick the robot goes exactly where the stick says.
-- **11% went into turning back.** Driving right always turns our robot clockwise (80% of the
-  strafes). That fits its weight being ~0.5 in **in front of** the middle of the wheels. The drive
-  now counters it before the gyro sees it (`DRIVE_YAW_FF`).
+- **11% went into turning back.** Driving right turns our robot clockwise, left counterclockwise (80%
+  of the strafes). The drivetrain now counters it before the gyro sees it (`DRIVE_YAW_FF`), in TeleOp,
+  autos and the counter hit.
 
-Simulated with that weight (`python tools/physim/drivesim2d.py strafe`): 4% further in 1.2 s, 5% in
-2 s. In the first half second the grip of the wheels is the limit, no code changes that.
+Simulated (`python tools/physim/drivesim2d.py strafe`): 4% further in 1.2 s, 5% in 2 s. In the first
+half second the grip of the wheels is the limit, no code changes that.
 
-**What brings more is mechanical: the weight half an inch further back** makes the robot ~6% faster
-sideways, on top of the above. The battery (~0.6 kg) moved 10 in back does it. Then set
-`DRIVE_YAW_FF = 0`. To check: heading hold off, full stick sideways: it should not turn.
+**Check the left back wheel (LB): it most likely pushes 12-20% less than the other three.** Every one
+of the 47 clean drives of 22 Dec was replayed on simulated robots with 20 different faults: each
+wheel weaker or dragging, the weight further forward or back. A weak LB fits best, in all four
+directions at once: it is why the robot also needs a little turn power straight ahead. (98.8% of the
+time better than four equal wheels when the drives are drawn at random again; the weight a little
+in front of the middle, ~0.3 in, may add to it.) With LB as good as the others the robot gets **~9%
+further sideways** in 1.2 s. To check, wheels off the floor: does LB turn as freely by hand as the
+others, are its rollers clean, is the wheel tight on its shaft, does it spin as fast at the same
+power (33541: Hardware Check)? Then swap its motor cable with RB's: if the robot now turns the other
+way, it is the motor or the cable. Fixed: `DRIVE_YAW_FF = 0`.
 
 ### Battery use (23 Dec 2026)
 

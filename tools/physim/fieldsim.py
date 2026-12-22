@@ -32,12 +32,15 @@ class Driver:
     has_pose, ppTryT = True, 0.0
     omega = vx = vy = 0.0
     wheels = D.Robot.wheels
+    g = D.TUNED
 
     def __init__(s, world, seed):
+        s.startT, s.uBefore, s.lastLoop = [None] * 4, [0.0] * 4, 0.0
         s.w, s.rng, s.rows = world, random.Random(seed), []
         s.n, s.cmd, s.until, s.goal, s.press, s.lastT = 0, (0, 0, 0), 0.0, None, 0, 0.0
 
     def localize(s, now, pp):
+        s.lastLoop = now
         c, sn = math.cos(s.w.h), math.sin(s.w.h)
         s.vx, s.vy, s.omega = (s.w.vX * c + s.w.vY * sn) / D.IN, (-s.w.vX * sn + s.w.vY * c) / D.IN, s.w.w
         s.rows.append((now, s.cmd, s.w.V))

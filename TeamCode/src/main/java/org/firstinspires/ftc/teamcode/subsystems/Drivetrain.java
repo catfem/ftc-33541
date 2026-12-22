@@ -102,7 +102,7 @@ public class Drivetrain {
      */
     public void driveRobotCentric(double forward, double strafe, double turn) {
         if (!isAvailable()) return;
-        // our weight is off the middle of the wheels: driving sideways would turn the robot (DRIVE_YAW_FF)
+        // driving sideways turns our robot (most likely LB pushes less than the others): counter it (DRIVE_YAW_FF)
         turn -= DRIVE_YAW_FF * strafe / Math.max(1, Math.abs(forward) + Math.abs(strafe) + Math.abs(turn));
         double denom = Math.max(Math.abs(forward) + Math.abs(strafe) + Math.abs(turn), 1.0);
         u[0] = (forward + strafe + turn) / denom;
