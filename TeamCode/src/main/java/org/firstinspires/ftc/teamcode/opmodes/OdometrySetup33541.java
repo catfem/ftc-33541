@@ -41,7 +41,7 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * and the spin check passes either way, but the wrong one makes a push that way read BACKWARDS:
  * the counter hit then drives away from its spot, towards the push, and keeps going
  * (tools/physim/drivesim2d.py backwards: 85-128 in from any hit). A setup saved before 22 Dec is from
- * before the strafe fix (REVERSE_STRAFE) and is not used any more (OdometryStore "pinpoint3").
+ * before the drive motors were rewired and is not used any more (OdometryStore "pinpoint3").
  */
 @TeleOp(name = "33541 Odometry Setup", group = "33541")
 public class OdometrySetup33541 extends LinearOpMode {

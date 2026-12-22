@@ -14,12 +14,12 @@ import java.util.Locale;
  * Odometry Setup" OpMode (the team runs it on purpose); read when the robot starts. Nothing else
  * changes it.
  *
- * "setup=pinpoint3" (22 Dec 2026): measured with the drive motors, after REVERSE_STRAFE put the strafe
- * right. Which way the sideways pod counts and which way the robot strafes must agree, or the counter
- * hit drives away from its spot (towards the push) instead of back. The older files are from before:
- * "pinpoint" (sideways pod guessed from the CAD) ran away with the old strafe, "pinpoint2" (pushed by
- * hand, the other way round) would run away with the new one. They are NOT used: no position until
- * the setup is run again.
+ * "setup=pinpoint3" (22 Dec 2026): measured with the drive motors, after the team rewired them (left /
+ * right was the wrong way round). Which way the sideways pod counts and which way the robot strafes must
+ * agree, or the counter hit drives away from its spot (towards the push) instead of back. The older
+ * files are from before: "pinpoint" (sideways pod guessed from the CAD) ran away with the old wiring,
+ * "pinpoint2" (pushed by hand, the other way round) would run away with the new one. They are NOT
+ * used: no position until the setup is run again.
  */
 public final class OdometryStore {
 
@@ -27,7 +27,7 @@ public final class OdometryStore {
 
     /** false = never touch the file (PC tests). */
     public static boolean persist = true;
-    /** The saved setup is from before the strafe fix: run the setup again. */
+    /** The saved setup is from before the drive motors were rewired: run the setup again. */
     public static boolean oldSetup = false;
 
     private OdometryStore() {}

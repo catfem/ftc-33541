@@ -618,7 +618,8 @@ A second, separately written flight check (RK4) agreed on 484 of 486 test shots.
 ## 16. Feeding
 
 ```
-front stack (1150 rpm motor, 48 mm wheels): v = 1150·(2π/60)·0.024 = 2.89 m/s at 12 V
+front stack (1620 rpm motor, 48 mm wheels): v = 1620·(2π/60)·0.024 = 4.07 m/s at 12 V
+  (team, 22 Dec: supply and intake are 1620 rpm; the CAD says 1150 = 2.89 m/s, used in the sums above)
 gaps between pollen 97 / 72 / 67 ms;  one ball diameter (71.1 mm) in that time = 0.73 / 0.99 / 1.06 m/s
 ```
 

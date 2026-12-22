@@ -10,7 +10,8 @@ import org.firstinspires.ftc.teamcode.tuning.BurstController;
  * Gamepad 1 triggers -> intake + supply, then the burst controller. The same in TeleOp and in
  * the shooter test, so a test burst is exactly a match burst.
  *
- *   right trigger  shooter OFF: intake + supply forward (loading).
+ *   right trigger  shooter OFF: intake + supply forward (loading), the supply slower, its speed held by a
+ *                  PID (SUPPLY_INTAKE_RPM). Only here: a burst feeds at full power.
  *                  shooter ON: a burst - the spin-up wait (supply off) until BurstController.startReady
  *                  (the flywheel holds the start speed; model control off: a fixed BURST_SPINUP_DELAY),
  *                  then ONLY the supply runs (intake off, so the supply and shooter get the power),
@@ -68,7 +69,7 @@ public class FeedControl {
             supply = 1;
         } else if (forwardHeld) {
             robot.intake.in();            // loading (shooter off)
-            robot.supply.feed();
+            robot.supply.intake(robot.getVoltage());
             supply = 1;
         } else if (reverseHeld) {
             robot.intake.out();

@@ -40,13 +40,24 @@ the shooter is on (A / Y), so a burst never waits for it.
 **Drive motors:** `LF`, `RF`, `LB`, `RB` (mecanum, brake when the sticks are let go).
 They must all be in the robot configuration. If one is missing, TeleOp still starts, shows
 "NO DRIVING: ... not in the robot configuration" and only the mechanism works. If a side drives
-backwards, flip `REVERSE_LEFT_DRIVE` / `REVERSE_RIGHT_DRIVE`; if only strafing goes the wrong way, flip
-`REVERSE_STRAFE` (all in `RobotConstants`) and run the Odometry Setup again.
+backwards, flip `REVERSE_LEFT_DRIVE` / `REVERSE_RIGHT_DRIVE`; if only left / right goes the wrong way, the
+front and back motors are swapped on each side: check that LF / RF / LB / RB are on the right wheels.
 
-**22 Dec: left / right was the wrong way round.** Left stick left drove the robot right, while forward and
-turning were fine. `REVERSE_STRAFE = true` turns only the sideways part round, for the sticks, the counter
-hit and the setup alike. That is what swapped front and back motors on each side look like (LF ↔ LB,
-RF ↔ RB); if those plugs are ever swapped back, set it to `false`. Shooter Bot has its own signs and is unchanged.
+**22 Dec: left / right went the wrong way round, and the team fixed the wiring.** The drive code is the normal
+one again, with nothing turned round in software. Run the Odometry Setup once after this rewiring; its last
+question ("did it go LEFT?") also checks the plugs. Shooter Bot has its own signs, tested with the old wiring: if left / right is
+now wrong there, it is `STRAFE_SIGN` in `DriverControls`.
+
+**Supply while intaking (22 Dec).** Right trigger with the shooter off: the supply no longer runs flat out but at
+`SUPPLY_INTAKE_RPM` (800, half of its 1620), held by a PID on its own encoder. When a pollen brakes it, the PID adds
+power, up to full. **Shooting is unchanged: a burst feeds at full power.**
+- A fixed half power would stall there. Simulated with a pollen that takes 0.28 N·m to pull in: fixed half power
+  0 rpm, PID ~530 rpm, full power ~680 rpm.
+- So the PID does not make the motor stronger than full power. It gives a slower grip that doesn't give up. If a
+  pollen still stops it at power 1.00, only gearing helps: a slower gearbox has more torque (1150 rpm: +40%).
+- The Driver Station shows "INTAKING 790 of 800 rpm, power 0.62", and the shooter log has `supply_rpm` and
+  `supply_power`. Too slow or still slipping: change `SUPPLY_INTAKE_RPM`. 0 = full power as before.
+- If the supply's encoder cable is out, it reads 0 rpm and runs at full power, as before.
 
 **Gamepad 2 (after each burst it rumbles):**
 
@@ -624,9 +635,9 @@ power, and keeps going. More PID gain can't fix that: it only pushes the wrong w
   every hit is back within 0.2 in. With the sideways pod backwards, every hit, even a small bump
   or a hit from the front, ends 85–128 in away at 43–57 in/s.
 - **22 Dec: the other half of it was the strafe itself.** The logs only show that the strafe motors and the
-  sideways pod disagreed. With the strafe the wrong way round (see "Drive motors"), the setup pushed by
+  sideways pod disagreed. With left / right wired the wrong way round (see "Drive motors"), the setup pushed by
   hand on 21 Dec made them agree by having the pod backwards too, so the position was mirrored sideways. With
-  the strafe right, that setup would run away again. So no setup saved before 22 Dec is used any more
+  the wiring right, that setup would run away again. So no setup saved before 22 Dec is used any more
   (`setup=pinpoint`, `pinpoint2` in `33541_odometry.txt`): no position, counter hit, auto aim or speed by
   distance until the setup is run again (it saves `setup=pinpoint3`). The screen says "the saved setup is
   the OLD one". Field-centric and the heading hold still work.

@@ -80,7 +80,8 @@ public class OdometryCalibration {
         if (asking) {
             if (yes) confirmed();
             else if (no) fail(step == Step.CONFIRM_LEFT
-                    ? "Told to go LEFT, it went the OTHER way: turn REVERSE_STRAFE round in RobotConstants, install, run this again."
+                    ? "Told to go LEFT, it went the OTHER way: the front and back drive motors are swapped on each side"
+                      + " (LF <-> LB, RF <-> RB). Swap the plugs (or their names in the configuration), then run this again."
                     : step == Step.CONFIRM_FORWARD
                     ? "Told to go FORWARD, it went the OTHER way: check the drive motors' plugs and REVERSE_LEFT_DRIVE /"
                       + " REVERSE_RIGHT_DRIVE, then run this again."

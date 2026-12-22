@@ -41,7 +41,7 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *   Y                 shooter ON - Y speed (SHOOTER_FAR_RPM)
  *   B                 shooter OFF
  *   dpad up / down    target RPM +/- step
- *   right trigger     hold: shooter OFF -> intake + supply forward (loading)
+ *   right trigger     hold: shooter OFF -> intake + supply forward (loading; the supply at SUPPLY_INTAKE_RPM)
  *                     shooter ON  -> a burst: the supply starts once the flywheel holds pollen 1's
  *                     aim; per-pollen control (BURST_PER_POLLEN) then holds each next pollen until
  *                     the flywheel is at ITS aim (see BurstController), until released
@@ -191,6 +191,7 @@ public class TeleOp33541 extends LinearOpMode {
 
             log.setExtra(robot.getVoltageRead(), robot.getKnownAmps(), robot.localizer.getX(),
                     robot.localizer.getY(), Math.toDegrees(robot.localizer.getHeading()), assist.getState());
+            log.setSupply(robot.supply.getRpm(), robot.supply.getPower());
             log.log(runClock.seconds(), report != null ? report : "TELEOP",
                     robot.shooter.getPower(), robot.getVoltage(),
                     robot.shooter.getCurrentRpm(), robot.shooter.isEnabled() ? robot.shooter.getTargetRpm() : 0,
@@ -227,7 +228,7 @@ public class TeleOp33541 extends LinearOpMode {
             telemetry.addData("Ball gate", robot.gate.getStatus());
             telemetry.addData("Supply", feed.spinWait
                     ? burst.spinUpStatus(feed.sinceTrigger())
-                    : (feed.feeding ? "FEEDING" : String.format(Locale.US, "%.2f", robot.supply.getPower())));
+                    : (feed.feeding ? "FEEDING" : robot.supply.getStatus()));
             telemetry.addData("Battery", "%.2f V (read %.2f, motors %.1f A)", robot.getVoltage(),
                     robot.getVoltageRead(), robot.getKnownAmps());
             telemetry.addData("Start trim", burst.getStartTrimInfo());

@@ -118,7 +118,7 @@ public class OdometryCalibrationTest {
         failsWith(run(bot), "touching the floor");
         bot = new Bot();
         bot.strafeDir = -1;                                                     // only the driver's eyes can tell
-        failsWith(run(bot), "REVERSE_STRAFE");
+        failsWith(run(bot), "LF <-> LB");
         bot = new Bot();
         bot.forwardDir = -1;
         failsWith(run(bot), "FORWARD");

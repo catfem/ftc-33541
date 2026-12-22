@@ -37,13 +37,6 @@ public class RobotConstants {
     /** Drive: goBILDA mecanum usually needs the left side reversed. Flip if a side drives backwards. */
     public static boolean REVERSE_LEFT_DRIVE  = true;
     public static boolean REVERSE_RIGHT_DRIVE = false;
-    /**
-     * Left stick left / right drove the robot the other way while forward and turning were right (team,
-     * 22 Dec 2026): each side's front and back motor are swapped (LF <-> LB, RF <-> RB), seen from the
-     * shooter end. true turns only the sideways part round, for the sticks, the counter hit and the
-     * Odometry Setup alike. Set it to false if those plugs are ever swapped back.
-     */
-    public static boolean REVERSE_STRAFE = true;
 
     // ---------------------------------------------------------------- drive
     /** Drive speed while gamepad 1 left bumper is held (slow mode, for lining up a shot). */
@@ -82,8 +75,8 @@ public class RobotConstants {
      * The point of the robot that the shot tables and auto aim are worked out for, given by where the pods
      * are from it: the point the robot turned about in the 21 Dec setup. Another setup tracks a slightly
      * different point (wherever it turns about then); ShotLight converts, so a new setup doesn't move the
-     * shots. (That setup said the sideways pod is BEHIND, counting backwards: with the strafe motors the
-     * other way round, that is a pod ahead, counting forwards. The distance is the same.)
+     * shots. (That setup said the sideways pod is BEHIND, counting backwards: it was made while the drive
+     * motors' plugs had left / right the wrong way round. Right way round: ahead, counting forwards.)
      */
     public static final double SHOT_REF_FORWARD_LEFT_MM = 28.2, SHOT_REF_SIDEWAYS_AHEAD_MM = 169.6;
     /** Read the Pinpoint (an I2C read, ~1-2 ms) at most this often; the pose is carried on in between. */
@@ -296,6 +289,21 @@ public class RobotConstants {
     /** Supply power while feeding (1 = full). No battery slow-down, no stops, no slow feed. */
     public static double SUPPLY_FEED_POWER = 1.0;
     public static double SUPPLY_REVERSE_POWER = -0.6;
+    /**
+     * INTAKING (right trigger, shooter OFF) the supply runs slower, at this speed, held by a PID (22 Dec
+     * 2026, team request). A pollen that brakes it gets more power, up to full. Shooting never uses this:
+     * a burst feeds at SUPPLY_FEED_POWER as before. 0 = off (full power while intaking too).
+     * Half of the motor's 1620 rpm. Lower = the wheels grip slower, but loading takes longer.
+     */
+    public static double SUPPLY_INTAKE_RPM = 800;
+    /** Supply (and intake) motor: goBILDA 5203, 1620 rpm at 12 V (team, 22 Dec; the CAD still shows 1150). */
+    public static double SUPPLY_FREE_RPM = 1620, SUPPLY_TICKS_PER_REV = 103.8;
+    /**
+     * Power per rpm missing, per rpm x s, per rpm/s. Swept on a motor model (24 robots: 0.05-0.3 s to speed
+     * up, 10.5-13 V, 12-20 ms loops): from KP 0.001 up the supply can swing, because the hub's speed is ~50 ms
+     * old; D made it worse, so it is 0.
+     */
+    public static double SUPPLY_KP = 0.0007, SUPPLY_KI = 0.002, SUPPLY_KD = 0;
 
     // ---------------------------------------------------------------- shooter
     /** Encoder ticks per output revolution. goBILDA 6000rpm (1:1) = 28. */
@@ -361,7 +369,7 @@ public class RobotConstants {
     //    or moves every pollen; nothing slips through on its own = the random-feed fix.
     //  - In the CAD the lower roller pinches the pollen against the FRONT STACK (the supply's top
     //    48mm gecko wheels, 30A; the lower stacks are 15A), ~4.3mm squeeze, instead of against the
-    //    cross-bar (now 0.4mm). If the moving front stack (~2.9 m/s at 12 V) added to the shot, the
+    //    cross-bar (now 0.4mm). If the moving front stack (~4 m/s at 12 V with the 1620 rpm motor) added to the shot, the
     //    scoring speeds would have dropped ~1100 rpm. THE LOGS SAY THEY DID NOT: the 26 bursts
     //    reported on 19 Dec (01:47-02:04, this build) score at ~4280-4600 rpm true speed (read:
     //    ~4330-4630), where the 18 Dec build scored from ~4320. So the stack adds little or nothing.

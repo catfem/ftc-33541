@@ -33,11 +33,13 @@ need a field check. See [Shot light](README-33541.md#shot-light-21-dec-2026) for
   fix for **the chassis swinging back and forth while standing still** (`8aff067`: the heading
   hold's damping was too strong for the hub's real loop speed). After `8aff067` only the README
   and this page changed.
-- **22 Dec, not installed yet:** left / right driving was the wrong way round and is fixed
-  (`REVERSE_STRAFE`), and the Odometry Setup now drives the robot itself (gamepad 1, hold A) instead of
-  being turned and pushed by hand. Also new: speed by distance and auto aim (README).
+- **22 Dec, not installed yet:** left / right driving was the wrong way round; the team fixed the wiring,
+  so the drive code is the normal one. Right trigger with the shooter off now runs the supply at
+  800 rpm held by a PID (`SUPPLY_INTAKE_RPM`); bursts still feed at full power. The Odometry Setup now
+  drives the robot itself (gamepad 1, hold A) instead of being turned and pushed by hand. Also new: speed
+  by distance and auto aim (README).
 - **After installing: run 33541 Odometry Setup once.** The setup saved on 21 Dec was measured with the
-  strafe the wrong way round and is ignored: without a new one there is no position, counter hit,
+  drive motors wired the wrong way round and is ignored: without a new one there is no position, counter hit,
   auto aim or speed by distance.
 - **Next:** test standing still and the counter hit on the real robot (step 3 below).
 - **Not pushed:** branch `team33541-odometry-sideways` (`9a3f682`, `8aff067`, `12d2d3f` and this
@@ -143,7 +145,7 @@ Both PRs added `subsystems/Shooter.java`. Master's stayed, and PR #2's class was
   | Sideways pod | counts +1, 158.5 mm **ahead** | counts **−1**, 169.6 mm **behind** |
 
   **22 Dec correction:** the logs only prove that the strafe motors and the sideways pod disagreed. The
-  strafe itself was the wrong way round (team, 22 Dec), so this table's new column had the pod backwards
+  strafe itself was wired the wrong way round (team, 22 Dec), so this table's new column had the pod backwards
   to match. Both are put right now; setups saved before 22 Dec are ignored (`setup=pinpoint3` is the new kind).
 
   The old guess got both the sideways pod's direction and its side wrong. Turning in place still

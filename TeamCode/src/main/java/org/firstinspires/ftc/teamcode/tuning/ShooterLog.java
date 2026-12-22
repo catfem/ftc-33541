@@ -36,13 +36,20 @@ public class ShooterLog {
     public static final String PREFIX = "33541_shooter_";
     /** gap = ms between the last detected pollen and the one before (pollen 1: since the supply started). */
     public static final String HEADER = "t,stage,power,volts,rpm,target,feeding,burst,hits,exit,aim,dist,gap,supply"
-            + ",vread,amps,x,y,heading,drive";
+            + ",vread,amps,x,y,heading,drive,supply_rpm,supply_power";
 
     // Extra columns (20 Dec 2026), set by setExtra() before log(); NaN / "" when not set:
     // vread = last real battery reading (volts = the corrected estimate), amps = battery current
     // the robot can see (drive + flywheel), x / y in, heading deg, drive = drive state.
     private double xVread = Double.NaN, xAmps = Double.NaN, xX = Double.NaN, xY = Double.NaN, xH = Double.NaN;
     private String xDrive = "";
+    private double xSupplyRpm = Double.NaN, xSupplyPower = Double.NaN;
+
+    /** Supply motor speed and power (22 Dec 2026), before log(). */
+    public void setSupply(double rpm, double power) {
+        xSupplyRpm = rpm;
+        xSupplyPower = power;
+    }
 
     public void setExtra(double vread, double amps, double x, double y, double headingDeg, String drive) {
         xVread = vread; xAmps = amps; xX = x; xY = y; xH = headingDeg;
@@ -74,9 +81,10 @@ public class ShooterLog {
         if (out == null) return;
         try {
             out.write(String.format(Locale.US, "%.4f,%s,%.4f,%.3f,%.1f,%.0f,%d,%d,%d,%.1f,%.1f,%d,%.0f,%d"
-                            + ",%.3f,%.2f,%.2f,%.2f,%.1f,%s",
+                            + ",%.3f,%.2f,%.2f,%.2f,%.1f,%s,%.0f,%.2f",
                     t, stage, power, volts, rpm, target, feeding ? 1 : 0, burst, hits,
-                    exit, aim, disturbed ? 1 : 0, gapMs, supply, xVread, xAmps, xX, xY, xH, xDrive));
+                    exit, aim, disturbed ? 1 : 0, gapMs, supply, xVread, xAmps, xX, xY, xH, xDrive,
+                    xSupplyRpm, xSupplyPower));
             out.newLine();
             lines++;
             // Flush twice a second (and at once for a report) so a PC can follow it live over adb.
