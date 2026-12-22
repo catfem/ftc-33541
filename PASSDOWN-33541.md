@@ -28,7 +28,7 @@ need a field check. See [Shot light](README-33541.md#shot-light-21-dec-2026) for
 
 ## In one minute
 
-- **On the robot now:** commit `cbf8ec3`, installed 22 Dec 13:44 (APK md5 `8dc721d1`), not tried yet. Before it: `227aba6` (12:42), `984ddfc` (11:48), `d60df64` (11:26), `faa5a10` (11:00), `2cb7df0` (09:53), and
+- **On the robot now:** commit `fd0dd2c` (flower servos), installed 22 Dec 14:10 (APK md5 `6bb03b69`; adb said Success, the cable was out before the file could be compared), not tried yet. Before it: `cbf8ec3` (13:44), `227aba6` (12:42), `984ddfc` (11:48), `d60df64` (11:26), `faa5a10` (11:00), `2cb7df0` (09:53), and
   `12d2d3f`, installed 21 Dec 12:08 (md5 `c07bdf1a`), which has
   everything merged to `master` (PR #1 and PR #2), the new Odometry Setup (`9a3f682`) and the
   fix for **the chassis swinging back and forth while standing still** (`8aff067`: the heading
