@@ -28,7 +28,7 @@ need a field check. See [Shot light](README-33541.md#shot-light-21-dec-2026) for
 
 ## In one minute
 
-- **On the robot now:** commit `9875d6a` (flower servos on gamepad 1 X), installed 22 Dec 14:24 (APK md5 `6805a491`; adb said Success, but the hub was gone from USB right after the app restarted, so the file was not compared; the same at 14:10), not tried yet. Before it: `fd0dd2c` (14:10), `cbf8ec3` (13:44), `227aba6` (12:42), `984ddfc` (11:48), `d60df64` (11:26), `faa5a10` (11:00), `2cb7df0` (09:53), and
+- **On the robot now:** commit `527fc8f` (flower servos on gamepad 1 X, 0.68 / 0.65), installed 22 Dec 14:42 (APK md5 `7bb7a7de`, compared with the hub), not tried yet. Before it: `5af7424` (14:39), `9875d6a` (14:24), `fd0dd2c` (14:10), `cbf8ec3` (13:44), `227aba6` (12:42), `984ddfc` (11:48), `d60df64` (11:26), `faa5a10` (11:00), `2cb7df0` (09:53), and
   `12d2d3f`, installed 21 Dec 12:08 (md5 `c07bdf1a`), which has
   everything merged to `master` (PR #1 and PR #2), the new Odometry Setup (`9a3f682`) and the
   fix for **the chassis swinging back and forth while standing still** (`8aff067`: the heading
