@@ -102,6 +102,8 @@ public class Drivetrain {
      */
     public void driveRobotCentric(double forward, double strafe, double turn) {
         if (!isAvailable()) return;
+        // our weight is off the middle of the wheels: driving sideways would turn the robot (DRIVE_YAW_FF)
+        turn -= DRIVE_YAW_FF * strafe / Math.max(1, Math.abs(forward) + Math.abs(strafe) + Math.abs(turn));
         double denom = Math.max(Math.abs(forward) + Math.abs(strafe) + Math.abs(turn), 1.0);
         u[0] = (forward + strafe + turn) / denom;
         u[1] = (forward - strafe + turn) / denom;
@@ -126,7 +128,7 @@ public class Drivetrain {
     }
 
     /** The power for a wheel that started `since` seconds ago (NaN: it doesn't drive): at most DRIVE_START_V, rising to all of it in DRIVE_START_S. */
-    static double startCap(double u, double since, double volts) {
+    public static double startCap(double u, double since, double volts) {
         if (!(since < DRIVE_START_S)) return u;
         double most = (DRIVE_START_V + (13 - DRIVE_START_V) * since / DRIVE_START_S) / Math.max(6.0, volts);
         return Math.max(-most, Math.min(most, u));

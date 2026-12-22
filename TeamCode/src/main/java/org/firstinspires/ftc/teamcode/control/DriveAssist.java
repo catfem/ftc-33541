@@ -21,8 +21,8 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *    mecanum can go (45 deg off the robot's axes the mecanum itself is 1/sqrt(2) as fast).
  *  - Full speed sideways (23 Dec 2026): the 4 motors share |forward| + |sideways| + |turn| <= 1, so whatever is not
  *    along the way driven costs speed. Near full stick a few degrees off the robot's own axes are left out
- *    (straighten, DRIVE_STRAIGHT_DEG), and the turn that driving sideways causes on our robot is countered before the
- *    gyro sees it (DRIVE_YAW_FF).
+ *    (straighten, DRIVE_STRAIGHT_DEG), and the drivetrain counters the turn that driving sideways causes on our robot
+ *    before the gyro sees it (DRIVE_YAW_FF).
  *  - Heading hold (HEADING_HOLD, Pinpoint gyro): right stick turns; released, the robot first
  *    brakes the turn (HEADING_BRAKE_KD) and locks the heading only once it has stopped turning
  *    (HEADING_LOCK_RATE), so it never swings back to where the stick was let go; then it keeps
@@ -187,10 +187,6 @@ public class DriveAssist {
             double[] way = straighten(f, s, Math.toRadians(DRIVE_STRAIGHT_DEG));
             f = way[0];
             s = way[1];
-        }
-        if (moving && headingLocked) {
-            double share = s / Math.max(1, Math.abs(f) + Math.abs(s) + Math.abs(turnOut));
-            turnOut = Math.max(-1, Math.min(1, turnOut - DRIVE_YAW_FF * share));
         }
 
         // ---------------- position hold (counter hit)

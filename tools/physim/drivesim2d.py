@@ -314,8 +314,6 @@ class Robot:
             st = forward * sn + strafe * c
             if not turning and s.hLocked and not (cell and abs(wrap(s.hTarget - s.heading)) > math.radians(2)):
                 f, st = straighten(f, st, math.radians(g['SNAP']))
-            if active and s.hLocked:
-                tc = clamp(tc - g['YAW_FF'] * st / max(1.0, abs(f) + abs(st) + abs(tc)), -1, 1)
         fc = sc = 0.0
         # ---- position hold
         speed = math.hypot(s.vx, s.vy)
@@ -403,6 +401,7 @@ class Robot:
 
     # ------------------------------------------------------------------ Drivetrain
     def wheels(s, f, st, t, volts):
+        t -= s.g['YAW_FF'] * st / max(1.0, abs(f) + abs(st) + abs(t))      # Drivetrain: DRIVE_YAW_FF
         den = max(abs(f) + abs(st) + abs(t), 1.0)
         u = [(f + st + t) / den, (f - st + t) / den, (f - st - t) / den, (f + st - t) / den]
         if s.has_pose:
@@ -1084,7 +1083,7 @@ def tune(n_random=400, n_local=800, seed=8):
 TUNED = dict(BASE, VEL='mixed', LOCK='brake', MIX='stand',
              H_KP=2.2, H_KD=0.24, H_KS=0.017, H_DB=0.0016, H_KB=0.16, H_LOCK_W=0.47,
              T_KP=0.18, V_NEW=1.0,                         # (then H_KP and H_KD are not used)
-             P_KP=0.26, P_KD=0.036, P_KS=0.05, P_DB=0.25, P_FLOOR=0.5, PIN=True,
+             P_KP=0.25, P_KD=0.042, P_KS=0.05, P_DB=0.25, P_FLOOR=0.5, PIN=True,
              BLIND='ignore', BLIND_BOTH=True, BLIND_S=0.15,
              SNAP=8.0, YAW_FF=0.07, START_S=0.10)
 

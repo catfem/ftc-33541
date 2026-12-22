@@ -38,6 +38,8 @@ public final class PathSim {
                 cmdAt = 0.5, velNoise = 0.15, wNoise = 0.004, seed = 1;
         /** The Pinpoint's drift: share of the way it counts too much. 0 = perfect. */
         double drift = 0;
+        /** The weight this far in front of the middle of the wheels (in; - = behind). Ours: see drivesim2d.py, ALU_LOG. */
+        double cg = 0;
 
         Robot(Object... set) {
             for (int i = 0; i < set.length; i += 2) {
@@ -51,12 +53,12 @@ public final class PathSim {
     }
 
     static final Robot[] ALU = {
-            new Robot("mass", 12, "inertia", 0.78, "stick", 0.105, "drag", 8.4, "mu", 0.49, "cmdAt", 0.8, "seed", 71),
-            new Robot("mass", 12, "inertia", 0.40, "stick", 0.13, "drag", 8.4, "mu", 0.49, "cmdAt", 1, "seed", 72),
-            new Robot("mass", 12, "inertia", 1.20, "stick", 0.12, "drag", 6, "mu", 0.44, "cmdAt", 0.8, "voc", 12.0, "seed", 73),
-            new Robot("mass", 11, "inertia", 0.78, "stick", 0.09, "drag", 8.4, "mu", 0.65, "cmdAt", 1, "voc", 13.2, "seed", 74),
-            new Robot("mass", 13, "inertia", 0.78, "stick", 0.12, "drag", 8.4, "mu", 0.40, "cmdAt", 0.6, "velNoise", 0.6, "wNoise", 0.03, "seed", 75),
-            new Robot("mass", 12, "inertia", 0.30, "stick", 0.12, "drag", 8.4, "mu", 0.49, "cmdAt", 1, "loop", 0.028, "lag", 0.012, "seed", 76)};
+            new Robot("cg", 0.5, "mass", 12, "inertia", 0.78, "stick", 0.105, "drag", 8.4, "mu", 0.49, "cmdAt", 0.8, "seed", 71),
+            new Robot("cg", 0.5, "mass", 12, "inertia", 0.40, "stick", 0.13, "drag", 8.4, "mu", 0.49, "cmdAt", 1, "seed", 72),
+            new Robot("cg", 0.5, "mass", 12, "inertia", 1.20, "stick", 0.12, "drag", 6, "mu", 0.44, "cmdAt", 0.8, "voc", 12.0, "seed", 73),
+            new Robot("cg", 0.5, "mass", 11, "inertia", 0.78, "stick", 0.09, "drag", 8.4, "mu", 0.65, "cmdAt", 1, "voc", 13.2, "seed", 74),
+            new Robot("cg", 0.5, "mass", 13, "inertia", 0.78, "stick", 0.12, "drag", 8.4, "mu", 0.40, "cmdAt", 0.6, "velNoise", 0.6, "wNoise", 0.03, "seed", 75),
+            new Robot("cg", 0.5, "mass", 12, "inertia", 0.30, "stick", 0.12, "drag", 8.4, "mu", 0.49, "cmdAt", 1, "loop", 0.028, "lag", 0.012, "seed", 76)};
     static final Robot[] WOOD = {
             new Robot("mass", 19, "inertia", 0.60, "stick", 0.11, "cmdAt", 0.8, "seed", 51),
             new Robot("mass", 19, "inertia", 0.30, "stick", 0.14, "cmdAt", 0.8, "seed", 52),
@@ -190,7 +192,7 @@ public final class PathSim {
         double inertia = r.inertia * r.mass * (0.457 * 0.457 * 2) / 12, fmax = r.mu * r.mass * 9.81 / 4, stick = r.stick * STALL_T;
         out.trouble = trouble;
         double x = plan.x[0] * IN, y = plan.y[0] * IN, h = plan.h[0], vx = 0, vy = 0, w = 0, volts = r.voc;
-        double[] ww = new double[4], u = new double[4], pend = null;
+        double[] ww = new double[4], u = new double[4], before = new double[4], startT = {Double.NaN, Double.NaN, Double.NaN, Double.NaN}, pend = null;
         double pendAt = 0, nextLoop = 0, lastLoop = 0, t = 0, readT = -1, tryT = -1, nextHist = 0;
         double px = 0, py = 0, ph = 0, pvx = 0, pvy = 0, pw = 0, sumOff = 0, driftX = 0, driftY = 0, doneAt = -1;
         int samples = 0;
@@ -266,11 +268,17 @@ public final class PathSim {
                     if (shooter.feeding && now != null && now[2] == 0) { now[2] = t; now[7] = shooter.burst.getCurrentAim() - shooter.rpm; }
                 }
                 // Drivetrain.driveRobotCentric
+                p[2] -= DRIVE_YAW_FF * p[1] / Math.max(1, Math.abs(p[0]) + Math.abs(p[1]) + Math.abs(p[2]));
                 double den = Math.max(1, Math.abs(p[0]) + Math.abs(p[1]) + Math.abs(p[2])), f = p[0] / den, st = -p[1] / den, tn = -p[2] / den;
                 double free = FREE_W * 52 / 25.4, turn = pw * DRIVE_TURN_ARM_MM / 25.4;
                 double[] want = {f + st + tn, f - st + tn, f - st - tn, f + st - tn};
                 double[] e = {(vf - vl - turn) / free, (vf + vl - turn) / free, (vf + vl + turn) / free, (vf - vl + turn) / free};
-                for (int k = 0; k < 4; k++) want[k] = Drivetrain.reversalCap(want[k], e[k], volts);
+                for (int k = 0; k < 4; k++) {
+                    want[k] = Drivetrain.reversalCap(want[k], e[k], volts);
+                    if (Math.abs(want[k]) < DRIVE_START_FROM) startT[k] = Double.NaN;
+                    else if (Double.isNaN(startT[k]) || want[k] * before[k] < 0) startT[k] = t;
+                    before[k] = want[k] = Drivetrain.startCap(want[k], t - startT[k], volts);
+                }
                 pend = want;
                 pendAt = t + r.cmdAt * r.loop;
                 nextLoop += r.loop * (1 + r.jitter * (rng.nextDouble() - 0.5)) + (read ? r.readCost : 0) + (rng.nextDouble() < 0.02 ? 0.008 + 0.01 * rng.nextDouble() : 0);
@@ -299,10 +307,11 @@ public final class PathSim {
             if (shooter != null) shooter.step(t, volts);
             double ff = 0, fl = 0, tau = 0;
             for (int k = 0; k < 4; k++) {
-                double wx = WHEELS[k][0], wy = WHEELS[k][1], cs = WHEELS[k][2], cx = vf - w * wy, cy = vl + w * wx;
-                double slip = (WHEEL_R * ww[k] - cx + cs * cy) / SQ2, fp = fmax * Math.tanh(slip / 0.03);
+                double load = 1 + Math.signum(WHEELS[k][0]) * r.cg * IN / 0.1075;
+                double wx = WHEELS[k][0] - r.cg * IN, wy = WHEELS[k][1], cs = WHEELS[k][2], cx = vf - w * wy, cy = vl + w * wx;
+                double slip = (WHEEL_R * ww[k] - cx + cs * cy) / SQ2, fp = fmax * load * Math.tanh(slip / 0.03);
                 if (Math.abs(slip) > 0.05) fp *= 0.85;
-                double va = (cs * cx + cy) / SQ2, a = fp / SQ2 - r.drag * va * cs / SQ2, b = -cs * fp / SQ2 - r.drag * va / SQ2;
+                double va = (cs * cx + cy) / SQ2, a = fp / SQ2 - r.drag * load * va * cs / SQ2, b = -cs * fp / SQ2 - r.drag * load * va / SQ2;
                 ff += a;
                 fl += b;
                 tau += wx * b - wy * a;

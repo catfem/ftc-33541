@@ -247,7 +247,7 @@ public class RobotConstants {
     public static double TURN_PER_RAD = 8.5, TURN_BRAKE = 9, TURN_MAX = 7, TURN_KP = 0.18;
     public static double TURN_KI = 1.0, TURN_PUSH_MAX = 0.15, TURN_PUSH_BELOW = 0.6;
     /**
-     * Full speed sideways (DriveAssist, 23 Dec 2026). In the full-stick strafes of 22 Dec only 75 % of the motors' power went
+     * Full speed sideways (DriveAssist, Drivetrain, 23 Dec 2026). In the full-stick strafes of 22 Dec only 75 % of the motors' power went
      * sideways: 14 % went into the other axis (stick or heading a few degrees off), 11 % into turning back.
      * DRIVE_STRAIGHT_DEG: at full stick, this close to straight or sideways (of the robot) = exactly that way. 0 = off.
      * DRIVE_YAW_FF: turn power per sideways power, against the turn it causes: our weight is ~0.5 in in front of the
@@ -267,8 +267,9 @@ public class RobotConstants {
     public static boolean POSITION_HOLD = true;
     /** Drive power per inch of position error, per in/s of speed (damping), and to start moving. 22 Dec: tuned again on
      *  simulated robots that drive like ours in the logs (they drove 1.4 x too far before), with the speed of the
-     *  last read alone instead of a 0.6 filter (~17 ms fresher): 0.215 / 0.035 -> 0.26 / 0.036. */
-    public static double HOLD_KP_PER_IN = 0.26, HOLD_KD_PER_IPS = 0.036, HOLD_KS = 0.05;
+     *  last read alone instead of a 0.6 filter (~17 ms fresher): 0.215 / 0.035 -> 0.26 / 0.036. 23 Dec: 0.25 / 0.042 with
+     *  the weight where ours is (less swinging back over the spot, 15 % better over all hits; auto aim as fast as before). */
+    public static double HOLD_KP_PER_IN = 0.25, HOLD_KD_PER_IPS = 0.042, HOLD_KS = 0.05;
     /** Closer than this (in) counts as "in place": no power (no buzzing; 0.17 with KS 0.084 buzzed 0.8 in
      *  in the sim on a robot reacting 50 % harder than modelled). */
     public static double HOLD_DEADBAND_IN = 0.25;
