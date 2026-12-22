@@ -1068,8 +1068,8 @@ It stops with the motors off at the end, when it can't move for 1 s, or when it 
 - TeleOp after it starts counting at S again, although the robot stands at the path's end: move S there, or use the walls / Limelight.
 
 **Simulated** (`control/PathSim`, in the unit tests: 11 paths; 6 robots like ours, 10 like the wooden one; slipping wheels, battery,
-loop times as in the logs), at 100 %: all arrive. Ours: 0.1–0.5 in beside the end point; off the path 0 in on lines, 0.5 in in curves, 1.5 in in square
-corners (it cuts them on purpose, `PATH_CUT_IN`); 202 in with curves and corners in 6.2–6.6 s. The settings are the `PATH_*` numbers in
+loop times as in the logs): all arrive. Ours at 100 %: 0.5 in or less beside the end point; off the path 0 in on lines, up to 0.7 in in curves, 1.5 in in square
+corners (it cuts them on purpose, `PATH_CUT_IN`), 2.7 in at worst on the longest path (202 in, curves and corners, 6.2–6.6 s; at 50 %: 0.5 in, 9.1–9.3 s). The settings are the `PATH_*` numbers in
 `RobotConstants`, found by a search over all robots at once.
 
 ## Shot light (21 Dec 2026)
