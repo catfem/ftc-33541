@@ -28,7 +28,7 @@ need a field check. See [Shot light](README-33541.md#shot-light-21-dec-2026) for
 
 ## In one minute
 
-- **On the robot now:** commit `984ddfc`, installed 22 Dec 11:48 (APK md5 `ee59b988`). Before it: `d60df64` (11:26), `faa5a10` (11:00), `2cb7df0` (09:53), and
+- **On the robot now:** commit `227aba6`, installed 22 Dec 12:42 (APK md5 `0ee4d300`), not tried yet. Before it: `984ddfc` (11:48), `d60df64` (11:26), `faa5a10` (11:00), `2cb7df0` (09:53), and
   `12d2d3f`, installed 21 Dec 12:08 (md5 `c07bdf1a`), which has
   everything merged to `master` (PR #1 and PR #2), the new Odometry Setup (`9a3f682`) and the
   fix for **the chassis swinging back and forth while standing still** (`8aff067`: the heading
@@ -64,11 +64,11 @@ need a field check. See [Shot light](README-33541.md#shot-light-21-dec-2026) for
   standing, motors at 0, its wheel was rolled (by hand, it looks like) and counted backward too, up to 4.4 in at 35 in/s. So it is mechanical: driving
   backward the wheel doesn't roll on the floor. Look at the spring, the arms, the height, the screws, and for something that rubs.
   The setup of 11:50 was run with this fault as well: run it again after the repair.
-- **22 Dec, NOT installed yet: counter hit fixed sideways and tuned in the simulator** (README "tuned on a simulated robot that drives
-  like ours"). In `984ddfc` (on the robot): pushed forward, it pushed sideways with 0.06-0.11 where 0.8-0.9 was due; and in directions not
+- **22 Dec, installed 12:42, not tried on the robot yet: counter hit fixed sideways and tuned in the simulator** (README "tuned on a simulated robot that drives
+  like ours"). In `984ddfc` (the build before): pushed forward, it pushed sideways with 0.06-0.11 where 0.8-0.9 was due; and in directions not
   driven yet that run it gave up when shoved. New: both fixed, back on its spot ~15 % sooner. **Heading hold and auto aim
   control the turning speed the Pinpoint's gyro reports** (team idea, `control/TurnLoop`): on target after 0.5 s instead of 1.3, ~0.1° off instead of
-  0.6°. The pin guard now also lets go of a robot 0.35-0.75 in from our spot (it never did). The supply's speed is only read while it runs (most likely what made the loop 26 ms instead of 20 since 09:53). Tested on the PC and against today's logs only. After installing: drive
+  0.6°. The pin guard now also lets go of a robot 0.35-0.75 in from our spot (it never did). The supply's speed is only read while it runs (most likely what made the loop 26 ms instead of 20 since 09:53). Tested on the PC and against today's logs only. To try: drive
   a little each way, push it left / right / turned, watch for swinging (then `TURN_KP` 0.18 -> 0.14). The next log
   shows whether the Pinpoint's own x / y speeds (`pp_vx`, `pp_vy`) are as good as the counted ones (`vx`, `vy`).
 - **OPEN, 22 Dec: the Pinpoint's I2C cable fails now and then** (11:07, 11:09, 11:16, 11:18, 11:19, 11:22: `SDA_STUCK`, no data; no position at all
