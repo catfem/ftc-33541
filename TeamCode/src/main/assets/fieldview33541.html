@@ -3,290 +3,366 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>33541 field view</title>
+<title>33541 field</title>
 <!--
-  FTC 33541 live field view. Served by the Control Hub's own web server
-  (web/FieldViewWeb.java): http://192.168.43.1:8080/33541 . Data: /33541/pose (FieldView.json).
-  "Edit path" draws the path that the OpMode "33541 Auto: Drive Path" drives (control/PathPlan.java).
+  FTC 33541 field page, served by the Control Hub's own web server (web/FieldViewWeb.java): http://192.168.43.1:8080/33541
+    Live   where the robot is, its shot light, what it does     /33541/pose
+    Auto   the autos "33541 Auto" drives: choose, draw, play    /33541/autos, /33541/plan (control/Auto, control/PathPlan)
+    Setup  where the robot stands at INIT when TeleOp starts without an auto before it   /33541/start
   HOME / PRACTICE ONLY: at an event no laptop or phone may join the robot's Wi-Fi (R704).
-  Preview without the robot: python tools/fieldview_mock.py
+  Without the robot: gradlew.bat :TeamCode:fieldViewPreview
 -->
 <style>
   :root {
-    --bg: #121418; --panel: #1b1e23; --line: #2b2f37; --text: #e7e9ec; --dim: #98a0aa;
-    --path: #d59bff; --intake: #ffe066; --trail: #4fb3ff; --robot: #ffaa3b; --hold: #6fdc7c; --warn: #ff6b6b; --ok: #3ddc84;
-    --tileA: #23262c; --tileB: #282c33; --seam: #3a404a; --wall: #8b939f;
+    color-scheme: dark;
+    --bg: #111317; --panel: #1a1d22; --raised: #252931; --line: #2d323b; --text: #e8eaed; --dim: #9aa2ad;
+    --path: #c9a0ff; --intake: #ffd84d; --shoot: #ffffff; --wait: #6f7a88; --arms: #7ed0a6;
+    --trail: #4fb3ff; --robot: #ff9f38; --hold: #6fdc7c; --warn: #ff7070; --ok: #3ddc84;
+    --red: #ff7b7b; --blue: #6cb4ff; --pollen: #ffd84d; --flower: #7ea886;
+    --tileA: #20242a; --tileB: #252a31; --seam: #363d48; --wall: #7d8692;
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
-    font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  main { display: flex; height: 100%; gap: 12px; padding: 12px; }
-  #wrap { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; align-items: center;
-    justify-content: center; position: relative; }
-  canvas { display: block; touch-action: none; border-radius: 6px; }
-  #cursor { position: absolute; left: 8px; top: 6px; font: 12px ui-monospace, Consolas, monospace;
-    color: var(--dim); pointer-events: none; }
-  aside { flex: 0 0 320px; display: flex; flex-direction: column; gap: 10px; overflow: auto; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
-  #status { display: flex; align-items: center; gap: 10px; font-weight: 600; }
-  #status .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--dim); }
-  #status.live .dot { background: var(--ok); }
-  #status.stale .dot { background: var(--robot); }
-  #status.down .dot { background: var(--warn); }
-  #shot { border-left: 4px solid var(--signal, var(--dim)); }
-  #shotColor { color: var(--signal, var(--dim)); }
-  #shotInfo { margin-top: 5px; font-variant-numeric: tabular-nums; }
-  #shotPoint { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
-  #shotPoint b { font-variant-numeric: tabular-nums; }
-  #shotPoint span { color: var(--dim); }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: flex; flex-direction: column; }
+  header { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--line); min-height: 44px; }
+  header .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--dim); }
+  .live .dot { background: var(--ok); } .stale .dot { background: var(--robot); } .down .dot { background: var(--warn); }
+  #statusText { flex: 1 1 auto; min-width: 0; font-weight: 600; }
+  .chip { flex: none; font-variant-numeric: tabular-nums; color: var(--dim); white-space: nowrap; }
+  .chip b { color: var(--text); font-weight: 600; } .chip.low b { color: var(--warn); }
+  main { flex: 1 1 auto; min-height: 0; display: flex; gap: 14px; padding: 12px 14px; }
+  #wrap { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; position: relative; }
+  canvas { display: block; }
+  canvas.drawing { touch-action: none; cursor: crosshair; }
+  #cursor { position: absolute; left: 0; bottom: 0; font: 12px ui-monospace, Consolas, monospace; color: var(--dim); pointer-events: none; }
+  aside { flex: 0 0 372px; display: flex; flex-direction: column; min-height: 0; }
+  nav { flex: none; display: flex; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+  nav button { flex: 1; background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--dim); padding: 8px 4px; font-weight: 600; }
+  nav button[aria-selected=true] { color: var(--text); border-bottom-color: var(--robot); }
+  .tab { flex: 1 1 auto; overflow-y: auto; min-height: 0; padding-right: 4px; }
+  section { margin: 0 0 18px; }
+  h2 { font-size: 13px; font-weight: 600; margin: 0 0 6px; color: var(--dim); }
+  p { margin: 6px 0 0; } .note { color: var(--dim); font-size: 13px; }
+  .bad { color: var(--warn); }
+  button, select, input[type=number], input[type=text] { background: var(--raised); color: var(--text); border: 1px solid var(--line);
+    border-radius: 6px; padding: 6px 10px; font: inherit; }
+  button, select { cursor: pointer; }
+  button:hover:not(:disabled), select:hover { border-color: #56606e; }
+  :focus-visible { outline: 2px solid var(--trail); outline-offset: 1px; }
+  button:disabled { opacity: .4; cursor: default; }
+  button.on { background: #323844; border-color: #7b8798; }
+  button.main { background: var(--robot); border-color: var(--robot); color: #1b1206; font-weight: 600; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+  .row label { display: inline-flex; align-items: center; gap: 5px; color: var(--dim); }
+  input[type=number] { width: 62px; padding: 5px 6px; } input[type=text] { width: 100%; }
+  .seg { display: inline-flex; } .seg button { border-radius: 0; margin-left: -1px; }
+  .seg button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; } .seg button:last-child { border-radius: 0 6px 6px 0; }
+  .seg button.on { position: relative; }
+  #aRed.on { background: #4a2428; border-color: var(--red); } #aBlue.on { background: #1d3550; border-color: var(--blue); }
+
+  #light { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+  #light i { width: 18px; height: 18px; border-radius: 50%; background: var(--signal, var(--line)); }
   .big { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .big span { display: block; font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .05em; }
-  .big b { font: 600 22px/1.25 ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; }
-  dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; }
-  dt { color: var(--dim); }
-  dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-  .ctl { margin: 2px 0 10px; }
-  .ctl > span { display: block; color: var(--dim); font-size: 12px; margin-bottom: 4px; }
-  .ctl > div { display: flex; flex-wrap: wrap; gap: 6px; }
-  button, select { background: #262a31; color: var(--text); border: 1px solid var(--line);
-    border-radius: 6px; padding: 5px 9px; font: inherit; cursor: pointer; }
-  button:hover, select:hover { border-color: #4a515c; }
-  button.on { border-color: var(--trail); color: var(--trail); }
-  .note { color: var(--dim); font-size: 12px; margin: 4px 0 0; }
-  .ctl label { display: inline-flex; align-items: center; gap: 5px; color: var(--dim); }
-  .ctl input { width: 58px; background: #262a31; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; font: inherit; }
-  button:disabled { opacity: .45; cursor: default; }
-  aside.editing .live { display: none; }
-  #pathWarn { color: var(--warn); }
-  .legend i { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin: 0 4px 0 8px; }
-  @media (max-width: 760px) {
-    main { flex-direction: column; height: auto; }
-    #wrap { height: calc(100vw - 24px); flex: none; }
-    aside { flex: none; overflow: visible; }
+  .big span { display: block; font-size: 12px; color: var(--dim); }
+  .big b { font: 600 24px/1.25 ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; }
+  dl { display: grid; grid-template-columns: 84px 1fr; gap: 4px 10px; margin: 0; }
+  dt { color: var(--dim); } dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+  #list { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  #list button { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; text-align: left; border: 0; border-radius: 0; background: var(--panel); padding: 8px 12px; }
+  #list button + button { border-top: 1px solid var(--line); }
+  #list button:hover { background: var(--raised); }
+  #list button.on { background: var(--raised); box-shadow: inset 3px 0 0 var(--robot); }
+  #list small { color: var(--dim); font-size: 12px; } #list .n { font-variant-numeric: tabular-nums; }
+  #tl { position: relative; height: 26px; margin-top: 8px; background: var(--panel); border-radius: 5px; overflow: hidden; }
+  #tl div { position: absolute; top: 0; bottom: 0; }
+  #tl input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; background: none; -webkit-appearance: none; appearance: none; cursor: ew-resize; }
+  #tl input::-webkit-slider-runnable-track { height: 26px; background: none; }
+  #tl input::-webkit-slider-thumb { -webkit-appearance: none; width: 3px; height: 26px; background: var(--robot); box-shadow: 0 0 0 1px var(--bg); }
+  #tl input::-moz-range-track { height: 26px; background: none; }
+  #tl input::-moz-range-thumb { width: 3px; height: 26px; border: 0; border-radius: 0; background: var(--robot); }
+  #ticks { position: relative; height: 16px; font-size: 11px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  #ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; } #ticks span:first-child { transform: none; } #ticks span:last-child { transform: translateX(-100%); }
+  .key { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 12px; color: var(--dim); margin-top: 4px; }
+  .key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  #chips button { min-width: 36px; padding: 5px 8px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+  #chips i { width: 7px; height: 7px; border-radius: 50%; }
+  @media (max-width: 860px) {
+    body { height: auto; } main { flex-direction: column; padding: 8px; gap: 8px; }
+    #wrap { flex: none; height: calc(100vw - 16px); max-height: 80vh; } aside { flex: none; } .tab { overflow: visible; padding: 0 4px; }
+    header { position: sticky; top: 0; background: var(--bg); z-index: 2; } #cursor { display: none; }
+    button { padding: 8px 11px; }
   }
 </style>
 </head>
 <body>
+<header id="status" class="stale">
+  <span class="dot"></span><span id="statusText">Connecting...</span>
+  <span class="chip" id="cBalls" hidden>balls <b></b></span><span class="chip" id="cVolts" hidden>battery <b></b></span>
+</header>
 <main>
-  <div id="wrap"><canvas id="c" aria-label="Field with the robot, red and blue hives, and shooting zone"></canvas><div id="cursor"></div></div>
+  <div id="wrap"><canvas id="c" aria-label="The field from above: robot, hives, flowers and the auto's path"></canvas><div id="cursor"></div></div>
   <aside>
-    <div class="card" id="status"><span class="dot"></span><span id="statusText">Connecting...</span></div>
-    <section class="card live" id="shot">
-      <strong>Shot light · <span id="shotColor">Waiting</span></strong>
-      <div id="shotInfo"></div>
-      <div id="shotPoint" hidden>
-        ◇ <span id="pointName"></span><br><b id="pointPose"></b>
-      </div>
-      <div class="note" id="shotMode"></div>
-    </section>
-    <div class="card live">
-      <div class="big">
-        <div><span>x (in)</span><b id="vx">-</b></div>
-        <div><span>y (in)</span><b id="vy">-</b></div>
-        <div><span>heading</span><b id="vh">-</b></div>
-      </div>
-      <p class="note" id="posNote"></p>
-    </div>
-    <div class="card live">
-      <dl>
+    <nav role="tablist">
+      <button role="tab" data-tab="live">Live</button><button role="tab" data-tab="auto">Auto</button><button role="tab" data-tab="setup">Setup</button>
+    </nav>
+
+    <div class="tab" id="tab-live">
+      <section>
+        <div id="light"><i></i><span id="lightText">No shot light yet</span></div>
+        <p class="note" id="lightInfo"></p>
+      </section>
+      <section>
+        <div class="big"><div><span>x (in)</span><b id="vx">-</b></div><div><span>y (in)</span><b id="vy">-</b></div><div><span>facing</span><b id="vh">-</b></div></div>
+        <p class="note" id="posNote"></p>
+      </section>
+      <section><dl>
+        <dt>Doing</dt><dd id="vstate">-</dd>
+        <dt>Holding</dt><dd id="vhold">-</dd>
         <dt>Speed</dt><dd id="vspd">-</dd>
-        <dt>Turning</dt><dd id="vturn">-</dd>
-        <dt>Drive</dt><dd id="vstate">-</dd>
-        <dt>Holds</dt><dd id="vhold">-</dd>
-        <dt>Frame</dt><dd id="vframe">-</dd>
+        <dt>Best spot</dt><dd id="vspot">-</dd>
         <dt>OpMode</dt><dd id="vop">-</dd>
         <dt>Loop</dt><dd id="vloop">-</dd>
-        <dt>Trail</dt><dd id="vtrail">-</dd>
-      </dl>
+      </dl></section>
+      <section>
+        <h2>View</h2>
+        <div class="row"><span class="seg"><button id="bField">Whole field</button><button id="bFollow">Follow robot</button></span>
+          <button id="bPause">Pause</button></div>
+        <div class="row"><label>Trail <select id="trail"><option value="10">10 s</option><option value="30" selected>30 s</option><option value="0">whole run</option></select></label>
+          <button id="bClear">Clear trail</button></div>
+      </section>
     </div>
-    <section class="card" id="path">
-      <div class="ctl"><span>Path for "33541 Auto: Drive Path"</span><div>
-        <button id="pEdit">Edit path</button><button id="pUndo">Undo</button><button id="pTurn" title="The same path from the other alliance's side">Other alliance</button><button id="pClear">Clear path</button></div></div>
-      <div id="pTools" hidden>
-        <p class="note" id="pHelp"></p>
-        <div class="ctl" id="pWay"><span>Way to this point</span><div>
-          <button data-bends="0">Line</button><button data-bends="1">Curve</button><button data-bends="2">S curve</button></div></div>
-        <div class="ctl" id="pMode"><span>The robot points</span><div>
-          <button data-mode="h">Turning evenly</button><button data-mode="f">Front first</button><button data-mode="b">Back first</button></div></div>
-        <div class="ctl"><span>Intake, supply and shooter (the intake is at the front)</span><div>
-          <button id="pIntake">Intake on the way here</button><button id="pShoot">Stop here and shoot</button></div></div>
-        <div class="ctl"><span id="pName"></span><div>
-          <label>x <input id="pX" type="number" min="-72" max="72" step="1"></label>
-          <label>y <input id="pY" type="number" min="-72" max="72" step="1"></label>
-          <label>&deg; <input id="pH" type="number" min="0" max="359" step="5"></label>
-          <button id="pDel">Delete point</button></div></div>
-        <div class="ctl"><span>Speed (start low, then go up)</span><div id="pSpeed">
-          <button data-speed="30">30 %</button><button data-speed="50">50 %</button><button data-speed="75">75 %</button><button data-speed="100">100 %</button></div></div>
-      </div>
-      <p class="note" id="pInfo"></p>
-      <p class="note" id="pathWarn"></p>
-    </section>
-    <div class="card">
-      <div class="ctl"><span>View</span><div>
-        <button id="bField" class="on">Whole field</button><button id="bFollow">Follow, 4 ft</button><button id="bPause">Pause</button></div></div>
-      <div class="ctl"><span>Trail</span><div>
-        <select id="trail" aria-label="Trail length">
-          <option value="10">last 10 s</option><option value="30" selected>last 30 s</option><option value="0">whole run</option>
-        </select>
-        <button id="bClear">Clear</button></div></div>
-      <div class="ctl"><span>Where the robot stood at INIT (used until a Limelight fix)</span><div>
-        <button id="bPlace">Place...</button><button id="bRot">Turn 90&deg;</button><button id="bCentre">Centre</button><button id="bUnset">Clear placement</button></div></div>
-      <p class="note" id="startNote"></p>
-      <p class="note legend"><i style="background:var(--robot)"></i>robot <i style="background:var(--trail)"></i>trail <i style="background:var(--hold)"></i>hold <i style="background:var(--path)"></i>path <i style="background:var(--intake)"></i>path, intake on<br>
-        <i style="background:var(--ok)"></i>shooting zone &nbsp; • best spots &nbsp; ◇ the nearest one &nbsp; ◎ target cell</p>
+
+    <div class="tab" id="tab-auto" hidden>
+      <section class="pick">
+        <div class="row" style="margin-top:0"><span class="seg"><button id="aRed">Red</button><button id="aBlue">Blue</button></span>
+          <label>Start delay <button id="dLess" aria-label="Less delay">&minus;</button><b id="dNow">0 s</b><button id="dMore" aria-label="More delay">+</button></label></div>
+      </section>
+      <section class="pick"><div id="list"></div></section>
+      <section id="about">
+        <h2 id="aScore"></h2>
+        <div id="tl"><div id="tlBar" style="left:0;right:0"></div><input id="tlAt" type="range" min="0" max="30" step="0.05" value="0" aria-label="Time in the auto"></div>
+        <div id="ticks"></div>
+        <div class="key"><span><i style="background:var(--path)"></i>drive</span><span><i style="background:var(--intake)"></i>intake on</span><span><i style="background:var(--wait)"></i>wait</span><span><i style="background:var(--shoot)"></i>shoot</span></div>
+        <div class="row"><button id="bPlay">Play</button><span class="note" id="tlText"></span></div>
+        <p id="aWarn" class="bad"></p>
+        <p id="aPlace"></p>
+        <div class="row pick" style="margin-top:12px"><button id="aEdit">Edit</button><button id="aNew">New</button><button id="aCopy">Copy</button><button id="aDel">Delete</button></div>
+        <p class="note pick">The robot drives the one you pick here with "33541 Auto" on the Driver Station, never from this page. Gamepad 1 can change it there before START.</p>
+      </section>
+      <section id="editor" hidden>
+        <h2>Name</h2><input type="text" id="eName" maxlength="30" spellcheck="false">
+        <p class="note" id="eHelp"></p>
+        <div class="row" id="chips"></div>
+        <div id="eWay"><h2 style="margin-top:14px">On the way to <span class="eWho"></span></h2>
+          <div class="row"><span class="seg" id="eBends"><button data-n="0">Line</button><button data-n="1">Curve</button><button data-n="2">S curve</button></span></div>
+          <div class="row"><span class="seg" id="eMode"><button data-m="h">Turns evenly</button><button data-m="f">Front first</button><button data-m="b">Back first</button></span></div>
+          <div class="row"><button id="eIntake">Intake on</button><button id="eArms">Flower arms down</button></div></div>
+        <h2 style="margin-top:14px">At <span class="eWho"></span></h2>
+        <div class="row"><button id="eShoot">Stop and shoot</button><label id="eWaitL">Wait <input id="eWait" type="number" min="0" max="29" step="1"> s</label></div>
+        <div class="row"><label>x <input id="eX" type="number" min="-72" max="72" step="1"></label><label>y <input id="eY" type="number" min="-72" max="72" step="1"></label>
+          <label>facing <input id="eH" type="number" min="0" max="359" step="5"></label></div>
+        <h2 style="margin-top:14px">Speed of the whole auto</h2>
+        <div class="row"><span class="seg" id="eSpeed"><button data-v="30">30 %</button><button data-v="50">50 %</button><button data-v="75">75 %</button><button data-v="100">100 %</button></span></div>
+        <div class="row" style="margin-top:14px"><button class="main" id="eDone">Done</button><button id="eUndo">Undo</button><button id="eDel">Delete point</button></div>
+        <p class="note" id="eSaved"></p>
+      </section>
     </div>
-    <p class="note">Home / practice only. At an event no laptop or phone may join the robot's Wi-Fi
-      (competition manual R704); the Driver Station map (bottom of the TeleOp telemetry) is the one to use there.</p>
+
+    <div class="tab" id="tab-setup" hidden>
+      <section>
+        <h2>Where the robot stands at INIT</h2>
+        <p class="note">Only for TeleOp without an auto before it. After "33541 Auto" the robot knows where it is.</p>
+        <p id="startNote"></p>
+        <div class="row"><button id="sPlace">Tap it on the field</button><button id="sTurn">Turn 90&deg;</button></div>
+        <div class="row"><button id="sRed">Red start</button><button id="sBlue">Blue start</button><button id="sClear">Forget it</button></div>
+      </section>
+      <section>
+        <h2>What you see</h2>
+        <div class="key" style="flex-direction:column;font-size:13px">
+          <span><i style="background:var(--robot)"></i>the robot, thick edge = front (intake)</span>
+          <span><i style="background:var(--trail)"></i>where it drove</span>
+          <span><i style="background:var(--hold)"></i>the spot or heading it holds</span>
+          <span><i style="background:var(--ok)"></i>a burst scores from here, dots = best spots</span>
+          <span><i style="background:var(--wall)"></i>the hives' frame</span>
+          <span><i style="background:var(--flower)"></i>flowers</span>
+          <span><i style="background:var(--pollen)"></i>pollen in the gardens</span></div>
+      </section>
+      <p class="note">Home and practice only. At an event no laptop or phone may join the robot's Wi-Fi (rule R704). There the Driver Station shows the map, and "33541 Auto" has every auto saved here.</p>
+    </div>
   </aside>
 </main>
 <script>
 "use strict";
-const FIELD = 144, HALF = 72, TILE = 24, ROBOT = 18, PAD = 26, FOLLOW_SPAN = 48;
-const DATA_URL = "/33541/pose", POLL_MS = 50, STALE_S = 0.5;
-const $ = id => document.getElementById(id);
+const HALF = 72, TILE = 24, PAD = 32, URL0 = "/33541", STALE_S = 0.5;
+const $ = id => document.getElementById(id), all = q => document.querySelectorAll(q);
 const cv = $("c"), ctx = cv.getContext("2d"), wrap = $("wrap");
-const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const C = {};
-for (const k of ["bg", "path", "intake", "trail", "robot", "hold", "warn", "ok", "dim", "tileA", "tileB", "seam", "wall", "text"]) C[k] = css("--" + k);
-
-let run = -1, seq = 0, pts = [], last = null, failures = 0, offline = false;
-let follow = false, paused = false, placing = false, trailS = 30;
-let S = 400, dpr = 1, mouse = null;
-const origin = { x: 0, y: 0, h: 0 };
-let start = origin, placed = false, pendingStart = null, retryStartAt = 0;
-let legacyStart = loadStart();
-
-// ---------------------------------------------------------------- INIT spot (odometry frame only)
-// Without a Limelight fix the robot's frame is "where it stood at INIT". Placing that spot on the
-// field orients both the drawing and TeleOp's presets. The hub owns the shared setting.
-function loadStart() {
-  try {
-    const s = JSON.parse(localStorage.getItem("fv33541.start"));
-    if (s && [s.x,s.y,s.h].every(Number.isInteger) && Math.abs(s.x) <= HALF &&
-        Math.abs(s.y) <= HALF && s.h >= 0 && s.h < 360) return s;
-  } catch (e) { /* none saved */ }
-  return null;
-}
-function saveStart(pose) {
-  start = pose || origin;
-  placed = !!pose;
-  pendingStart = { pose };
-  retryStartAt = 0;
-  draw(); panel();
-}
-async function syncStart(remote) {
-  if (!pendingStart && !remote && legacyStart) pendingStart = { pose: legacyStart, legacy: true };
-  if (!pendingStart) {
-    placed = !!remote;
-    start = remote || origin;
-  } else {
-    if (Date.now() < retryStartAt) return;
-    const edit = pendingStart, p = edit.pose;
-    const point = p ? [p.x, p.y, p.h].join(",") : "clear";
-    try {
-      const r = await fetch("/33541/start?point=" + point + (edit.legacy ? "&legacy=1" : ""),
-          { method: "POST", headers: { "X-33541-Start": "1" } });
-      if (!r.ok) throw Error(r.status);
-      if (pendingStart === edit) pendingStart = null;
-    } catch (e) { retryStartAt = Date.now() + 1500; return; }
-  }
-  if (legacyStart) {
-    legacyStart = null;
-    try { localStorage.removeItem("fv33541.start"); } catch (e) { /* storage unavailable */ }
-  }
-}
-
-// ---------------------------------------------------------------- path (saved on the hub, starts at the INIT spot)
-// Text, as control/PathPlan.java reads it: speed[s];x,y,heading,mode[i][s][,cx,cy[,cx,cy]];...   i = intake on the way, s = shoots there
-let path = null, editing = false, picked = -1, drag = null, pendingPath = null, retryPathAt = 0;   // picked: -1 = INIT spot
-let undo = [];
-const inch = v => Math.round(Math.max(-HALF, Math.min(HALF, v)));
+for (const k of ["bg", "path", "intake", "shoot", "wait", "arms", "trail", "robot", "hold", "warn", "ok", "dim", "red", "blue", "pollen", "flower", "tileA", "tileB", "seam", "wall", "text"])
+  C[k] = getComputedStyle(document.documentElement).getPropertyValue("--" + k).trim();
+const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
+const wrapDeg = d => { d = ((d + 180) % 360 + 360) % 360 - 180; return d === -180 ? 180 : d; };
 const turnOf = d => ((Math.round(d) % 360) + 360) % 360;
-function readPath(text) {
-  if (!text) return null;
-  const parts = text.split(";");
+const inch = v => Math.round(Math.max(-HALF, Math.min(HALF, v))) || 0;
+const fmt = (v, d) => v == null || !isFinite(v) ? "-" : (v < 0 && Math.abs(v) >= 0.5 * 10 ** -d ? "\u2212" : "") + Math.abs(v).toFixed(d);
+
+// ================================================================ data from the robot
+let run = -1, seq = 0, pts = [], last = null, failures = 0, offline = false;   // /pose
+let D = null, askedAutos = false;                                             // /autos
+let tab = "live", follow = false, paused = false, placing = false, trailS = 30;
+
+const isLive = () => !!(last && last.active && last.age >= 0 && last.age < STALE_S && !offline);
+
+function take(d) {
+  if (d.run !== run) { run = d.run; seq = 0; pts = []; }
+  if (d.from > seq && pts.length) pts.push(null);                             // missed some: a gap
+  for (let i = 0; i + 3 < d.pts.length; i += 4) pts.push({ t: d.pts[i], x: d.pts[i + 1], y: d.pts[i + 2] });
+  seq = d.seq;
+  if (pts.length > 60000) pts.splice(0, pts.length - 60000);
+  last = d;
+}
+async function poll() {
+  const t0 = performance.now();
+  try {
+    const r = await fetch(URL0 + "/pose?run=" + run + "&since=" + seq, { cache: "no-store" });
+    if (r.status === 403) { setStatus("down", "The field page is off on the robot (RobotConstants.FIELD_VIEW_WEB)"); return setTimeout(poll, 2000); }
+    if (!r.ok) throw Error(r.status);
+    take(await r.json());
+    failures = 0;
+    offline = false;
+    if ((!D || D.rev !== last.rev) && !askedAutos && !unsaved && !drag) getAutos();
+  } catch (e) { if (++failures >= 3) offline = true; }
+  if (!paused) draw();
+  panel();
+  setTimeout(poll, Math.max(0, (tab === "live" || isLive() ? 50 : 250) - (performance.now() - t0)));
+}
+const post = (what, ask) => fetch(URL0 + what + "?" + new URLSearchParams(ask), { method: "POST", headers: { "X-33541-Start": "1" } });
+
+async function getAutos() {
+  askedAutos = true;
+  try {
+    const r = await fetch(URL0 + "/autos", { cache: "no-store" });
+    if (r.ok) gotAutos(await r.json());
+  } catch (e) { /* the next poll asks again */ }
+  askedAutos = false;
+}
+function gotAutos(d) {
+  D = d;
+  const a = d.autos.find(q => q.name === d.chosen);
+  if (editing && !a) editing = false;
+  if (!drag) cur = { ...a, start: readStart(a.start), path: readPath(a.path) };
+  if (picked >= cur.path.points.length) picked = cur.path.points.length - 1;
+  askPlan();
+  autoPanel(); draw();
+}
+async function choose(name, blue, delay) {
+  await save();
+  try {
+    const r = await post("/autos", { op: "choose", name, blue: blue ? 1 : 0, delay });
+    if (r.ok) { undo = []; gotAutos(await r.json()); setTime(0); }
+  } catch (e) { say("The robot doesn't answer."); }
+}
+
+// ================================================================ one auto (text as control/PathPlan.java reads it)
+let cur = null, editing = false, picked = -1, drag = null, undo = [];         // picked: -1 = S, where it starts
+let unsaved = false, saving = null, saveTimer = 0, keepWords = false;
+let plan = null, planFor = "", asking = false;
+
+function readStart(t) { const [x, y, h] = t.split(",").map(Number); return { x, y, h }; }
+function readPath(t) {
+  const parts = t.split(";");
   return { speed: parseInt(parts[0]), shoot: parts[0].endsWith("s"), points: parts.slice(1).map(p => {
-    const f = p.split(","), n = f.filter((_, i) => i !== 3).map(Number), bends = [];
+    const f = p.split(","), n = f.filter((_, i) => i !== 3).map(Number), m = f[3], bends = [];
     for (let i = 3; i < n.length; i += 2) bends.push({ x: n[i], y: n[i + 1] });
-    return { x: n[0], y: n[1], h: n[2], mode: f[3][0], intake: f[3].includes("i"), shoot: f[3].includes("s"), bends };
+    return { x: n[0], y: n[1], h: n[2], mode: m[0], intake: m.includes("i"), arms: m.includes("a"), shoot: m.includes("s"), wait: m.includes("w") ? +m.split("w")[1] : 0, bends };
   }) };
 }
-function pathText(p) {
-  return !p || !p.points.length ? "clear" : [p.speed + (p.shoot ? "s" : ""), ...p.points.map(q =>
-      [q.x, q.y, q.h, q.mode + (q.intake ? "i" : "") + (q.shoot ? "s" : ""), ...q.bends.flatMap(b => [b.x, b.y])].join(","))].join(";");
+const startText = s => [s.x, s.y, s.h].join(",");
+const pathText = p => [p.speed + (p.shoot ? "s" : ""), ...p.points.map(q => [q.x, q.y, q.h,
+  q.mode + (q.intake ? "i" : "") + (q.arms ? "a" : "") + (q.shoot ? "s" : "") + (q.wait ? "w" + q.wait : ""), ...q.bends.flatMap(b => [b.x, b.y])].join(","))].join(";");
+const textOf = a => startText(a.start) + "|" + pathText(a.path);
+const canSave = a => a.path.points.length > 0 || a.path.shoot;
+
+/** What the robot makes of it: time, points, warnings, and where it is when. One question at a time. */
+async function askPlan() {
+  if (!cur || asking || planFor === textOf(cur)) return;
+  asking = true;
+  const text = textOf(cur), [start, path] = text.split("|");
+  try {
+    const r = await fetch(URL0 + "/plan?" + new URLSearchParams({ start, path }), { cache: "no-store" });
+    plan = r.ok ? await r.json() : null;
+    planFor = text;
+    planPanel(); draw();
+  } catch (e) { setTimeout(askPlan, 1500); asking = false; return; }
+  asking = false;
+  if (planFor !== textOf(cur)) askPlan();
 }
-/** The INIT spot the path starts from: the placed one, else the preset start on the red wall. */
-function pathStart() {
-  if (placed) return start;
-  const l = hiveLayout();
-  return { x: Math.round(l.initX), y: Math.round(l.redY), h: 180 };
+function save() {
+  clearTimeout(saveTimer);
+  if (!unsaved || !cur || !canSave(cur)) return Promise.resolve();
+  if (saving) return saving.then(save);
+  const text = textOf(cur), name = cur.name, old = cur.old || name;
+  saving = (async () => {
+    try {
+      const r = await post("/autos", { op: "save", name, old, start: startText(cur.start), path: pathText(cur.path) });
+      if (r.ok) {
+        const d = await r.json();
+        cur.old = name;
+        unsaved = textOf(cur) !== text || cur.name !== name;
+        D = d;
+        if (!keepWords) say("Saved on the robot.");
+        keepWords = false;
+      } else {
+        say(await r.text() + (cur.old && name !== old ? ". It keeps its old name." : ""), true);
+        unsaved = r.status !== 400;
+        if (!unsaved && cur.old && name !== old) { cur.name = old; $("eName").value = old; unsaved = keepWords = true; }
+      }
+    } catch (e) { say("The robot doesn't answer. It is saved when it does.", true); saveTimer = setTimeout(save, 1500); }
+    saving = null;
+    if (unsaved && !saveTimer) saveSoon();
+  })();
+  saveTimer = 0;
+  return saving;
 }
-/** The raised cell a burst from here goes at, as in ShotZone.at: our hive (S on the red or the blue side), the cell that opens to this half. */
-function cellFrom(p) {
-  const l = hiveLayout();
-  return { x: p.x < 0 ? -l.offset : l.offset, y: pathStart().x < 0 ? -l.redY : l.redY };
-}
-/** Shooting points point at the cell. (Front / back first: the robot turns there.) */
-function aimShots() {
-  if (path) for (const q of path.points) if (q.shoot && q.mode === "h") {
-    const c = cellFrom(q);
-    q.h = turnOf(Math.atan2(c.y - q.y, c.x - q.x) * 180 / Math.PI);
-  }
-}
-function snapshot() { return { path: pathText(path), start: pathStart() }; }
-function remember(was) {
-  const now = snapshot();
-  if (was.path !== now.path || JSON.stringify(was.start) !== JSON.stringify(now.start)) undo.push(was);
-  if (undo.length > 100) undo.shift();
-}
-function sendPath() {
-  pendingPath = { text: pathText(path) };
-  retryPathAt = 0;
-  if (path && path.points.length && !placed) saveStart(pathStart());
-}
-/** One change by hand: f changes path / start, then it is saved. */
+function saveSoon() { unsaved = true; clearTimeout(saveTimer); saveTimer = setTimeout(save, 500); }
+function say(text, bad) { $("eSaved").textContent = text; $("eSaved").classList.toggle("bad", !!bad); }
+
+/** One change: f changes cur, then it is planned and saved. */
 function change(f) {
-  const was = snapshot();
+  const was = textOf(cur);
   f();
   aimShots();
-  remember(was);
-  if (path && !path.points.length) path = null;
-  if (picked >= (path ? path.points.length : 0)) picked = (path ? path.points.length : 0) - 1;
-  sendPath();
-  draw(); panel();
+  changed(was);
 }
-async function syncPath(remote) {
-  if (!pendingPath) {
-    if (!drag) path = readPath(remote && remote.text);
-    return;
-  }
-  if (Date.now() < retryPathAt || drag) return;
-  const edit = pendingPath;
-  try {
-    const r = await fetch("/33541/path?points=" + encodeURIComponent(edit.text), { method: "POST", headers: { "X-33541-Start": "1" } });
-    if (!r.ok) throw Error(r.status);
-    if (pendingPath === edit) pendingPath = null;
-  } catch (e) { retryPathAt = Date.now() + 1500; }
+function changed(was) {
+  if (textOf(cur) !== was) { undo.push(was); if (undo.length > 100) undo.shift(); say(""); saveSoon(); }
+  if (picked >= cur.path.points.length) picked = cur.path.points.length - 1;
+  askPlan(); editPanel(); draw();
 }
-function curve(from, to) { return [from, ...to.bends, to]; }
+const cellOf = p => ({ x: p.x < 0 ? -15.76 : 15.76, y: cur.start.y > 0 ? 12.75 : -12.75 });    // ShotZone.at
+function aimShots() {
+  for (const q of cur.path.points) if (q.shoot && q.mode === "h") { const c = cellOf(q); q.h = turnOf(deg(Math.atan2(c.y - q.y, c.x - q.x))); }
+}
+const curve = (from, to) => [from, ...to.bends, to];
 function onCurve(c, t) {
   let p = c.map(q => [q.x, q.y]);
   while (p.length > 1) p = p.slice(1).map((q, i) => [p[i][0] + (q[0] - p[i][0]) * t, p[i][1] + (q[1] - p[i][1]) * t]);
   return p[0];
 }
-/** Places along the way to each point: [[x, y, heading deg], ...] per point, headings as in PathPlan.java. */
-function places() {
+/** Places on the way to each point, headings as in PathPlan.java. */
+function ways() {
   const out = [];
-  if (!path) return out;
-  let from = pathStart(), h = from.h;
-  for (const q of path.points) {
+  let from = cur.start, h = from.h;
+  for (const q of cur.path.points) {
     const c = curve(from, q), way = [], N = 60;
     let [x0, y0] = [from.x, from.y], total = 0;
     for (let i = 1; i <= N; i++) {
       const [x, y] = onCurve(c, i / N), d = Math.hypot(x - x0, y - y0);
       if (d < 1e-6) continue;
       total += d;
-      way.push({ x, y, s: total, dir: Math.atan2(y - y0, x - x0) * 180 / Math.PI });
+      way.push({ x, y, s: total, dir: deg(Math.atan2(y - y0, x - x0)) });
       [x0, y0] = [x, y];
     }
     if (way.length) {
@@ -304,190 +380,39 @@ function places() {
   }
   return out;
 }
-/** Handle that turns a point: 13 in in front of it, kept inside the drawing. */
-function nose(p, h) {
-  const a = h * Math.PI / 180, lim = v => Math.max(-HALF, Math.min(HALF, v));
-  return { x: lim(p.x + 13 * Math.cos(a)), y: lim(p.y + 13 * Math.sin(a)) };
-}
-function drawPath() {
-  if (!path && !editing) return;
-  const ways = places(), s = pathStart();
-  ctx.save();
-  if (editing) {                                   // what stands on the floor (PathPlan.THINGS): the hive's frame, the flowers
-    ctx.fillStyle = C.wall;
-    for (const [x, y, hx, hy] of [[-24.73, 0, 0.75, 19.48], [24.73, 0, 0.75, 19.48], [-24, 69.25, 2.75, 2.75],
-        [69.25, 24, 2.75, 2.75], [24, -69.25, 2.75, 2.75], [-69.25, -24, 2.75, 2.75]])
-      ctx.fillRect(px(x - hx), py(y + hy), 2 * hx * K, 2 * hy * K);
-  }
-  ctx.lineJoin = ctx.lineCap = "round";
-  let next = 12, before = 0;                       // the robot's outline about every foot
-  ctx.strokeStyle = C.path;
-  ctx.lineWidth = 1;
-  ctx.globalAlpha = editing ? 0.45 : 0.2;
-  for (const way of ways) {
-    for (const w of way) if (before + w.s >= next) { poly(robotPath(w.x, w.y, w.h * Math.PI / 180)); ctx.stroke(); next += 12; }
-    before += way.length ? way[way.length - 1].s : 0;
-  }
-  ctx.globalAlpha = 1;
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(px(s.x), py(s.y));
-  for (const way of ways) for (const w of way) ctx.lineTo(px(w.x), py(w.y));
-  ctx.stroke();
-  const pts = path ? path.points : [];
-  ctx.strokeStyle = C.intake;                      // the intake is on
-  for (let i = 0; i < ways.length; i++) if (pts[i].intake && ways[i].length) {
-    const a = i ? pts[i - 1] : s;
-    ctx.beginPath();
-    ctx.moveTo(px(a.x), py(a.y));
-    for (const w of ways[i]) ctx.lineTo(px(w.x), py(w.y));
-    ctx.stroke();
-  }
-  ctx.strokeStyle = C.text;                        // the shots
-  ctx.lineWidth = 1.5;
-  for (const p of [path && path.shoot ? s : null, ...pts]) if (p && (p === s || p.shoot)) {
-    const c = cellFrom(p);
-    ctx.setLineDash([2, 5]);
-    ctx.beginPath(); ctx.moveTo(px(p.x), py(p.y)); ctx.lineTo(px(c.x), py(c.y)); ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.beginPath(); ctx.arc(px(p.x), py(p.y), editing ? 13 : 8, 0, 2 * Math.PI); ctx.stroke();
-  }
-  const spots = [s, ...pts], heads = [s.h, ...pts.map((q, i) => q.mode === "h" || !ways[i].length ? q.h : ways[i][ways[i].length - 1].h)];
-  ctx.font = "bold 11px system-ui";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  for (let i = 0; i < spots.length; i++) {
-    const p = spots[i], on = editing && picked === i - 1, n = nose(p, heads[i]);
-    if (editing) {
-      ctx.strokeStyle = C.path;
-      ctx.lineWidth = on ? 2 : 1;
-      poly(robotPath(p.x, p.y, heads[i] * Math.PI / 180));
-      ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(px(p.x), py(p.y)); ctx.lineTo(px(n.x), py(n.y)); ctx.stroke();
-      if (i === 0 || p.mode === "h" && !p.shoot) { // turn handle
-        ctx.fillStyle = C.bg;
-        ctx.beginPath(); ctx.arc(px(n.x), py(n.y), 5, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
-      }
-      if (on && i > 0 && p.bends.length) {         // bend handles
-        ctx.setLineDash([3, 4]);
-        ctx.beginPath();
-        curve(spots[i - 1], p).forEach((c, k) => k ? ctx.lineTo(px(c.x), py(c.y)) : ctx.moveTo(px(c.x), py(c.y)));
-        ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.fillStyle = C.text;
-        for (const b of p.bends) ctx.fillRect(px(b.x) - 5, py(b.y) - 5, 10, 10);
-      }
-    }
-    ctx.fillStyle = on ? C.text : C.path;
-    ctx.beginPath(); ctx.arc(px(p.x), py(p.y), editing ? 9 : 4, 0, 2 * Math.PI); ctx.fill();
-    if (editing) { ctx.fillStyle = C.bg; ctx.fillText(i ? String(i) : "S", px(p.x), py(p.y) + 0.5); }
-  }
-  ctx.restore();
-}
-/** What is under the pointer: a bend of the picked point, then turn handles, then the points. */
-function grab(cx, cy, reach) {
-  const hit = p => Math.hypot(px(p.x) - cx, py(p.y) - cy) <= reach;
-  const pts = path ? path.points : [], q = pts[picked];
-  if (q) for (let k = 0; k < q.bends.length; k++) if (hit(q.bends[k])) return { i: picked, bend: k };
-  const order = [picked, ...pts.map((_, i) => i), -1].filter((v, i, a) => a.indexOf(v) === i);
-  for (const i of order) if (hit(i < 0 ? pathStart() : pts[i])) return { i };
-  for (const i of order) {
-    const p = i < 0 ? pathStart() : pts[i];
-    if ((i < 0 || p.mode === "h" && !p.shoot) && hit(nose(p, p.h))) return { i, turn: true };
-  }
-  return null;
-}
-function moveGrabbed(x, y) {
-  const p = drag.i < 0 ? { ...pathStart() } : path.points[drag.i];
-  if (drag.bend != null) p.bends[drag.bend] = { x: inch(x), y: inch(y) };
-  else if (drag.turn) {
-    const d = Math.atan2(y - p.y, x - p.x) * 180 / Math.PI, s = Math.round(d / 15) * 15;
-    p.h = turnOf(Math.abs(d - s) < 4 ? s : d);     // catches every 15 degrees
-  } else { p.x = inch(x); p.y = inch(y); }
-  if (drag.i < 0) { start = p; placed = true; }
-  aimShots();
-}
+function heads(w) { return [cur.start.h, ...cur.path.points.map((q, i) => q.mode === "h" || !w[i].length ? q.h : w[i][w[i].length - 1].h)]; }
 function setBends(n) {
-  const i = picked, q = path.points[i], a = i ? path.points[i - 1] : pathStart(), next = path.points[i + 1];
-  const dx = q.x - a.x, dy = q.y - a.y;
+  const P = cur.path.points, i = picked, q = P[i], a = i ? P[i - 1] : cur.start, next = P[i + 1], dx = q.x - a.x, dy = q.y - a.y;
   if (n === 0) q.bends = [];
   else if (n === 1) q.bends = [{ x: inch(a.x + dx / 2 - dy / 4), y: inch(a.y + dy / 2 + dx / 4) }];
-  else {
-    // leaves the way it came and arrives the way it goes on, so there is no corner
-    const prev = i > 1 ? path.points[i - 2] : i === 1 ? pathStart() : null, len = Math.hypot(dx, dy) / 3 || 1;
+  else {                                           // leaves the way it came and arrives the way it goes on: no corner
+    const before = i > 1 ? P[i - 2] : i === 1 ? cur.start : null, len = Math.hypot(dx, dy) / 3 || 1;
     const unit = (x, y) => { const l = Math.hypot(x, y) || 1; return [x / l * len, y / l * len]; };
-    const from = i ? path.points[i - 1].bends.slice(-1)[0] || prev : null;
-    const [ux, uy] = from ? unit(a.x - from.x, a.y - from.y) : unit(dx, dy);
-    const [vx, vy] = next ? unit(next.x - a.x, next.y - a.y) : unit(dx, dy);
+    const from = i ? P[i - 1].bends.slice(-1)[0] || before : null;
+    const [ux, uy] = from ? unit(a.x - from.x, a.y - from.y) : unit(dx, dy), [vx, vy] = next ? unit(next.x - a.x, next.y - a.y) : unit(dx, dy);
     q.bends = [{ x: inch(a.x + ux), y: inch(a.y + uy) }, { x: inch(q.x - vx), y: inch(q.y - vy) }];
   }
 }
-function pathPanel() {
-  const n = path ? path.points.length : 0, q = path && path.points[picked], sel = q || pathStart(), remote = last && last.path;
-  $("pEdit").textContent = editing ? "Done" : "Edit path";
-  $("pEdit").classList.toggle("on", editing);
-  $("pUndo").disabled = !undo.length;
-  $("pClear").disabled = $("pTurn").disabled = !n;
-  $("pTools").hidden = !editing;
-  $("pHelp").textContent = n >= 20 ? "20 points is the most." : "Tap the field: next point. Drag a point to move it, the small circle to turn the robot"
-      + (q && q.bends.length ? ", the white squares to bend the way." : ".");
-  for (const b of $("pWay").querySelectorAll("button")) { b.disabled = !q; b.classList.toggle("on", !!q && q.bends.length === +b.dataset.bends); }
-  for (const b of $("pMode").querySelectorAll("button")) { b.disabled = !q; b.classList.toggle("on", !!q && q.mode === b.dataset.mode); }
-  $("pIntake").disabled = !q;
-  $("pIntake").classList.toggle("on", !!q && q.intake);
-  $("pShoot").disabled = !n;
-  $("pShoot").classList.toggle("on", !!(q ? q.shoot : path && path.shoot));
-  for (const b of $("pSpeed").querySelectorAll("button")) b.classList.toggle("on", (path ? path.speed : 50) === +b.dataset.speed);
-  $("pName").textContent = q ? "Point " + (picked + 1) + " of " + n : "S: where the robot stands at INIT";
-  $("pDel").disabled = !q;
-  const way = q && q.mode !== "h" && places()[picked];   // front / back first: the heading comes from the way
-  for (const [id, v] of [["pX", sel.x], ["pY", sel.y], ["pH", way && way.length ? turnOf(way[way.length - 1].h) : sel.h]]) if (document.activeElement !== $(id)) $(id).value = v;
-  $("pH").disabled = !!q && (q.mode !== "h" || q.shoot);
-  const same = remote && remote.text === pathText(path) && !pendingPath && !pendingStart;
-  const bursts = n ? path.points.filter(p => p.shoot).length + (path.shoot ? 1 : 0) : 0;
-  $("pInfo").textContent = pendingPath ? "Waiting for the hub to save the path."
-      : !n ? "No path yet. Edit path, then tap the field."
-      : same && remote.in ? "Saved on the hub: " + remote.in + " in, about " + remote.s + " s at " + path.speed + " %"
-          + (bursts ? ", " + bursts + (bursts > 1 ? " bursts" : " burst") + " at the " + (pathStart().x < 0 ? "blue" : "red") + " hive" : "") + "."
-          + " The robot drives it with the OpMode, never from here." : "";
-  $("pathWarn").textContent = same && remote.warn ? "The robot " + remote.warn + "." : "";
-}
-function onField() { return !!(last && last.field); }
-// Before the first response (and in old log replays): the manual's hives, as in SimShotDatabase.
-function hiveLayout() {
-  return (last && last.hives) || {offset: 15.76, redY: -12.75, halfX: 3.5, halfY: 10, initX: 64.05};
-}
-function usingSimStart() {
-  const zone = last && last.shot && last.shot.zone;
-  return !placed && !onField() && !!(zone && zone.arcs);
-}
-function viewStart() {
-  if (!usingSimStart()) return start;
-  const layout = hiveLayout(), zone = last.shot.zone, red = zone.y < 0;
-  return {x: red ? layout.initX : -layout.initX, y: zone.y, h: red ? 180 : 0};
+
+// ================================================================ the robot's own frame -> the field
+const onField = () => !!(last && last.field);
+/** Where it stood at INIT: the auto's spot or where Auto ended, else the one from Setup, else our usual start. */
+function initSpot() {
+  if (last && (last.at || last.start)) return last.at || last.start;
+  const zone = last && last.shot && last.shot.zone, blue = !!(zone && zone.field && zone.y > 0);
+  return blue ? { x: -64.05, y: 12.75, h: 0 } : { x: 64.05, y: -12.75, h: 180 };
 }
 function toView(x, y) {
   if (onField()) return [x, y];
-  const pose = viewStart();
-  const a = pose.h * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
-  return [pose.x + x * c - y * s, pose.y + x * s + y * c];
+  const s = initSpot(), c = Math.cos(rad(s.h)), n = Math.sin(rad(s.h));
+  return [s.x + x * c - y * n, s.y + x * n + y * c];
 }
-function hView(h) { return onField() ? h : h + viewStart().h * Math.PI / 180; }
-function wrapDeg(d) { d = ((d + 180) % 360 + 360) % 360 - 180; return d === -180 ? 180 : d; }
+const hView = h => onField() ? h : h + rad(initSpot().h);
 
-// ---------------------------------------------------------------- view
-function box() {
-  if (follow && last && (last.pos || last.hdg)) {
-    const [x, y] = last.pos ? toView(last.x, last.y) : toView(0, 0);
-    return { cx: x, cy: y, span: FOLLOW_SPAN };
-  }
-  return { cx: 0, cy: 0, span: FIELD };
-}
-let B = box(), K = 1;
-function px(x) { return S / 2 + (x - B.cx) * K; }
-function py(y) { return S / 2 - (y - B.cy) * K; }
-function world(cx, cy) { return [B.cx + (cx - S / 2) / K, B.cy - (cy - S / 2) / K]; }
-
+// ================================================================ drawing
+let S = 400, dpr = 1, B = { cx: 0, cy: 0, span: 144 }, K = 1;
+const px = x => S / 2 + (x - B.cx) * K, py = y => S / 2 - (y - B.cy) * K;
+const world = (cx, cy) => [B.cx + (cx - S / 2) / K, B.cy - (cy - S / 2) / K];
 function fit() {
   const r = wrap.getBoundingClientRect();
   S = Math.max(200, Math.floor(Math.min(r.width, r.height)));
@@ -496,528 +421,587 @@ function fit() {
   cv.width = cv.height = Math.round(S * dpr);
   draw();
 }
-
-// ---------------------------------------------------------------- drawing
 function draw() {
-  B = box();
+  const near = follow && tab === "live" && last && last.pos, [bx, by] = near ? toView(last.x, last.y) : [0, 0];
+  B = { cx: bx, cy: by, span: near ? 48 : 144 };
   K = (S - 2 * PAD) / B.span;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = C.bg;
   ctx.fillRect(0, 0, S, S);
-
   ctx.save();
-  ctx.beginPath();
-  ctx.rect(PAD, PAD, S - 2 * PAD, S - 2 * PAD);
-  ctx.clip();
-  drawField();
-  drawShotZone();
-  drawHives();
-  drawTrail();
-  drawPath();
-  drawHold();
-  drawRobot();
-  drawShotPoint();
+  ctx.beginPath(); ctx.rect(PAD, PAD, S - 2 * PAD, S - 2 * PAD); ctx.clip();
+  drawFloor(near);
+  if (tab === "auto" && cur && (picked < 0 ? cur.path.shoot : cur.path.points[picked] && cur.path.points[picked].shoot) && editing)
+    drawZoneFor(picked < 0 ? cur.start : cur.path.points[picked]);
+  if (tab === "live") drawLiveZone();
+  drawThings();
+  if (tab === "live") drawTrail();
+  if (cur && (tab === "auto" || last && last.active && /^33541 Auto/.test(last.op))) drawAuto();
+  if (tab !== "auto") { drawHold(); drawRobot(); drawBestSpot(); }
+  if (tab === "setup") drawInit();
+  if (tab === "auto") drawGhost();
   ctx.restore();
-  drawLabels();
+  drawEdges(near);
 }
+function box(x, y, hx, hy) { ctx.beginPath(); ctx.rect(px(x - hx), py(y + hy), 2 * hx * K, 2 * hy * K); }
+function poly(points) { ctx.beginPath(); points.forEach(([x, y], i) => i ? ctx.lineTo(px(x), py(y)) : ctx.moveTo(px(x), py(y))); ctx.closePath(); }
+function line(x0, y0, x1, y1) { ctx.beginPath(); ctx.moveTo(px(x0), py(y0)); ctx.lineTo(px(x1), py(y1)); ctx.stroke(); }
 
-function drawField() {
+function drawFloor(near) {
   for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) {
-    const x0 = -HALF + i * TILE, y0 = -HALF + j * TILE;
     ctx.fillStyle = (i + j) % 2 ? C.tileB : C.tileA;
-    ctx.fillRect(px(x0), py(y0 + TILE), TILE * K, TILE * K);
-  }
-  ctx.lineWidth = 1;
-  if (follow) {                                    // 6 in lines when zoomed in
-    ctx.strokeStyle = "rgba(255,255,255,0.05)";
-    ctx.beginPath();
-    for (let v = -HALF; v <= HALF; v += 6) {
-      ctx.moveTo(px(v), py(-HALF)); ctx.lineTo(px(v), py(HALF));
-      ctx.moveTo(px(-HALF), py(v)); ctx.lineTo(px(HALF), py(v));
-    }
-    ctx.stroke();
+    ctx.fillRect(px(-HALF + i * TILE), py(-HALF + (j + 1) * TILE), TILE * K + 0.5, TILE * K + 0.5);
   }
   ctx.strokeStyle = C.seam;
-  ctx.beginPath();
-  for (let v = -HALF + TILE; v < HALF; v += TILE) {
-    ctx.moveTo(px(v), py(-HALF)); ctx.lineTo(px(v), py(HALF));
-    ctx.moveTo(px(-HALF), py(v)); ctx.lineTo(px(HALF), py(v));
-  }
-  ctx.stroke();
-  ctx.strokeStyle = C.wall;
-  ctx.lineWidth = 3;
-  ctx.strokeRect(px(-HALF), py(HALF), FIELD * K, FIELD * K);
-
-  // where (0, 0) is: the INIT spot (odometry) or the field centre (Limelight)
-  const [ox, oy] = toView(0, 0), a = hView(0);
-  ctx.strokeStyle = C.dim;
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(px(ox) - 6, py(oy)); ctx.lineTo(px(ox) + 6, py(oy));
-  ctx.moveTo(px(ox), py(oy) - 6); ctx.lineTo(px(ox), py(oy) + 6);
-  ctx.stroke();
-  if (!onField()) {                                // the way it faced at INIT
-    ctx.beginPath();
-    ctx.moveTo(px(ox), py(oy));
-    ctx.lineTo(px(ox + 10 * Math.cos(a)), py(oy + 10 * Math.sin(a)));
-    ctx.setLineDash([3, 3]); ctx.stroke(); ctx.setLineDash([]);
+  ctx.lineWidth = 1;
+  for (let v = -HALF + TILE; v < HALF; v += TILE) { line(v, -HALF, v, HALF); line(-HALF, v, HALF, v); }
+  ctx.strokeStyle = C.wall;                        // the line between the two sides (G402)
+  ctx.globalAlpha = 0.6; ctx.setLineDash([8, 6]); line(-HALF, 0, HALF, 0); ctx.setLineDash([]);
+  ctx.globalAlpha = 1;
+  // the walls' inside
+  const w = D ? D.field / 2 : 70.5;
+  ctx.fillStyle = "#3b424d";
+  for (const [x, y, hx, hy] of [[0, (HALF + w) / 2, HALF, (HALF - w) / 2], [0, -(HALF + w) / 2, HALF, (HALF - w) / 2], [(HALF + w) / 2, 0, (HALF - w) / 2, HALF], [-(HALF + w) / 2, 0, (HALF - w) / 2, HALF]]) {
+    box(x, y, hx, hy); ctx.fill();
   }
 }
-
-function drawHives() {
-  const layout = hiveLayout();
-  const zone = isLive() && last.shot && last.shot.zone;
-  // An unplaced, hand-learned hive only has coordinates relative to INIT.
-  if (zone && !zone.field && !placed && !placing) return;
+function drawThings() {
+  const things = D ? D.things : [], small = Math.max(9, Math.min(12, K * 3.2)), zone = tab === "live" && isLive() && last.shot && last.shot.zone;
   ctx.save();
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  const fontSize = Math.max(9, Math.min(13, K * 4));
-  ctx.font = "bold " + fontSize + "px system-ui";
-  for (const red of [true, false]) {
-    const y = red ? layout.redY : -layout.redY;
-    const color = red ? "#ff8383" : "#78bcff";
-    ctx.fillStyle = color;
-    ctx.strokeStyle = C.bg;
-    ctx.lineWidth = 3;
-    for (const [label, offset] of [[red ? "RED" : "BLUE", -0.6], ["HIVE", 0.6]]) {
-      ctx.strokeText(label, px(0), py(y) + fontSize * offset);
-      ctx.fillText(label, px(0), py(y) + fontSize * offset);
-    }
-    for (const x of [-layout.offset, layout.offset]) {
-      const selected = zone && zone.field && Math.hypot(zone.x - x, zone.y - y) < 0.1;
-      ctx.strokeStyle = selected ? C.text : color;
-      ctx.lineWidth = selected ? 2.5 : 1.5;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  for (const s of [-1, 1]) {                       // -1 red (y below 0), 1 blue: the same field turned by half a turn
+    const color = s < 0 ? C.red : C.blue;
+    ctx.fillStyle = ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
+    ctx.globalAlpha = 0.12; box(s * 36, s * 66.5, 12, 5.5); ctx.fill();                       // loading zone
+    ctx.globalAlpha = 0.7; ctx.stroke();
+    ctx.font = "600 " + small + "px system-ui";
+    ctx.fillText("LOADING", px(s * 36), py(s * 66.5));
+    ctx.globalAlpha = 0.6; box(s * -70, s * 60.5, 2, 11.5); ctx.stroke();                     // garden: 4 pollen from the corner
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = C.pollen;
+    for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.arc(px(s * -69.1), py(s * (69.1 - 2.8 * k)), 1.4 * K, 0, 7); ctx.fill(); }
+    // the hive: a beam along the field with a cell at each end
+    ctx.strokeStyle = color; ctx.lineWidth = 2;
+    line(-12, s * 12.75, 12, s * 12.75);
+    for (const x of [-15.76, 15.76]) {
+      const aim = zone && zone.field && Math.hypot(zone.x - x, zone.y - s * 12.75) < 0.1;
       ctx.fillStyle = color;
-      ctx.globalAlpha = selected ? 0.4 : 0.13;
-      const rect = [px(x - layout.halfX), py(y + layout.halfY), 2 * layout.halfX * K, 2 * layout.halfY * K];
-      ctx.fillRect(...rect);
-      ctx.globalAlpha = 1;
-      ctx.strokeRect(...rect);
-      if (selected) {
-        ctx.beginPath();
-        ctx.arc(px(x), py(y), Math.min(10, K * 4), 0, 2 * Math.PI);
-        ctx.stroke();
-      }
+      box(x, s * 12.75, 3.5, 10);
+      ctx.globalAlpha = aim ? 0.45 : 0.16; ctx.fill(); ctx.globalAlpha = 1;
+      ctx.strokeStyle = aim ? C.text : color; ctx.lineWidth = aim ? 2.5 : 1.5; ctx.stroke();
+      if (x * -s > 0 && tab === "auto") ctx.fillText("UP", px(x), py(s * 12.75 + 6.5));             // at the start of a match
     }
+    ctx.font = "600 " + (small + 1) + "px system-ui";
+    ctx.fillStyle = color;
+    ctx.fillText((s < 0 ? "RED" : "BLUE") + (K < 3 ? "" : " HIVE"), px(0), py(s * 12.75) - small);
   }
+  things.forEach(([x, y, hx, hy], i) => {
+    ctx.fillStyle = i < 2 ? C.wall : C.flower;
+    if (i < 2) box(x, y, hx, hy); else { ctx.beginPath(); ctx.arc(px(x), py(y), hx * K, 0, 7); }
+    ctx.fill();
+  });
   ctx.restore();
 }
-
-function drawShotZone() {
-  const zone = last && last.shot && last.shot.zone;
-  if (!zone || !isLive() || !last.pos) return;
-  const [x, y] = zone.field ? [zone.x, zone.y] : toView(zone.x, zone.y);
-  const axis = -(zone.field ? zone.axis : hView(zone.axis));
-  const inner = Math.max(0, zone.radius - zone.tolerance);
-  const outer = zone.radius + zone.tolerance;
-  ctx.save();
-  // The dashed circle shows the suggested range. Only the solid area counts as in zone.
-  ctx.strokeStyle = C.dim;
-  ctx.lineWidth = 1;
-  ctx.setLineDash([4, 5]);
+/** Green where a burst scores: rows of [distance, from, to, ...] around the cell. */
+function drawZone(x, y, axis, arcs, spots, step, alpha) {
   ctx.beginPath();
-  ctx.arc(px(x), py(y), K * zone.radius, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.setLineDash([]);
-  // Draw all radial slices as one path to avoid seams between adjacent bands.
-  function band(r0, r1, lo, hi) {
-    if (r0 >= r1) return;
-    ctx.moveTo(px(x) + K * r1 * Math.cos(lo), py(y) + K * r1 * Math.sin(lo));
-    ctx.arc(px(x), py(y), K * r1, lo, hi);
-    ctx.arc(px(x), py(y), K * r0, hi, lo, true);
-    ctx.closePath();
+  for (const row of arcs) for (let i = 1; i < row.length; i += 2) {
+    const r0 = Math.max(0, row[0] - step / 2) * K, r1 = (row[0] + step / 2) * K, lo = -axis - rad(row[i + 1]), hi = -axis - rad(row[i]);
+    ctx.moveTo(px(x) + r1 * Math.cos(lo), py(y) + r1 * Math.sin(lo));
+    ctx.arc(px(x), py(y), r1, lo, hi); ctx.arc(px(x), py(y), r0, hi, lo, true); ctx.closePath();
   }
+  ctx.globalAlpha = alpha; ctx.fillStyle = C.ok; ctx.fill(); ctx.globalAlpha = 1;
+  ctx.fillStyle = C.text;
   ctx.beginPath();
-  if (zone.arcs) {
-    for (const row of zone.arcs) {
-      const half = zone.step / 2, r0 = row[0] - half, r1 = row[0] + half;
-      for (let i = 1; i < row.length; i += 2) {
-        band(r0, r1, axis - row[i + 1] * Math.PI / 180, axis - row[i] * Math.PI / 180);
-      }
-    }
-  } else {
-    band(inner, outer, axis - zone.halfAngle, axis + zone.halfAngle);
+  for (const [d, r] of spots) {
+    const a = -axis - rad(d), sx = px(x) + r * K * Math.cos(a), sy = py(y) + r * K * Math.sin(a);
+    ctx.moveTo(sx + 1.8, sy); ctx.arc(sx, sy, 1.8, 0, 7);
   }
-  ctx.fillStyle = "rgba(61,220,132,0.65)";
   ctx.fill();
-  if (zone.spots) {                                // the preset's best spots
-    ctx.fillStyle = C.text;
+}
+function drawZoneFor(p) {
+  if (!D) return;
+  const c = cellOf(p), far = (p.x < 0) !== (cur.start.y > 0), z = D.zones[far ? 1 : 0];
+  drawZone(c.x, c.y, c.x > 0 ? 0 : Math.PI, z.arcs, z.spots, D.step, 0.4);
+}
+function drawLiveZone() {
+  const z = last && last.shot && last.shot.zone;
+  if (!z || !isLive() || !last.pos) return;
+  const [x, y] = z.field ? [z.x, z.y] : toView(z.x, z.y), axis = z.field ? z.axis : hView(z.axis), known = z.cell != null ? D && D.zones[z.cell] : z;
+  if (known && known.arcs) drawZone(x, y, axis, known.arcs, known.spots, z.step, 0.5);
+  else if (z.radius) {                             // a marked spot
     ctx.beginPath();
-    for (const [deg, range] of zone.spots) {
-      const a = axis - deg * Math.PI / 180, sx = px(x) + K * range * Math.cos(a), sy = py(y) + K * range * Math.sin(a);
-      ctx.moveTo(sx + 2, sy); ctx.arc(sx, sy, 2, 0, 2 * Math.PI);
-    }
-    ctx.fill();
+    ctx.arc(px(x), py(y), (z.radius + z.tolerance) * K, -axis - z.halfAngle, -axis + z.halfAngle);
+    ctx.arc(px(x), py(y), Math.max(0, z.radius - z.tolerance) * K, -axis + z.halfAngle, -axis - z.halfAngle, true);
+    ctx.closePath(); ctx.fillStyle = C.ok; ctx.globalAlpha = 0.5; ctx.fill(); ctx.globalAlpha = 1;
   }
   const [rx, ry] = toView(last.x, last.y);
-  ctx.strokeStyle = C.ok;
-  ctx.lineWidth = 1.5;
-  ctx.setLineDash([4, 5]);
-  ctx.beginPath(); ctx.moveTo(px(rx), py(ry)); ctx.lineTo(px(x), py(y)); ctx.stroke();
-  ctx.fillStyle = C.ok;
-  ctx.beginPath(); ctx.arc(px(x), py(y), 4, 0, 2 * Math.PI); ctx.fill();
-  if (!zone.field) {
-    ctx.fillStyle = C.text;
-    ctx.font = "bold 12px system-ui";
-    ctx.fillText("Marked hive", px(x) + 7, py(y) - 6);
-  }
-  ctx.restore();
+  ctx.strokeStyle = C.ok; ctx.lineWidth = 1.5; ctx.setLineDash([4, 5]); line(rx, ry, x, y); ctx.setLineDash([]);
 }
-
-function shotPoint() {
-  const zone = isLive() && last.pos && last.shot && last.shot.zone;
-  if (!zone || !zone.point) return null;
-  const [x, y, h] = zone.point;
-  return zone.field ? zone.point : [...toView(x, y), hView(h)];
+function bestSpot() {
+  const z = isLive() && last.pos && last.shot && last.shot.zone;
+  if (!z || !z.point) return null;
+  const [x, y, h] = z.point;
+  return z.field ? z.point : [...toView(x, y), hView(h)];
 }
-
-function drawShotPoint() {
-  const point = shotPoint();
-  if (!point) return;
-  const [x, y, h] = point;
+function drawBestSpot() {
+  const p = tab === "live" && bestSpot();
+  if (!p) return;
   ctx.save();
-  ctx.translate(px(x), py(y));
-  ctx.rotate(-h);
-  ctx.strokeStyle = C.text;
-  ctx.fillStyle = C.bg;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(6, 0); ctx.lineTo(0, 6); ctx.lineTo(-6, 0); ctx.lineTo(0, -6);
-  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.translate(px(p[0]), py(p[1])); ctx.rotate(-p[2]);
+  ctx.strokeStyle = C.text; ctx.fillStyle = C.bg; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(0, 6); ctx.lineTo(-6, 0); ctx.lineTo(0, -6); ctx.closePath(); ctx.fill(); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(14, 0); ctx.stroke();
   ctx.restore();
 }
-
 function drawTrail() {
-  if (!pts.length) return;
-  let tNow = -Infinity;
-  for (let i = pts.length - 1; i >= 0; i--) if (pts[i]) { tNow = pts[i].t; break; }
+  let now = -Infinity, prev = null;
+  for (let i = pts.length - 1; i >= 0; i--) if (pts[i]) { now = pts[i].t; break; }
   const win = trailS > 0 ? trailS : Infinity;
-  ctx.lineWidth = 2.5;
-  ctx.lineCap = "round";
-  ctx.strokeStyle = C.trail;
-  let prev = null;
-  for (let i = 0; i < pts.length; i++) {
-    const p = pts[i];
-    if (!p || tNow - p.t > win) { prev = null; continue; }
+  ctx.lineWidth = 2.5; ctx.lineCap = "round"; ctx.strokeStyle = C.trail;
+  for (const p of pts) {
+    if (!p || now - p.t > win) { prev = null; continue; }
     if (prev && p.t - prev.t < 0.3) {
-      const age = tNow - p.t;
-      ctx.globalAlpha = trailS > 0 ? 0.15 + 0.85 * (1 - age / win) : 0.85;
-      const [x0, y0] = toView(prev.x, prev.y), [x1, y1] = toView(p.x, p.y);
-      ctx.beginPath(); ctx.moveTo(px(x0), py(y0)); ctx.lineTo(px(x1), py(y1)); ctx.stroke();
+      ctx.globalAlpha = trailS > 0 ? 0.15 + 0.85 * (1 - (now - p.t) / win) : 0.85;
+      line(...toView(prev.x, prev.y), ...toView(p.x, p.y));
     }
     prev = p;
   }
   ctx.globalAlpha = 1;
 }
-
-function robotPath(x, y, h) {                      // world point list of the 18 in square
-  const c = Math.cos(h), s = Math.sin(h), r = ROBOT / 2;
-  return [[r, r], [-r, r], [-r, -r], [r, -r]].map(([a, b]) => [x + a * c - b * s, y + a * s + b * c]);
+/** The robot's outline: front left, back left, back right, front right (the flower arms down reach further). */
+function outline(x, y, h, arms) {
+  const [front, back, left, right, down] = D ? D.robot[0] : [8.5, 6.5, 7.3, 7.3, 13.5], f = arms ? down : front, c = Math.cos(h), s = Math.sin(h);
+  return [[f, left], [-back, left], [-back, -right], [f, -right]].map(([a, b]) => [x + a * c - b * s, y + a * s + b * c]);
 }
-function poly(points) {
-  ctx.beginPath();
-  points.forEach(([x, y], i) => i ? ctx.lineTo(px(x), py(y)) : ctx.moveTo(px(x), py(y)));
-  ctx.closePath();
+function drawBody(x, y, h, color, arms, alpha) {
+  const o = outline(x, y, h, false);
+  ctx.globalAlpha = alpha;
+  poly(o);
+  ctx.globalAlpha = 0.2 * alpha; ctx.fillStyle = color; ctx.fill();
+  ctx.globalAlpha = alpha; ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.stroke();
+  ctx.lineWidth = 5; line(...o[0], ...o[3]);
+  if (arms) { const a = outline(x, y, h, true); ctx.lineWidth = 3; line(...o[0], ...a[0]); line(...o[3], ...a[3]); }
+  const c = Math.cos(h), s = Math.sin(h);
+  poly([[6, 0], [-1, 3], [-1, -3]].map(([a, b]) => [x + a * c - b * s, y + a * s + b * c]));
+  ctx.fillStyle = color; ctx.fill();
+  ctx.globalAlpha = 1;
 }
-
 function drawHold() {
   if (!last || !last.active) return;
-  ctx.strokeStyle = C.hold;
-  ctx.lineWidth = 2;
-  ctx.setLineDash([6, 4]);
+  ctx.strokeStyle = C.hold; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
   if (last.hold) {
-    const [hx, hy] = toView(last.hold[0], last.hold[1]);
-    const hh = hView(last.hh != null ? last.hh : last.h);
-    poly(robotPath(hx, hy, hh));
-    ctx.stroke();
-    if (last.pos) {
-      const [rx, ry] = toView(last.x, last.y);
-      ctx.beginPath(); ctx.moveTo(px(rx), py(ry)); ctx.lineTo(px(hx), py(hy)); ctx.stroke();
-    }
-    ctx.setLineDash([]);
-    ctx.beginPath(); ctx.arc(px(hx), py(hy), 3, 0, 2 * Math.PI); ctx.fillStyle = C.hold; ctx.fill();
-  } else if (last.hh != null && (last.pos || last.hdg)) {
-    const [rx, ry] = last.pos ? toView(last.x, last.y) : toView(0, 0), a = hView(last.hh);
-    ctx.beginPath();
-    ctx.moveTo(px(rx), py(ry));
-    ctx.lineTo(px(rx + 16 * Math.cos(a)), py(ry + 16 * Math.sin(a)));
-    ctx.stroke();
+    const [x, y] = toView(last.hold[0], last.hold[1]);
+    poly(outline(x, y, hView(last.hh != null ? last.hh : last.h), false)); ctx.stroke();
+    if (last.pos) line(...toView(last.x, last.y), x, y);
+  } else if (last.hh != null && last.pos) {
+    const [x, y] = toView(last.x, last.y), a = hView(last.hh);
+    line(x, y, x + 16 * Math.cos(a), y + 16 * Math.sin(a));
   }
   ctx.setLineDash([]);
 }
-
 function drawRobot() {
   if (!last || !(last.pos || last.hdg)) return;
   const [x, y] = last.pos ? toView(last.x, last.y) : toView(0, 0);
-  const h = hView(last.h), live = isLive();
-  const pts4 = robotPath(x, y, h);
-  ctx.globalAlpha = live && last.pos ? 1 : 0.45;
-  poly(pts4);
-  ctx.fillStyle = "rgba(255,170,59,0.22)";
-  ctx.fill();
-  ctx.strokeStyle = C.robot;
-  ctx.lineWidth = 2;
-  if (!last.pos) ctx.setLineDash([4, 4]);
-  ctx.stroke();
+  drawBody(x, y, hView(last.h), C.robot, false, isLive() && last.pos ? 1 : 0.45);
+}
+function drawInit() {
+  const s = last && last.start;
+  if (!s) return;
+  ctx.setLineDash([5, 4]); ctx.strokeStyle = C.text; ctx.lineWidth = 1.5;
+  poly(outline(s.x, s.y, rad(s.h), false)); ctx.stroke(); line(s.x, s.y, s.x + 10 * Math.cos(rad(s.h)), s.y + 10 * Math.sin(rad(s.h)));
   ctx.setLineDash([]);
-  ctx.lineWidth = 5;                               // front edge
-  ctx.beginPath();
-  ctx.moveTo(px(pts4[0][0]), py(pts4[0][1])); ctx.lineTo(px(pts4[3][0]), py(pts4[3][1]));
-  ctx.stroke();
-  const c = Math.cos(h), s = Math.sin(h);          // arrow from the centre, same size on screen in both views
-  const tl = 24 / K, bl = 6 / K, hw = 8 / K;
-  const tip = [x + tl * c, y + tl * s], l = [x + bl * c - hw * s, y + bl * s + hw * c], r = [x + bl * c + hw * s, y + bl * s - hw * c];
-  ctx.fillStyle = C.robot;
-  poly([tip, l, r]);
-  ctx.fill();
-  ctx.beginPath(); ctx.arc(px(x), py(y), 2.5, 0, 2 * Math.PI); ctx.fill();
-  ctx.globalAlpha = 1;
 }
-
-function drawLabels() {
-  ctx.fillStyle = C.dim;
+const nose = (p, h) => ({ x: Math.max(-HALF, Math.min(HALF, p.x + 13 * Math.cos(rad(h)))), y: Math.max(-HALF, Math.min(HALF, p.y + 13 * Math.sin(rad(h)))) });
+function drawAuto() {
+  const w = ways(), P = cur.path.points, spots = [cur.start, ...P], hs = heads(w), soft = tab !== "auto";
+  ctx.save();
+  if (soft) ctx.globalAlpha = 0.5;
+  ctx.lineJoin = ctx.lineCap = "round";
+  if (!soft) {                                     // the robot's outline about every foot
+    let next = 12, before = 0;
+    ctx.strokeStyle = C.path; ctx.lineWidth = 1; ctx.globalAlpha = editing ? 0.35 : 0.18;
+    w.forEach((way, i) => {
+      for (const q of way) if (before + q.s >= next) { poly(outline(q.x, q.y, rad(q.h), P[i].arms)); ctx.stroke(); next += 12; }
+      before += way.length ? way[way.length - 1].s : 0;
+    });
+    ctx.globalAlpha = 1;
+  }
+  w.forEach((way, i) => {
+    if (!way.length) return;
+    ctx.beginPath(); ctx.moveTo(px(spots[i].x), py(spots[i].y));
+    for (const q of way) ctx.lineTo(px(q.x), py(q.y));
+    if (P[i].arms) { ctx.strokeStyle = C.arms; ctx.lineWidth = 7; ctx.stroke(); }
+    ctx.strokeStyle = P[i].intake ? C.intake : C.path; ctx.lineWidth = 3; ctx.stroke();
+  });
+  if (soft) { ctx.restore(); return; }
+  ctx.strokeStyle = C.shoot; ctx.lineWidth = 1.5;
+  spots.forEach((p, i) => {
+    if (!(i ? p.shoot : cur.path.shoot)) return;
+    const c = cellOf(p);
+    ctx.setLineDash([2, 5]); line(p.x, p.y, c.x, c.y); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.arc(px(p.x), py(p.y), 13, 0, 7); ctx.stroke();
+  });
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  spots.forEach((p, i) => {
+    const on = editing && picked === i - 1, n = nose(p, hs[i]);
+    if (editing) {
+      ctx.strokeStyle = on ? C.text : C.path; ctx.lineWidth = on ? 2 : 1;
+      poly(outline(p.x, p.y, rad(hs[i]), i > 0 && p.arms)); ctx.stroke();
+      line(p.x, p.y, n.x, n.y);
+      if (i === 0 || p.mode === "h" && !p.shoot) { ctx.fillStyle = C.bg; ctx.beginPath(); ctx.arc(px(n.x), py(n.y), 5, 0, 7); ctx.fill(); ctx.stroke(); }
+      if (on && i && p.bends.length) {
+        ctx.setLineDash([3, 4]);
+        ctx.beginPath(); curve(spots[i - 1], p).forEach((c, k) => k ? ctx.lineTo(px(c.x), py(c.y)) : ctx.moveTo(px(c.x), py(c.y))); ctx.stroke();
+        ctx.setLineDash([]); ctx.fillStyle = C.text;
+        for (const b of p.bends) ctx.fillRect(px(b.x) - 5, py(b.y) - 5, 10, 10);
+      }
+    } else if (i === 0) { ctx.strokeStyle = C.path; ctx.lineWidth = 1.5; poly(outline(p.x, p.y, rad(hs[0]), false)); ctx.stroke(); }
+    ctx.fillStyle = on ? C.text : C.path;
+    ctx.beginPath(); ctx.arc(px(p.x), py(p.y), 9, 0, 7); ctx.fill();
+    ctx.fillStyle = C.bg; ctx.font = "bold 11px system-ui"; ctx.fillText(i ? String(i) : "S", px(p.x), py(p.y) + 0.5);
+  });
+  ctx.restore();
+}
+function drawEdges(near) {
   ctx.font = "11px ui-monospace, Consolas, monospace";
-  const step = follow ? 12 : TILE;
-  const lo = v => Math.ceil(v / step) * step;
-  const [wx0] = world(PAD, 0), [wx1] = world(S - PAD, 0);
-  const [, wy1] = world(0, PAD), [, wy0] = world(0, S - PAD);
-  ctx.textAlign = "center"; ctx.textBaseline = "top";
-  for (let v = lo(wx0); v <= wx1 + 1e-6; v += step) ctx.fillText(String(Math.round(v)), px(v), S - PAD + 6);
-  ctx.textAlign = "right"; ctx.textBaseline = "middle";
-  for (let v = lo(wy0); v <= wy1 + 1e-6; v += step) ctx.fillText(String(Math.round(v)), PAD - 4, py(v));
-  ctx.textAlign = "left"; ctx.textBaseline = "top";
-  if (placing) {
-    ctx.fillStyle = C.hold;
-    ctx.fillText("Click where the robot stood at INIT", PAD, 6);
-  }
+  ctx.fillStyle = C.dim;
+  const step = near ? 12 : TILE, [x0, y1] = world(PAD, PAD), [x1, y0] = world(S - PAD, S - PAD), from = v => Math.ceil(v / step - 1e-9) * step;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  for (let v = from(x0); v <= x1 + 1e-6; v += step) ctx.fillText(String(v || 0), px(v), S - PAD + 9);
+  ctx.textAlign = "right";
+  for (let v = from(y0); v <= y1 + 1e-6; v += step) ctx.fillText(String(v || 0), PAD - 4, py(v));
+  if (near) return;
+  ctx.textAlign = "center";
+  ctx.font = "600 11px system-ui";
+  ctx.fillText("blue drivers", S / 2, PAD - 10);
+  ctx.fillText("red drivers", S / 2, S - 8);
+  ctx.save(); ctx.translate(S - PAD + 12, S / 2); ctx.rotate(Math.PI / 2); ctx.fillText("audience", 0, 0); ctx.restore();
 }
 
-// ---------------------------------------------------------------- status + numbers
-function isLive() { return !!(last && last.active && last.age >= 0 && last.age < STALE_S && !offline); }
-function setStatus(kind, text) {
-  $("status").className = "card " + kind;
-  $("statusText").textContent = text;
+// ================================================================ time: play the auto
+let T = 0, playing = false, playedAt = 0;
+const delayS = () => D ? D.delay : 0, endS = () => delayS() + (plan ? plan.s : 0), scaleS = () => Math.max(30, Math.ceil(endS()));
+function setTime(t) { T = Math.max(0, Math.min(scaleS(), t)); $("tlAt").value = T; timeText(); }
+function ghost() {
+  if (!plan || !plan.play.length) return null;
+  const p = plan.play, t = T - delayS();
+  let i = p.findIndex(q => q[0] > t);
+  if (i < 0) i = p.length;
+  if (i === 0) return p[0];
+  if (i === p.length) return p[i - 1];
+  const a = p[i - 1], b = p[i], k = (t - a[0]) / Math.max(1e-6, b[0] - a[0]);
+  return a.map((v, j) => v + (b[j] - v) * k);
 }
-function fmt(v, d) { return v == null || !isFinite(v) ? "-" : (v >= 0 ? "" : "\u2212") + Math.abs(v).toFixed(d); }
+function drawGhost() {
+  if (!(T > 0 || playing)) return;
+  const g = ghost();
+  if (g) drawBody(g[1], g[2], rad(g[3]), C.robot, false, 1);
+}
+function part() { const t = T - delayS(), p = plan && plan.parts.find(q => t >= q[1] && t < q[2]); return t < 0 ? "waits for its start delay" : p ? ["drives", "drives, intake on", "waits", "shoots"][p[0]] : "stands"; }
+function timeText() { $("tlText").textContent = T > 0 || playing ? T.toFixed(1) + " s: " + part() : ""; }
+function step(now) {
+  if (!playing) return;
+  setTime(T + (now - playedAt) / 1000);
+  playedAt = now;
+  if (T >= endS() + 0.5) stopPlay(); else requestAnimationFrame(step);
+  draw();
+}
+function stopPlay() { playing = false; $("bPlay").textContent = "Play"; }
+$("bPlay").onclick = () => {
+  if (playing) return stopPlay();
+  if (T >= endS() - 0.05) setTime(0);
+  playing = true; playedAt = performance.now(); $("bPlay").textContent = "Pause";
+  requestAnimationFrame(step);
+};
+$("tlAt").oninput = e => { stopPlay(); setTime(+e.target.value); draw(); };
 
+// ================================================================ side panel
+function setStatus(kind, text) { $("status").className = kind; $("statusText").textContent = text; }
 function panel() {
-  pathPanel();
-  const shot = isLive() && last.shot;
-  const colors = {green: C.ok, red: C.warn, yellow: "#ffd166", off: C.dim};
-  $("shot").style.setProperty("--signal", shot ? colors[shot.color] : C.dim);
-  $("shotColor").textContent = shot ? shot.color.toUpperCase() : "Waiting for TeleOp";
-  const point = shotPoint();
-  $("shotPoint").hidden = !point;
-  if (point) {
-    $("pointName").textContent = shot.zone.arcs ? "Best spot near you, about " + fmt(shot.zone.expected, 1) + " of 4 go in" : "Saved shot point";
-    $("pointPose").textContent = "X " + fmt(point[0], 1) + "  Y " + fmt(point[1], 1) +
-        " in  ·  " + fmt(wrapDeg(point[2] * 180 / Math.PI), 1) + "°";
-  }
-  $("shotInfo").textContent = shot ? shot.text.replace(/^(RED|YELLOW|GREEN): /, "") : "";
-  $("shotMode").textContent = shot ? (shot.enabled ? "Shooter on" : "Shooter off") +
-      " · Green means robot centre in zone. Check aim separately." : "";
-  if (offline) {
-    setStatus("down", "Robot not answering. On the robot's Wi-Fi? Robot app running?");
-  } else if (!last) {
-    setStatus("stale", "Connecting...");
-  } else if (last.run === 0 || last.age < 0) {
-    setStatus("stale", "Robot is up. Waiting for an OpMode (TeleOp or Auto) to start");
-  } else if (!last.active) {
-    setStatus("stale", "OpMode stopped. Showing its last pose and trail");
-  } else if (last.age >= STALE_S) {
-    setStatus("down", "No new data for " + last.age.toFixed(1) + " s (OpMode stuck?)");
-  } else {
-    setStatus("live", "LIVE" + (paused ? " (display paused)" : ""));
-  }
+  if (offline) setStatus("down", "The robot doesn't answer. On its Wi-Fi? Is the robot app running?");
+  else if (!last) setStatus("stale", "Connecting...");
+  else if (last.run === 0 || last.age < 0) setStatus("stale", "Robot is on, no OpMode running");
+  else if (!last.active) setStatus("stale", (last.op || "OpMode") + " ended");
+  else if (last.age >= STALE_S) setStatus("down", "No new data for " + last.age.toFixed(1) + " s. Is the OpMode stuck?");
+  else setStatus("live", last.op + (paused ? " (paused here)" : ""));
   if (!last) return;
-  const [x, y] = last.pos ? toView(last.x, last.y) : [NaN, NaN];
+  $("cVolts").hidden = !(last.volts > 1);
+  $("cVolts").querySelector("b").textContent = fmt(last.volts, 1) + " V";
+  $("cVolts").classList.toggle("low", last.volts < 11);
+  $("cBalls").hidden = !(last.balls >= 0);
+  $("cBalls").querySelector("b").textContent = last.balls;
+  if (tab === "live") livePanel();
+  if (tab === "setup") setupPanel();
+}
+function livePanel() {
+  const shot = isLive() && last.shot;
+  $("light").style.setProperty("--signal", shot ? { green: C.ok, red: C.warn, yellow: "#ffd166" }[shot.color] || C.dim : "");
+  $("lightText").textContent = shot ? { green: "Shoot from here", red: "No shot from here", yellow: "Almost" }[shot.color] || "Shot light off" : "No shot light: no OpMode running";
+  $("lightInfo").textContent = shot ? shot.text.replace(/^(RED|YELLOW|GREEN): /, "") : "";
+  const [x, y] = last.pos ? toView(last.x, last.y) : [NaN, NaN], p = bestSpot();
   $("vx").textContent = fmt(x, 1);
   $("vy").textContent = fmt(y, 1);
-  $("vh").textContent = last.pos || last.hdg ? fmt(wrapDeg(hView(last.h) * 180 / Math.PI), 1) + "\u00b0" : "-";
-  $("posNote").textContent = last.pos ? "" : !last.hdg
-      ? "No position, no heading: the Pinpoint is not answering."
-      : (last.setup ? "No position right now (Pinpoint not ready)." : "Heading only: run \"33541 Odometry Setup\" once for the position.");
-  $("vspd").textContent = last.pos ? fmt(last.v, 1) + " in/s" : "-";
-  $("vturn").textContent = last.hdg ? fmt(last.w * 180 / Math.PI, 0) + " \u00b0/s" : "-";
+  $("vh").textContent = last.pos || last.hdg ? fmt(wrapDeg(deg(hView(last.h))), 1) + "\u00b0" : "-";
+  $("posNote").textContent = last.pos || !last.active ? "" : !last.hdg ? "No position, no heading: the Pinpoint doesn't answer."
+      : last.setup ? "No position right now: the Pinpoint isn't ready." : "Heading only. Run \"33541 Odometry Setup\" once for the position.";
   $("vstate").textContent = last.state || "-";
-  let hold = "none";
-  if (last.hold) {
-    const d = Math.hypot(last.x - last.hold[0], last.y - last.hold[1]);
-    hold = "counter hit: holding spot, " + d.toFixed(1) + " in off";
-    if (last.hh != null) hold += ", " + Math.abs(wrapDeg((last.hh - last.h) * 180 / Math.PI)).toFixed(1) + "\u00b0 turned";
-  } else if (last.hh != null) {
-    hold = "heading hold, " + Math.abs(wrapDeg((last.hh - last.h) * 180 / Math.PI)).toFixed(1) + "\u00b0 off";
-  }
-  $("vhold").textContent = hold;
-  $("vframe").textContent = onField() ? "field (Limelight fix)" : usingSimStart() ? "field (sim INIT)"
-      : "from the INIT spot" + (placed ? " (placed)" : " (= field centre here)");
+  const turned = last.hh != null ? Math.abs(wrapDeg(deg(last.hh - last.h))).toFixed(1) + "\u00b0" : "";
+  $("vhold").textContent = last.hold ? "its spot, " + Math.hypot(last.x - last.hold[0], last.y - last.hold[1]).toFixed(1) + " in and " + (turned || "0\u00b0") + " off" : turned ? "its heading, " + turned + " off" : "nothing";
+  $("vspd").textContent = (last.pos ? fmt(last.v, 0) + " in/s" : "-") + (last.hdg ? ", turning " + fmt(deg(last.w), 0) + "\u00b0/s" : "");
+  $("vspot").textContent = p ? "x " + fmt(p[0], 0) + ", y " + fmt(p[1], 0) + ", facing " + fmt(wrapDeg(deg(p[2])), 0) + "\u00b0" + (last.shot.zone.expected ? " (about " + fmt(last.shot.zone.expected, 1) + " of 4 go in)" : "") : "-";
   $("vop").textContent = last.op || "-";
-  $("vloop").textContent = last.loop > 0 ? last.loop.toFixed(1) + " ms (" + Math.round(1000 / last.loop) + " Hz)" : "-";
-  const n = pts.filter(Boolean).length, tl = n ? lastT() - firstT() : 0;
-  $("vtrail").textContent = n + " points, " + tl.toFixed(0) + " s";
-  $("startNote").textContent = pendingStart ? "Waiting for the hub to save the INIT placement."
-      : onField() ? "Limelight field pose active."
-      : placed ? "Hub INIT at x " + start.x + ", y " + start.y + ", facing " + start.h + "\u00b0."
-      : usingSimStart() ? "Using the preset start. Place the robot at its actual INIT spot to override."
-      : "No hub INIT placement. View from the red wall: +X right, +Y toward blue.";
+  $("vloop").textContent = last.loop > 0 ? last.loop.toFixed(1) + " ms" : "-";
 }
-function lastT() { for (let i = pts.length - 1; i >= 0; i--) if (pts[i]) return pts[i].t; return 0; }
-function firstT() { for (const p of pts) if (p) return p.t; return 0; }
-
-// ---------------------------------------------------------------- data
-function take(d) {
-  if (d.run !== run) { run = d.run; seq = 0; pts = []; }
-  if (d.from > seq && pts.length) pts.push(null);   // points missed (page was too slow): a gap
-  for (let i = 0; i + 3 < d.pts.length; i += 4) pts.push({ t: d.pts[i], x: d.pts[i + 1], y: d.pts[i + 2], h: d.pts[i + 3] });
-  seq = d.seq;
-  if (pts.length > 60000) pts.splice(0, pts.length - 60000);
-  last = d;
+function setupPanel() {
+  const s = last.start;
+  $("startNote").textContent = pendingStart ? "Saving..." : s ? "x " + s.x + ", y " + s.y + ", facing " + s.h + "\u00b0" : "Not set: back against the audience wall, facing our hive.";
+}
+function autoPanel() {
+  if (!D || !cur) return;
+  $("aRed").classList.toggle("on", !D.blue);
+  $("aBlue").classList.toggle("on", D.blue);
+  $("dNow").textContent = D.delay + " s";
+  $("dLess").disabled = D.delay <= 0;
+  $("dMore").disabled = D.delay >= 20;
+  $("list").replaceChildren(...D.autos.map(a => {
+    const b = document.createElement("button"), name = document.createElement("span"), time = document.createElement("span"), what = document.createElement("small"), kind = document.createElement("small");
+    name.textContent = a.name;
+    time.textContent = a.s.toFixed(1) + " s"; time.className = "n";
+    what.textContent = a.warn ? "check the warning" : a.score; if (a.warn) what.className = "bad";
+    kind.textContent = a.ready ? "ready-made" : "ours";
+    b.append(name, time, what, kind);
+    b.classList.toggle("on", a.name === D.chosen);
+    b.onclick = () => choose(a.name, D.blue, D.delay);
+    return b;
+  }));
+  $("aDel").disabled = !!cur.ready;
+  $("aDel").textContent = "Delete";
+  for (const e of all(".pick")) e.hidden = editing;
+  $("editor").hidden = !editing;
+  cv.classList.toggle("drawing", editing);
+  planPanel();
+  $("aPlace").hidden = editing && picked >= 0;
+  if (editing) editPanel();
+}
+function planPanel() {
+  if (!plan) { $("aScore").textContent = ""; return; }
+  $("aScore").textContent = plan.score + ", " + endS().toFixed(1) + " of 30 s";
+  const warn = [plan.warn && "The robot " + plan.warn + ".", plan.note && "Not allowed at the start of a match: " + plan.note + " (G304).",
+    !plan.warn && endS() > 30 && "With this start delay it needs longer than the 30 s of Auto."].filter(Boolean);
+  $("aWarn").textContent = warn.join(" ");
+  $("aPlace").textContent = plan.place;
+  const all = scaleS(), seg = (from, to, color, stripes) => {
+    const d = document.createElement("div");
+    d.style.left = 100 * from / all + "%"; d.style.width = 100 * (to - from) / all + "%";
+    d.style.background = stripes ? "repeating-linear-gradient(135deg, var(--wait) 0 3px, transparent 3px 8px)" : color;
+    return d;
+  };
+  $("tlAt").max = all;
+  $("tlBar").replaceChildren(...(delayS() ? [seg(0, delayS(), "", true)] : []),
+    ...plan.parts.map(p => seg(delayS() + p[1], delayS() + p[2], [C.path, C.intake, C.wait, C.shoot][p[0]])), ...(all > 30 ? [seg(30, all, "rgba(255,112,112,.35)")] : []));
+  $("ticks").replaceChildren(...[0, 1, 2, 3, 4, 5, 6].map(k => { const s = document.createElement("span"); s.style.left = 100 * k / 6 + "%"; s.textContent = Math.round(all * k / 6) + (k === 6 ? " s" : ""); return s; }));
+  timeText();
+}
+function editPanel() {
+  const P = cur.path.points, q = P[picked], sel = q || cur.start;
+  if (document.activeElement !== $("eName")) $("eName").value = cur.name;
+  $("eHelp").textContent = P.length >= 20 ? "20 points is the most." : "Tap the field for the next point. Drag a point to move it, its small circle to turn the robot" + (q && q.bends.length ? ", the white squares to bend the way." : ".");
+  $("chips").replaceChildren(...[cur.start, ...P].map((p, i) => {
+    const b = document.createElement("button");
+    b.textContent = i ? String(i) : "S";
+    b.title = i ? "Point " + i : "S: where the robot starts";
+    for (const [on, color] of i ? [[p.intake, C.intake], [p.arms, C.arms], [p.wait, C.wait], [p.shoot, C.shoot]] : [[cur.path.shoot, C.shoot]])
+      if (on) { const d = document.createElement("i"); d.style.background = color; b.append(d); }
+    b.classList.toggle("on", picked === i - 1);
+    b.onclick = () => { picked = i - 1; editPanel(); draw(); };
+    return b;
+  }));
+  for (const e of all(".eWho")) e.textContent = q ? "point " + (picked + 1) : "S, the start";
+  $("eWay").hidden = !q;
+  $("aPlace").hidden = !!q;
+  $("eWaitL").hidden = $("eDel").hidden = !q;
+  for (const b of $("eBends").children) b.classList.toggle("on", !!q && q.bends.length === +b.dataset.n);
+  for (const b of $("eMode").children) b.classList.toggle("on", !!q && q.mode === b.dataset.m);
+  $("eIntake").classList.toggle("on", !!q && q.intake);
+  $("eArms").classList.toggle("on", !!q && q.arms);
+  $("eShoot").classList.toggle("on", !!(q ? q.shoot : cur.path.shoot));
+  for (const b of $("eSpeed").children) b.classList.toggle("on", cur.path.speed === +b.dataset.v);
+  $("eUndo").disabled = !undo.length;
+  for (const [id, v] of [["eX", sel.x], ["eY", sel.y], ["eH", turnOf(heads(ways())[picked + 1])], ["eWait", q ? q.wait : 0]]) if (document.activeElement !== $(id)) $(id).value = v;
+  $("eH").disabled = !!q && (q.mode !== "h" || q.shoot);
 }
 
-async function poll() {
-  const t0 = performance.now();
-  try {
-    const r = await fetch(DATA_URL + "?run=" + run + "&since=" + seq, { cache: "no-store" });
-    if (r.status === 403) {
-      offline = false;
-      setStatus("down", "The field view is OFF on the robot (RobotConstants.FIELD_VIEW_WEB).");
-      return setTimeout(poll, 2000);
-    }
-    if (!r.ok) throw new Error("HTTP " + r.status);
-    const data = await r.json();
-    take(data);
-    if (!drag) await syncStart(data.start);
-    await syncPath(data.path);
-    failures = 0;
-    offline = false;
-  } catch (e) {
-    if (++failures >= 3) offline = true;
-  }
-  if (!paused) draw();
-  panel();
-  setTimeout(poll, Math.max(0, POLL_MS - (performance.now() - t0)));
+// ================================================================ controls
+function setTab(t) {
+  tab = t;
+  if (t !== "auto") { stopPlay(); if (editing) finish(); }
+  if (t !== "setup") setPlacing(false);
+  for (const b of all("nav button")) { const on = b.dataset.tab === t; b.setAttribute("aria-selected", on); $("tab-" + b.dataset.tab).hidden = !on; }
+  try { sessionStorage.setItem("33541tab", t); } catch (e) { /* no storage */ }
+  if (t === "auto") autoPanel();
+  panel(); draw();
 }
+for (const b of all("nav button")) b.onclick = () => setTab(b.dataset.tab);
 
-// ---------------------------------------------------------------- controls
-function setFollow(on) { if (on) setEditing(false); follow = on; $("bFollow").classList.toggle("on", on); $("bField").classList.toggle("on", !on); draw(); }
+// ---- live
+function setFollow(on) { follow = on; $("bFollow").classList.toggle("on", on); $("bField").classList.toggle("on", !on); draw(); }
 $("bField").onclick = () => setFollow(false);
 $("bFollow").onclick = () => setFollow(true);
 $("trail").onchange = e => { trailS = +e.target.value; draw(); };
-$("bClear").onclick = () => { pts = []; draw(); panel(); };
-$("bPause").onclick = () => { paused = !paused; $("bPause").classList.toggle("on", paused); $("bPause").textContent = paused ? "Resume" : "Pause"; draw(); panel(); };
-$("bPlace").onclick = () => { placing = !placing; if (placing) setEditing(false); $("bPlace").classList.toggle("on", placing); if (placing) setFollow(false); draw(); };
-$("bRot").onclick = () => {
-  const pose = viewStart();
-  // Web placements use whole inches. The simulated start can be on a half inch.
-  saveStart({ x: Math.round(pose.x), y: Math.round(pose.y), h: (pose.h + 90) % 360 });
-};
-$("bCentre").onclick = () => saveStart(origin);
-$("bUnset").onclick = () => saveStart(null);
+$("bClear").onclick = () => { pts = []; draw(); };
+$("bPause").onclick = () => { paused = !paused; $("bPause").textContent = paused ? "Go on" : "Pause"; draw(); };
 
-cv.addEventListener("click", e => {
-  if (!placing) return;
-  const r = cv.getBoundingClientRect(), [x, y] = world(e.clientX - r.left, e.clientY - r.top);
-  placing = false;
-  $("bPlace").classList.remove("on");
-  saveStart({x: Math.round(Math.max(-HALF, Math.min(HALF, x))),
-             y: Math.round(Math.max(-HALF, Math.min(HALF, y))), h: viewStart().h});
-});
-function setEditing(on) {
-  if (editing === on) return;
-  editing = on;
-  document.querySelector("aside").classList.toggle("editing", on);
-  drag = null;
-  if (on) {
-    if (follow) setFollow(false);
-    placing = false;
-    $("bPlace").classList.remove("on");
-    picked = path ? path.points.length - 1 : -1;
-  }
-  draw(); panel();
+// ---- setup
+let pendingStart = false;
+async function saveStart(p) {
+  pendingStart = true;
+  setupPanel();
+  try { await post("/start", { point: p ? startText(p) : "clear" }); } catch (e) { /* the status line says so */ }
+  pendingStart = false;
 }
-$("pEdit").onclick = () => setEditing(!editing);
-$("pUndo").onclick = () => {
+function setPlacing(on) { placing = on; $("sPlace").classList.toggle("on", on); }
+$("sPlace").onclick = () => setPlacing(!placing);
+$("sTurn").onclick = () => { const s = last && last.start || { x: 64, y: -13, h: 180 }; saveStart({ x: inch(s.x), y: inch(s.y), h: turnOf(s.h + 90) }); };
+$("sRed").onclick = () => saveStart({ x: 64, y: -13, h: 180 });
+$("sBlue").onclick = () => saveStart({ x: -64, y: 13, h: 0 });
+$("sClear").onclick = () => saveStart(null);
+
+// ---- autos
+$("aRed").onclick = () => choose(cur.name, false, D.delay);
+$("aBlue").onclick = () => choose(cur.name, true, D.delay);
+$("dLess").onclick = () => choose(cur.name, D.blue, D.delay - 1);
+$("dMore").onclick = () => choose(cur.name, D.blue, D.delay + 1);
+function freeName(base, k = 2) {
+  base = base.replace(/ \d+$/, "").slice(0, 26);
+  for (; ; k++) if (!D.autos.some(a => a.name.toLowerCase() === (base + " " + k).toLowerCase())) return base + " " + k;
+}
+function beginEdit(auto, isNew) {
+  stopPlay(); setTime(0);
+  cur = auto;
+  editing = true;
+  undo = [];
+  picked = cur.path.points.length - 1;
+  say(isNew ? "" : "Every change is saved on the robot.");
+  if (isNew) saveSoon();
+  askPlan(); autoPanel(); draw();
+}
+$("aEdit").onclick = () => cur.ready ? copy("Ready-made autos stay as they are. This is your copy of it.") : beginEdit(cur, false);
+function copy(why) { beginEdit({ ...cur, name: freeName(cur.name), old: null, ready: false }, true); say(why || ""); }
+$("aCopy").onclick = () => copy();
+$("aNew").onclick = () => beginEdit({ name: freeName("Auto", 1), old: null, ready: false, start: D.blue ? { x: -64, y: 13, h: 0 } : { x: 64, y: -13, h: 180 }, path: { speed: 50, shoot: true, points: [] } }, true);
+$("aDel").onclick = async () => {
+  if ($("aDel").textContent === "Delete") {
+    $("aDel").textContent = "Really delete it?";
+    setTimeout(() => { $("aDel").textContent = "Delete"; }, 4000);
+    return;
+  }
+  try { const r = await post("/autos", { op: "delete", name: cur.name }); if (r.ok) gotAutos(await r.json()); } catch (e) { /* the status line says so */ }
+};
+function finish() {
+  editing = false;
+  if (!canSave(cur)) { unsaved = false; clearTimeout(saveTimer); }
+  save().then(getAutos);
+  autoPanel(); draw();
+}
+$("eDone").onclick = finish;
+$("eUndo").onclick = () => {
   const was = undo.pop();
   if (!was) return;
-  path = readPath(was.path === "clear" ? null : was.path);
-  picked = path ? Math.min(picked, path.points.length - 1) : -1;
-  saveStart(was.start);
-  sendPath();
-  draw(); panel();
+  const [s, p] = was.split("|");
+  cur.start = readStart(s); cur.path = readPath(p);
+  picked = Math.min(picked, cur.path.points.length - 1);
+  saveSoon(); askPlan(); editPanel(); draw();
 };
-$("pClear").onclick = () => change(() => { path = null; });
-$("pTurn").onclick = () => change(() => {          // half a turn around the field's middle
-  const flip = p => { p.x = -p.x || 0; p.y = -p.y || 0; };
-  const s = { ...pathStart() };
-  flip(s); s.h = turnOf(s.h + 180);
-  for (const q of path.points) { flip(q); q.h = turnOf(q.h + 180); q.bends.forEach(flip); }
-  saveStart(s);
+$("eName").onchange = e => {
+  const name = e.target.value.replace(/[^A-Za-z0-9 +&:.()_-]/g, "").replace(/^[^A-Za-z0-9]+/, "").trim();
+  if (name) { cur.name = name; saveSoon(); }
+  e.target.value = cur.name;
+};
+for (const b of $("eBends").children) b.onclick = () => change(() => setBends(+b.dataset.n));
+for (const b of $("eMode").children) b.onclick = () => change(() => {
+  const q = cur.path.points[picked], way = ways()[picked];
+  if (b.dataset.m === "h" && way.length) q.h = turnOf(way[way.length - 1].h);        // keeps the way it pointed
+  q.mode = b.dataset.m;
 });
-for (const b of $("pWay").querySelectorAll("button")) b.onclick = () => change(() => setBends(+b.dataset.bends));
-for (const b of $("pMode").querySelectorAll("button")) b.onclick = () => change(() => {
-  const q = path.points[picked], way = places()[picked];
-  if (b.dataset.mode === "h" && way.length) q.h = turnOf(way[way.length - 1].h);      // keeps the way it pointed
-  q.mode = b.dataset.mode;
-});
-$("pIntake").onclick = () => change(() => { const q = path.points[picked]; q.intake = !q.intake; });
-$("pShoot").onclick = () => change(() => { const q = picked < 0 ? path : path.points[picked]; q.shoot = !q.shoot; });
-for (const b of $("pSpeed").querySelectorAll("button")) b.onclick = () => change(() => { path = path || { speed: 50, points: [] }; path.speed = +b.dataset.speed; });
-$("pDel").onclick = () => change(() => { path.points.splice(picked, 1); });
-for (const id of ["pX", "pY", "pH"]) $(id).onchange = e => {
+const flip = key => () => change(() => { const q = picked < 0 ? cur.path : cur.path.points[picked]; q[key] = !q[key]; });
+$("eIntake").onclick = flip("intake"); $("eArms").onclick = flip("arms"); $("eShoot").onclick = flip("shoot");
+for (const b of $("eSpeed").children) b.onclick = () => change(() => { cur.path.speed = +b.dataset.v; });
+$("eDel").onclick = () => change(() => { cur.path.points.splice(picked, 1); });
+for (const id of ["eX", "eY", "eH", "eWait"]) $(id).onchange = e => {
   const v = parseFloat(e.target.value);
-  if (!isFinite(v)) return panel();
-  change(() => {
-    const p = picked < 0 ? { ...pathStart() } : path.points[picked];
-    if (id === "pH") p.h = turnOf(v); else p[id === "pX" ? "x" : "y"] = inch(v);
-    if (picked < 0) saveStart(p);
+  if (isFinite(v)) change(() => {
+    const p = picked < 0 ? cur.start : cur.path.points[picked];
+    if (id === "eH") p.h = turnOf(v); else if (id === "eWait") p.wait = Math.round(Math.max(0, Math.min(29, v))); else p[id === "eX" ? "x" : "y"] = inch(v);
   });
-  e.target.value = id === "pH" ? turnOf(v) : inch(v);
+  e.target.blur(); editPanel();
 };
+/** Under the pointer: a bend of the picked point, a point, a turn handle. */
+function grab(cx, cy, reach) {
+  const hit = p => Math.hypot(px(p.x) - cx, py(p.y) - cy) <= reach, P = cur.path.points, q = P[picked];
+  if (q) for (let k = 0; k < q.bends.length; k++) if (hit(q.bends[k])) return { i: picked, bend: k };
+  const order = [picked, ...P.map((_, i) => i), -1].filter((v, i, a) => a.indexOf(v) === i), at = i => i < 0 ? cur.start : P[i];
+  for (const i of order) if (hit(at(i))) return { i };
+  for (const i of order) if ((i < 0 || P[i].mode === "h" && !P[i].shoot) && hit(nose(at(i), at(i).h))) return { i, turn: true };
+  return null;
+}
+const spotOf = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 cv.addEventListener("pointerdown", e => {
-  if (!editing || e.button) return;
-  const r = cv.getBoundingClientRect(), cx = e.clientX - r.left, cy = e.clientY - r.top, [x, y] = world(cx, cy);
-  const was = snapshot(), found = grab(cx, cy, e.pointerType === "touch" ? 20 : 12);
+  if (e.button) return;
+  const [cx, cy] = spotOf(e), [x, y] = world(cx, cy), inside = Math.abs(x) <= HALF && Math.abs(y) <= HALF;
+  if (placing && inside) {
+    const s = last && last.start || { h: 180 };
+    setPlacing(false);
+    saveStart({ x: inch(x), y: inch(y), h: turnOf(s.h) });
+    return;
+  }
+  if (!editing || tab !== "auto") return;
+  stopPlay(); setTime(0);
+  const was = textOf(cur), found = grab(cx, cy, e.pointerType === "touch" ? 20 : 12), P = cur.path.points;
   if (!found) {
-    if (Math.abs(x) > HALF || Math.abs(y) > HALF || path && path.points.length >= 20) return;
-    path = path || { speed: 50, points: [] };
-    const before = path.points[path.points.length - 1], way = places().pop();
-    const h = before ? before.mode === "h" ? before.h : turnOf(way[way.length - 1].h) : pathStart().h;
-    path.points.push({ x: inch(x), y: inch(y), h, mode: before ? before.mode : "h", bends: [] });
-    drag = { i: path.points.length - 1, was };
+    if (!inside || P.length >= 20) return;
+    const before = P[P.length - 1], hs = heads(ways());
+    P.push({ x: inch(x), y: inch(y), h: turnOf(hs[hs.length - 1]), mode: before ? before.mode : "h", bends: [], intake: false, arms: false, shoot: false, wait: 0 });
+    drag = { i: P.length - 1, was };
   } else drag = { ...found, was };
   picked = drag.i;
   cv.setPointerCapture(e.pointerId);
-  draw(); panel();
+  editPanel(); draw();
 });
 cv.addEventListener("pointermove", e => {
+  const [cx, cy] = spotOf(e), [x, y] = world(cx, cy);
+  $("cursor").textContent = "x " + x.toFixed(0) + "  y " + y.toFixed(0);
   if (!drag) return;
-  const r = cv.getBoundingClientRect(), [x, y] = world(e.clientX - r.left, e.clientY - r.top);
-  drag.moved = true;
-  moveGrabbed(x, y);
-  draw(); panel();
+  const p = drag.i < 0 ? cur.start : cur.path.points[drag.i];
+  if (drag.bend != null) p.bends[drag.bend] = { x: inch(x), y: inch(y) };
+  else if (drag.turn) {
+    const d = deg(Math.atan2(y - p.y, x - p.x)), s = Math.round(d / 15) * 15;
+    p.h = turnOf(Math.abs(d - s) < 4 ? s : d);                                  // catches every 15 degrees
+  } else { p.x = inch(x); p.y = inch(y); }
+  aimShots(); askPlan(); editPanel(); draw();
 });
-function drop() {
-  if (!drag) return;
-  const d = drag;
-  drag = null;
-  remember(d.was);
-  if (d.i < 0 && d.moved) saveStart(start);
-  if (snapshot().path !== d.was.path) sendPath();
-  draw(); panel();
-}
+function drop() { if (!drag) return; const was = drag.was; drag = null; changed(was); }
 cv.addEventListener("pointerup", drop);
 cv.addEventListener("pointercancel", drop);
-
-cv.addEventListener("mousemove", e => {
-  const r = cv.getBoundingClientRect(), [x, y] = world(e.clientX - r.left, e.clientY - r.top);
-  $("cursor").textContent = "cursor x " + x.toFixed(1) + "  y " + y.toFixed(1) + " in";
+cv.addEventListener("pointerleave", () => { $("cursor").textContent = ""; });
+document.addEventListener("keydown", e => {
+  if (!editing || tab !== "auto" || /INPUT|SELECT/.test(e.target.tagName) && e.target.type !== "range") return;
+  const move = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+  if (move && e.target.type !== "range") change(() => { const p = picked < 0 ? cur.start : cur.path.points[picked]; p.x = inch(p.x + move[0]); p.y = inch(p.y + move[1]); });
+  else if (e.key === "Delete" && picked >= 0) $("eDel").onclick();
+  else if (e.key === "z" && (e.ctrlKey || e.metaKey)) $("eUndo").onclick();
+  else return;
+  e.preventDefault();
 });
-cv.addEventListener("mouseleave", () => { $("cursor").textContent = ""; });
+
 new ResizeObserver(fit).observe(wrap);
+setFollow(false);
+let first = "live";
+try { first = sessionStorage.getItem("33541tab") || first; } catch (e) { /* no storage */ }
+setTab(first);
 fit();
-panel();
+getAutos();
 poll();
 </script>
 </body>

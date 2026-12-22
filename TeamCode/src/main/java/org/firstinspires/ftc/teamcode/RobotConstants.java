@@ -117,14 +117,15 @@ public class RobotConstants {
     public static double ODO_SHAKE_IPS = 0.15, ODO_SHAKE_RADPS = 0.02;
     /**
      * The walls correct the position (subsystems/FieldWalls). The field, wall to wall (in), and how far the robot reaches from its
-     * turning point to each side: MEASURE BOTH with a tape. Only the back is sure (it stands on the wall at INIT); the
-     * others are the wheels in the CAD, an intake or a plate may stick out further. ROBOT_SIZE_UNSURE_IN: so much those three may be
-     * wrong, a smaller error at a wall is left alone. 0 once they are measured.
+     * turning point to each side: MEASURE BOTH with a tape. The back stands on the wall at INIT; the others are from the CAD of
+     * 22 Dec 23:23 (front: the intake's side plates with the flower arms up; with the arms down ROBOT_FRONT_ARMS_IN; sides: the
+     * arms' plates). ROBOT_SIZE_UNSURE_IN: so much those three may be wrong, a smaller error at a wall is left alone. 0 once
+     * they are measured.
      */
     public static boolean WALL_FIX = true;
     public static double FIELD_SIZE_IN = 141;
-    public static double ROBOT_BACK_IN = 6.45, ROBOT_FRONT_IN = 6.45, ROBOT_LEFT_IN = 6.45, ROBOT_RIGHT_IN = 6.45;
-    public static double ROBOT_SIZE_UNSURE_IN = 2;
+    public static double ROBOT_BACK_IN = 6.45, ROBOT_FRONT_IN = 8.5, ROBOT_LEFT_IN = 7.3, ROBOT_RIGHT_IN = 7.3;
+    public static double ROBOT_FRONT_ARMS_IN = 13.5, ROBOT_SIZE_UNSURE_IN = 1;
     /**
      * Turn rate = the Pinpoint gyro's own rate (same bulk read), not the heading change between
      * two reads with a 0.6 filter (~25 ms late): the heading hold controls it (TURN_KP).
@@ -382,7 +383,6 @@ public class RobotConstants {
     /** Shooting speeds: gamepad 1 A and Y (saved; the A speed is what the team shoots with). */
     public static double SHOOTER_NEAR_RPM = 5000;
     public static double SHOOTER_FAR_RPM  = 4200;
-    public static double SHOOTER_AUTO_RPM = 5000;
     public static double SHOOTER_MAX_RPM  = 6000;
     public static double SHOOTER_RPM_STEP = 50;
 
@@ -641,23 +641,14 @@ public class RobotConstants {
     public static double SHOT_FEED_WINDOW  = 0.5;
 
     // ---------------------------------------------------------------- autonomous
+    /** A burst in Auto ends at the latest this long (s) after the supply started (fewer preloaded, or some not counted). */
+    public static double AUTO_FEED_TIME = 3.0;
+    /** The motors are off this long (s) after START: no powered movement after Auto (rule G403). */
+    public static double AUTO_STOP_S = 29.8;
+    /** INIT warns below this battery voltage. A full one rests at 12.8 V or more; every 1 V less is ~8 % less speed everywhere. */
+    public static double AUTO_BATTERY_V = 12.4;
     /**
-     * true: Auto shoots its preload with the TeleOp burst (FeedControl + BurstController), its
-     * trigger held from the start: the flywheel spins up from rest to the start speed, then the
-     * supply runs at full power with no stops. Auto stops once 4 pollen are counted, or
-     * AUTO_FEED_TIME after the supply started (fewer preloaded). The start speed comes from the
-     * scoring window for SHOOTER_AUTO_RPM's preset (5000 = A, the TeleOp near shot), so this is
-     * right when Auto shoots from the TeleOp spot.
-     * false: fixed times, AUTO_SPINUP_TIME of spin-up to SHOOTER_AUTO_RPM, then AUTO_FEED_TIME of
-     * feeding (the flywheel's own speed control).
-     */
-    public static boolean AUTO_BURST = true;
-    public static double AUTO_SPINUP_TIME = 1.5;
-    public static double AUTO_FEED_TIME   = 3.0;
-
-    // ---------------------------------------------------------------- driving a path (22 Dec 2026)
-    /**
-     * "33541 Auto: Drive Path" drives the path drawn on the field web page (control/PathPlan, control/PathFollower). The
+     * "33541 Auto" drives an auto from the field web page (control/Auto, control/PathPlan, control/PathFollower). The
      * numbers are tuned in the simulator with the real follower code (PathSim in the tests), on the 6 aluminium robots that
      * drive like ours in the logs of 22 Dec and checked on the 10 wooden ones. The page's speed (percent) scales the top speed.
      *

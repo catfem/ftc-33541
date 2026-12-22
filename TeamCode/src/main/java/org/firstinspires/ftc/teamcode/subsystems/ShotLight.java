@@ -75,6 +75,7 @@ public class ShotLight {
     private ShotZone zone;
 
     public void toggleAlliance() { blueAlliance = !blueAlliance; }
+    public void setBlueAlliance(boolean blue) { blueAlliance = blue; }
     public boolean isBlueAlliance() { return blueAlliance; }
 
     /** Auto: this hive cell, whatever gamepad 2 picked before (far: ShotZone.isFarCell). */

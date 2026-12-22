@@ -24,7 +24,7 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * The bursts: the real PathEvents and BurstController, on the flywheel of the Shooter Test of 19 Dec 18:22 and the feed of PhySim2,
  * with one battery for everything. (FeedControl and DriveAssist need hardware: their few lines are repeated here.)
  */
-final class PathSim {
+public final class PathSim {
 
     private PathSim() { }
 
@@ -71,7 +71,7 @@ final class PathSim {
 
     /** A push (N, field) from t0 to t1; or a wall it can't pass: nothing beyond x = wallX (in). */
     static final class Trouble {
-        double t0 = 9e9, t1, fx, fy, wallX = Double.NaN;
+        double t0 = 9e9, t1, fx, fy, wallX = Double.NaN, wallGone = 9e9, stopAt = 9e9;
         /** The position is unknown from here to there (s). */
         double blind0 = 9e9, blind1;
     }
@@ -79,10 +79,13 @@ final class PathSim {
     static final class Result {
         double seconds, worst, mean, end, endDeg, worstDeg, minVolts = 99, back;
         PathFollower.State state;
+        Trouble trouble;
         /** One per burst: {got there, trigger, supply starts, over (s), pollen counted, degrees off the hive at the trigger, inches off the point, rpm short at the supply's start, pollen left in the robot}. */
         final List<double[]> bursts = new ArrayList<>();
-        /** Seconds the intake ran. */
-        double loadS;
+        /** Seconds the intake ran, and the flower arms were down. */
+        double loadS, armsS;
+        /** The time guard left a stop early. */
+        boolean cut;
         /** The intake ran while the shooter was on (the gate is open then). */
         boolean loadedIntoShooter;
         final List<double[]> trace = new ArrayList<>();
@@ -185,6 +188,7 @@ final class PathSim {
         PodDirections pods = new PodDirections(true);
         Result out = new Result();
         double inertia = r.inertia * r.mass * (0.457 * 0.457 * 2) / 12, fmax = r.mu * r.mass * 9.81 / 4, stick = r.stick * STALL_T;
+        out.trouble = trouble;
         double x = plan.x[0] * IN, y = plan.y[0] * IN, h = plan.h[0], vx = 0, vy = 0, w = 0, volts = r.voc;
         double[] ww = new double[4], u = new double[4], pend = null;
         double pendAt = 0, nextLoop = 0, lastLoop = 0, t = 0, readT = -1, tryT = -1, nextHist = 0;
@@ -210,7 +214,7 @@ final class PathSim {
                 double vf = pvx * c + pvy * s, vl = -pvx * s + pvy * c, dt = Math.min(t - lastLoop, 0.1);
                 lastLoop = t;
                 double[] p;
-                boolean atShot = follower.getState() == PathFollower.State.AT_SHOT, aimed = false;
+                boolean atShot = follower.getState() == PathFollower.State.AT_STOP, aimed = false;
                 double ex = px + pvx * age, ey = py + pvy * age;
                 if (atShot) {                                               // DriveAssist.drive with the auto aim
                     ShotZone zone = ShotZone.at(plan.blue, ex, ey, hh);
@@ -219,21 +223,26 @@ final class PathSim {
                     p = new double[3];
                     if (held) {
                         hold.update(new double[]{ex, ey, hh}, null, false);
-                        double[] back = HoldSpot.power(hold.reachable(pods), vf, vl, shooter.triggered ? HOLD_MAX_POWER_SHOOTING : HOLD_MAX_POWER, pods);
+                        double[] back = HoldSpot.power(hold.reachable(pods), vf, vl, shooter != null && shooter.triggered ? HOLD_MAX_POWER_SHOOTING : HOLD_MAX_POWER, pods);
                         p[0] = back[0];
                         p[1] = back[1];
                     }
-                    p[2] = turnLoop.power(zone.turn, pw, 0, true, dt);
-                    aimed = Math.abs(zone.turn) <= Math.toRadians(AIM_DONE_DEG) && Math.abs(pw) < HEADING_LOCK_RATE && speed < HOLD_ENGAGE_SPEED_IPS;
-                    if (now == null) out.bursts.add(now = new double[]{t, 0, 0, 0, 0, 0, offPoint(plan, follower, x / IN, y / IN), 0, 0});
-                    if (events.isFiring() && now[1] == 0) { now[1] = t; now[5] = Math.toDegrees(Math.abs(ShotZone.at(plan.blue, x / IN, y / IN, h).turn)); }
+                    boolean shoots = plan.shoots[follower.getStop()];
+                    if (!shoots) zone = null;
+                    p[2] = turnLoop.power(shoots ? zone.turn : PathPlan.wrap(plan.h[plan.stops[follower.getStop()]] - hh), pw, 0, true, dt);
+                    aimed = shoots && Math.abs(zone.turn) <= Math.toRadians(AIM_DONE_DEG) && Math.abs(pw) < HEADING_LOCK_RATE && speed < HOLD_ENGAGE_SPEED_IPS;
+                    if (shoots && now == null) out.bursts.add(now = new double[]{t, 0, 0, 0, 0, 0, offPoint(plan, follower, x / IN, y / IN), 0, 0});
+                    if (shoots && events.isFiring() && now[1] == 0) { now[1] = t; now[5] = Math.toDegrees(Math.abs(ShotZone.at(plan.blue, x / IN, y / IN, h).turn)); }
                 } else if (t >= trouble.blind0 && t < trouble.blind1) {
                     follower.paused();
                     p = new double[3];
                 } else {
                     p = follower.update(dt, ex, ey, hh, vf, vl, pw, volts, pods);
                 }
-                int counted = events.update(dt, aimed, shooter != null && shooter.feeding, shooter == null ? 0 : shooter.burst.getNextBall());
+                int counted = events.update(dt, aimed, shooter != null && shooter.feeding, shooter == null ? 0 : shooter.burst.getNextBall(), trouble.stopAt - t);
+                if (events.isArmsDown()) out.armsS += dt;
+                if (events.isCut()) out.cut = true;
+                if (follower.getState() != PathFollower.State.AT_STOP) held = false;
                 if (counted >= 0) {
                     now[3] = t;
                     now[4] = counted;
@@ -247,8 +256,9 @@ final class PathSim {
                 if (shooter != null) {
                     if (events.isLoading()) shooter.balls = 4;
                     double[] spot = {Double.NaN, Double.NaN};
-                    if (follower.getShotAt() >= 0) {
-                        double[] place = plan.shotPlace(follower.getShot());
+                    int next = plan.nextShot(follower.getStop());
+                    if (next >= 0) {
+                        double[] place = plan.stopPlace(next);
                         ShotZone zone = atShot ? ShotZone.at(plan.blue, ex, ey, hh) : ShotZone.at(plan.blue, place[0], place[1], place[2]);
                         spot = new double[]{zone.distance, Math.toDegrees(zone.approach)};
                     }
@@ -264,7 +274,7 @@ final class PathSim {
                 pend = want;
                 pendAt = t + r.cmdAt * r.loop;
                 nextLoop += r.loop * (1 + r.jitter * (rng.nextDouble() - 0.5)) + (read ? r.readCost : 0) + (rng.nextDouble() < 0.02 ? 0.008 + 0.01 * rng.nextDouble() : 0);
-                boolean busy = follower.getState() == PathFollower.State.DRIVING || follower.getState() == PathFollower.State.AT_SHOT;
+                boolean busy = (follower.getState() == PathFollower.State.DRIVING || follower.getState() == PathFollower.State.AT_STOP) && t < trouble.stopAt;
                 if (!busy && doneAt < 0) doneAt = t;
                 double off = offPath(plan, x / IN, y / IN), hOff = Math.abs(Math.toDegrees(PathPlan.wrap(follower.getTarget()[2] - h)));
                 if (doneAt < 0 && !atShot) {
@@ -302,7 +312,7 @@ final class PathSim {
             }
             double fx = ff * c - fl * s, fy = ff * s + fl * c;
             if (t >= trouble.t0 && t < trouble.t1) { fx += trouble.fx; fy += trouble.fy; }
-            if (x > trouble.wallX * IN) fx -= 2e5 * (x - trouble.wallX * IN) + 1700 * vx;
+            if (x > trouble.wallX * IN && t < trouble.wallGone) fx -= 2e5 * (x - trouble.wallX * IN) + 1700 * vx;
             vx += fx / r.mass * DT;
             vy += fy / r.mass * DT;
             w += tau / inertia * DT;
@@ -327,7 +337,7 @@ final class PathSim {
     }
 
     private static double offPoint(PathPlan plan, PathFollower follower, double x, double y) {
-        double[] place = plan.shotPlace(follower.getShot());
+        double[] place = plan.stopPlace(follower.getStop());
         return Math.hypot(place[0] - x, place[1] - y);
     }
 
@@ -361,11 +371,30 @@ final class PathSim {
             {"drive, shoot, park", "100;50,-20,168,hs;40,-50,180,h", "64", "-13", "180"},
             {"load, come back, shoot", "100s;40,-52,270,fi;56,-24,160,hs", "64", "-13", "180"},
             {"blue: two bursts, loads between", "75;-46,12,2,hs;-40,52,90,fi;-52,30,322,hs;-60,50,90,h", "-64", "13", "0"},
-            {"turns there: front first", "100;50,-30,0,fs;30,-52,180,f", "64", "-50", "90"},
-            {"loads on the way to the shot", "100;50,-40,130,his", "64", "-62", "90"},
+            {"turns there: front first", "100;50,-30,0,fs;30,-52,180,f", "63", "-50", "90"},
+            {"loads on the way to the shot", "100;50,-40,130,his", "63", "-62", "90"},
             {"a long way to the shot", "100;0,-58,180,h;-52,-32,28,hs;-60,-50,90,h", "64", "-50", "180"},
             {"the same at 50 %", "50;0,-58,180,h;-52,-32,28,hs;-60,-50,90,h", "64", "-50", "180"},
     };
+
+    /** For the web page's preview: this auto with our robot, every loop {t, x, y, heading (deg)}, and what it does then. */
+    public static void play(Auto auto, List<double[]> rows, List<String> doing) {
+        window(true);
+        Result r = drive(auto.plan(), ALU[0], new Trouble());
+        window(false);
+        for (double[] q : r.trace) rows.add(new double[]{q[0], q[1], q[2], q[3]});
+        doing.addAll(r.doing);
+    }
+
+    /** The ready-made autos, for red and for blue, like AUTOS. */
+    static List<String[]> ready() {
+        List<String[]> out = new ArrayList<>();
+        for (Auto a : Auto.READY) for (int k = 0; k < 2; k++) {
+            Auto b = a.forAlliance(k == 1);
+            out.add(new String[]{b.name + (k == 1 ? ", blue" : ", red"), b.path, "" + b.start.x, "" + b.start.y, "" + b.start.degrees});
+        }
+        return out;
+    }
 
     static PathPlan plan(String[] p) {
         return PathPlan.parse(p[1], Double.parseDouble(p[2]), Double.parseDouble(p[3]), Math.toRadians(Double.parseDouble(p[4])));
@@ -495,9 +524,11 @@ final class PathSim {
             }
             return;
         }
-        for (String[] a : AUTOS) {
+        List<String[]> all = ready();
+        if (args.length == 0 || !args[0].equals("ready")) all.addAll(java.util.Arrays.asList(AUTOS));
+        for (String[] a : all) {
             PathPlan plan = plan(a);
-            System.out.printf(java.util.Locale.US, "%s: %.0f in, planned %.2f s %s%n", a[0], plan.length(), plan.seconds, plan.warning);
+            System.out.printf(java.util.Locale.US, "%s: %.0f in, planned %.2f s | %s | %s | %s%n", a[0], plan.length(), plan.seconds, Auto.score(plan), plan.warning, plan.startNote);
             for (Robot r : ALU) {
                 Result q = drive(plan, r, new Trouble());
                 System.out.print("   " + q + String.format(java.util.Locale.US, " | intake %.1f s", q.loadS));
@@ -531,7 +562,7 @@ final class PathSim {
         if (args.length > 0 && args[0].equals("tune")) { tune(Long.parseLong(args[1]), Double.parseDouble(args[2])); return; }
         if (args.length > 0 && args[0].equals("late")) { late(args); return; }
         if (args.length > 0 && args[0].equals("trouble")) { trouble(); return; }
-        if (args.length > 0 && args[0].equals("autos")) { autos(args); return; }
+        if (args.length > 0 && (args[0].equals("autos") || args[0].equals("ready"))) { autos(args); return; }
         Robot[] robots = args.length > 0 && args[0].equals("wood") ? WOOD : ALU;
         if (args.length > 1) {
             Result r = drive(plan(PATHS[Integer.parseInt(args[1])]), robots[args.length > 2 ? Integer.parseInt(args[2]) : 0], new Trouble());

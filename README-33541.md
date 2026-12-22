@@ -13,8 +13,7 @@ the shooter is on (A / Y), so a burst never waits for it.
 | **33541 TeleOp** | Driving, the mechanism, bursts, gamepad 2 reports |
 | **33541 Shooter Test + Log** | Step test + bursts, then calibrates the flywheel model from its log |
 | **33541 Calibrate from latest log** | Calibrates from the newest log on the hub; START applies it, STOP cancels |
-| **33541 Auto: Shoot Preload** | Spins up from rest and shoots the preload with the TeleOp burst (see Auto below) |
-| **33541 Auto: Drive Path** | Drives the path you drew on the field web page, once, loads on the way and shoots where the path says so (see "Paths" below) |
+| **33541 Auto** | The autonomous: drives, loads, waits and shoots one of the ready-made autos or your own from the field web page. Choose it, the alliance and a start delay with a gamepad after INIT (see [Auto](#auto-23-dec-2026)) |
 | **33541 Odometry Setup** | Once, all on gamepad 1: the robot drives itself while A is held (turns 3 times left and right, then ~20 in forward and left), you say if it went the right way, Y saves. Measures the 2 odometry pods, checks their plugs and the gyro (see "Drive, position and battery" below) |
 
 ## Controls (TeleOp)
@@ -36,6 +35,7 @@ the shooter is on (A / Y), so a burst never waits for it.
 | Right trigger | Shooter off: load (intake + supply). Shooter on: a burst (below). Hold it until all 4 pollen are out. Turning the shooter on while loading starts a fresh spin-up wait: the supply never feeds before the flywheel is ready |
 | Left trigger | Reverse (unjam) |
 | X | Flowers (`flower1`, `flower2`, opposite ways) up / down. Down: 0.66 and 0.63 (`FLOWER_1_DOWN`, `FLOWER_2_DOWN`), held. Up: 0, driven there and released after 1 s (`FLOWER_HOLD_UP` = true: held). Both go up at START, nothing moves at INIT |
+| Right stick click | Driver Station screen: short / with all details |
 | Right bumper (tap) | Auto aim on/off: turns the robot to the hive cell selected on gamepad 2 and stays on it, see [Auto aim](#auto-aim-22-dec-2026) |
 | START (tap, alone) | Speed by distance on/off (on at every INIT): the A speed follows how far the robot is from the hive, see [Shot light](#shot-light-21-dec-2026) |
 
@@ -586,18 +586,6 @@ battery costs the burst 0.15 IN per burst or more (the window's plan with and wi
 full-power limit). (These tables were simulated with the aimed burst, before the stops were
 removed.)
 
-## Auto (Shoot Preload)
-
-Auto runs the TeleOp burst with the right trigger held from the start: the flywheel spins up from
-rest to the start speed, then the supply runs at full power with no stops. It ends 0.5 s after the
-4th pollen is counted, or `AUTO_FEED_TIME` (3 s) after the supply started. It uses the A window
-(the near shot, `SHOOTER_AUTO_RPM` 5000), so it is right when Auto shoots from the TeleOp spot.
-Auto learns nothing (no reports). `AUTO_BURST = false` brings back the fixed times: 1.5 s of
-spin-up, then 3 s of feeding.
-
-Simulated (8 seeds × 120 Auto runs per battery, the 17 Dec window, nothing learned): 1.03 / 1.10 /
-1.19 IN of 4 at 12.4 / 12.8 / 13.4 V, Auto start → pollen 4 ~1.7 s (mostly spin-up from rest).
-
 ## Drive, position and battery (20 Dec 2026)
 
 **Backup before this:** git tag `robot-leads-before-odo` (6b65383, POLLEN_LEAD_S 0.095 / 0.037 /
@@ -1019,17 +1007,14 @@ and the Auto hand it the pose, the trail and what the holds hold (a few microsec
 - **Web page: home and practice only.** Join the robot's Wi-Fi with a laptop or phone and open
   **http://192.168.43.1:8080/33541**. The Control Hub's own web server (the one with the Manage
   page) serves it, so nothing new is installed and no new port is opened. The page shows:
-  - the field with 2 ft tiles and the robot as an 18 in square (thick edge = front);
-  - its trail (last 10 s, last 30 s or the whole run) and the counter hit's spot and heading (green, dashed);
-  - x, y, heading, speed, turn rate, the drive state, the OpMode and its loop time.
+  - **Live:** the field, the robot in its real size (thick edge = front, the intake), its trail, the counter hit's spot (green, dashed),
+    the shot light and where a burst scores from (green area), x, y, heading, speed, what the drive does, battery, balls, loop time;
+  - **Auto:** the autos, see [Auto](#auto-23-dec-2026);
+  - **Setup:** where the robot stands at INIT, for a TeleOp without an auto before it.
 
-  "Follow, 4 ft" zooms in on the robot, so a hit and the way back show inch by inch. Without a
-  Limelight fix, odometry starts at the INIT spot. Presets show the simulated start until you
-  place the robot. "Place..." puts the actual INIT spot on the field and
-  "Turn 90°" sets the way it faced, so the drawing matches where the robot really drove. The
-  hub keeps that setting across runs and browser restarts. An older browser's saved placement is
-  imported when it first connects to a hub with no saved choice. **Centre** explicitly places
-  INIT at (0, 0, 0°). **Clear placement** removes the reference for the presets.
+  "Follow robot" zooms in on the robot, so a hit and the way back show inch by inch. Without a Limelight fix the robot counts from
+  its INIT spot: the one the auto starts from, or where the auto ended, or the one from **Setup** (saved on the hub), or our usual start:
+  back against the audience wall, facing our hive.
   The page asks for new data 20 times a second (about 1 KB each time);
   the robot sends nothing unless a page asks.
 
@@ -1041,62 +1026,79 @@ robot may talk wirelessly except through the official tools. So at an event the 
 the only screen that may show the robot's position: use its map. `FIELD_VIEW_WEB = false` turns
 the page and its data off completely.
 
-**Without the robot:** `python tools/fieldview_mock.py` serves the same page at
-http://127.0.0.1:8033/33541 with a made-up run (it drives, stops, gets hit and comes back).
-`--replay <33541_shooter_*.csv>` plays a pulled TeleOp log instead: the logs have x, y and heading
-every loop since 20 Dec. Tested so far only that way and on a PC (`FieldView`'s data and map),
-not yet on the robot.
+**Without the robot:** `gradlew.bat :TeamCode:fieldViewPreview`, then open http://127.0.0.1:8033/33541. It is the same page, answered by
+the same Java code, and a simulated robot drives the auto you pick again and again. `--args="C:/logs/33541_path_....csv"` replays a log instead
+(a path log, or a shooter log of TeleOp). Autos saved there stay on the PC (`TeamCode/build/preview/autos.txt`).
 
-## Paths: draw on the web page, drive in Auto (22 Dec 2026)
+**The field drawing (23 Dec):** the hives' frame was drawn and checked a quarter turn wrong, across the hives. Now it is where the
+manual has it: each hive with its 2 cells stands on its own line along the field (red y −12.75, blue y +12.75, cells at x ±15.76), and the frame's
+two sides run the same way beyond them (y ±24.73). The alliance is decided by the side of that middle line (red: y below 0), not by x.
 
-Made after the example of [Pedro Pathing](https://pedropathing.com) (lines and Bézier curves, heading that follows the place on the
-path and not the clock, braking planned ahead), but written for this robot: the library is not installed. It uses our position
-(pods + prediction + walls), our gyro turning loop and the drive model fitted to our own logs. **Tested only in the simulator so far.**
+## Auto (23 Dec 2026)
 
-**Draw it (home / practice only, like the whole page):** open http://192.168.43.1:8080/33541 and press **Edit path**.
+**33541 Auto** is the only autonomous OpMode. It drives one auto from a list: five ready-made ones, or your own from the web page. All are saved
+on the hub, so the page isn't needed in a match. It replaces "Auto: Shoot Preload" and "Auto: Drive Path". **Tested only in the simulator so far.**
 
-- **S** is the INIT spot, the same one as "Place...". Drag it to where the robot will stand, and its small circle to turn it.
-- Tap the field for the next point (20 at most). Drag a point to move it, its small circle to turn the robot there.
-- **Way to this point:** Line, Curve or S curve. Drag the white squares to bend it. S curve leaves the last point without a corner.
-- **The robot points:** turning evenly to the point's heading, front first or back first along the way.
-- **Speed:** 30, 50 (the default), 75 or 100 %. Start low, then go up.
-- Undo, Delete point, Clear path. **Other alliance** turns the path and S half a turn around the middle of the field.
+| Ready-made | Does | Points if all 4 go in | Time |
+|---|---|---|---|
+| Tip + park | shoots the preload (the 4 + the 3 nectar already in the cell tip the hive), parks in the loading zone | 28 | 6 s |
+| Tip + garden + park | the same, but first loads the pollen in our garden corner and shoots them at the other cell | 28 (the 4 more start the next tip) | 13 s |
+| Tip + leave | shoots, drives 3 ft away from the wall | 23 | 4 s |
+| Side start: tip + park | starts at our own drivers' wall, for a partner that needs the other spot | 28 | 7 s |
+| Only shoot | shoots | 20 | 3 s |
 
-The gray bars and squares are the hive's frame and the flowers. The page says so when the robot would come within 1 in of one of
-them or go into a wall. Every change is saved on the hub at once, with the length and the time the hub expects.
+They are drawn for red; blue gets them turned by half a turn, like the field. The garden pickup is a guess from the manual's drawing: try it slowly first.
 
-**Drive it:** put the robot on S, facing the way it shows, pick **33541 Auto: Drive Path**, INIT, read the line on the Driver Station
-(length, seconds, where to stand, warnings), START. The page can't move the robot. The OpMode doesn't need the page, only the saved path.
-It stops with the motors off at the end, when it can't move for 1 s, or when it is more than 18 in off the path. Without a position
-(Pinpoint dropout) it stands still and goes on when the position is back. It writes `/sdcard/FIRST/data/33541_path_<time>.csv`.
+**In a match:**
 
-- Repair the forward pod first (it doesn't count backward since 22 Dec): until then driving backward runs on the prediction alone.
-- TeleOp after it starts counting at S again, although the robot stands at the path's end: move S there, or use the walls / Limelight.
+1. Flower arms **up** (with the arms down the robot is 20.8 in long, the start limit is 18). 4 pollen in, robot at its spot.
+2. Pick **33541 Auto**, INIT. Gamepad 1 or 2: **dpad up / down** = which auto, **X / B** = blue / red, **dpad left / right** = start delay,
+   **Y** = half speed (for a try at home). The choice is kept for the next time.
+3. Read the screen: how the robot must stand ("Back flat against the audience wall, right side 5.7 in from the middle of that wall."),
+   points, time, and every line that starts with **!!** (battery below `AUTO_BATTERY_V`, no position, the robot was moved after INIT,
+   the path touches something, a start the rules don't allow). "OK" = nothing is wrong.
+4. START. Afterwards the Driver Station has **33541 TeleOp** ready.
 
-### Intake, supply and shooter on the path (22 Dec 2026)
+**TeleOp goes on from there.** The Pinpoint keeps counting between the two, so TeleOp knows where the robot stands: the shot light, auto aim and
+speed by distance work at once, the alliance is right, and stick up = away from our drivers. The screen says so before START;
+**gamepad 1 B** forgets it. It only counts within a minute after Auto and if the robot was moved less than 12 in.
 
-Pick a point, then under **Intake, supply and shooter**:
+**What happens by itself** (`control/PathEvents`, `control/PathFollower`):
 
-- **Intake on the way here:** intake and supply load on the way to this point (yellow on the page) and 0.3 s more
-  (`PATH_INTAKE_MORE_S`), like the right trigger with the shooter off. The intake is at the front, so **Front first** fits best.
-- **Stop here and shoot:** the robot stops there (white ring, dashed line to the hive), turns to the hive like the auto aim and shoots a
-  burst like A and the right trigger, with the speed for the distance. Then it drives on. S can have it too: that shoots the preload before driving.
-
-What happens by itself (`control/PathEvents`):
-
-- **Which hive:** S on the red side (x above 0) = red, on the blue side = blue. **Which cell:** the one that opens to the half of the field the robot
-  shoots from. On the side where the robot starts, that is the raised cell of the start; the other one is only up after the hive has tipped.
+- **Which cell:** the one that opens to the half of the field the robot shoots from. On the side where the robot starts, that is the raised cell
+  of the start; the other one is only up after the hive has tipped.
 - **The flywheel** starts 1.5 s before the shooting point (`PATH_SPINUP_S`), but not while the intake is on (the shooter opens the ball gate).
-- **It shoots** once it points at the hive and stands still, or after 2 s anyway (`PATH_AIM_MAX_S`).
+- **It shoots** once it points at the hive and stands still, or after 2 s anyway (`PATH_AIM_MAX_S`), with the speed for the distance.
 - **The burst is over** 0.5 s after the 4th pollen is counted, 1 s after the 3rd if no 4th is seen (`PATH_LAST_GAP_S`), or after 3 s of feeding (`AUTO_FEED_TIME`).
-- The page warns when it can't score from a shooting point, or when the path needs more than the 30 s of Auto.
-- The color sensor doesn't stop the intake: draw the path for 4 balls at most (G407), and stay on your own side in Auto (G402).
+- **Time runs out:** it leaves the burst or the wait early enough to still get to its last point. All motors are off 29.8 s after START (`AUTO_STOP_S`, G403).
+- **Something is in the way:** motors off for 0.7 s, then it tries again, 5 times. More than 18 in off the path: it stops.
+- **No position** (Pinpoint silent, no Odometry Setup) or a drive motor missing: it doesn't drive, but shoots the preload if the auto starts with that.
+  Position gone on the way: it stands until it is back.
+- The color sensor doesn't stop the intake: plan for 4 balls at most (G407).
 
-With bursts it also writes the shooter and pollen logs (stage `AUTO`). The path log says what it was doing (`doing`, `rpm`, `aim`, `hits`, `balls`).
+It writes `33541_path_<time>.csv` (place, wanted place, power, what it was doing), and the shooter and pollen logs (stage `AUTO`).
 
-Simulated (`PathSim autos`, 8 autos, 6 robots like ours, 60 bursts, one battery for driving and shooting): all arrive, every burst empties the robot,
-at most 2.5° off the hive and 1.2 in off the point. From rest (at S) feeding starts after 1.1–1.3 s, at a point on the way after 0.2 s (typical) to 1.5 s (just after loading).
-A flywheel start of 1.0 s or more before the point all came out the same; 0.6 s cost 0.2 s per burst.
+### Draw your own (web page, tab Auto)
+
+Open http://192.168.43.1:8080/33541 (home / practice only). Pick an auto, **Edit** (a ready-made one gives you a copy), **New** or **Copy**.
+
+- **S** is where the robot stands at INIT. Tap the field for the next point (20 at most). Drag a point to move it, its small circle to turn the robot there. Arrow
+  keys move it by an inch, Ctrl+Z takes a change back.
+- **On the way:** line, curve or S curve (drag the white squares); the robot turns evenly, or goes front or back first; **Intake on**; **Flower arms down**.
+- **At the point:** **Stop and shoot** (it points at the hive by itself; the green area shows where a burst scores), **Wait** some seconds (before the burst).
+- **Speed** 30, 50, 75 or 100 %: start low.
+- **Play** or drag along the 30 s bar to see where the robot is when.
+
+The page says in red when the robot would come within 1 in of the hive's frame or a flower, go into a wall or over the middle line (G402), shoot from where it can't
+score, start where it may not (G304) or need more than 30 s. Every change is saved on the hub at once. The page never moves the robot.
+
+Made after the example of [Pedro Pathing](https://pedropathing.com) (Bézier curves, a heading that follows the place on the path and not the clock, braking planned ahead),
+but written for this robot; the library is not installed. It uses our position, our gyro turning loop and the drive model fitted to our own logs.
+**Repair the forward pod first** (it doesn't count backward since 22 Dec): until then driving backward runs on the prediction alone.
+
+Simulated (`PathSim ready` and `PathSim autos`: 5 ready-made autos for red and blue, 8 others, 6 robots like ours, one battery for driving and shooting):
+all arrive, every burst empties the robot, at most 2.5° off the hive and 1.2 in off the point. From rest (at S) feeding starts after 1.1–1.3 s, at a point on the way
+after 0.2 s (typical) to 1.5 s (just after loading).
 
 ### The pollen counter (22 Dec 2026)
 
@@ -1353,11 +1355,11 @@ The learned state from 17 Dec is backed up in `backups/v17dec-learned/`.
 | Path | Contents |
 |---|---|
 | `RobotConstants.java` | Every name and number, with the reason behind it |
-| `subsystems/` | Intake, Supply (full power), Shooter (PIDF + battery compensation), Drivetrain (+ reversal cap), Localizer (Pinpoint pods + gyro, Limelight), PodDirections (which way each pod counts, blind ones), PositionBlend (pods weighed against the prediction), FieldWalls (walls correct the position), PodCount (the pods' own count for the counter hit), Flowers (the mirrored servos), ShotLight (the green / red light) |
-| `control/` | `FlywheelModel` (motor + flywheel physics), `PIDFController`, `DriveAssist` (field-centric, heading hold, counter hit), `PathPlan` (a drawn path: places, headings, speeds, what is in the way), `PathFollower` (drives it) |
-| `tuning/` | `BurstController` (one burst: per-pollen aims, supply hold, spin-up, flywheel power, counting, reports, counters), `PollenDetector`, `ShotWindow`, `BallReport`, `ShooterCalibrator`, `ShooterGainStore`, `ShooterLog`, `PollenLog`, `PathLog` |
+| `subsystems/` | Intake, Supply (full power), Shooter (PIDF + battery compensation), Drivetrain (+ reversal cap), Localizer (Pinpoint pods + gyro, Limelight), PodDirections (which way each pod counts, blind ones), PositionBlend (pods weighed against the prediction), FieldWalls (walls correct the position), PodCount (the pods' own count for the counter hit), Flowers (the mirrored servos), CarriedPose (from Auto to TeleOp), ShotLight (the green / red light) |
+| `control/` | `FlywheelModel` (motor + flywheel physics), `PIDFController`, `DriveAssist` (field-centric, heading hold, counter hit), `Auto` (one auto, and the ready-made ones), `PathPlan` (its way: places, headings, speeds, times, points, what is in the way), `PathFollower` (drives it), `PathEvents` (loads, waits, shoots on it) |
+| `tuning/` | `BurstController` (one burst: per-pollen aims, supply hold, spin-up, flywheel power, counting, reports, counters), `PollenDetector`, `ShotWindow`, `BallReport`, `ShooterCalibrator`, `ShooterGainStore`, `ShooterLog`, `PollenLog`, `PathLog`, `AutoStore` (the saved autos and the choice, `/sdcard/FIRST/settings/33541_autos.txt`) |
 | `opmodes/` | The OpModes above; `FeedControl` = the trigger logic shared by TeleOp, the test and Auto |
-| `web/` | `FieldView` (live pose, trail, the drawn path, the Driver Station map, the page's data), `FieldViewWeb` (the page on the Control Hub's web server; the page itself is `TeamCode/src/main/assets/fieldview33541.html`) |
+| `web/` | `FieldView` (live pose, trail, the Driver Station map, the page's data), `FieldViewWeb` (the page on the Control Hub's web server; the page itself is `TeamCode/src/main/assets/fieldview33541.html`) |
 
 Every run logs each loop to `/sdcard/FIRST/data/33541_shooter_<time>.csv`, and one row per pollen
 (aim, trim, speed, gap, supply hold, restart → hit, early stop) plus every report to

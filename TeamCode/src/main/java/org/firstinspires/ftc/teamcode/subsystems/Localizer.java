@@ -104,6 +104,11 @@ public class Localizer {
     // driver frame
     private double driverZero = 0;
 
+    // for the TeleOp after Auto: the Pinpoint's own pose, and where Auto left the robot
+    private double rawX = 0, rawY = 0, rawH = 0;
+    private FieldStart carried = null;
+    private boolean armsDown = false;
+
     // pose history for the Limelight's delay
     private static final int HIST = 128;
     private final double[] hT = new double[HIST], hX = new double[HIST], hY = new double[HIST], hH = new double[HIST];
@@ -124,6 +129,9 @@ public class Localizer {
         pinpointSilent = silent;
         if (pp != null) {
             try {
+                pp.update();                  // it went on counting since Auto
+                if (pp.getDeviceStatus() == GoBildaPinpointDriver.DeviceStatus.READY) carried = CarriedPose.take(new double[]{
+                        pp.getPosX(DistanceUnit.INCH), pp.getPosY(DistanceUnit.INCH), pp.getHeading(UnnormalizedAngleUnit.RADIANS)}, System.nanoTime());
                 configure(pp, ODO_FORWARD_SIGN, ODO_SIDEWAYS_SIGN, ODO_FORWARD_LEFT_MM, ODO_SIDEWAYS_AHEAD_MM);
                 pp.resetPosAndIMU();          // robot still for ~0.25 s at init: the gyro calibrates
             } catch (RuntimeException e) {
@@ -184,6 +192,9 @@ public class Localizer {
         powerLeft = left;
         volts = batteryVolts > 1 ? batteryVolts : NOMINAL_VOLTAGE;
     }
+
+    /** The flower arms are down in front of the robot (they reach a wall before its front does). */
+    public void setArmsDown(boolean down) { armsDown = down; }
 
     /** The driver says: the robot stands flat against a wall now (gamepad 1, left stick held down). */
     public void sayAtWall() { sayWall = true; }
@@ -246,6 +257,7 @@ public class Localizer {
         // position and the heading froze for 1-2 s after every one).
         if (ppStatus == GoBildaPinpointDriver.DeviceStatus.FAULT_BAD_READ || pinpoint.getLoopTime() <= 0) { badRead(); return; }
         badReads = 0;
+        rawX = x; rawY = y; rawH = h;
         ppReady = ppStatus == GoBildaPinpointDriver.DeviceStatus.READY;
         if (Double.isNaN(x) || Double.isNaN(y) || Double.isNaN(h)) { badRead(); return; }
         boolean gyroRate = ODO_GYRO_RATE && !Double.isNaN(wp);
@@ -286,6 +298,7 @@ public class Localizer {
             walls = start != null ? new FieldWalls(start.x, start.y, start.heading)
                     : new FieldWalls(SimShotDatabase.RED_INIT_X, SimShotDatabase.RED_INIT_Y, Math.PI);
         }
+        walls.setFrontBusy(armsDown);
         double wasX = walls.getAddX(), wasY = walls.getAddY();
         if (walls.update(dt, x, y, h, blend.getStepX(), blend.getStepY(), predicted, blend.getDoubt(), powerForward, powerLeft,
                 pods, blend.getStillS() >= 0.3, driven, sayWall)) wallsSaid++;
@@ -374,7 +387,27 @@ public class Localizer {
         fy = nowY - (ox * s + oy * c);
     }
 
+    // ------------------------------------------------------------------ from Auto to TeleOp
+
+    /** Where the robot is on the field as counted from this INIT spot (or by the Limelight): {x, y, heading}. */
+    public double[] fromStart(FieldStart start) {
+        if (onField) return getFieldPose();
+        return new double[]{start.fieldX(ox, oy), start.fieldY(ox, oy), start.heading + heading};
+    }
+
+    /** Auto, every loop: keep where the robot is for the TeleOp after it. */
+    public void keepForTeleOp(double[] fieldPose, boolean blue) {
+        if (ppOk) CarriedPose.save(fieldPose, new double[]{rawX, rawY, rawH}, blue, System.nanoTime());
+    }
+
+    /** Where the robot stands now because Auto ended here, or null. */
+    public FieldStart getCarried() { return setUp ? carried : null; }
+    public boolean isCarriedBlue() { return CarriedPose.isBlue(); }
+
     // ------------------------------------------------------------------ commands
+
+    /** Field-centric forward = this direction on the field (rad), for a robot that stood there at INIT. */
+    public void setDriverForward(double fieldHeading, FieldStart start) { driverZero = fieldHeading - start.heading; }
 
     /** "Forward here": field-centric forward = the way the robot faces now. */
     public void resetDriverForward() { driverZero = heading; }

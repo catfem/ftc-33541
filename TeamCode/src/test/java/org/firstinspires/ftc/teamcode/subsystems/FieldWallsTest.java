@@ -66,7 +66,16 @@ public class FieldWallsTest {
         // turned with its left side to the start wall (heading -90 deg), pushing left
         FieldWalls w = new FieldWalls(64.05, -12.75, Math.PI);
         assertTrue(w.update(DT, 9, 20, -Math.PI / 2, 0, 0, 0, 0, 0, -0.4, pods, true, true, true));
-        assertEquals(-9 + RobotConstants.ROBOT_SIZE_UNSURE_IN, w.getAddX(), 0.01);
+        assertEquals(-9 + RobotConstants.ROBOT_LEFT_IN - RobotConstants.ROBOT_BACK_IN + RobotConstants.ROBOT_SIZE_UNSURE_IN, w.getAddX(), 0.01);
+    }
+
+    @Test
+    public void theFlowerArmsAreNotTheRobotsFront() {
+        // the arms' tips on the far wall: the front is still 5 in away from it
+        double x = RobotConstants.FIELD_SIZE_IN - RobotConstants.ROBOT_BACK_IN - RobotConstants.ROBOT_FRONT_ARMS_IN;
+        walls.setFrontBusy(true);
+        assertFalse(stand(x, 5, 0, 0.6, 0, 2, true));
+        assertEquals(0, walls.getAddX(), 0);
     }
 
     @Test

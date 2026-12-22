@@ -28,3 +28,12 @@ dependencies {
     implementation project(':FtcRobotController')
     testImplementation 'junit:junit:4.13.2'
 }
+
+// The field web page on this PC, without the robot (src/test/.../web/FieldViewPreview.java)
+afterEvaluate {
+    tasks.register('fieldViewPreview', JavaExec) {
+        dependsOn 'compileDebugUnitTestSources'
+        classpath = tasks.getByName('testDebugUnitTest').classpath
+        mainClass = 'org.firstinspires.ftc.teamcode.web.FieldViewPreview'
+    }
+}

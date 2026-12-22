@@ -1,10 +1,15 @@
 package org.firstinspires.ftc.teamcode.web;
 
+import org.firstinspires.ftc.teamcode.control.Auto;
 import org.firstinspires.ftc.teamcode.control.PathPlan;
 import org.firstinspires.ftc.teamcode.subsystems.ShotZone;
 import org.firstinspires.ftc.teamcode.subsystems.SimShotDatabase;
 
+import org.firstinspires.ftc.teamcode.tuning.AutoStore;
+
 import java.util.Locale;
+
+import static org.firstinspires.ftc.teamcode.RobotConstants.*;
 
 /**
  * The live position for the two field views:
@@ -26,27 +31,26 @@ public final class FieldView {
     private FieldView() { }
 
     // Web handler publishes a complete immutable placement for the OpMode thread.
-    private static volatile FieldStart start;
-    public static FieldStart getStart() { return start; }
-
-    // The path drawn on the page. It starts at the INIT spot, so a new spot is a new plan.
-    private static volatile String pathText;
-    private static volatile PathPlan path;
-    /** The path "33541 Auto: Drive Path" drives, null = none drawn or no INIT spot placed. */
-    public static PathPlan getPath() { return path; }
-
-    static synchronized void setStart(FieldStart value) {
-        start = value;
-        plan();
+    private static volatile FieldStart placed;
+    /** This run's own: the auto's INIT spot, or where Auto ended (for the TeleOp after it). */
+    private static volatile FieldStart known;
+    /** Where the robot stood at INIT, null = nobody said. */
+    public static FieldStart getStart() {
+        FieldStart own = known;
+        return own != null ? own : placed;
     }
 
-    static synchronized void setPath(String text) {
-        pathText = text;
-        plan();
-    }
+    /** Placed on the page. */
+    static void setStart(FieldStart value) { placed = value; }
 
-    private static void plan() {
-        path = start == null || pathText == null ? null : PathPlan.parse(pathText, start.x, start.y, start.heading);
+    private static double volts = 0;
+    private static int balls = -1;
+    /** For the page's top line: battery, balls in the robot (-1: no color sensor). */
+    public static void setRobot(double batteryVolts, int ballsIn) {
+        synchronized (lock) {
+            volts = batteryVolts;
+            balls = ballsIn;
+        }
     }
 
     // Same dimensions as the generated presets, available even before an OpMode starts.
@@ -88,9 +92,14 @@ public final class FieldView {
 
     // ------------------------------------------------------------------ OpMode side
 
-    /** An OpMode started: the trail starts empty. */
-    public static void begin(String name) {
+    public static void begin(String name) { begin(name, null); }
+
+    /** An OpMode started: the trail starts empty. at = where the robot stood at INIT if this OpMode knows it, null = the page's spot. */
+    public static void begin(String name, FieldStart at) {
+        known = at;
         synchronized (lock) {
+            balls = -1;
+            volts = 0;
             run++;
             seq = 0;
             active = true;
@@ -168,6 +177,8 @@ public final class FieldView {
         boolean act, p, hd, su, of, hsp, hhd;
         double px, py, ph, v, w, lm, hx, hy, hh, age;
         String op, st;
+        double battery;
+        int inside;
         String color, description;
         boolean enabled;
         ShotZone zone;
@@ -176,6 +187,8 @@ public final class FieldView {
             description = shotText;
             enabled = shooterOn;
             zone = shotZone;
+            battery = volts;
+            inside = balls;
             r = run;
             sq = seq;
             long oldest = Math.max(0, seq - BUF);
@@ -200,22 +213,11 @@ public final class FieldView {
         sb.append(",\"pos\":").append(p).append(",\"hdg\":").append(hd);
         sb.append(",\"setup\":").append(su).append(",\"field\":").append(of);
         sb.append(HIVE_LAYOUT);
-        FieldStart placement = start;
-        sb.append(",\"start\":");
-        if (placement == null) sb.append("null");
-        else sb.append("{\"x\":").append(placement.x).append(",\"y\":").append(placement.y)
-                .append(",\"h\":").append(placement.degrees).append('}');
-        String drawn = pathText;
-        PathPlan plan = path;
-        if (drawn != null) {
-            sb.append(",\"path\":{\"text\":"); str(sb, drawn);
-            if (plan != null) {
-                sb.append(",\"in\":"); num(sb, plan.length(), 0);
-                sb.append(",\"s\":"); num(sb, plan.seconds, 1);
-                sb.append(",\"warn\":"); str(sb, plan.warning);
-            }
-            sb.append('}');
-        }
+        spot(sb.append(",\"start\":"), placed);
+        spot(sb.append(",\"at\":"), known);
+        sb.append(",\"rev\":").append(AutoStore.getRevision());
+        sb.append(",\"volts\":"); num(sb, battery, 2);
+        sb.append(",\"balls\":").append(inside);
         sb.append(",\"x\":"); num(sb, px, 2);
         sb.append(",\"y\":"); num(sb, py, 2);
         sb.append(",\"h\":"); num(sb, ph, 4);
@@ -241,8 +243,12 @@ public final class FieldView {
                 sb.append(']');
                 if (zone.arcs != null) {
                     sb.append(",\"expected\":"); num(sb, zone.expected, 1);
-                    sb.append(",\"arcs\":"); rows(sb, zone.arcs);
-                    sb.append(",\"spots\":"); rows(sb, zone.spots);
+                    int known = zone.arcs == ZONES[0].arcs ? 0 : zone.arcs == ZONES[1].arcs ? 1 : -1;
+                    if (known >= 0) sb.append(",\"cell\":").append(known);        // the page has these from autosJson
+                    else {
+                        sb.append(",\"arcs\":"); rows(sb, zone.arcs);
+                        sb.append(",\"spots\":"); rows(sb, zone.spots);
+                    }
                 }
                 sb.append('}');
             }
@@ -339,7 +345,71 @@ public final class FieldView {
         return '<';
     }
 
+    // ------------------------------------------------------------------ the page's autos
+
+    /** Where a burst can score, for the cell that is raised at the start (0) and the other one (1). */
+    private static final ShotZone[] ZONES = {ShotZone.at(false, 1, 0, 0), ShotZone.at(false, -1, 0, 0)};
+
+    /** The field and the robot as the code knows them, the list of autos (for the alliance that is chosen) and the choice. */
+    public static String autosJson() {
+        boolean blue = AutoStore.isBlue();
+        StringBuilder sb = new StringBuilder(4000);
+        sb.append("{\"rev\":").append(AutoStore.getRevision()).append(",\"chosen\":");
+        str(sb, AutoStore.getChosen().name);
+        sb.append(",\"blue\":").append(blue).append(",\"delay\":").append(AutoStore.getDelay());
+        sb.append(",\"robot\":"); rows(sb, new double[][]{{ROBOT_FRONT_IN, ROBOT_BACK_IN, ROBOT_LEFT_IN, ROBOT_RIGHT_IN, ROBOT_FRONT_ARMS_IN}});
+        sb.append(",\"field\":"); num(sb, FIELD_SIZE_IN, 1);
+        sb.append(",\"things\":"); rows(sb, PathPlan.things());
+        sb.append(",\"step\":"); num(sb, SimShotDatabase.RANGE_STEP_IN, 2);
+        for (int k = 0; k < 2; k++) {
+            sb.append(k == 0 ? ",\"zones\":[" : ",").append("{\"arcs\":"); rows(sb, ZONES[k].arcs);
+            sb.append(",\"spots\":"); rows(sb, ZONES[k].spots);
+            sb.append(k == 0 ? "}" : "}]");
+        }
+        sb.append(",\"autos\":[");
+        String comma = "";
+        for (Auto one : AutoStore.all()) {
+            Auto a = one.forAlliance(blue);
+            PathPlan plan = a.plan();
+            sb.append(comma).append("{\"name\":"); str(sb, a.name);
+            sb.append(",\"ready\":").append(a.ready).append(",\"start\":\"").append(a.start.text()).append("\",\"path\":\"").append(a.path);
+            sb.append("\",\"s\":"); num(sb, plan.seconds, 1);
+            sb.append(",\"score\":"); str(sb, Auto.score(plan));
+            sb.append(",\"warn\":"); str(sb, plan.warning);
+            sb.append('}');
+            comma = ",";
+        }
+        return sb.append("]}").toString();
+    }
+
+    /** What the robot makes of an auto (the page asks while it is drawn), null: not an auto. */
+    public static String planJson(String start, String path) {
+        Auto auto = Auto.read("draft", start, path);
+        if (auto == null) return null;
+        PathPlan plan = auto.plan();
+        StringBuilder sb = new StringBuilder(4000);
+        sb.append("{\"in\":"); num(sb, plan.length(), 0);
+        sb.append(",\"s\":"); num(sb, plan.seconds, 1);
+        sb.append(",\"score\":"); str(sb, Auto.score(plan));
+        sb.append(",\"warn\":"); str(sb, plan.warning);
+        sb.append(",\"note\":"); str(sb, plan.startNote);
+        sb.append(",\"place\":"); str(sb, auto.placement());
+        sb.append(",\"parts\":"); rows(sb, plan.parts().toArray(new double[0][]), 2);
+        double[][] play = plan.play().toArray(new double[0][]);
+        for (double[] p : play) p[3] = Math.toDegrees(p[3]);
+        sb.append(",\"play\":"); rows(sb, play, 2);
+        return sb.append('}').toString();
+    }
+
     // ------------------------------------------------------------------ JSON helpers
+
+    private static void spot(StringBuilder sb, FieldStart at) {
+        if (at == null) { sb.append("null"); return; }
+        sb.append("{\"x\":"); num(sb, at.x, 2);
+        sb.append(",\"y\":"); num(sb, at.y, 2);
+        sb.append(",\"h\":"); num(sb, Math.toDegrees(at.heading), 2);
+        sb.append('}');
+    }
 
     private static boolean finite(double v) { return !Double.isNaN(v) && !Double.isInfinite(v); }
 
@@ -351,13 +421,15 @@ public final class FieldView {
         else sb.append(r);
     }
 
-    private static void rows(StringBuilder sb, double[][] rows) {
+    private static void rows(StringBuilder sb, double[][] rows) { rows(sb, rows, 1); }
+
+    private static void rows(StringBuilder sb, double[][] rows, int decimals) {
         sb.append('[');
         for (int i = 0; i < rows.length; i++) {
             sb.append(i > 0 ? ",[" : "[");
             for (int j = 0; j < rows[i].length; j++) {
                 if (j > 0) sb.append(',');
-                num(sb, rows[i][j], 1);
+                num(sb, rows[i][j], decimals);
             }
             sb.append(']');
         }

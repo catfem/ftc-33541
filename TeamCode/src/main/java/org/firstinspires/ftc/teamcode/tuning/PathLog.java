@@ -9,7 +9,7 @@ import java.util.Date;
 import java.util.Locale;
 
 /**
- * CSV log of a driven path (33541 Auto: Drive Path), every loop: /sdcard/FIRST/data/33541_path_<time>.csv.
+ * CSV log of a driven path (33541 Auto), every loop: /sdcard/FIRST/data/33541_path_<time>.csv.
  * Field inches and degrees; speeds in/s; powers -1 to 1, + = forward, left, turning left; wanted = asked speed along the path;
  * done = share of the path, off = inches off it. doing = what the intake and the shooter do (PathEvents.describe), rpm and aim = the
  * flywheel's speed and what the next pollen should get, hits = pollen counted in this burst, balls = what the color sensor counts.

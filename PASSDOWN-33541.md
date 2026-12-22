@@ -83,11 +83,11 @@ need a field check. See [Shot light](README-33541.md#shot-light-21-dec-2026) for
   left stick held down 0.5 s = "standing flat against a wall now". Real logs: a 9 min drive no longer spreads over 418 in but 188 (the field allows ~128).
   Simulated with good pods: no worse than before. **To do:** repair the forward pod; measure the field wall to wall and the robot from its turning point to its front, left and right
   (`FIELD_SIZE_IN`, `ROBOT_*_IN`, then `ROBOT_SIZE_UNSURE_IN` = 0); a log of 3 s pushing on a wall forward, sideways and backward.
-- **22 Dec, installed 19:14, not tried on the robot yet: paths** (README "Paths"). Draw a path on the field web page (Edit path), it is saved on the hub,
-  and **33541 Auto: Drive Path** drives it. Made after Pedro Pathing's example; the library itself is not installed. Simulator only so far.
-  First runs: 30 or 50 %, free space, a hand on STOP. Repair the forward pod before a path that drives backward.
-- **22 Dec, built, not on the robot yet: the path loads and shoots** (README "Intake, supply and shooter on the path"). Per point: "Intake on the way here", "Stop here
-  and shoot" (S too). Red or blue hive and the cell come from where S and the point are. Simulator only (8 autos, 60 bursts). First run: no balls, 30 %, then one burst at S.
+- **23 Dec, built, not on the robot yet: the whole auto system** (README "Auto"). One OpMode, **33541 Auto**: ready-made autos and your own from the web page
+  (tab Auto), chosen after INIT with a gamepad (which one, red / blue, start delay, half speed). It loads, waits, lowers the flower arms and shoots on the way, keeps the
+  time, and TeleOp goes on from where it ended. The installed build (`d4e08f2`) still has the older "Auto: Drive Path" and "Auto: Shoot Preload".
+  Simulator only. First runs: half speed, free space, no balls, a hand on STOP; then with 4 pollen. Repair the forward pod before a path that drives backward.
+- **23 Dec: the hives' frame was drawn and checked a quarter turn wrong**, and the alliance was taken from x instead of y. Fixed in the page, the path check and the autos.
 - **22 Dec, built, not on the robot yet: the pollen counter works at ~25 ms per loop** (README "The pollen counter"). It missed pollen since the drive made the loop slower.
   TeleOp and Auto both use it. Real 21 Dec bursts: 4 counted in 29 of 32 (before 8). First check on the robot: 4 pollen, one burst, "Last burst" on the Driver Station shows 4 speeds.
 - **The robot is aluminium now, ~12 kg** (it was a wooden prototype). The simulator has both: last word `alu` or `wood`.
@@ -138,8 +138,7 @@ The local `master` now tracks `origin/master`. It used to track `upstream/master
 | **33541 Odometry Setup** | ours | Checks the pods and the gyro, drives the robot itself while A is held (3 turns left + right, ~20 in forward, ~20 in left) to measure the pods, saves |
 | **33541 Shooter Test + Log** | ours | Step test + bursts, then fits the flywheel model from its log |
 | **33541 Calibrate from latest log** | ours | Refits from the newest log on the hub: START applies, STOP cancels |
-| **33541 Auto: Shoot Preload** | ours | Spins up and shoots the preload with the TeleOp burst |
-| **33541 Auto: Drive Path** | ours | Drives the path drawn on the web page, once; loads on the way and shoots at the points marked for it; writes `33541_path_<time>.csv` (with bursts also the shooter and pollen logs) |
+| **33541 Auto** | ours | The autonomous: a ready-made auto or one from the web page, chosen after INIT with a gamepad; writes `33541_path_<time>.csv` and the shooter and pollen logs |
 | **Motor Test** | ours | One motor at a time |
 | **33541: Shooter Bot** | team (PR #2) | The team's simpler TeleOp: latched A stop, B shooter, RT feed, Y blocker, X flowers |
 | **33541: Hardware Check** | team (PR #2) | One wheel at a time at 15%, shooter encoder count check |

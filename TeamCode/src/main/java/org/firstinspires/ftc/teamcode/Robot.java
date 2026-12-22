@@ -74,6 +74,16 @@ public class Robot {
         shotLight = new ShotLight(hw);        // "rgb" light, if configured: yellow until it knows
     }
 
+    /** Between INIT and START: reads the position and the battery (once a second), moves nothing. */
+    public void look() {
+        for (LynxModule hub : hubs) hub.clearBulkCache();
+        localizer.update();
+        if (voltageTimer.seconds() < 1) return;
+        voltageTimer.reset();
+        double v = voltageSensor.getVoltage();
+        if (v > 1) voltage = voltRead = v;
+    }
+
     /** Call exactly once at the top of every loop. */
     public void update() {
         for (LynxModule hub : hubs) hub.clearBulkCache();
@@ -102,6 +112,7 @@ public class Robot {
 
         shooter.update(voltage);
         gate.setOpen(shooter.isEnabled());    // open while the shooter is on, brake while it is off
+        localizer.setArmsDown(flowers.isDown());
         flowers.update();                     // the first loop after START: both up (0), then released
         balls.update(intake.getPower(), shooter.isEnabled());
     }

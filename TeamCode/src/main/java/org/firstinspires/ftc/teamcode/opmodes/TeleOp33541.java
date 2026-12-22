@@ -15,6 +15,7 @@ import org.firstinspires.ftc.teamcode.tuning.BurstController;
 import org.firstinspires.ftc.teamcode.tuning.ShooterGainStore;
 import org.firstinspires.ftc.teamcode.tuning.PollenLog;
 import org.firstinspires.ftc.teamcode.tuning.ShooterLog;
+import org.firstinspires.ftc.teamcode.web.FieldStart;
 import org.firstinspires.ftc.teamcode.web.FieldView;
 import org.firstinspires.ftc.teamcode.web.FieldViewWeb;
 
@@ -55,6 +56,7 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *   START (alone)     speed by distance ON / OFF. ON: the A speed follows how far (and at what angle)
  *                     the robot is from the cell picked on gamepad 2; with the back against the
  *                     wall it is the tuned speed. OFF, marked spots, no position, or Y: it doesn't.
+ *   right stick click the Driver Station screen: short / with all details
  *   X                 flowers (flower1 and flower2, opposite ways) UP (at START, not held) / DOWN (held)
  *
  * Color sensor "color" at the intake: counts the balls going in and out (Driver Station line "Balls"). Gamepad 1
@@ -75,6 +77,10 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * Shot light ("rgb", goBILDA RGB Indicator Light): GREEN = a burst from here can go in, RED =
  * it can't, YELLOW = no position or no spot yet (see subsystems/ShotLight). After INIT it breathes
  * through all its colors until START.
+ *
+ * After "33541 Auto" (within a minute, the robot not carried away) it knows where the robot stands: position, shot light, auto aim
+ * and speed by distance work without a new INIT spot, the alliance is Auto's, and field-centric "forward" is away from that
+ * alliance's drivers. Gamepad 1 B before START: forget that, start as always.
  *
  * Live position: the Driver Station map at the bottom of the telemetry (allowed at events), and
  * at HOME / PRACTICE ONLY the web page http://192.168.43.1:8080/33541 (laptop or phone on the
@@ -115,35 +121,29 @@ public class TeleOp33541 extends LinearOpMode {
         ElapsedTime runClock = new ElapsedTime();
 
         telemetry.setDisplayFormat(Telemetry.DisplayFormat.MONOSPACE);
-        telemetry.addLine("33541 ready (drive / intake / supply / shooter).");
-        if (!robot.drive.isAvailable())
-            telemetry.addLine("  !! NO DRIVING: " + robot.drive.getMissing() + " not in the robot configuration !!");
-        telemetry.addLine("  " + robot.localizer.describe());
-        telemetry.addLine("  Presets: Limelight fix, then web INIT. Otherwise INIT facing your hive, back against the wall.");
-        telemetry.addLine("  Speed follows the distance to the cell (GP1 START = off).");
-        telemetry.addLine("  GP1 right bumper: auto aim at that cell (right stick = off).");
-        telemetry.addLine("  GP2 right stick click: preset alliance red / blue (starts red).");
-        telemetry.addLine("  GP2 left stick cycles cells and saved marks. Shooter off previews A or last shot.");
-        telemetry.addLine("  " + robot.shooter.model.describe());
-        telemetry.addLine("  " + burst.describeWindow(SHOOTER_NEAR_RPM));
-        telemetry.addLine(String.format(Locale.US, "  A speed %.0f | Y speed %.0f | %s",
-                SHOOTER_NEAR_RPM, SHOOTER_FAR_RPM, BurstController.perPollen()
-                        ? String.format(Locale.US, "PER-POLLEN control, trims %+.0f %+.0f %+.0f %+.0f",
-                            POLLEN_TRIM_RPM[0], POLLEN_TRIM_RPM[1], POLLEN_TRIM_RPM[2], POLLEN_TRIM_RPM[3])
-                        : "supply: full power, no stops"));
-        if (FIELD_VIEW_WEB)
-            telemetry.addLine("  live field view (home / practice only): http://192.168.43.1:8080" + FieldViewWeb.PAGE);
-        telemetry.update();
-        robot.shotLight.breatheUntilStart(this);      // waits for START
-        // field-centric "forward" = the way the robot faces NOW (it may have been turned since INIT)
+        FieldStart[] fromAuto = {robot.localizer.getCarried()};
+        boolean blueAuto = robot.localizer.isCarriedBlue();
+        if (fromAuto[0] != null) robot.shotLight.setBlueAlliance(blueAuto);
+        ElapsedTime sinceTold = new ElapsedTime();
+        robot.shotLight.breatheUntilStart(this, () -> {               // waits for START
+            robot.look();
+            if (gamepad1.b && !gamepad1.start) fromAuto[0] = null;
+            if (sinceTold.seconds() < 0.25) return;
+            sinceTold.reset();
+            ready(robot, burst, fromAuto[0], blueAuto);
+        });
         robot.localizer.update();
-        robot.localizer.resetDriverForward();
+        // field-centric "forward": away from the drivers (red: +y), else the way the robot faces NOW (it may have been turned since INIT)
+        if (fromAuto[0] != null) robot.localizer.setDriverForward(blueAuto ? -Math.PI / 2 : Math.PI / 2, fromAuto[0]);
+        else robot.localizer.resetDriverForward();
+        boolean details = false;
+        double loopMs = 0;
         loopTimer.reset();
         runClock.reset();
         ShooterLog log = new ShooterLog(AppUtil.ROBOT_DATA_DIR);
         PollenLog pollenLog = new PollenLog(AppUtil.ROBOT_DATA_DIR);
         burst.setPollenLog(pollenLog);
-        FieldView.begin("33541 TeleOp");
+        FieldView.begin("33541 TeleOp", fromAuto[0]);
 
         while (opModeIsActive()) {
             robot.update();
@@ -226,8 +226,8 @@ public class TeleOp33541 extends LinearOpMode {
             if (report == null) report = spot;
             robot.shotLight.update(robot.localizer, burst.getShotStartRpm(robot.shooter.getTargetRpm()),
                     burst.followsDistance(), burst.getShortRpm());
-            robot.shotLight.publishView(robot.shooter.isEnabled());
             robot.localizer.publishView(assist.getState());
+            FieldView.setRobot(robot.getVoltage(), robot.balls.size());
 
             log.setExtra(robot.getVoltageRead(), robot.getKnownAmps(), robot.localizer.getX(),
                     robot.localizer.getY(), Math.toDegrees(robot.localizer.getHeading()), assist.getState());
@@ -248,11 +248,19 @@ public class TeleOp33541 extends LinearOpMode {
             boolean ready = robot.shooter.isReady() || burst.isStartReady();
             if (ready && !wasReady) gamepad1.rumble(200);
             wasReady = ready;
+            if (gamepad1.right_stick_button && !prev.right_stick_button) details = !details;
             prev.copy(gamepad1);
 
             // ------------------------------------------------ telemetry
-            double loopMs = loopTimer.milliseconds();
+            loopMs += 0.05 * (loopTimer.milliseconds() - loopMs);
             loopTimer.reset();
+            if (sinceTold.seconds() < 0.1) continue;                 // writing all this takes longer than driving: ten times a second
+            sinceTold.reset();
+            robot.shotLight.publishView(robot.shooter.isEnabled());
+            if (!details) {
+                screen(robot, burst, feed, assist, ballReport, autoAim, aim, wrongNectar, lastSpot, loopMs);
+                continue;
+            }
             if (!MODEL_CONTROL) telemetry.addLine("!! MODEL CONTROL OFF (gamepad 2 both triggers): plain PIDF, no start-speed plan !!");
             telemetry.addData("Drive", robot.drive.isAvailable()
                     ? (gamepad1.left_bumper ? "SLOW" : "full speed")
@@ -297,6 +305,60 @@ public class TeleOp33541 extends LinearOpMode {
         robot.stopAll();
         log.close();
         pollenLog.close();
+    }
+
+    /** Before START. */
+    private void ready(Robot robot, BurstController burst, FieldStart fromAuto, boolean blueAuto) {
+        telemetry.addLine("33541 TELEOP");
+        if (fromAuto != null) {
+            telemetry.addLine(String.format(Locale.US, "Goes on where Auto ended: x %.0f, y %.0f, facing %d deg, %s", fromAuto.x, fromAuto.y, fromAuto.degrees, blueAuto ? "BLUE" : "RED"));
+            telemetry.addLine("  Stick up = away from the " + (blueAuto ? "blue" : "red") + " drivers. Not right? GP1 B");
+        } else {
+            FieldStart start = FieldView.getStart();
+            telemetry.addLine(start != null ? "INIT spot from the web page: x " + Math.round(start.x) + ", y " + Math.round(start.y) + ", facing " + start.degrees + " deg"
+                    : "INIT spot: back against the audience wall, facing our hive");
+            telemetry.addLine("  Stick up = the way the robot faces at START");
+        }
+        telemetry.addLine();
+        if (!robot.drive.isAvailable()) telemetry.addLine("!! NO DRIVING: " + robot.drive.getMissing() + " not in the robot configuration");
+        telemetry.addLine((robot.localizer.hasPose() ? "OK  " : "!! ") + robot.localizer.describe());
+        telemetry.addLine(String.format(Locale.US, "%s battery %.1f V", robot.getVoltage() < AUTO_BATTERY_V ? "!!" : "OK ", robot.getVoltage()));
+        telemetry.addLine("    " + robot.balls.getStatus());
+        telemetry.addLine();
+        telemetry.addLine(String.format(Locale.US, "A %.0f rpm (follows the distance) | Y %.0f rpm", SHOOTER_NEAR_RPM, SHOOTER_FAR_RPM));
+        if (BurstController.perPollen()) telemetry.addLine(String.format(Locale.US, "Pollen trims %+.0f %+.0f %+.0f %+.0f",
+                POLLEN_TRIM_RPM[0], POLLEN_TRIM_RPM[1], POLLEN_TRIM_RPM[2], POLLEN_TRIM_RPM[3]));
+        telemetry.addLine(burst.describeWindow(SHOOTER_NEAR_RPM));
+        telemetry.addLine(robot.shooter.model.describe());
+        if (FIELD_VIEW_WEB) telemetry.addLine("Web page (home / practice only): http://192.168.43.1:8080" + FieldViewWeb.PAGE);
+        telemetry.update();
+    }
+
+    /** The short screen: what the drivers need in a match. */
+    private void screen(Robot robot, BurstController burst, FeedControl feed, DriveAssist assist, BallReport report, boolean autoAim, double[] aim,
+                        boolean wrongNectar, String lastSpot, double loopMs) {
+        if (!MODEL_CONTROL) telemetry.addLine("!! MODEL CONTROL OFF (GP2 both triggers)");
+        if (!robot.drive.isAvailable()) telemetry.addLine("!! NO DRIVING: " + robot.drive.getMissing() + " not in the configuration");
+        if (!robot.localizer.hasPose()) telemetry.addLine("!! NO POSITION: check the Pinpoint and the Odometry Setup");
+        if (wrongNectar) telemetry.addLine("!! THE OPPONENT'S NECTAR (G408): spit it out");
+        telemetry.addData("Shot", robot.shotLight.describe());
+        String wait = burst.startWaitInfo(robot.shooter.isEnabled(), feed.shooting);
+        telemetry.addData("Shooter", !robot.shooter.isEnabled() ? "off (A)" : String.format(Locale.US, "%s | %.0f of %.0f rpm",
+                feed.spinWait ? burst.spinUpStatus(feed.sinceTrigger()) : feed.feeding ? "pollen " + Math.min(4, burst.getNextBall() + 1)
+                        : wait.isEmpty() ? robot.shooter.getStatus() : wait, robot.shooter.getCurrentRpm(), robot.shooter.getTargetRpm()));
+        telemetry.addData("Aim", !autoAim ? "by hand" : aim == null ? "CAN'T AIM: no position or no marks"
+                : String.format(Locale.US, "%s %+.1f deg", assist.isAimed() ? "AIMED" : "turning", Math.toDegrees(aim[0])));
+        telemetry.addData("Balls", robot.balls.getStatus());
+        telemetry.addData("Drive", "%s%s", gamepad1.left_bumper ? "SLOW, " : "", assist.getState());
+        telemetry.addData("Flowers", robot.flowers.isDown() ? "DOWN" : "up");
+        telemetry.addData("Battery", "%.1f V | loop %.0f ms", robot.getVoltage(), loopMs);
+        telemetry.addData("Last burst", burst.getLastBurstInfo());
+        if (!lastSpot.isEmpty()) telemetry.addData("Shot spot", lastSpot);
+        report.addTelemetry(telemetry);
+        String map = FieldView.mapText(FIELD_MAP_TRAIL_S);
+        if (map != null) telemetry.addLine(map);
+        telemetry.addLine("(GP1 right stick click: all details)");
+        telemetry.update();
     }
 
     private static double deadband(double v) {

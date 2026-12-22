@@ -51,6 +51,9 @@ public class Flowers {
         }
     }
 
+    /** For Auto: down or up, only sent when it changes. */
+    public void setDown(boolean wanted) { if (wanted != down) toggle(); }
+
     /** Up <-> down. */
     public void toggle() { toggle(System.nanoTime() / 1e9); }
 

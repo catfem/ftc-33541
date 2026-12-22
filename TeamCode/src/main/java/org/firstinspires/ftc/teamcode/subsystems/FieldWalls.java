@@ -30,6 +30,7 @@ public class FieldWalls {
     private double addX = 0, addY = 0;                       // odometry frame
     private final double[] pushS = new double[4], through = new double[4], unsure = {0, 0};     // unsure: field x, y
     private int fixes = 0;
+    private boolean frontBusy = false;
     private String info = "";
 
     public FieldWalls(double startX, double startY, double startH) {
@@ -37,6 +38,9 @@ public class FieldWalls {
         this.startY = startY;
         this.startH = startH;
     }
+
+    /** The flower arms are down: what the front touches then is a flower or the arms' tips, not the front on a wall. */
+    public void setFrontBusy(boolean busy) { frontBusy = busy; }
 
     /** How far the robot reaches from its turning point in this direction (rad, from its front, + = left). */
     static double reach(double dir) {
@@ -76,6 +80,7 @@ public class FieldWalls {
         double px = powerForward * cp - powerLeft * sp, py = powerForward * sp + powerLeft * cp;
         double square = Math.abs(Math.IEEEremainder(fh, Math.PI / 2));
         int saidWall = -1;
+        boolean saidFront = false;
         double saidGap = 0, saidBest = Double.MAX_VALUE;
         for (int i = 0; i < 4; i++) {
             double sign = i % 2 == 0 ? 1 : -1, fx = fieldX(x, y), fy = fieldY(x, y), g = gap(i, fx, fy, fh);
@@ -98,7 +103,8 @@ public class FieldWalls {
             double robotDir = (i == 0 ? 0 : i == 1 ? Math.PI : i == 2 ? Math.PI / 2 : -Math.PI / 2) - fh;
             double rf = Math.cos(robotDir), rl = Math.sin(robotDir);
             boolean sees = Math.abs(rf) > Math.abs(rl) ? pods.canSeeForward(rf) : pods.canSeeLeft(rl);
-            boolean pushes = driven && push > WALL_PUSH_POWER && push > 1.5 * Math.abs(i < 2 ? py : px) && Math.abs(v) < WALL_STILL_IPS
+            boolean touches = !frontBusy || rf < 0.5;
+            boolean pushes = touches && driven && push > WALL_PUSH_POWER && push > 1.5 * Math.abs(i < 2 ? py : px) && Math.abs(v) < WALL_STILL_IPS
                     && square < WALL_SQUARE_RAD && (sees || quiet);
             pushS[i] = pushes ? pushS[i] + dt : 0;
             if (pushS[i] >= WALL_PUSH_S && Math.abs(g) <= Math.min(WALL_REACH_IN, 2 + unsure[i / 2] + doubt)) {
@@ -110,12 +116,16 @@ public class FieldWalls {
             }
             if (said && square < SAY_SQUARE_RAD) {
                 double cost = Math.abs(g) - (push > 0.1 ? 200 * push : 0);                      // the way it pushes, else the nearest
-                if (cost < saidBest) { saidBest = cost; saidWall = i; saidGap = g; }
+                if (cost < saidBest) { saidBest = cost; saidWall = i; saidGap = g; saidFront = !touches; }
             }
         }
         if (!said) return false;
         if (path > WALL_STILL_IPS * dt) {
             info = "stand still against the wall, then hold the stick down";
+            return false;
+        }
+        if (saidWall >= 0 && saidFront) {
+            info = "the flower arms are in front of it: lift them first";
             return false;
         }
         if (saidWall < 0 || Math.abs(saidGap) > SAY_REACH_IN) {

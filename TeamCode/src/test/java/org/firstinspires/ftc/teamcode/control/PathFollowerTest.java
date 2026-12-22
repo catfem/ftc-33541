@@ -46,9 +46,18 @@ public class PathFollowerTest {
     @Test public void stopsAtAWall() {
         PathPlan plan = PathPlan.parse("100;60,0,0,h", 0, 0, 0);
         PathSim.Result q = PathSim.drive(plan, PathSim.ALU[0], PathSim.wall(40));
+        assertTrue(q.toString(), q.seconds > 6);                           // it tried again and again first
         assertEquals(q.toString(), PathFollower.State.BLOCKED, q.state);
         double[] last = q.trace.get(q.trace.size() - 1);
         assertEquals(0, Math.abs(last[7]) + Math.abs(last[8]) + Math.abs(last[9]), 0);       // motors off
+    }
+
+    @Test public void goesOnWhenTheWayIsFree() {
+        PathSim.Trouble other = PathSim.wall(40);
+        other.wallGone = 4;
+        PathSim.Result q = PathSim.drive(PathPlan.parse("100;60,0,0,h", 0, 0, 0), PathSim.ALU[0], other);
+        assertEquals(q.toString(), PathFollower.State.DONE, q.state);
+        assertTrue(q.toString(), q.end < 1);
     }
 
     @Test public void slowPathsAreSlow() {
@@ -73,12 +82,16 @@ public class PathFollowerTest {
 
     @Test public void warnsAboutTheHiveAndTheFlowers() {
         assertEquals("", PathPlan.parse("50;40,-50,180,h;0,-52,180,h", 60, -13, Math.PI).warning);
-        String through = PathPlan.parse("50;0,0,180,h", 60, 0, Math.PI).warning;
+        String through = PathPlan.parse("50;0,-20,180,h", 60, -20, Math.PI).warning;
         assertTrue(through, through.contains("hive"));
-        String flower = PathPlan.parse("50;60,24,180,h", 60, -13, Math.PI).warning;
+        String flower = PathPlan.parse("50;24,-60,180,h", 60, -13, Math.PI).warning;
         assertTrue(flower, flower.contains("flower"));
         assertEquals("", PathPlan.parse("50;50,-13,180,h", 64, -13, Math.PI).warning);       // the usual INIT spots: no false alarm
         assertEquals("", PathPlan.parse("50;-50,13,0,h", -64, 13, 0).warning);
+        // between the hives: free. Across them, or along beyond one: its frame is there
+        assertTrue(PathPlan.parse("50;40,-25,180,h;0,-25,180,h", 64, -13, Math.PI).warning.contains("hive frame"));
+        assertTrue(PathPlan.parse("50;0,-45,90,h;0,-20,90,h", 0, -60, Math.PI / 2).warning.contains("hive frame"));
+        assertEquals("", PathPlan.parse("50;0,-13,180,h", 64, -13, Math.PI).warning);
         assertTrue(PathPlan.parse("50;75,0,180,h", 60, 0, Math.PI) == null);
         String wall = PathPlan.parse("50;70,-13,180,h", 60, -13, Math.PI).warning;
         assertTrue(wall, wall.contains("wall"));
