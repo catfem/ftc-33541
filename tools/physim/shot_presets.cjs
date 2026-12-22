@@ -26,9 +26,9 @@ const CELL_X = (LIP_X + PEAK_X) / 2;                  // the middle of the openi
 const WALL = 72;
 const FLOWERS = [[-69.25, -24], [-24, 69.25], [69.25, 24], [24, -69.25]];
 
-// ---- robot: the exit from the point the odometry tracks. CAD: exit 105 mm ahead of the sideways pod
-// and 52 mm right of the forward pod; the 21 Dec setup put those 170 mm behind and 28 mm left of it.
-const EXIT_AHEAD = -2.5, EXIT_LEFT = -0.95, EXIT_Z = 10.6;
+// ---- robot: the exit from the point the robot turns about. CAD: on the middle line of the wheels, a
+// little behind their middle (1.5 in there, 2.5 in from where the 21 Dec setup turned).
+const EXIT_AHEAD = -2.5, EXIT_LEFT = 0, EXIT_Z = 10.6;
 // CAD outline from that same point: back plate 5.4 in behind the exit, intake out, 14.6 in wide.
 const BACK = 7.95, FRONT = 12.8, HALF_WIDTH = 7.3;
 const INIT_X = WALL - BACK;                           // back against the wall, facing its hive

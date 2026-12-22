@@ -14,10 +14,12 @@ import java.util.Locale;
  * Odometry Setup" OpMode (the team runs it on purpose); read when the robot starts. Nothing else
  * changes it.
  *
- * "setup=pinpoint2" (21 Dec 2026): both pods' directions measured by a push. An older file
- * ("setup=pinpoint") took the sideways pod's direction from the CAD, and if the CAD guess is wrong
- * a sideways push reads backwards: the counter hit then drives away from its spot (towards the
- * push) instead of back. An old file is NOT used: no position until the setup is run again.
+ * "setup=pinpoint3" (22 Dec 2026): measured with the drive motors, after REVERSE_STRAFE put the strafe
+ * right. Which way the sideways pod counts and which way the robot strafes must agree, or the counter
+ * hit drives away from its spot (towards the push) instead of back. The older files are from before:
+ * "pinpoint" (sideways pod guessed from the CAD) ran away with the old strafe, "pinpoint2" (pushed by
+ * hand, the other way round) would run away with the new one. They are NOT used: no position until
+ * the setup is run again.
  */
 public final class OdometryStore {
 
@@ -25,7 +27,7 @@ public final class OdometryStore {
 
     /** false = never touch the file (PC tests). */
     public static boolean persist = true;
-    /** The saved setup is the old one (sideways direction not measured): run the setup again. */
+    /** The saved setup is from before the strafe fix: run the setup again. */
     public static boolean oldSetup = false;
 
     private OdometryStore() {}
@@ -46,7 +48,7 @@ public final class OdometryStore {
                 String[] kv = line.trim().split("=");
                 if (kv.length != 2) continue;
                 String k = kv[0].trim(), s = kv[1].trim();
-                if (k.equals("setup")) { pinpoint = s.equals("pinpoint2"); oldSetup = s.equals("pinpoint"); continue; }
+                if (k.equals("setup")) { pinpoint = s.equals("pinpoint3"); oldSetup = !pinpoint; continue; }
                 double v;
                 try {
                     v = Double.parseDouble(s);
@@ -72,7 +74,7 @@ public final class OdometryStore {
         if (!persist) return true;
         try {
             ReadWriteFile.writeFile(file(), String.format(Locale.US,
-                    "setup=pinpoint2\nforwardSign=%s\nsidewaysSign=%s\nforwardLeftMm=%s\nsidewaysAheadMm=%s\n",
+                    "setup=pinpoint3\nforwardSign=%s\nsidewaysSign=%s\nforwardLeftMm=%s\nsidewaysAheadMm=%s\n",
                     RobotConstants.ODO_FORWARD_SIGN, RobotConstants.ODO_SIDEWAYS_SIGN,
                     RobotConstants.ODO_FORWARD_LEFT_MM, RobotConstants.ODO_SIDEWAYS_AHEAD_MM));
             return true;

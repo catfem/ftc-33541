@@ -58,7 +58,7 @@ FREE_IPS = 435 * 2 * math.pi / 60 * 52 / 25.4
 TURN_ARM_IN = 252 / 25.4
 
 DT = 0.0005
-AIM_EXIT_RIGHT_IN = 0.95         # the exit is this far right of the tracked point (CAD)
+AIM_EXIT_RIGHT_IN = 0.0          # the exit is this far right of the tracked point (CAD: on the middle line)
 
 
 def wrap(a):

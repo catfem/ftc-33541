@@ -37,6 +37,13 @@ public class RobotConstants {
     /** Drive: goBILDA mecanum usually needs the left side reversed. Flip if a side drives backwards. */
     public static boolean REVERSE_LEFT_DRIVE  = true;
     public static boolean REVERSE_RIGHT_DRIVE = false;
+    /**
+     * Left stick left / right drove the robot the other way while forward and turning were right (team,
+     * 22 Dec 2026): each side's front and back motor are swapped (LF <-> LB, RF <-> RB), seen from the
+     * shooter end. true turns only the sideways part round, for the sticks, the counter hit and the
+     * Odometry Setup alike. Set it to false if those plugs are ever swapped back.
+     */
+    public static boolean REVERSE_STRAFE = true;
 
     // ---------------------------------------------------------------- drive
     /** Drive speed while gamepad 1 left bumper is held (slow mode, for lining up a shot). */
@@ -67,9 +74,18 @@ public class RobotConstants {
      * Forward pod's distance to the LEFT of the turning centre (mm) and the sideways pod's
      * distance AHEAD of it (the Pinpoint's X and Y offsets). CAD: forward pod 53 mm to one side,
      * sideways pod 142.5 mm from the middle of the 4 wheels (front assumed = +y in the CAD).
-     * The setup's spin measures both.
+     * The setup measures both. These defaults = SHOT_REF_* (the setup of 21 Dec); without a
+     * saved setup there is no position, so they are never driven on.
      */
-    public static double ODO_FORWARD_LEFT_MM = 53, ODO_SIDEWAYS_AHEAD_MM = 142.5;
+    public static double ODO_FORWARD_LEFT_MM = 28.2, ODO_SIDEWAYS_AHEAD_MM = 169.6;
+    /**
+     * The point of the robot that the shot tables and auto aim are worked out for, given by where the pods
+     * are from it: the point the robot turned about in the 21 Dec setup. Another setup tracks a slightly
+     * different point (wherever it turns about then); ShotLight converts, so a new setup doesn't move the
+     * shots. (That setup said the sideways pod is BEHIND, counting backwards: with the strafe motors the
+     * other way round, that is a pod ahead, counting forwards. The distance is the same.)
+     */
+    public static final double SHOT_REF_FORWARD_LEFT_MM = 28.2, SHOT_REF_SIDEWAYS_AHEAD_MM = 169.6;
     /** Read the Pinpoint (an I2C read, ~1-2 ms) at most this often; the pose is carried on in between. */
     public static double ODO_PERIOD_S = 0.02;
     /**
@@ -127,10 +143,11 @@ public class RobotConstants {
     public static boolean SHOT_SPEED_BY_DISTANCE = true;
     /**
      * AUTO AIM (22 Dec 2026, gamepad 1 right bumper): the heading hold turns the robot to the hive cell
-     * picked on gamepad 2 and keeps it there. The shooter's exit is this far right of the point the
-     * odometry tracks (CAD), so the robot aims that much further left.
+     * picked on gamepad 2 and keeps it there. How far the shooter's exit is RIGHT of the shot tables'
+     * point (the robot aims that much further left): 0, the CAD has it on the middle line of the wheels.
+     * If every aimed shot lands to one side: 1 in here = about 1 degree.
      */
-    public static double AIM_EXIT_RIGHT_IN = 0.95;
+    public static double AIM_EXIT_RIGHT_IN = 0;
     /** "AIMED" on the Driver Station: within this angle (deg). The simulated burst wants +-4. */
     public static double AIM_DONE_DEG = 2.5;
     /** Red when the speed needed here is this much above what the battery gives (rpm). */

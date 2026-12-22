@@ -158,8 +158,8 @@ public class ShotLight {
     public double[] spot(Localizer loc) {
         if (guide == Guide.MARKS || !loc.hasPose()) return null;
         boolean fixed = loc.isOnField();
-        double[] p = fieldPose(fixed ? loc.getX() : loc.getOdomX(), fixed ? loc.getY() : loc.getOdomY(), 0,
-                fixed, FieldView.getStart());
+        double[] p = fieldPose(fixed ? loc.getX() : loc.getOdomX(), fixed ? loc.getY() : loc.getOdomY(),
+                fixed ? loc.getHeading() : loc.getOdomHeading(), fixed, FieldView.getStart());
         return spot(p[0], p[1]);
     }
 
@@ -184,21 +184,22 @@ public class ShotLight {
         boolean field = (fixed || start != null) && count(true) > 0;
         if (!fit(field)) return null;
         double[] p = marksPose(loc, start, field);
-        return aim(p, field ? hx : loc.toFieldX(hx, hy), field ? hy : loc.toFieldY(hx, hy), facingDeg, loc.getVx(), loc.getVy());
+        return aim(p, field ? hx : loc.toFieldX(hx, hy), field ? hy : loc.toFieldY(hx, hy), facingDeg,
+                AIM_EXIT_RIGHT_IN - refLeft(), loc.getVx(), loc.getVy());   // marks are in the tracked point's frame
     }
 
     /** At the preset cell from this field pose; vx, vy = the robot's speed forward and left (in/s). */
     double[] presetAim(double[] pose, double vx, double vy) {
         double side = blueAlliance ? -1 : 1;
         return aim(pose, side * (guide == Guide.FAR_SIDE ? -1 : 1) * SimShotDatabase.CELL_OFFSET_IN,
-                side * SimShotDatabase.RED_INIT_Y, SHOOTER_FACING_DEG, vx, vy);
+                side * SimShotDatabase.RED_INIT_Y, SHOOTER_FACING_DEG, AIM_EXIT_RIGHT_IN, vx, vy);
     }
 
-    private static double[] aim(double[] pose, double x, double y, double facing, double vx, double vy) {
+    private static double[] aim(double[] pose, double x, double y, double facing, double exitRight, double vx, double vy) {
         double dx = x - pose[0], dy = y - pose[1], r = Math.hypot(dx, dy);
         if (r < 6) return null;                              // on top of it: no way to face
         double there = Math.atan2(dy, dx) - pose[2];         // the cell's direction from the robot's front
-        return new double[]{wrap(there - Math.toRadians(facing) + Math.asin(AIM_EXIT_RIGHT_IN / r)),
+        return new double[]{wrap(there - Math.toRadians(facing) + Math.asin(exitRight / r)),
                 (vx * Math.sin(there) - vy * Math.cos(there)) / r};
     }
 
@@ -209,9 +210,22 @@ public class ShotLight {
                 loc.getOdomHeading() + start.heading};
     }
 
-    /** {x, y, heading} on the field from a Limelight pose, or from odometry and where INIT was. */
+    /** How far ahead / left of the point the odometry tracks the shot tables' point is (in). */
+    private static double refAhead() { return moved(ODO_SIDEWAYS_AHEAD_MM - SHOT_REF_SIDEWAYS_AHEAD_MM); }
+    private static double refLeft() { return moved(ODO_FORWARD_LEFT_MM - SHOT_REF_FORWARD_LEFT_MM); }
+    /** More than 3 in is not another turning point but a pod that was moved: then take the turning point itself. */
+    private static double moved(double mm) { return Math.abs(mm) > 76 ? 0 : mm / 25.4; }
+
+    /**
+     * {x, y, heading} on the field of the shot tables' point (SHOT_REF_*), from a Limelight pose, or from
+     * odometry and where INIT was.
+     */
     double[] fieldPose(double x, double y, double heading, boolean fieldFix, FieldStart start) {
         if (fieldFix) return new double[]{x, y, heading};
+        // Turning swings the tables' point round the tracked one; at INIT both start from the same spot.
+        double c = Math.cos(heading), s = Math.sin(heading), ahead = refAhead(), left = refLeft();
+        x += ahead * c - left * s - ahead;
+        y += ahead * s + left * c - left;
         if (start != null) return new double[]{start.fieldX(x, y), start.fieldY(x, y), heading + start.heading};
         // Place the whole run in FTC coordinates, even with only the simulator start.
         double side = blueAlliance ? -1 : 1;

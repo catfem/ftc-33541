@@ -14,7 +14,7 @@ the shooter is on (A / Y), so a burst never waits for it.
 | **33541 Shooter Test + Log** | Step test + bursts, then calibrates the flywheel model from its log |
 | **33541 Calibrate from latest log** | Calibrates from the newest log on the hub; START applies it, STOP cancels |
 | **33541 Auto: Shoot Preload** | Spins up from rest and shoots the preload with the TeleOp burst (see Auto below) |
-| **33541 Odometry Setup** | Once: checks the 2 odometry pods on the Pinpoint (plugs, directions), checks its gyro, measures the pods from 5 turns by hand and a push forward and left, saves (see "Drive, position and battery" below) |
+| **33541 Odometry Setup** | Once, all on gamepad 1: the robot drives itself while A is held (turns 3 times left and right, then ~20 in forward and left), you say if it went the right way, Y saves. Measures the 2 odometry pods, checks their plugs and the gyro (see "Drive, position and battery" below) |
 
 ## Controls (TeleOp)
 
@@ -40,8 +40,13 @@ the shooter is on (A / Y), so a burst never waits for it.
 **Drive motors:** `LF`, `RF`, `LB`, `RB` (mecanum, brake when the sticks are let go).
 They must all be in the robot configuration. If one is missing, TeleOp still starts, shows
 "NO DRIVING: ... not in the robot configuration" and only the mechanism works. If a side drives
-backwards, flip `REVERSE_LEFT_DRIVE` / `REVERSE_RIGHT_DRIVE`; if strafing goes the wrong way, check
-that LF / RF / LB / RB are on the right wheels.
+backwards, flip `REVERSE_LEFT_DRIVE` / `REVERSE_RIGHT_DRIVE`; if only strafing goes the wrong way, flip
+`REVERSE_STRAFE` (all in `RobotConstants`) and run the Odometry Setup again.
+
+**22 Dec: left / right was the wrong way round.** Left stick left drove the robot right, while forward and
+turning were fine. `REVERSE_STRAFE = true` turns only the sideways part round, for the sticks, the counter
+hit and the setup alike. That is what swapped front and back motors on each side look like (LF ↔ LB,
+RF ↔ RB); if those plugs are ever swapped back, set it to `false`. Shooter Bot has its own signs and is unchanged.
 
 **Gamepad 2 (after each burst it rumbles):**
 
@@ -585,18 +590,27 @@ silent it is reported with its hub and bus, then left alone for the rest of the 
 stops answering.
 
 **Before the first use, run "33541 Odometry Setup":**
-1. Turn the robot LEFT by hand, 5 full turns, keeping its middle on the same spot, and press A
-   (the screen counts the turns from the Pinpoint's own angle). How far each pod rolled per turn
-   is how far it sits from the middle. It also says if the pod plugs are swapped or the Pinpoint
-   is upside down.
-2. Push it straight forward a little (~10 cm) and press A. A turn alone can't tell "forward pod
-   on the left, counting forwards" from "on the right, counting backwards"; this push settles
-   it.
-3. Push it straight LEFT a little (~10 cm, sideways, not turning it) and press A. The same for
-   the sideways pod: ahead of the middle counting one way, or behind counting the other.
-   A push that turns the robot more than 6° is refused (push again).
-4. Y saves. Optional first: hold A and the robot spins 2 turns itself; its position must stay
-   within 1 in. The screen also shows how far the robot moved (forward / left) if you push it.
+The drive motors do the moving and the gyro counts the turns; nobody turns or pushes the robot by hand
+(since 22 Dec: by hand its middle wanders). Put it on the tiles with ~3 ft free all round, keep it still at
+INIT, press START. Gamepad 1:
+1. **Hold A**: it turns 3 times left, then 3 times right on the spot. How far each pod rolled per turn is how
+   far it sits from the point the robot turns about. Did it turn left first? A = yes, X = no.
+2. **Hold A**: it drives ~20 in forward and stops. Did it go forward (intake first)? A = yes, X = no. A turn
+   alone can't tell "forward pod on the left, counting forwards" from "on the right, counting backwards";
+   this drive settles it.
+3. **Hold A**: it drives ~20 in left and stops. Did it go left? A = yes, X = no. The same for the sideways pod.
+4. **Y saves.** Optional first: hold A for 2 more turns (its position must stay within 1 in), or drive around
+   with the sticks and come back to the same place (the position must come back to 0).
+
+- **Letting go of A stops the robot at once**, holding it again goes on. The sticks drive it slowly at any
+  time to make room; in the middle of a movement that starts the movement over. B starts from the beginning.
+- **The questions matter.** If a motor direction and a pod direction are both wrong, the numbers look right
+  to the robot. X stops the setup and says what to change.
+- It also stops with the reason if the pod plugs are swapped, a pod doesn't touch the floor, the Pinpoint is
+  upside down or the robot doesn't turn.
+- About 25 s of driving. In the drive simulator (13 robots) it measures both pods within 2.5 mm with four
+  equal motors. With one or two weak motors it finds another turning point 8–23 mm beside the middle. The
+  position is still right: it is then the position of that point. (`OdometryCalibrationTest` runs the real code on made-up robots.)
 
 **21 Dec: the counter hit flew off towards a push.** Before 21 Dec there was no step 3: the
 sideways pod's side came from the CAD (ahead of the middle when the forward pod is on the left).
@@ -609,10 +623,13 @@ power, and keeps going. More PID gain can't fix that: it only pushes the wrong w
 - `tools/physim/drivesim2d.py backwards` (standing hits, counter hit on): with the right odometry
   every hit is back within 0.2 in. With the sideways pod backwards, every hit, even a small bump
   or a hit from the front, ends 85–128 in away at 43–57 in/s.
-- A setup saved before 21 Dec (`setup=pinpoint` in `33541_odometry.txt`) is no longer used: no
-  position and no counter hit until the setup is run again (it saves `setup=pinpoint2`). The
-  screen says "the saved setup is the OLD one". Field-centric and the heading hold still work.
-- Step 3 says if the old guess was wrong for this robot.
+- **22 Dec: the other half of it was the strafe itself.** The logs only show that the strafe motors and the
+  sideways pod disagreed. With the strafe the wrong way round (see "Drive motors"), the setup pushed by
+  hand on 21 Dec made them agree by having the pod backwards too, so the position was mirrored sideways. With
+  the strafe right, that setup would run away again. So no setup saved before 22 Dec is used any more
+  (`setup=pinpoint`, `pinpoint2` in `33541_odometry.txt`): no position, counter hit, auto aim or speed by
+  distance until the setup is run again (it saves `setup=pinpoint3`). The screen says "the saved setup is
+  the OLD one". Field-centric and the heading hold still work.
 - Not added: a guard that stops the counter hit when it speeds away from its spot. Without
   encoders on the drive motors, a robot shoving ours looks the same, and in the sim it tripped
   in 79 of 396 runs of real hits, shoves and pins, even only beyond 20 in from the spot.
@@ -943,8 +960,8 @@ team tuned (0 change). Everywhere else each of the 4 pollen gets the same change
 
 | Distance to the opening (in) | 28 | 30 | 32 | 34 | 36 | 38 | 40 | 42 | 44 | 46 | 48 (wall) |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Speed change (rpm) | +206 | +114 | +30 | −25 | −56 | −70 | −72 | −66 | −51 | −29 | 0 |
-| Pollen in, of 4 | 2.1 | 2.4 | 2.7 | 2.9 | 3.0 | 3.0 | 3.0 | 3.0 | 3.0 | 2.9 | 2.9 |
+| Speed change (rpm) | +207 | +114 | +30 | −23 | −54 | −67 | −68 | −65 | −53 | −31 | −4 |
+| Pollen in, of 4 | 2.1 | 2.5 | 2.7 | 2.9 | 3.0 | 3.0 | 3.0 | 3.0 | 3.0 | 2.9 | 2.9 |
 
 - **Distances** are from the robot centre to the middle of the raised opening, along the floor. The
   wall is the farthest straight-on spot. At an angle the robot can stand farther away, up to 69 in,
@@ -968,14 +985,14 @@ corrections. Submitting again replaces the report, share/back undoes it. Saved i
 `33541_shot_distance.txt`. In the burst simulator with the table 200 rpm wrong on purpose (28–40 in),
 reports brought bursts back from 0.5–0.7 to 3.0 of 4.
 
-**The fixed-speed presets.** With speed by distance off, there are 511 best spots at 23 speeds
-(4,125–4,675 rpm, every 25). Each speed and cell has its own green area. The light uses the planned
+**The fixed-speed presets.** With speed by distance off, there are 569 best spots at 25 speeds
+(4,125–4,800 rpm, up to every 25). Each speed and cell has its own green area. The light uses the planned
 first pollen's speed, rounded to the nearest preset within 25 rpm. Outside that range the light says
 in yellow that the speed has no good spot. Both kinds use:
 
 - **The hive in the Competition Manual** (figures 9-8 to 9-11): pivot 43.95 in up, raised cell tilted
   30°, a 20 in wide house-shaped opening from 53.5 in (lip) to 65.6 in (peak), hives 25.5 in apart.
-- **Our CAD:** the exit is 10.6 in above the floor, 2.5 in behind and 0.95 in right of the point
+- **Our CAD:** the exit is 10.6 in above the floor, on the middle line and 2.5 in behind the point
   the odometry tracks; the flat back is 7.95 in behind that point and the intake 12.8 in ahead.
 - **The team's 120 pollen reports** (19–21 Dec), all shot with the robot's back against the wall:
   launch angle, exit speed, scatter and how much lower pollen 2–4 land are fitted to them.
@@ -984,10 +1001,10 @@ in yellow that the speed has no good spot. Both kinds use:
 |---|---|---|---|
 | 4,200 | 39 | 35–44 | 2.7 |
 | 4,300 | 40 | 34–46 | 3.0 |
-| **4,400 (usual)** | **42** | **32–51** | **3.0** |
+| **4,400 (usual)** | **41** | **32–51** | **3.0** |
 | 4,500 | 34 | 31–51 | 2.8 |
-| 4,600 | 31 | 30–32 | 2.6 |
-| 4,675 | 30 | 30 | 2.4 |
+| 4,600 | 31 | 29–33 | 2.5 |
+| 4,700 | 30 | 29–30 | 2.4 |
 
 Green is where the model gets at least 90% of that speed's best and at least 2 of 4 in. It reaches
 3 in past the wall, so a small position error doesn't turn the wall spot red. The opening faces outward, so
@@ -1035,8 +1052,8 @@ The Driver Station shows "AIMED" within 2.5° (`AIM_DONE_DEG`), or how far it st
 - It uses the same position as the shot light: Limelight, then web INIT, then sim INIT. With a wrong
   starting place it aims at the wrong place. Without a position it says so and does nothing. With saved marks
   selected it aims at the marked hive.
-- The shooter's exit is 0.95 in right of the point the odometry tracks (CAD, `AIM_EXIT_RIGHT_IN`), so
-  the robot aims about 1–2° further left than straight at the cell.
+- The CAD has the shooter's exit on the middle line of the robot, so it aims straight at the cell. If every
+  aimed shot lands to one side, `AIM_EXIT_RIGHT_IN` corrects it: 1 in is about 1° (+ = aim further left).
 - It is the heading hold with the hive as its target, using the same gains. The turn rate needed to
   stay on the cell while driving is added directly, so it doesn't lag behind.
 - It only aims. The burst does not wait for it: watch for "AIMED" before pulling the trigger.
@@ -1046,11 +1063,11 @@ loop times); median, worst in brackets:
 
 | | On the cell within 2° after | Turns past it by | Error 1 s later |
 |---|---|---|---|
-| Standing, 20° off | 0.36 s (0.41) | 0° (1.2) | 0.9° (1.2) |
-| Standing, 45° off | 0.49 s (0.72) | 0° (3.3) | 0.9° (1.7) |
-| Standing, 90° off | 0.64 s (0.96) | 0° (9.1) | 1.0° (1.5) |
-| Standing, 179° off | 0.83 s (1.37) | 0° (28.8) | 1.1° (28.8) |
-| Driving past at full stick, 45 in away | 0.45 s (1.57) | 1.2° (7.8) | 1.7° (4.1) |
+| Standing, 20° off | 0.34 s (0.41) | 0° (1.0) | 0.9° (1.1) |
+| Standing, 45° off | 0.49 s (0.70) | 0° (3.2) | 0.9° (1.7) |
+| Standing, 90° off | 0.64 s (0.96) | 0° (9.2) | 1.0° (1.5) |
+| Standing, 179° off | 0.83 s (1.37) | 0° (28.6) | 1.1° (28.6) |
+| Driving past at full stick, 45 in away | 0.45 s (1.57) | 1.3° (7.9) | 1.8° (4.2) |
 
 The worst cases in the big turns are the heaviest, most slippery robot. Not yet tried on the real robot.
 

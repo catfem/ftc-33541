@@ -58,6 +58,33 @@ public class AutoAimTest {
         assertNull(light.presetAim(new double[]{-SimShotDatabase.CELL_OFFSET_IN, 12, 0}, 0, 0));     // on top of the cell
     }
 
+    @Test public void aNewOdometrySetupDoesNotMoveTheShots() {
+        double left0 = RobotConstants.ODO_FORWARD_LEFT_MM, ahead0 = RobotConstants.ODO_SIDEWAYS_AHEAD_MM;
+        ShotLight light = new ShotLight(null);
+        try {
+            for (FieldStart start : new FieldStart[]{null, FieldStart.parse("40,-20,90")})
+                for (double heading = -3; heading <= 3; heading += 0.5) {
+                    double[] want = null;
+                    // The 21 Dec setup, then the CAD's middle: the same robot moves, another point of it is tracked.
+                    for (double[] pods : new double[][]{{28.2, 169.6}, {53, 142.5}}) {
+                        RobotConstants.ODO_FORWARD_LEFT_MM = pods[0];
+                        RobotConstants.ODO_SIDEWAYS_AHEAD_MM = pods[1];
+                        // Tracked point from the 21 Dec point (in, ahead / left), and how far it has moved since INIT.
+                        double a = (169.6 - pods[1]) / 25.4, l = (28.2 - pods[0]) / 25.4;
+                        double c = Math.cos(heading), s = Math.sin(heading);
+                        double x = 12 + a * c - l * s - a, y = 7 + a * s + l * c - l;
+                        double[] pose = light.fieldPose(x, y, heading, false, start), spot = light.spot(pose[0], pose[1]);
+                        double[] got = {spot[0], spot[1], light.presetAim(pose, 0, 0)[0]};
+                        if (want == null) want = got;
+                        else assertArrayEquals(want, got, 1e-9);
+                    }
+                }
+        } finally {
+            RobotConstants.ODO_FORWARD_LEFT_MM = left0;
+            RobotConstants.ODO_SIDEWAYS_AHEAD_MM = ahead0;
+        }
+    }
+
     @Test public void powerTurnsTowardsTheTargetAndNeverOverFull() {
         assertTrue(DriveAssist.headingPower(0.5, 0, 0) > 0);       // target to the left: turn left
         assertTrue(DriveAssist.headingPower(-0.5, 0, 0) < 0);

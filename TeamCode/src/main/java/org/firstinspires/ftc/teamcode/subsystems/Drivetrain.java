@@ -82,11 +82,19 @@ public class Drivetrain {
         volts = batteryVolts > 1 ? batteryVolts : NOMINAL_VOLTAGE;
         if (!known) return;
         double free = DRIVE_FREE_RPM * 2 * Math.PI / 60 * DRIVE_WHEEL_RADIUS_MM / 25.4;   // in/s at 12 V
-        double turn = omega * DRIVE_TURN_ARM_MM / 25.4;
-        e[0] = (vxIps - vyIps - turn) / free;    // fl
-        e[1] = (vxIps + vyIps - turn) / free;    // bl
-        e[2] = (vxIps + vyIps + turn) / free;    // fr
-        e[3] = (vxIps - vyIps + turn) / free;    // br
+        mix(vxIps / free, -vyIps / free, -omega * DRIVE_TURN_ARM_MM / 25.4 / free, e);
+    }
+
+    /**
+     * Robot motion (+ = forward, right, clockwise) to the wheels fl, bl, fr, br. The same for the powers
+     * and for the wheel speeds the odometry sees, so REVERSE_STRAFE turns both round together.
+     */
+    public static void mix(double forward, double right, double clockwise, double[] wheels) {
+        double side = REVERSE_STRAFE ? -right : right;
+        wheels[0] = forward + side + clockwise;
+        wheels[1] = forward - side + clockwise;
+        wheels[2] = forward - side - clockwise;
+        wheels[3] = forward + side - clockwise;
     }
 
     /**
@@ -97,10 +105,7 @@ public class Drivetrain {
     public void driveRobotCentric(double forward, double strafe, double turn) {
         if (!isAvailable()) return;
         double denom = Math.max(Math.abs(forward) + Math.abs(strafe) + Math.abs(turn), 1.0);
-        u[0] = (forward + strafe + turn) / denom;
-        u[1] = (forward - strafe + turn) / denom;
-        u[2] = (forward - strafe - turn) / denom;
-        u[3] = (forward + strafe - turn) / denom;
+        mix(forward / denom, strafe / denom, turn / denom, u);
         capped = 0;
         if (DRIVE_REVERSAL_CAP && groundKnown) {
             for (int k = 0; k < 4; k++) {

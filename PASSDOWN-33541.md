@@ -12,7 +12,7 @@ the right speed gets 2 of 4 or more in: 28 in from the opening out to the wall, 
 Reports of bursts shot away from the wall teach the speed for that distance and leave the wall tune alone.
 **Auto aim:** gamepad 1 right bumper turns the robot to the selected cell and keeps it there, right stick = off.
 **To check on the robot:** that auto aim turns the right way and stops on the hive; a few reported bursts from 28–34 in, where the simulated speed is least sure.
-With it off, the light uses 511 fixed-speed best spots at 23 speeds (32–51 in straight on at 4,400 rpm).
+With it off, the light uses 569 fixed-speed best spots at 25 speeds (32–51 in straight on at 4,400 rpm).
 Both use the Limelight-corrected field pose after a valid fix, otherwise the field page's saved INIT
 placement and heading. With neither, INIT in line with your hive, the robot's back against the wall
 on the initially raised cell's side, front facing the hive.
@@ -33,9 +33,12 @@ need a field check. See [Shot light](README-33541.md#shot-light-21-dec-2026) for
   fix for **the chassis swinging back and forth while standing still** (`8aff067`: the heading
   hold's damping was too strong for the hub's real loop speed). After `8aff067` only the README
   and this page changed.
-- **Odometry Setup: done.** The new kind (`setup=pinpoint2`) was saved on the hub at 11:26. It
-  measured the sideways pod counting the other way and sitting **behind** the middle, where the
-  old CAD guess had it ahead. That backwards sideways axis is why the robot flew towards a push.
+- **22 Dec, not installed yet:** left / right driving was the wrong way round and is fixed
+  (`REVERSE_STRAFE`), and the Odometry Setup now drives the robot itself (gamepad 1, hold A) instead of
+  being turned and pushed by hand. Also new: speed by distance and auto aim (README).
+- **After installing: run 33541 Odometry Setup once.** The setup saved on 21 Dec was measured with the
+  strafe the wrong way round and is ignored: without a new one there is no position, counter hit,
+  auto aim or speed by distance.
 - **Next:** test standing still and the counter hit on the real robot (step 3 below).
 - **Not pushed:** branch `team33541-odometry-sideways` (`9a3f682`, `8aff067`, `12d2d3f` and this
   page) is only on this laptop. `master` on GitHub is `8429866`.
@@ -79,7 +82,7 @@ The local `master` now tracks `origin/master`. It used to track `upstream/master
 | OpMode | Whose | What it does |
 |---|---|---|
 | **33541 TeleOp** | ours | Driving (field-centric, heading hold, counter hit), intake/supply/shooter, bursts, gamepad 2 reports, shot light |
-| **33541 Odometry Setup** | ours | Checks the pods and the gyro, measures the pods (5 turns by hand, a push forward, a push left), saves |
+| **33541 Odometry Setup** | ours | Checks the pods and the gyro, drives the robot itself while A is held (3 turns left + right, ~20 in forward, ~20 in left) to measure the pods, saves |
 | **33541 Shooter Test + Log** | ours | Step test + bursts, then fits the flywheel model from its log |
 | **33541 Calibrate from latest log** | ours | Refits from the newest log on the hub: START applies, STOP cancels |
 | **33541 Auto: Shoot Preload** | ours | Spins up and shoots the preload with the TeleOp burst |
@@ -138,6 +141,10 @@ Both PRs added `subsystems/Shooter.java`. Master's stayed, and PR #2's class was
   |---|---|---|
   | Forward pod | counts +1, 25.8 mm left | counts +1, 28.2 mm left |
   | Sideways pod | counts +1, 158.5 mm **ahead** | counts **−1**, 169.6 mm **behind** |
+
+  **22 Dec correction:** the logs only prove that the strafe motors and the sideways pod disagreed. The
+  strafe itself was the wrong way round (team, 22 Dec), so this table's new column had the pod backwards
+  to match. Both are put right now; setups saved before 22 Dec are ignored (`setup=pinpoint3` is the new kind).
 
   The old guess got both the sideways pod's direction and its side wrong. Turning in place still
   read right, because the two errors cancel there. A sideways push read backwards.
@@ -237,11 +244,11 @@ search changed only these:
 ## What to do next, in order
 
 1. ~~Install `8aff067`.~~ Done 12:08 (as `12d2d3f`).
-2. ~~Run 33541 Odometry Setup.~~ Done 11:26. Run it again only if the pods are moved:
-   - Keep the robot still at INIT (the gyro zeroes then).
-   - Turn it 5 times by hand, push it forward, then push it **left**. Y saves; hold A for the
-     spin check.
-   - Pushes that turn the robot more than 6° are refused; mark again and push straighter.
+2. **Install the 22 Dec build, then run 33541 Odometry Setup** (again only if the pods or the drive
+   motors' plugs are changed):
+   - ~3 ft free all round, robot still at INIT (the gyro zeroes then). Gamepad 1.
+   - Hold A: it turns, then drives forward, then left. After each it asks if it went that way: A = yes,
+     X = no (it then says what to change). Letting go of A stops it. Y saves.
 3. **Check the standing wobble on the real robot.**
    - In TeleOp, let go of the sticks for 60 s with the flywheel off. Then bump the robot from
      each side, with the counter hit on (dpad right) and off.
@@ -254,7 +261,7 @@ search changed only these:
    - In the sim, KP 3.3 with KD 0.24 swung again on the light builds.
 5. **Test the counter hit** after the setup: standing, hit from the front, the sides and the
    corners. It should drive back to its spot and stop. If it ever runs off **towards** a
-   push, the setup is wrong. Rerun it and read what step 3 says.
+   push, the setup is wrong: run it again, and answer the questions by what the robot really does.
 6. **Push the branch and open a PR** for `team33541-odometry-sideways` (when the team says so).
 7. **Shot light:**
    - Put the light on a servo port as `rgb`.
@@ -400,7 +407,7 @@ noted):
 - **Settings on the hub** (`/sdcard/FIRST/settings/`):
   - `33541_shooter_pidf.txt`: model, gains, speeds, trims
   - `33541_shooter_window_dec19b.txt`: gamepad 2 reports
-  - `33541_odometry.txt`: the setup (must say `setup=pinpoint2`)
+  - `33541_odometry.txt`: the setup (must say `setup=pinpoint3`)
 - **Sims:**
   - Shooter (runs the robot's own code): `sh tools/physim/run.sh learn 80 101 13.45 ...`. See
     README "21 Dec: 2/2, where the misses come from".

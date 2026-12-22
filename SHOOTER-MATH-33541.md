@@ -602,10 +602,10 @@ climbing over the lip. Far out, it has to be fast to reach. Best speed for the b
 change from the speed at the wall (robot centre to opening; `SimShotDatabase.SPEED`):
 
 ```
-28 in   +206 rpm      36 in   −56 rpm      44 in   −51 rpm
-30 in   +114          38 in   −70          46 in   −29
-32 in    +30          40 in   −72          48.3 in    0   (back against the wall)
-34 in    −25          42 in   −66          60 in at 45°  +184
+28 in   +207 rpm      36 in   −54 rpm      44 in   −53 rpm
+30 in   +114          38 in   −67          46 in   −31
+32 in    +30          40 in   −68          48.3 in    0   (back against the wall)
+34 in    −23          42 in   −65          60 in at 45°  about +180
 ```
 
 The burst uses `aim = wall aim + table(distance, angle) + learned(distance)` for every pollen. How sure
