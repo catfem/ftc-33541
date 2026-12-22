@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode.web;
 import org.firstinspires.ftc.teamcode.control.Auto;
 import org.firstinspires.ftc.teamcode.control.PathSim;
 import org.firstinspires.ftc.teamcode.subsystems.ShotZone;
+import org.firstinspires.ftc.teamcode.subsystems.StatusLight;
 import org.firstinspires.ftc.teamcode.tuning.AutoStore;
 
 import java.io.File;
@@ -106,17 +107,20 @@ public final class FieldViewPreview extends NanoHTTPD {
             double left = q[0] - rows.get(0)[0] - (System.nanoTime() - begin) * 1e-9;
             if (left > 0) Thread.sleep((long) (left * 1000));
             double dt = Math.max(1e-3, q[0] - last[0]), h = Math.toRadians(q[3]), x = q[1], y = q[2];
+            boolean inZone = false;
             if (auto != null) {                                            // from the INIT spot, as the robot counts
                 double dx = x - auto.start.x, dy = y - auto.start.y, c = Math.cos(auto.start.heading), s = Math.sin(auto.start.heading);
                 x = dx * c + dy * s;
                 y = -dx * s + dy * c;
                 boolean red = !auto.isBlue();
                 ShotZone zone = ShotZone.at(!red, q[1], q[2], h);
+                inZone = zone.inZone;
                 FieldView.setShot(zone.inZone ? "green" : "red", zone.inZone ? "GREEN: in the zone" : "RED: no shot from here", doing.get(i).equals("SHOOTING"), zone);
                 h -= auto.start.heading;
             }
             FieldView.publish(true, true, true, false, x, y, h, Math.hypot(q[1] - last[1], q[2] - last[2]) / dt, Math.toRadians(q[3] - last[3]) / dt, doing.get(i));
-            FieldView.setRobot(12.6, auto == null ? -1 : doing.get(i).equals("SHOOTING") ? 2 : 4);
+            int balls = auto == null ? -1 : doing.get(i).equals("SHOOTING") ? 2 : 4;
+            FieldView.setRobot(12.6, balls, balls < 4 ? StatusLight.Sign.SHOOT : inZone ? StatusLight.Sign.FULL_SHOOT : StatusLight.Sign.FULL);
             last = q;
         }
         FieldView.end();

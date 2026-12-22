@@ -70,7 +70,7 @@ public class ShooterTest33541 extends LinearOpMode {
         telemetry.addLine("The flywheel will run up to FULL power. Keep hands clear.");
         telemetry.addLine(robot.shooter.model.describe());
         telemetry.update();
-        robot.shotLight.breatheUntilStart(this);      // waits for START
+        robot.light.breatheUntilStart(this);      // waits for START
         clock.reset();
 
         while (opModeIsActive()) {

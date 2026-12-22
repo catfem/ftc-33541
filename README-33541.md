@@ -1134,6 +1134,28 @@ loop times as in the logs): all arrive. Ours at 100 %: 0.5 in or less beside the
 corners (it cuts them on purpose, `PATH_CUT_IN`), 2.7 in at worst on the longest path (202 in, curves and corners, 6.2–6.6 s; at 50 %: 0.5 in, 9.1–9.3 s). The settings are the `PATH_*` numbers in
 `RobotConstants`, found by a search over all robots at once.
 
+## The RGB light: a color per state (23 Dec 2026)
+
+One goBILDA RGB Indicator Light, a **servo named `rgb`**. It shows what matters most right now, the first line that is true:
+
+| Light | Means | Driver |
+|---|---|---|
+| **Red, flashing** | The opponent's nectar is in the robot (G408), or more than 4 balls (G407) | Left trigger: spit it out |
+| **Orange** | The supply is at full power and doesn't turn for 0.4 s: stuck (or its encoder cable is out) | Left trigger, then again |
+| **White**, a short blink | The color sensor counted a ball in | |
+| **Purple** | **4 of 4 balls**, shooter off | Drive to where it turns green |
+| **Purple / green in turn** | 4 of 4 balls, and a burst scores from here | A, then right trigger |
+| **Blue** | Shooter on, right spot, the flywheel is not at its speed yet | Wait |
+| **Green** | A burst scores from here (shooter on: and the flywheel is ready) | Shoot |
+| **Red** | No burst scores from here | Drive |
+| **Yellow** | It doesn't know: no position, or no shot spot | See the Driver Station |
+
+- Green, red and yellow mean what they always did (see [Shot light](#shot-light-21-dec-2026)). With fewer than 4 balls they show while loading too.
+- The balls are counted by the color sensor, so pollen put in by hand (the preload) don't count: no purple for those.
+- The Driver Station line "Light" and the web page (Live) say the same in words. **33541: RGB Test** shows every sign for 3 s.
+- It changes at most twice a second (`LIGHT_BLINK_S`). `subsystems/StatusLight` decides, `SHOT_LIGHT_ON = false` turns it off.
+- Tested on the PC only, not on the robot yet.
+
 ## Shot light (21 Dec 2026)
 
 **After INIT, until START, the light breathes through all its colors** (22 Dec): red to violet and back in 6 s
@@ -1143,8 +1165,8 @@ From START on it is the shot light described here.
 A goBILDA RGB Indicator Light (PWM) on a servo port, configured as a **servo named `rgb`**.
 Without it in the configuration, TeleOp runs as before.
 
-Run **33541: RGB Test** and press START to cycle red, yellow and green every 2 seconds.
-Compare the light with the commanded colour and servo port on the Driver Station.
+Run **33541: RGB Test** and press START to see every sign for 3 seconds.
+Compare the light with the color and servo port on the Driver Station.
 The standard hub outputs about 1,104 µs for red at 0.280, above the 1,100 µs cutoff.
 [goBILDA indicator](https://www.gobilda.com/rgb-indicator-light-pwm-controlled/) · [PWM settings](https://crossbotics.com/ftc-helper/docs/reference/parts/lights/)
 
@@ -1355,7 +1377,7 @@ The learned state from 17 Dec is backed up in `backups/v17dec-learned/`.
 | Path | Contents |
 |---|---|
 | `RobotConstants.java` | Every name and number, with the reason behind it |
-| `subsystems/` | Intake, Supply (full power), Shooter (PIDF + battery compensation), Drivetrain (+ reversal cap), Localizer (Pinpoint pods + gyro, Limelight), PodDirections (which way each pod counts, blind ones), PositionBlend (pods weighed against the prediction), FieldWalls (walls correct the position), PodCount (the pods' own count for the counter hit), Flowers (the mirrored servos), CarriedPose (from Auto to TeleOp), ShotLight (the green / red light) |
+| `subsystems/` | Intake, Supply (full power), Shooter (PIDF + battery compensation), Drivetrain (+ reversal cap), Localizer (Pinpoint pods + gyro, Limelight), PodDirections (which way each pod counts, blind ones), PositionBlend (pods weighed against the prediction), FieldWalls (walls correct the position), PodCount (the pods' own count for the counter hit), Flowers (the mirrored servos), CarriedPose (from Auto to TeleOp), ShotLight (can a burst score from here), StatusLight (the RGB light) |
 | `control/` | `FlywheelModel` (motor + flywheel physics), `PIDFController`, `DriveAssist` (field-centric, heading hold, counter hit), `Auto` (one auto, and the ready-made ones), `PathPlan` (its way: places, headings, speeds, times, points, what is in the way), `PathFollower` (drives it), `PathEvents` (loads, waits, shoots on it) |
 | `tuning/` | `BurstController` (one burst: per-pollen aims, supply hold, spin-up, flywheel power, counting, reports, counters), `PollenDetector`, `ShotWindow`, `BallReport`, `ShooterCalibrator`, `ShooterGainStore`, `ShooterLog`, `PollenLog`, `PathLog`, `AutoStore` (the saved autos and the choice, `/sdcard/FIRST/settings/33541_autos.txt`) |
 | `opmodes/` | The OpModes above; `FeedControl` = the trigger logic shared by TeleOp, the test and Auto |

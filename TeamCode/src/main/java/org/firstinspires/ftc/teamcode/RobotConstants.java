@@ -155,14 +155,17 @@ public class RobotConstants {
     /** Driver Station map: trail of the last this many seconds. */
     public static double FIELD_MAP_TRAIL_S = 5.0;
 
-    // ---------------------------------------------------------------- shot light (subsystems/ShotLight)
+    // ---------------------------------------------------------------- light (subsystems/StatusLight), shot zone (subsystems/ShotLight)
     /** goBILDA RGB Indicator Light (PWM), a servo in the configuration. Missing = no light. */
     public static final String SHOT_LIGHT_NAME = "rgb";
     /** false = the light stays off. */
     public static boolean SHOT_LIGHT_ON = true;
     /** Servo position per colour (goBILDA Product Insight #4: 1100 us red ... 1500 us green; below red = off). */
     // 0.280 gives 1104 us on a standard hub servo port, just above the 1100 us cutoff.
-    public static double LIGHT_OFF = 0.0, LIGHT_RED = 0.280, LIGHT_YELLOW = 0.388, LIGHT_GREEN = 0.500, LIGHT_VIOLET = 0.722;
+    public static double LIGHT_OFF = 0.0, LIGHT_RED = 0.280, LIGHT_ORANGE = 0.333, LIGHT_YELLOW = 0.388, LIGHT_GREEN = 0.500,
+            LIGHT_BLUE = 0.611, LIGHT_VIOLET = 0.722, LIGHT_WHITE = 1.0;
+    /** Two colors in turn: each this long (s). White this long for every ball the color sensor counts in (s). */
+    public static double LIGHT_BLINK_S = 0.25, LIGHT_COUNTED_S = 0.15;
     /** After INIT, until START: through all the colors and back in this long (s). 0 = just yellow. */
     public static double LIGHT_BREATH_S = 6;
     /** Which way the shooter fires, degrees from the robot's front (0 = forward, 180 = backward). */
@@ -358,6 +361,8 @@ public class RobotConstants {
     /** Supply power while feeding (1 = full). No battery slow-down, no stops, no slow feed. */
     public static double SUPPLY_FEED_POWER = 1.0;
     public static double SUPPLY_REVERSE_POWER = -0.6;
+    /** At full power and not turning for this long (s): the light says it is stuck. */
+    public static double SUPPLY_STUCK_S = 0.4;
     /**
      * INTAKING (right trigger, shooter OFF) the supply runs slower, at this speed, held by a PID (22 Dec
      * 2026, team request). A pollen that brakes it gets more power, up to full. Shooting never uses this:

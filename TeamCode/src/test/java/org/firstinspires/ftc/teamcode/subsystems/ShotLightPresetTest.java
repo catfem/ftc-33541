@@ -17,7 +17,7 @@ public class ShotLightPresetTest {
     @Before public void startAtSimInit() {
         previousPersist = ShotLight.persist;
         ShotLight.persist = false;
-        light = new ShotLight(null);
+        light = new ShotLight();
     }
 
     @After public void restoreSettings() {
@@ -126,7 +126,7 @@ public class ShotLightPresetTest {
     }
 
     @Test public void everyPresetIsGreenInItsAreaAndSpotsForBothAlliances() {
-        ShotLight blue = new ShotLight(null);
+        ShotLight blue = new ShotLight();
         blue.toggleAlliance();
         for (int cell = 0; cell < 2; cell++) {
             for (int i = 0; i < SimShotDatabase.RPM.length; i++) {

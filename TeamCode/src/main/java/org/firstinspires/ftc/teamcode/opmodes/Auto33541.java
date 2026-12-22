@@ -71,7 +71,7 @@ public class Auto33541 extends LinearOpMode {
         int[] revision = {AutoStore.getRevision()};
         telemetry.setDisplayFormat(Telemetry.DisplayFormat.MONOSPACE);
         ElapsedTime sinceTold = new ElapsedTime();
-        robot.shotLight.breatheUntilStart(this, () -> {
+        robot.light.breatheUntilStart(this, () -> {
             robot.look();
             if (AutoStore.getRevision() != revision[0]) {                  // changed on the page
                 revision[0] = AutoStore.getRevision();
@@ -264,6 +264,7 @@ public class Auto33541 extends LinearOpMode {
             burst.setSpot(spot[0], spot[1]);
             feed.update(events.isLoading() || events.isFiring(), false, robot, burst);
             robot.shotLight.update(loc, burst.getShotStartRpm(robot.shooter.getTargetRpm()), burst.followsDistance(), burst.getShortRpm());
+            robot.showLight(feed.feeding || robot.shooter.isReady() || burst.isStartReady());
 
             // ------------------------------------------------ logs, page, Driver Station
             int balls = robot.balls.size();
@@ -284,7 +285,7 @@ public class Auto33541 extends LinearOpMode {
             String state = wrongWay ? "stopped: " + loc.getPods().describe() : loc.hasPose() || atStop ? follower.describe() : "waiting: no position (Pinpoint)";
             state += " | " + events.describe();
             loc.publishView(state);
-            FieldView.setRobot(robot.getVoltage(), balls);
+            FieldView.setRobot(robot.getVoltage(), balls, robot.light.getSign());
             if (sinceTold.seconds() < 0.1) continue;                       // the words cost time: ten times a second is enough
             sinceTold.reset();
             robot.shotLight.publishView(robot.shooter.isEnabled());
@@ -293,6 +294,7 @@ public class Auto33541 extends LinearOpMode {
             telemetry.addData("On the field", "x %.1f  y %.1f in  %.0f deg", pose[0], pose[1], Math.toDegrees(Localizer.wrap(pose[2])));
             if (plan.bursts() > 0) telemetry.addData("Shooter", feed.spinWait ? burst.spinUpStatus(feed.sinceTrigger()) : robot.shooter.getStatus());
             telemetry.addData("Balls", robot.balls.getStatus());
+            telemetry.addData("Light", robot.light.describe());
             telemetry.addData("Battery", "%.2f V", robot.getVoltage());
             telemetry.update();
         }

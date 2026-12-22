@@ -21,7 +21,7 @@ public class AutoAimTest {
 
     @Test public void turnsTheShotOntoTheSelectedCellForBothCellsAndAlliances() {
         for (int blue = 0; blue < 2; blue++) for (int far = 0; far < 2; far++) {
-            ShotLight light = new ShotLight(null);
+            ShotLight light = new ShotLight();
             if (blue == 1) light.toggleAlliance();
             if (far == 1) light.nextGuide();
             double side = blue == 1 ? -1 : 1, out = far == 1 ? -side : side;
@@ -37,7 +37,7 @@ public class AutoAimTest {
     }
 
     @Test public void staysOnTheCellWhileTheRobotDrivesPast() {
-        ShotLight light = new ShotLight(null);
+        ShotLight light = new ShotLight();
         double cellX = SimShotDatabase.CELL_OFFSET_IN, cellY = SimShotDatabase.RED_INIT_Y;
         double[] robot = {cellX + 45, cellY - 40, Math.PI};
         double left = settle(light, robot, 0, 40);                // 40 in/s along the wall for 1.5 s
@@ -46,7 +46,7 @@ public class AutoAimTest {
     }
 
     @Test public void everyReferenceAimsAtTheSamePlace() {
-        ShotLight light = new ShotLight(null);
+        ShotLight light = new ShotLight();
         FieldStart start = FieldStart.parse("40,-20,90");
         double[] web = light.fieldPose(10, 5, 0.3, false, start), limelight = light.fieldPose(web[0], web[1], web[2], true, start);
         assertEquals(light.presetAim(web, 0, 0)[0], light.presetAim(limelight, 0, 0)[0], 1e-9);
@@ -60,7 +60,7 @@ public class AutoAimTest {
 
     @Test public void aNewOdometrySetupDoesNotMoveTheShots() {
         double left0 = RobotConstants.ODO_FORWARD_LEFT_MM, ahead0 = RobotConstants.ODO_SIDEWAYS_AHEAD_MM;
-        ShotLight light = new ShotLight(null);
+        ShotLight light = new ShotLight();
         try {
             for (FieldStart start : new FieldStart[]{null, FieldStart.parse("40,-20,90")})
                 for (double heading = -3; heading <= 3; heading += 0.5) {

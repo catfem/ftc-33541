@@ -46,6 +46,25 @@ public class SupplyTest {
         }
     }
 
+    @Test public void aJamIsNoticed() {
+        volts = 12;
+        load = 0.04;
+        long ns = System.nanoTime();
+        for (int i = 0; i < 100; i++) {                          // 1.5 s of loading
+            intake(DT);
+            assertFalse("runs, " + i, supply.isStuck(ns += 15_000_000));
+        }
+        load = 9;                                                // 2 pollen wedged in it
+        double after = 0;
+        while (!supply.isStuck(ns += 15_000_000)) {
+            intake(DT);
+            assertTrue("noticed", (after += DT) < 1.5);
+        }
+        assertTrue(after + " s", after > RobotConstants.SUPPLY_STUCK_S);
+        supply.stop();
+        assertFalse(supply.isStuck(ns + 15_000_000));
+    }
+
     @Test public void intakingHoldsTheSlowerSpeedOnEveryBattery() {
         for (double v : new double[]{10.5, 12, 13.4}) for (double tau : new double[]{0.05, 0.1, 0.3}) {
             volts = v;

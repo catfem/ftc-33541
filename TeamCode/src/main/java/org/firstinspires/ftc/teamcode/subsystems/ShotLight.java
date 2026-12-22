@@ -1,8 +1,5 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
-import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
-import com.qualcomm.robotcore.hardware.HardwareMap;
-import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ReadWriteFile;
 
 import org.firstinspires.ftc.robotcore.internal.system.AppUtil;
@@ -17,13 +14,11 @@ import java.util.Locale;
 import static org.firstinspires.ftc.teamcode.RobotConstants.*;
 
 /**
- * Shot light: a goBILDA RGB Indicator Light on a servo port, configured as a servo named "rgb"
- * (SHOT_LIGHT_NAME). Missing from the configuration = no light, nothing else changes.
+ * Can a burst score from where the robot stands? StatusLight shows it (and other things) on the RGB light:
  *
  *   GREEN  - robot centre inside the shooting area. Aim is reported separately.
  *   RED    - robot centre outside the shooting area
  *   YELLOW - the robot doesn't know yet: no position (Odometry Setup not saved) or no mark yet
- *   all the colors in turn - after INIT, waiting for START
  *
  * With a field pose, START measures range to the selected cell. Without one, estimate
  * where the hive is from the team's own marks: gamepad 2 START at a spot a burst scored
@@ -54,10 +49,8 @@ public class ShotLight {
     /** false = never touch the file (PC tests). */
     public static boolean persist = true;
 
-    private final Servo light;
     /** {field (1) or start-spot (0) frame, x, y, heading rad, optional cell X and Y} */
     private final List<double[]> marks = new ArrayList<>();
-    private double lastPos = -1;
     private String state = "";
     private double startDownT = Double.NaN;
     private boolean cleared = false;
@@ -92,41 +85,16 @@ public class ShotLight {
         }
     }
 
-    public ShotLight(HardwareMap hw) {
-        Servo s = null;
-        try {
-            s = hw.tryGet(Servo.class, SHOT_LIGHT_NAME);
-        } catch (RuntimeException ignored) { }
-        light = s;
+    public ShotLight() {
         load();
         if (marks.isEmpty()) guide = Guide.START_SIDE;
-        set(LIGHT_YELLOW);
     }
 
-    public boolean isAvailable() { return light != null; }
-
-    /**
-     * Waits for START like waitForStart(), the light breathing through all its colors: red to violet and back in
-     * LIGHT_BREATH_S. (The light can only change color, not brightness.) Yellow again at START.
-     */
-    public void breatheUntilStart(LinearOpMode opMode) { breatheUntilStart(opMode, () -> { }); }
-
-    /** @param eachTime also done about 50 times a second while it waits */
-    public void breatheUntilStart(LinearOpMode opMode, Runnable eachTime) {
-        long start = System.nanoTime();
-        while (opMode.opModeInInit()) {
-            if (SHOT_LIGHT_ON && LIGHT_BREATH_S > 0) set(breath((System.nanoTime() - start) * 1e-9));
-            eachTime.run();
-            opMode.sleep(20);
-        }
-        set(LIGHT_YELLOW);
-    }
-
-    static double breath(double t) {
-        return LIGHT_RED + (LIGHT_VIOLET - LIGHT_RED) * (1 - Math.cos(2 * Math.PI * t / LIGHT_BREATH_S)) / 2;
-    }
     public int getMarkCount() { return marks.size(); }
     public boolean isGreen() { return green; }
+    public StatusLight.Sign getSign() {
+        return !SHOT_LIGHT_ON ? StatusLight.Sign.OFF : zone == null ? StatusLight.Sign.UNKNOWN : green ? StatusLight.Sign.SHOOT : StatusLight.Sign.NO_SHOT;
+    }
 
     /**
      * Gamepad 2 START, every loop. Tap: this spot scored, add a mark. Hold 1.5 s: clear all marks.
@@ -271,8 +239,8 @@ public class ShotLight {
     public void update(Localizer loc, double startRpm, boolean byDistance, double shortRpm) {
         green = false;
         zone = null;
-        if (!SHOT_LIGHT_ON) { set(LIGHT_OFF); state = "off (SHOT_LIGHT_ON = false)"; return; }
-        if (!loc.hasPose()) { set(LIGHT_YELLOW); state = "YELLOW: no position (check Pinpoint and Odometry Setup)"; return; }
+        if (!SHOT_LIGHT_ON) { state = "off (SHOT_LIGHT_ON = false)"; return; }
+        if (!loc.hasPose()) { state = "YELLOW: no position (check Pinpoint and Odometry Setup)"; return; }
         if (guide != Guide.MARKS) {
             boolean fixed = loc.isOnField();
             if (byDistance) updateAnySpeed(startRpm, shortRpm, fixed ? loc.getX() : loc.getOdomX(),
@@ -284,7 +252,6 @@ public class ShotLight {
         FieldStart start = FieldView.getStart();
         boolean field = (loc.isOnField() || start != null) && count(true) > 0;
         if (!fit(field)) {
-            set(LIGHT_YELLOW);
             state = "YELLOW: no marks | GP2 START to mark, left stick click for sim presets";
             return;
         }
@@ -318,7 +285,6 @@ public class ShotLight {
         if (closest < 0) {
             green = false;
             zone = null;
-            set(LIGHT_YELLOW);
             state = "YELLOW: " + name + (Double.isNaN(rpm) ? " | select A or Y"
                     : String.format(Locale.US, " | no good spot at %.0f rpm (there are at %.0f-%.0f)",
                             rpm, speeds[0], speeds[speeds.length - 1]));
@@ -336,7 +302,6 @@ public class ShotLight {
                 fieldPose(x, y, heading, fieldFix, start), SimShotDatabase.ANY_ARCS[cell], SimShotDatabase.ANY_SPOTS[cell]));
         if (green && shortRpm > SHOT_LIGHT_SHORT_RPM) {
             green = false;
-            set(LIGHT_RED);
             state = String.format(Locale.US, "RED: this battery is %.0f rpm short of the %.0f rpm needed here | easier at %.0f in (now %.0f)",
                     shortRpm, rpm, zone.radius, zone.distance);
         }
@@ -357,7 +322,6 @@ public class ShotLight {
         zone = current;
         double turn = Math.toDegrees(zone.turn);
         green = zone.inZone;
-        set(green ? LIGHT_GREEN : LIGHT_RED);
         state = String.format(Locale.US,
                 "%s: %s | %s | range %.1f in (%.1f-%.1f), approach %+.0f deg, %s %+.0f deg",
                 green ? "GREEN" : "RED", name, green ? "IN ZONE" : "OUTSIDE",
@@ -366,8 +330,7 @@ public class ShotLight {
     }
 
     public void publishView(boolean shooterOn) {
-        String color = !SHOT_LIGHT_ON ? "off" : green ? "green" : zone == null ? "yellow" : "red";
-        FieldView.setShot(color, describeStatus(), shooterOn, zone);
+        FieldView.setShot(getSign().color, describeStatus(), shooterOn, zone);
     }
 
     /** One line for the Driver Station. */
@@ -385,7 +348,7 @@ public class ShotLight {
                 range, used >= 2 && spreadDeg >= SHOT_LIGHT_MIN_SPREAD_DEG
                         ? String.format(Locale.US, "%d marks, %.0f deg apart", used, spreadDeg)
                         : used + (used == 1 ? " mark" : " marks") + ", default distance", back);
-        return (light == null ? "(no \"" + SHOT_LIGHT_NAME + "\" light) " : "") + state + fitInfo;
+        return state + fitInfo;
     }
 
     // ------------------------------------------------------------------ the math
@@ -471,12 +434,6 @@ public class ShotLight {
         while (a > Math.PI) a -= 2 * Math.PI;
         while (a < -Math.PI) a += 2 * Math.PI;
         return a;
-    }
-
-    private void set(double pos) {
-        if (light == null || pos == lastPos) return;
-        light.setPosition(pos);
-        lastPos = pos;
     }
 
     // ------------------------------------------------------------------ the file

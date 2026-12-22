@@ -1,0 +1,49 @@
+package org.firstinspires.ftc.teamcode.subsystems;
+
+import org.firstinspires.ftc.teamcode.subsystems.StatusLight.Sign;
+import org.junit.Test;
+
+import static org.firstinspires.ftc.teamcode.RobotConstants.*;
+import static org.junit.Assert.*;
+
+public class StatusLightTest {
+
+    /** Shooter off, nothing wrong. */
+    private static Sign loading(Sign shot, int balls) { return StatusLight.choose(shot, balls, false, false, false, false, false); }
+
+    private static Sign shooting(Sign shot, int balls, boolean atSpeed) { return StatusLight.choose(shot, balls, false, true, atSpeed, false, false); }
+
+    @Test public void purpleMeansFourBalls() {
+        for (int n = 0; n < 4; n++) for (Sign shot : new Sign[]{Sign.SHOOT, Sign.NO_SHOT, Sign.UNKNOWN}) assertEquals(shot, loading(shot, n));
+        assertEquals(Sign.FULL, loading(Sign.NO_SHOT, 4));
+        assertEquals(Sign.FULL, loading(Sign.UNKNOWN, 4));
+        assertEquals(Sign.FULL_SHOOT, loading(Sign.SHOOT, 4));
+        assertEquals(Sign.SPIT_OUT, loading(Sign.SHOOT, 5));
+    }
+
+    @Test public void withTheShooterOnGreenMeansShootNow() {
+        assertEquals(Sign.SPEEDING_UP, shooting(Sign.SHOOT, 4, false));
+        assertEquals(Sign.SHOOT, shooting(Sign.SHOOT, 4, true));
+        assertEquals("first drive there", Sign.NO_SHOT, shooting(Sign.NO_SHOT, 4, false));
+        assertEquals(Sign.SPEEDING_UP, shooting(Sign.UNKNOWN, 0, false));
+        assertEquals(Sign.UNKNOWN, shooting(Sign.UNKNOWN, 0, true));
+    }
+
+    @Test public void theMostImportantFirst() {
+        assertEquals(Sign.SPIT_OUT, StatusLight.choose(Sign.SHOOT, 4, true, true, true, true, true));
+        assertEquals(Sign.STUCK, StatusLight.choose(Sign.SHOOT, 4, false, true, true, true, true));
+        assertEquals(Sign.COUNTED, StatusLight.choose(Sign.SHOOT, 4, false, false, false, false, true));
+        assertEquals(Sign.OFF, StatusLight.choose(Sign.OFF, 5, true, true, true, true, true));
+    }
+
+    @Test public void everySignLooksDifferent() {
+        Sign[] all = Sign.values();
+        for (Sign a : all) for (Sign b : all) if (a != b)
+            assertTrue(a + " " + b, StatusLight.position(a, 0) != StatusLight.position(b, 0)
+                    || StatusLight.position(a, LIGHT_BLINK_S * 1.5) != StatusLight.position(b, LIGHT_BLINK_S * 1.5));
+        assertEquals(LIGHT_VIOLET, StatusLight.position(Sign.FULL_SHOOT, 0), 0);
+        assertEquals(LIGHT_GREEN, StatusLight.position(Sign.FULL_SHOOT, LIGHT_BLINK_S * 1.5), 0);
+        assertEquals(LIGHT_VIOLET, StatusLight.position(Sign.FULL_SHOOT, LIGHT_BLINK_S * 2.5), 0);
+        assertTrue("at most 5 flashes a second", 1 / (2 * LIGHT_BLINK_S) <= 5);
+    }
+}

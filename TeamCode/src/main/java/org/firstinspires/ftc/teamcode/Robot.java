@@ -6,6 +6,7 @@ import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
+import org.firstinspires.ftc.teamcode.subsystems.BallCounter;
 import org.firstinspires.ftc.teamcode.subsystems.BallGate;
 import org.firstinspires.ftc.teamcode.subsystems.BallSensor;
 import org.firstinspires.ftc.teamcode.subsystems.Drivetrain;
@@ -14,6 +15,7 @@ import org.firstinspires.ftc.teamcode.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.Localizer;
 import org.firstinspires.ftc.teamcode.subsystems.Shooter;
 import org.firstinspires.ftc.teamcode.subsystems.ShotLight;
+import org.firstinspires.ftc.teamcode.subsystems.StatusLight;
 import org.firstinspires.ftc.teamcode.subsystems.Supply;
 
 import java.util.List;
@@ -45,6 +47,7 @@ public class Robot {
     public final BallSensor balls;
     public final Localizer localizer;
     public final ShotLight shotLight;
+    public final StatusLight light;
 
     private final List<LynxModule> hubs;
     private final VoltageSensor voltageSensor;
@@ -71,7 +74,8 @@ public class Robot {
         flowers = new Flowers(hw);            // flower1 / flower2, if configured: still until START
         balls = new BallSensor(hw);           // "color" at the intake, if configured
         localizer = new Localizer(hw);
-        shotLight = new ShotLight(hw);        // "rgb" light, if configured: yellow until it knows
+        shotLight = new ShotLight();
+        light = new StatusLight(hw);          // "rgb", if configured
     }
 
     /** Between INIT and START: reads the position and the battery (once a second), moves nothing. */
@@ -115,6 +119,16 @@ public class Robot {
         localizer.setArmsDown(flowers.isDown());
         flowers.update();                     // the first loop after START: both up (0), then released
         balls.update(intake.getPower(), shooter.isEnabled());
+    }
+
+    /** Every loop, after shotLight.update(): the light's color for what matters most now. atSpeed: the flywheel is ready, or a burst runs. */
+    public void showLight(boolean atSpeed) {
+        light.update(shotLight.getSign(), balls.size(), hasWrongNectar(), shooter.isEnabled(), atSpeed, supply.isStuck());
+    }
+
+    /** The opponent's nectar is in the robot (G408). */
+    public boolean hasWrongNectar() {
+        return balls.has(shotLight.isBlueAlliance() ? BallCounter.Ball.RED : BallCounter.Ball.BLUE);
     }
 
     public void stopAll() {

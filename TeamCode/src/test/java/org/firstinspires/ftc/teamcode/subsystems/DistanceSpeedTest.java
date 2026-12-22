@@ -136,7 +136,7 @@ public class DistanceSpeedTest {
     }
 
     @Test public void aWeakBatteryTurnsTheLightRedWhereItCantReachTheSpeed() {
-        ShotLight light = new ShotLight(null);
+        ShotLight light = new ShotLight();
         double x = SimShotDatabase.CELL_OFFSET_IN + 30, y = SimShotDatabase.RED_INIT_Y;
         light.updateAnySpeed(4520, 0, x, y, Math.PI, true, null);
         assertTrue(light.describe(), light.isGreen());
@@ -148,7 +148,7 @@ public class DistanceSpeedTest {
 
     @Test public void theLightIsGreenFromCloseInOutToTheWallForBothCellsAndAlliances() {
         for (int blue = 0; blue < 2; blue++) {
-            ShotLight light = new ShotLight(null);
+            ShotLight light = new ShotLight();
             if (blue == 1) light.toggleAlliance();
             for (int cell = 0; cell < 2; cell++) {
                 double side = (blue == 1 ? -1 : 1) * (cell == 0 ? 1 : -1);

@@ -22,6 +22,7 @@ public class Supply {
     private boolean holding = false, upToSpeed = false;
     private long lastNs;
     private double sinceStart, integral, lastRpm, slope;
+    private long turnedNs = System.nanoTime();         // it last turned, or was not at full power
 
     public Supply(HardwareMap hw) { this(hw.get(DcMotorEx.class, SUPPLY)); }
 
@@ -80,6 +81,15 @@ public class Supply {
     }
 
     public double getPower() { return power; }
+
+    /** Every loop: at full power for STUCK_S and not turning (jammed, or its encoder cable is out). */
+    public boolean isStuck() { return isStuck(System.nanoTime()); }
+
+    boolean isStuck(long nowNs) {
+        if (power < 0.95 || Math.abs(getRpm()) >= 30) turnedNs = nowNs;
+        return nowNs - turnedNs > SUPPLY_STUCK_S * 1e9;
+    }
+
     /** The motor's speed (rpm, + = towards the shooter), from the loop's bulk read. */
     public double getRpm() { return motor.getVelocity() * 60 / SUPPLY_TICKS_PER_REV; }
 

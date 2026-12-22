@@ -9,7 +9,6 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.robotcore.internal.system.AppUtil;
 import org.firstinspires.ftc.teamcode.Robot;
 import org.firstinspires.ftc.teamcode.control.DriveAssist;
-import org.firstinspires.ftc.teamcode.subsystems.BallCounter.Ball;
 import org.firstinspires.ftc.teamcode.tuning.BallReport;
 import org.firstinspires.ftc.teamcode.tuning.BurstController;
 import org.firstinspires.ftc.teamcode.tuning.ShooterGainStore;
@@ -74,9 +73,10 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *   This is the ONLY thing the robot learns from: a burst shot at the wall teaches the scoring
  *   window, one shot from anywhere else teaches the speed for that distance.
  *
- * Shot light ("rgb", goBILDA RGB Indicator Light): GREEN = a burst from here can go in, RED =
- * it can't, YELLOW = no position or no spot yet (see subsystems/ShotLight). After INIT it breathes
- * through all its colors until START.
+ * Light ("rgb", goBILDA RGB Indicator Light, subsystems/StatusLight), the most important first: RED FLASHING = spit a ball out
+ * (opponent's nectar, more than 4), ORANGE = the supply is stuck, WHITE (short) = a ball counted in, PURPLE = 4 of 4 balls
+ * (PURPLE / GREEN: and a burst scores from here), BLUE = wait for the flywheel, GREEN = a burst from here can go in,
+ * RED = it can't, YELLOW = no position or no spot yet. After INIT all its colors in turn until START.
  *
  * After "33541 Auto" (within a minute, the robot not carried away) it knows where the robot stands: position, shot light, auto aim
  * and speed by distance work without a new INIT spot, the alliance is Auto's, and field-centric "forward" is away from that
@@ -125,7 +125,7 @@ public class TeleOp33541 extends LinearOpMode {
         boolean blueAuto = robot.localizer.isCarriedBlue();
         if (fromAuto[0] != null) robot.shotLight.setBlueAlliance(blueAuto);
         ElapsedTime sinceTold = new ElapsedTime();
-        robot.shotLight.breatheUntilStart(this, () -> {               // waits for START
+        robot.light.breatheUntilStart(this, () -> {               // waits for START
             robot.look();
             if (gamepad1.b && !gamepad1.start) fromAuto[0] = null;
             if (sinceTold.seconds() < 0.25) return;
@@ -207,7 +207,7 @@ public class TeleOp33541 extends LinearOpMode {
 
             // ------------------------------------------------ balls the color sensor counted in
             int balls = robot.balls.size();
-            boolean wrongNectar = robot.balls.has(robot.shotLight.isBlueAlliance() ? Ball.RED : Ball.BLUE);
+            boolean wrongNectar = robot.hasWrongNectar();
             if (wrongNectar && !wrongBefore) gamepad1.rumble(700);
             else if (balls >= MAX_BALLS && ballsBefore < MAX_BALLS) gamepad1.rumbleBlips(3);
             ballsBefore = balls;
@@ -226,8 +226,10 @@ public class TeleOp33541 extends LinearOpMode {
             if (report == null) report = spot;
             robot.shotLight.update(robot.localizer, burst.getShotStartRpm(robot.shooter.getTargetRpm()),
                     burst.followsDistance(), burst.getShortRpm());
+            boolean ready = robot.shooter.isReady() || burst.isStartReady();
+            robot.showLight(ready || feed.feeding);
             robot.localizer.publishView(assist.getState());
-            FieldView.setRobot(robot.getVoltage(), robot.balls.size());
+            FieldView.setRobot(robot.getVoltage(), robot.balls.size(), robot.light.getSign());
 
             log.setExtra(robot.getVoltageRead(), robot.getKnownAmps(), robot.localizer.getX(),
                     robot.localizer.getY(), Math.toDegrees(robot.localizer.getHeading()), assist.getState());
@@ -245,7 +247,6 @@ public class TeleOp33541 extends LinearOpMode {
                     burst.getCurrentAim(), burst.isDisturbed(), burst.getLastHitGapMs(), feed.supply);
 
             // Rumble once when the flywheel reaches speed.
-            boolean ready = robot.shooter.isReady() || burst.isStartReady();
             if (ready && !wasReady) gamepad1.rumble(200);
             wasReady = ready;
             if (gamepad1.right_stick_button && !prev.right_stick_button) details = !details;
@@ -270,7 +271,8 @@ public class TeleOp33541 extends LinearOpMode {
                     : String.format(Locale.US, "%s | %+.1f deg left to turn", assist.isAimed() ? "AIMED" : "turning", Math.toDegrees(aim[0])));
             assist.addTelemetry(telemetry, robot.localizer, robot.drive);
             robot.localizer.addTelemetry(telemetry);
-            telemetry.addData("Shot light", robot.shotLight.describe());
+            telemetry.addData("Light", robot.light.describe());
+            telemetry.addData("Shot", robot.shotLight.describe());
             if (!lastSpot.isEmpty()) telemetry.addData("  last", lastSpot);
             String waitInfo = burst.startWaitInfo(robot.shooter.isEnabled(), feed.shooting);
             telemetry.addData("Shooter", waitInfo.isEmpty() ? robot.shooter.getStatus() : waitInfo);
@@ -341,6 +343,7 @@ public class TeleOp33541 extends LinearOpMode {
         if (!robot.drive.isAvailable()) telemetry.addLine("!! NO DRIVING: " + robot.drive.getMissing() + " not in the configuration");
         if (!robot.localizer.hasPose()) telemetry.addLine("!! NO POSITION: check the Pinpoint and the Odometry Setup");
         if (wrongNectar) telemetry.addLine("!! THE OPPONENT'S NECTAR (G408): spit it out");
+        telemetry.addData("Light", robot.light.describe());
         telemetry.addData("Shot", robot.shotLight.describe());
         String wait = burst.startWaitInfo(robot.shooter.isEnabled(), feed.shooting);
         telemetry.addData("Shooter", !robot.shooter.isEnabled() ? "off (A)" : String.format(Locale.US, "%s | %.0f of %.0f rpm",

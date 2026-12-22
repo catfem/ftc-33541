@@ -735,10 +735,11 @@ function panel() {
   if (tab === "live") livePanel();
   if (tab === "setup") setupPanel();
 }
+const LIGHT = { green: "#3ddc84", red: "#ff5c5c", yellow: "#ffd166", orange: "#ff8c1a", blue: "#4d8dff", purple: "#b26bff", white: "#ffffff", off: "#2a2e35" };
 function livePanel() {
-  const shot = isLive() && last.shot;
-  $("light").style.setProperty("--signal", shot ? { green: C.ok, red: C.warn, yellow: "#ffd166" }[shot.color] || C.dim : "");
-  $("lightText").textContent = shot ? { green: "Shoot from here", red: "No shot from here", yellow: "Almost" }[shot.color] || "Shot light off" : "No shot light: no OpMode running";
+  const shot = isLive() && last.shot, sign = isLive() && last.light;      // [color, the other one in turn, what it means]
+  $("light").style.setProperty("--signal", sign ? LIGHT[sign[Date.now() % 500 < 250 ? 0 : 1]] : "");
+  $("lightText").textContent = sign ? sign[2][0].toUpperCase() + sign[2].slice(1) : "No light: no OpMode running";
   $("lightInfo").textContent = shot ? shot.text.replace(/^(RED|YELLOW|GREEN): /, "") : "";
   const [x, y] = last.pos ? toView(last.x, last.y) : [NaN, NaN], p = bestSpot();
   $("vx").textContent = fmt(x, 1);

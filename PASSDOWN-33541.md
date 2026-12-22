@@ -87,6 +87,8 @@ need a field check. See [Shot light](README-33541.md#shot-light-21-dec-2026) for
   (tab Auto), chosen after INIT with a gamepad (which one, red / blue, start delay, half speed). It loads, waits, lowers the flower arms and shoots on the way, keeps the
   time, and TeleOp goes on from where it ended. The installed build (`d4e08f2`) still has the older "Auto: Drive Path" and "Auto: Shoot Preload".
   Simulator only. First runs: half speed, free space, no balls, a hand on STOP; then with 4 pollen. Repair the forward pod before a path that drives backward.
+- **23 Dec, built, not on the robot yet: the RGB light has a color per state** (README "The RGB light"): purple = 4 of 4 balls, purple / green = and shoot from here,
+  blue = wait for the flywheel, orange = supply stuck, red flashing = spit a ball out, white blink = ball counted; green / red / yellow as before. "33541: RGB Test" shows them all.
 - **23 Dec: the hives' frame was drawn and checked a quarter turn wrong**, and the alliance was taken from x instead of y. Fixed in the page, the path check and the autos.
 - **22 Dec, built, not on the robot yet: the pollen counter works at ~25 ms per loop** (README "The pollen counter"). It missed pollen since the drive made the loop slower.
   TeleOp and Auto both use it. Real 21 Dec bursts: 4 counted in 29 of 32 (before 8). First check on the robot: 4 pollen, one burst, "Last burst" on the Driver Station shows 4 speeds.

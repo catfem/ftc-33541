@@ -205,10 +205,10 @@ public class BallCounterTest {
 
     @Test
     public void theLightBreathesThroughAllItsColors() {
-        assertEquals(LIGHT_RED, ShotLight.breath(0), 1e-9);
-        assertEquals(LIGHT_VIOLET, ShotLight.breath(LIGHT_BREATH_S / 2), 1e-9);
-        assertEquals(LIGHT_RED, ShotLight.breath(LIGHT_BREATH_S), 1e-9);
+        assertEquals(LIGHT_RED, StatusLight.breath(0), 1e-9);
+        assertEquals(LIGHT_VIOLET, StatusLight.breath(LIGHT_BREATH_S / 2), 1e-9);
+        assertEquals(LIGHT_RED, StatusLight.breath(LIGHT_BREATH_S), 1e-9);
         for (double t = 0; t < LIGHT_BREATH_S; t += 0.02)
-            assertTrue("smooth", Math.abs(ShotLight.breath(t + 0.02) - ShotLight.breath(t)) < 0.006);
+            assertTrue("smooth", Math.abs(StatusLight.breath(t + 0.02) - StatusLight.breath(t)) < 0.006);
     }
 }

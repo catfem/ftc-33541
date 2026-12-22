@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode.web;
 import org.firstinspires.ftc.teamcode.control.Auto;
 import org.firstinspires.ftc.teamcode.control.PathPlan;
 import org.firstinspires.ftc.teamcode.subsystems.ShotZone;
+import org.firstinspires.ftc.teamcode.subsystems.StatusLight;
 import org.firstinspires.ftc.teamcode.subsystems.SimShotDatabase;
 
 import org.firstinspires.ftc.teamcode.tuning.AutoStore;
@@ -45,9 +46,11 @@ public final class FieldView {
 
     private static double volts = 0;
     private static int balls = -1;
-    /** For the page's top line: battery, balls in the robot (-1: no color sensor). */
-    public static void setRobot(double batteryVolts, int ballsIn) {
+    private static StatusLight.Sign light;
+    /** For the page: battery, balls in the robot (-1: no color sensor), what the RGB light says. */
+    public static void setRobot(double batteryVolts, int ballsIn, StatusLight.Sign sign) {
         synchronized (lock) {
+            light = sign;
             volts = batteryVolts;
             balls = ballsIn;
         }
@@ -104,6 +107,7 @@ public final class FieldView {
             seq = 0;
             active = true;
             shotColor = null;
+            light = null;
             opMode = name == null ? "" : name;
             runStartNs = System.nanoTime();
             lastPubNs = 0;
@@ -119,6 +123,7 @@ public final class FieldView {
         synchronized (lock) {
             active = false;
             shotColor = null;
+            light = null;
             holdSpot = holdHeading = false;
         }
     }
@@ -179,6 +184,7 @@ public final class FieldView {
         String op, st;
         double battery;
         int inside;
+        StatusLight.Sign sign;
         String color, description;
         boolean enabled;
         ShotZone zone;
@@ -189,6 +195,7 @@ public final class FieldView {
             zone = shotZone;
             battery = volts;
             inside = balls;
+            sign = light;
             r = run;
             sq = seq;
             long oldest = Math.max(0, seq - BUF);
@@ -218,6 +225,13 @@ public final class FieldView {
         sb.append(",\"rev\":").append(AutoStore.getRevision());
         sb.append(",\"volts\":"); num(sb, battery, 2);
         sb.append(",\"balls\":").append(inside);
+        if (sign != null) {
+            sb.append(",\"light\":[");
+            str(sb, sign.color);
+            str(sb.append(','), sign.second == null ? sign.color : sign.second);
+            str(sb.append(','), sign.means);
+            sb.append(']');
+        }
         sb.append(",\"x\":"); num(sb, px, 2);
         sb.append(",\"y\":"); num(sb, py, 2);
         sb.append(",\"h\":"); num(sb, ph, 4);
