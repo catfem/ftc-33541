@@ -28,7 +28,7 @@ need a field check. See [Shot light](README-33541.md#shot-light-21-dec-2026) for
 
 ## In one minute
 
-- **On the robot now:** commit `d60df64`, installed 22 Dec 11:26 (APK md5 `716f5a51`). Before it: `faa5a10` (11:00), `2cb7df0` (09:53), and
+- **On the robot now:** commit `984ddfc`, installed 22 Dec 11:48 (APK md5 `ee59b988`). Before it: `d60df64` (11:26), `faa5a10` (11:00), `2cb7df0` (09:53), and
   `12d2d3f`, installed 21 Dec 12:08 (md5 `c07bdf1a`), which has
   everything merged to `master` (PR #1 and PR #2), the new Odometry Setup (`9a3f682`) and the
   fix for **the chassis swinging back and forth while standing still** (`8aff067`: the heading
@@ -61,9 +61,9 @@ need a field check. See [Shot light](README-33541.md#shot-light-21-dec-2026) for
   sees itself arrive (11:08: backward at 0.94 power, 9-13 in "off"). Check the pod, its spring and height, its cable and its Pinpoint plug.
   Then run the Odometry Setup again: the 11:05 one only drove forward and left, so it couldn't notice.
 - **OPEN, 22 Dec: the Pinpoint's I2C cable fails now and then** (11:07, 11:09, 11:16, 11:18, 11:19, 11:22: `SDA_STUCK`, no data; no position at all
-  in the 11:14 run). With the build on the robot (`d60df64`) heading and position then freeze for 1-2 s; the new code reads again at once. Expansion Hub 2 (LF,
+  in the 11:14 run). Up to `d60df64` heading and position then froze for 1-2 s; since `984ddfc` it reads again at once. Expansion Hub 2 (LF,
   LB, intake, supply) also stopped answering at 11:18: check the cable between the hubs.
-- **22 Dec, NOT installed yet: the counter hit measures with the pods' own count** (README "The counter hit measures with"): the field
+- **22 Dec, installed 11:48, not tried on the robot yet: the counter hit measures with the pods' own count** (README "The counter hit measures with"): the field
   position has 30 % and none while it is impossible, failed reads are thrown away, and it stops pushing a way a pod counts nothing in.
   Tested on the PC and against today's logs only.
 - The motor estimate of `faa5a10` changed the position by 0.6 in in all runs together: it was not what made it inaccurate.
