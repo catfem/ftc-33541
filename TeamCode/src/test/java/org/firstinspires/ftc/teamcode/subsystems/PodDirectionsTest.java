@@ -119,7 +119,7 @@ public class PodDirectionsTest {
         start(true);
         blindBack = true;
         drive(0.8, 0.8, 0, 0, true);
-        drive(0.35, -1, 0, 0, false);                                          // the counter hit pushes back
+        drive(0.2, -1, 0, 0, false);                                           // the counter hit pushes back: still slowing down
         assertTrue(pods.canSeeForward(-1));
         drive(0.5, -1, 0, 0, false);
         assertFalse(pods.canSeeForward(-1));
@@ -131,6 +131,18 @@ public class PodDirectionsTest {
         seesF = 0;                                                             // now a robot blocks ours: fight on
         drive(5, -1, 0, 0, false);
         assertTrue(pods.canSeeForward(-1));
+    }
+
+    /** Not driven yet, and another robot shoves ours while the counter hit pushes against it: it must come back after. */
+    @Test public void beingShovedIsNotABlindPod() {
+        for (int d = -1; d <= 1; d += 2) {
+            pods = new PodDirections(true);
+            pods.update(0, 0, 0, 0, 0, 0, false);
+            for (int i = 1; i <= 60; i++) pods.update(DT, d * 20 * i * DT, 0, 0, -d, 0, false);
+            assertTrue(pods.canSeeForward(-d));
+            for (int i = 1; i <= 60; i++) pods.update(DT, d * 30, d * 20 * i * DT, 0, 0, -d, false);
+            assertTrue(pods.canSeeLeft(-d));
+        }
     }
 
     @Test public void aWallBehindIsNotABlindPod() {

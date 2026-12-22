@@ -187,6 +187,16 @@ public class RobotConstants {
      *  heading error (rad) below which the hold only damps (0.09 deg). */
     public static double HEADING_KS = 0.017, HEADING_DEADBAND_RAD = 0.0016;
     /**
+     * Stuck short of the heading: the real robot needs ~0.10-0.12 turn power to start turning (22 Dec logs), so the
+     * heading hold and the auto aim stopped up to 2 deg off. While it stands still (slower than HEADING_STUCK_RATE, rad/s)
+     * more than HEADING_STUCK_RAD (0.34 deg) off, the turn power grows by HEADING_UNSTICK_PER_S per second, up to
+     * HEADING_UNSTICK_MAX. It stays while the robot creeps there and is gone once it turns (HEADING_UNSTUCK_RATE).
+     * A higher HEADING_KS would do that too, but swings 6-10 deg on robots that turn as easily as ours did on 21 Dec. Simulated (drivesim2d.py, `hold`): auto aim ends 0.10 deg off
+     * instead of 0.60 (worst 0.29 instead of 1.72) and gets there 0.5 s sooner; no more swing. 0 = off.
+     */
+    public static double HEADING_UNSTICK_PER_S = 0.6, HEADING_UNSTICK_MAX = 0.12;
+    public static double HEADING_STUCK_RAD = 0.006, HEADING_STUCK_RATE = 0.05, HEADING_UNSTUCK_RATE = 0.15;
+    /**
      * Right stick released while the robot still turns: brake the turn first (turn power per
      * rad/s), and lock the heading only once it turns slower than HEADING_LOCK_RATE (rad/s), or
      * after HEADING_LOCK_MAX_S. (Before: locked after 0.25 s wherever it was, and a heavy robot
@@ -195,8 +205,10 @@ public class RobotConstants {
     public static double HEADING_BRAKE_KD = 0.16, HEADING_LOCK_RATE = 0.47, HEADING_LOCK_MAX_S = 1.0;
     /** Counter hit: sticks released and the robot stopped -> lock the spot (and heading) and come back to it if hit from any side. */
     public static boolean POSITION_HOLD = true;
-    /** Drive power per inch of position error, per in/s of speed (damping), and to start moving. */
-    public static double HOLD_KP_PER_IN = 0.215, HOLD_KD_PER_IPS = 0.035, HOLD_KS = 0.05;
+    /** Drive power per inch of position error, per in/s of speed (damping), and to start moving. 22 Dec: tuned again on a
+     *  simulated robot that drives like ours in the logs (it was 1.4 x too fast before): 0.215 / 0.035 -> 0.23 / 0.032,
+     *  back on its spot 11 % sooner, at most 0.12 in past it. */
+    public static double HOLD_KP_PER_IN = 0.23, HOLD_KD_PER_IPS = 0.032, HOLD_KS = 0.05;
     /** Closer than this (in) counts as "in place": no power (no buzzing; 0.17 with KS 0.084 buzzed 0.8 in
      *  in the sim on a robot reacting 50 % harder than modelled). */
     public static double HOLD_DEADBAND_IN = 0.25;

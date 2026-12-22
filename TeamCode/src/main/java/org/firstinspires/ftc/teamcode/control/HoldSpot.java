@@ -2,6 +2,8 @@ package org.firstinspires.ftc.teamcode.control;
 
 import static org.firstinspires.ftc.teamcode.RobotConstants.*;
 
+import org.firstinspires.ftc.teamcode.subsystems.PodDirections;
+
 /**
  * The counter hit's spot: how far off it is the robot? (team, 22 Dec 2026)
  *
@@ -48,6 +50,27 @@ public class HoldSpot {
         fieldX = field[0] + forward * cf - left * sf;                 // joins (again) where the pods say
         fieldY = field[1] + forward * sf + left * cf;
         fieldUsed = true;
+    }
+
+    /**
+     * The way back the robot can make: {forward, left}. A direction a pod counts nothing in is left out - it can't
+     * be made good, and it would take the power the other direction needs (22 Dec log: pushed forward, the robot
+     * pushed sideways with 0.06-0.11 where 0.8-0.9 was due).
+     */
+    public double[] reachable(PodDirections pods) {
+        return new double[]{pods.canSeeForward(forward) ? forward : 0, pods.canSeeLeft(left) ? left : 0};
+    }
+
+    /** Drive power {forward, left} back over way = {forward, left} (in), at vx, vy (in/s, robot frame), at most max. */
+    public static double[] power(double[] way, double vx, double vy, double max, PodDirections pods) {
+        double dist = Math.hypot(way[0], way[1]);
+        if (dist <= HOLD_DEADBAND_IN) return new double[]{0, 0};
+        double f = HOLD_KP_PER_IN * way[0] - HOLD_KD_PER_IPS * vx + HOLD_KS * way[0] / dist;
+        double l = HOLD_KP_PER_IN * way[1] - HOLD_KD_PER_IPS * vy + HOLD_KS * way[1] / dist;
+        if (!pods.canSeeForward(f)) f = 0;                          // braking that way neither
+        if (!pods.canSeeLeft(l)) l = 0;
+        double mag = Math.hypot(f, l), k = mag > max ? max / mag : 1;
+        return new double[]{f * k, l * k};
     }
 
     /** To the spot, as the robot sees it: forward and left. */

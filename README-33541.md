@@ -667,10 +667,36 @@ from what the pods counted (`HOLD_FIELD_APART_IN`). Then the state line says "po
   heading froze for 1-2 s each time (22 Dec logs). Now it reads again at once, and only after 5 failures in a row
   once a second.
 - **A pod that is blind in one direction.** On 22 Dec the forward pod counted nothing going backward, so a hold that had to
-  back up never saw itself arrive. The counter hit now stops pushing a way the pod has not counted in yet after 0.4 s, until
-  the driver has driven that way once and it counted. Driving shows it too (two tries with room behind). The line "Pods" says so. In the
+  back up never saw itself arrive. The counter hit now stops pushing a way the pod has not counted in yet after 0.15 s of the
+  pod standing still, until the driver has driven that way once and it counted. (`984ddfc`: 0.4 s, and it also took being
+  shoved the other way for a blind pod, so it gave up in directions not driven yet.) The way it can't undo is left out, so the
+  other way keeps its full power (`984ddfc`: 0.06-0.11 sideways where 0.8-0.9 was due). Driving shows it too (two tries with room behind). The line "Pods" says so. In the
   22 Dec logs only BACKWARD was ever flagged; in 200 simulated drives a pod on the floor never was.
 - It can't make up for that pod: pushed forward, the robot stays there until the pod is repaired.
+
+**22 Dec: tuned on a simulated robot that drives like ours.** `tools/physim/drivereplay.py` replays the drive powers of real
+logs in the simulator. The simulated robots drove 1.35-1.5 times as far as ours: ours has about twice the gearbox friction and
+its loop takes 26 ms, not 12-18. `TEAM` in `drivesim2d.py` are six robots around ours (sideways now 1.00 x, forward 1.17,
+turning 1.21), `SWING` four that swing with the 20 Dec gains like ours did on 21 Dec.
+
+| Simulated, robots like ours | `984ddfc` | now |
+|---|---|---|
+| Hit: back on its spot after (average) | 0.97 s | 0.86 s |
+| Hit: past its spot (worst) | 0.10 in | 0.12 in |
+| Auto aim / heading: ends this far off, average (worst) | 0.60° (1.72) | 0.09° (0.29) |
+| Auto aim: within 1° for good after (average) | 1.26 s | 0.70 s |
+| Standing still: swing (worst) | 0.77° | 0.73° |
+| Broken forward pod: drives backward past its spot (worst, with `SWING`) | 9.2 in | 0 in |
+| Good pods, not driven yet: hits not undone (with `SWING`) | 15 of 130 | 0 of 130 |
+
+- Position hold 0.215 / 0.035 → **0.23 / 0.032**. On much lighter robots than ours it goes up to 2 in past the spot (was 1).
+- **Unstick.** Ours needs 0.10-0.12 turn power to start turning (logs), so the heading hold and the auto aim stopped short. Standing
+  still and more than 0.34° off, the turn power now grows by 0.6 per second until it turns (`HEADING_UNSTICK_PER_S`, 0 = off).
+  More `HEADING_KS` instead would swing 6-10° on some of the robots. Not while the counter hit is pushing: the pin guard would let go later.
+- The heading hold's other gains and the pin guard stay; every calmer set found was slower.
+- The supply's speed is only read while it runs. The hub's loop went from ~20 to ~26 ms with the build of 22 Dec 09:53, most likely
+  from reading it every loop for the log. The next log shows if that was it.
+- `python drivesim2d.py hold` runs the last rows of the table again. Not tried on the real robot yet.
 
 **21 Dec: the heading swung back and forth standing still.** The 21 Dec hub logs show it
 swinging ±1.5–3° about 6.5 times a second while holding the heading. It started mostly right
@@ -739,7 +765,7 @@ robot started (the web page can place that spot). Untested on a robot: there is 
   within 0.27° it only damps.
 - **Counter hit (standing only).** Sticks let go and the robot slower than 2 in/s: the spot and
   the heading are locked. Hit from any side (front, back, either side, a corner, a ram, a long
-  shove), the robot drives back to the spot (0.215 power/in, 0.035 per in/s, 0.05 to start; still
+  shove), the robot drives back to the spot (0.23 power/in, 0.032 per in/s, 0.05 to start; still
   within 0.25 in) and turns back to the heading. An off-centre hit also turns it: then the
   heading hold gets the power first and the position hold what is left, but at least half
   (`HOLD_MIN_SHARE` 0.5; 0 = heading strictly first, 1 = shared equally, see the table below).
@@ -1098,16 +1124,16 @@ The Driver Station shows "AIMED" within 2.5° (`AIM_DONE_DEG`), or how far it st
   stay on the cell while driving is added directly, so it doesn't lag behind.
 - It only aims. The burst does not wait for it: watch for "AIMED" before pulling the trigger.
 
-Simulated with `python tools/physim/drivesim2d.py aim` on 17 robot variants (9–20 kg, different grip and
-loop times); median, worst in brackets:
+Simulated with `python tools/physim/drivesim2d.py aim` on 21 robot variants (9–20 kg, different grip and
+loop times, 10 of them matched to the 21-22 Dec logs); median, worst in brackets:
 
 | | On the cell within 2° after | Turns past it by | Error 1 s later |
 |---|---|---|---|
-| Standing, 20° off | 0.34 s (0.41) | 0° (1.0) | 0.9° (1.1) |
-| Standing, 45° off | 0.49 s (0.70) | 0° (3.2) | 0.9° (1.7) |
-| Standing, 90° off | 0.64 s (0.96) | 0° (9.2) | 1.0° (1.5) |
-| Standing, 179° off | 0.83 s (1.37) | 0° (28.6) | 1.1° (28.6) |
-| Driving past at full stick, 45 in away | 0.45 s (1.57) | 1.3° (7.9) | 1.8° (4.2) |
+| Standing, 20° off | 0.39 s (0.70) | 0.1° (1.0) | 0.3° (0.7) |
+| Standing, 45° off | 0.53 s (0.82) | 0.2° (3.2) | 0.3° (0.9) |
+| Standing, 90° off | 0.67 s (0.98) | 0.3° (9.2) | 0.5° (1.9) |
+| Standing, 179° off | 0.86 s (1.37) | 0.3° (28.6) | 1.2° (28.6) |
+| Driving past at full stick, 45 in away | 0.49 s (1.57) | 1.1° (7.9) | 1.9° (4.2) |
 
 The worst cases in the big turns are the heaviest, most slippery robot. Not yet tried on the real robot.
 

@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.control;
 
 import org.firstinspires.ftc.teamcode.subsystems.PodCount;
+import org.firstinspires.ftc.teamcode.subsystems.PodDirections;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -153,5 +154,24 @@ public class HoldSpotTest {
             assertTrue(side + " " + trouble + ": " + farthest + " in away", farthest < 20);
             assertEquals(side + " " + trouble, 0, Math.hypot(x - x0, y - y0), 0.7);
         }
+    }
+
+    /** 22 Dec: pushed forward with a forward pod that counts nothing backward, it pushed sideways with 0.1 power. */
+    @Test public void sidewaysKeepsItsPowerWhenForwardCantBeUndone() {
+        PodDirections pods = new PodDirections(true);
+        pods.update(0, 0, 0, 0, 0, 0, false);
+        HoldSpot spot = new HoldSpot();
+        spot.set(new double[]{0, 0, 0});
+        spot.update(new double[]{60, 4, 0}, new double[]{60, 4, 0}, true);     // 60 in forward of the spot, 4 in to the left
+        double[] both = HoldSpot.power(spot.reachable(pods), 0, 0, 1, pods);
+        assertTrue("good pods: back and right", both[0] < -0.9 && both[1] < 0);
+
+        for (int i = 0; i < 40; i++) pods.update(DT, 60, 4, 0, -1, 0, false);  // pushes back, the pod counts nothing
+        double[] way = spot.reachable(pods), p = HoldSpot.power(way, 0, 0, 1, pods);
+        assertEquals(0, way[0], 0);
+        assertEquals("not backward any more", 0, p[0], 0);
+        assertTrue("sideways at full strength: " + p[1], p[1] < -0.8);
+        assertEquals("no braking that way either", 0, HoldSpot.power(way, 30, 0, 1, pods)[0], 0);
+        assertTrue("the driver still sees how far off it is", spot.getForward() < -59);
     }
 }

@@ -365,6 +365,7 @@ public class Localizer {
     /** The pods count the way this power pushes (robot frame). */
     public boolean canSeeForward(double power) { return pods.canSeeForward(power); }
     public boolean canSeeLeft(double power)    { return pods.canSeeLeft(power); }
+    public PodDirections getPods() { return pods; }
 
     /** Position AND heading known: the position hold needs this. */
     public boolean hasPose()      { return hasOdometry() && hasHeading(); }

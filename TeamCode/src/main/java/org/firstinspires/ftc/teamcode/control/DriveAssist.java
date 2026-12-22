@@ -40,8 +40,9 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *    back -> it pushes nothing a moment (pushed away: a robot pushes ours, fight on), then backs
  *    off gently (it gets away: it was pressing on something, let go - the spot is here now; it
  *    can't: pinned on a wall, fight on). See RobotConstants PIN_GUARD.
- *  Gains: tools/physim/drivesim2d.py (2-D mecanum + Pinpoint + these holds, 5 robots from
- *  11-18 kg, grip 0.8-1.2, loop 6-16 ms; standing hits from every side, while shooting too).
+ *    A direction a pod counts nothing in is left out (PodDirections), the other one keeps its full power.
+ *  Gains: tools/physim/drivesim2d.py (2-D mecanum + Pinpoint + these holds; robots that drive like ours in
+ *  the logs of 22 Dec, and lighter / heavier ones; standing hits from every side, while shooting too).
  * Driving is the driver's: any stick input takes over at once, no hold pulls the robot back to a
  * spot or a line, and the driver's commands are never scaled down (the heading hold only keeps
  * the way the robot points while the right stick is released).
@@ -66,6 +67,8 @@ public class DriveAssist {
     /** Auto aim: what is left to turn (rad, NaN: not aiming). */
     private double aimError = Double.NaN;
     private double headingTarget = 0;
+    private double unstick = 0;                 // turn power added while it is stuck short of the heading
+    private double holdOff = 0;                 // how far the counter hit was off its spot in the last loop (in)
     private final HoldSpot spot = new HoldSpot();
     private final ElapsedTime turnIdle = new ElapsedTime();
     private final ElapsedTime loopClock = new ElapsedTime();
@@ -118,6 +121,7 @@ public class DriveAssist {
         }
         if (turning || !(HEADING_HOLD || aim != null) || !headingOk) {
             headingLocked = false;
+            unstick = 0;
             turnIdle.reset();
         } else {
             boolean braking = false;
@@ -132,7 +136,12 @@ public class DriveAssist {
             }
             if (headingLocked) {
                 double err = Localizer.wrap(headingTarget - loc.getOdomHeading());   // + = must turn left
-                turnOut = -headingPower(err, loc.getOmega(), targetRate);             // + = clockwise
+                // not while the counter hit pushes: pressing on a robot, it would turn against it (pin guard)
+                unstick = posLocked && holdOff > PIN_MIN_IN ? 0 : unstick(unstick, err, loc.getOmega(), targetRate, dt);
+                double ccw = headingPower(err, loc.getOmega(), targetRate) + Math.signum(err) * unstick;
+                turnOut = -Math.max(-1, Math.min(1, ccw));                            // + = clockwise
+            } else {
+                unstick = 0;
             }
             if ((braking || headingLocked) && !loc.isSetUp()) {
                 // guard: pushing hard one way, gyro says turning fast the other way, not slowing
@@ -182,19 +191,12 @@ public class DriveAssist {
         }
         if (posLocked) {
             spot.update(loc.getPodPose(), loc.getFieldPose(), loc.isFieldPosePossible());
-            double exr = spot.getForward(), eyr = spot.getLeft();              // robot frame (fwd, left)
-            double dist = Math.hypot(exr, eyr);
-            double fwd = 0, left = 0;
-            if (dist > HOLD_DEADBAND_IN) {
-                fwd = HOLD_KP_PER_IN * exr - HOLD_KD_PER_IPS * loc.getVx() + HOLD_KS * exr / dist;
-                left = HOLD_KP_PER_IN * eyr - HOLD_KD_PER_IPS * loc.getVy() + HOLD_KS * eyr / dist;
-            }
             double max = shooting ? HOLD_MAX_POWER_SHOOTING : HOLD_MAX_POWER;
-            double mag = Math.hypot(fwd, left);
-            if (mag > max) { fwd *= max / mag; left *= max / mag; }
-            boolean blind = !loc.canSeeForward(fwd) || !loc.canSeeLeft(left);
-            if (!loc.canSeeForward(fwd)) fwd = 0;                              // it would never see itself arrive
-            if (!loc.canSeeLeft(left)) left = 0;
+            double[] way = spot.reachable(loc.getPods()), p = HoldSpot.power(way, loc.getVx(), loc.getVy(), max, loc.getPods());
+            double exr = way[0], eyr = way[1], dist = Math.hypot(exr, eyr);    // robot frame (fwd, left)
+            holdOff = dist;
+            double fwd = p[0], left = p[1], off = Math.hypot(spot.getForward(), spot.getLeft());
+            boolean blind = exr != spot.getForward() || eyr != spot.getLeft();
             if (PIN_GUARD) {
                 double[] g = pinGuard(dt, exr, eyr, dist, fwd, left, max, loc);
                 fwd = g[0];
@@ -211,7 +213,7 @@ public class DriveAssist {
             if (sum > room) { fwd *= room / sum; left *= room / sum; }
             f = fwd;
             s = -left;
-            state = String.format(Locale.US, "HOLDING spot (%.1f in off%s%s)%s", dist, shooting ? ", gentle: shooting" : "",
+            state = String.format(Locale.US, "HOLDING spot (%.1f in off%s%s)%s", off, shooting ? ", gentle: shooting" : "",
                     spot.isFieldUsed() ? "" : ", pods only",
                     blind ? " | can't push back: a pod counts nothing that way (see Pods)"
                             : pinStage == 1 ? " | pressing on something? check 1: push nothing"
@@ -231,6 +233,14 @@ public class DriveAssist {
         double power = targetRate / freeTurn - HEADING_KD * (omega - targetRate);
         if (Math.abs(err) >= HEADING_DEADBAND_RAD) power += HEADING_KP * err + HEADING_KS * Math.signum(err);
         return Math.max(-1, Math.min(1, power));
+    }
+
+    /** The power added to a turn that is stuck short of its target (HEADING_UNSTICK_PER_S): grows while it stands, stays while it creeps. */
+    static double unstick(double now, double err, double omega, double targetRate, double dt) {
+        double towards = omega * Math.signum(err);
+        if (Math.abs(err) < HEADING_STUCK_RAD || Math.abs(targetRate) >= 0.05
+                || towards >= HEADING_UNSTUCK_RATE || towards <= -HEADING_STUCK_RATE) return 0;
+        return towards < HEADING_STUCK_RATE ? Math.min(HEADING_UNSTICK_MAX, now + HEADING_UNSTICK_PER_S * dt) : now;
     }
 
     /** Auto aim is on the hive (within AIM_DONE_DEG). */

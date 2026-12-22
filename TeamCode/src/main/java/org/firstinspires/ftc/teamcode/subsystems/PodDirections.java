@@ -17,15 +17,17 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * A hold that has to go that way would never see itself arrive and drive on and on, so it must not push that way.
  * Noticed while driving: the pod counted at least BLIND_ROOM_IN one way, so there is room to go back; the motors push
  * back for BLIND_S and it counts nothing. Twice in a row = blind; a wall or a robot just behind is not enough.
- * A direction the pod has not counted in at all this run gets no such patience: a hold that pushes that way for BLIND_S
- * without a count stops, until the pod has counted that way (drive there once).
+ * A direction the pod has not counted in at all this run gets no such patience: a hold that pushes that way for
+ * HOLD_BLIND_S while the pod stands still stops, until the pod has counted that way (drive there once). A pod that
+ * counts the OTHER way meanwhile is no reason: another robot is shoving ours (with that taken for blind, a hold gave up
+ * in every direction not driven yet). Both numbers: tools/physim/drivesim2d.py, `python drivesim2d.py hold`.
  * As soon as it counts that way again it is trusted again.
  *
  * No hardware in here: the PC tests run it. Inches, seconds, radians, + = forward, left, counter-clockwise.
  */
 public class PodDirections {
 
-    private static final double BLIND_ROOM_IN = 12, BLIND_S = 0.4;
+    private static final double BLIND_ROOM_IN = 12, BLIND_S = 0.4, HOLD_BLIND_S = 0.15;
 
     /** One pod. */
     private static class Axis {
@@ -58,9 +60,9 @@ public class PodDirections {
                     strikes[d] = 0;
                     seen[d] = true;
                 }
-            } else if (part < 0.07 && !driven) {
-                pushedS += dt;
-                if (!seen[d] && pushedS >= BLIND_S) strikes[d] = 2;               // a hold, and it never counted that way
+            } else if (!driven) {
+                if (Math.abs(part) < 0.07) pushedS += dt;
+                if (!seen[d] && pushedS >= HOLD_BLIND_S) strikes[d] = 2;          // a hold, and it never counted that way
             } else if (part < 0.07 && room[d] >= BLIND_ROOM_IN) {
                 pushedS += dt;
                 if (pushedS >= BLIND_S) {

@@ -31,6 +31,7 @@ Usage: python drivesim2d.py            (baseline vs tuned, all scenarios)
        python drivesim2d.py tune       (search the gains; slow, uses all cores)
        python drivesim2d.py pins       (pin guard: ours pressing on a braced robot vs others pushing / pinning ours)
        python drivesim2d.py aim        (auto aim: turning to the hive from any angle, and keeping on it while driving / hit)
+       python drivesim2d.py hold       (counter hit with a broken pod / before driving, where turns end; 22 Dec)
        python drivesim2d.py real       (the robot's own loop, 21 Dec log: standing still, does the heading swing?)
 """
 import math
@@ -81,6 +82,7 @@ def clamp(x, lo, hi):
 BASE = dict(
     # heading hold (RobotConstants)
     H_KP=1.2, H_KD=0.08, H_KS=0.04, H_DB=0.009, H_DELAY=0.25, H_LOCK_W=0.3, H_KB=0.08,
+    H_UP=0.0, H_UP_MAX=0.12, H_UP_DB=0.006, H_UP_W=0.05, H_UP_KEEP=0.05,   # stuck short of the heading: + power per s
     # position hold
     P_KP=0.30, P_KD=0.04, P_KS=0.06, P_DB=0.15, P_ENGAGE=2.0, P_MAX=1.0, P_MAX_SHOOT=0.3,
     # localizer
@@ -103,7 +105,41 @@ BASE = dict(
     PIN_FREE_IPS=4.0,    #    wall creeps back slowly into the room its squaring up makes: not free)
     PIN_FREE_TURN=0.15,  #    ... and not turning faster than this (rad/s; squaring up against a wall)
     PIN_REPROBE_S=2.0,   # after "fight": check again only after this long
+    # a direction a pod counts nothing in (PodDirections; None = that check is off)
+    BLIND=None,          # what the hold does with the error it can't undo: 'old' = 22 Dec 11:48 (it still
+                         # took the power from the other axis), 'ignore' = left out, 'giveup' = the spot moves there
+    BLIND_S=0.4,         # a hold pushed a way the pod never counted in for this long without a count: stop
+    BLIND_PART=0.07,     # "without a count": slower than this share of the wheels' free speed at that power
+    BLIND_BOTH=False,    # True: only while the pod stands still (moving the other way = being pushed: no check)
 )
+
+
+class PodAxis:
+    """PodDirections.Axis, the blind check of a hold (the driver's drives aren't simulated here)."""
+    def __init__(s, seen):
+        s.push = 0.0
+        s.strikes = [0, 0]       # [forward / left, backward / right]
+        s.seen = list(seen)      # it counted that way before
+        s.pushedS = s.countedS = 0.0
+
+    def update(s, g, dt, power, speed):
+        s.push += (power - s.push) * (1 - math.exp(-dt / 0.2))
+        if power * s.push <= 0 or abs(s.push) < 0.3:
+            s.pushedS = s.countedS = 0.0
+            return
+        d = 0 if s.push > 0 else 1
+        part = speed * sgn(s.push) / (abs(s.push) * 93)
+        if part > 0.2:
+            s.countedS += dt
+            if s.countedS >= 0.1:
+                s.strikes[d], s.seen[d] = 0, True
+        elif (abs(part) if g['BLIND_BOTH'] else part) < g['BLIND_PART']:
+            s.pushedS += dt
+            if not s.seen[d] and s.pushedS >= g['BLIND_S']:
+                s.strikes[d] = 2
+
+    def sees(s, power):
+        return s.strikes[0 if power >= 0 else 1] < 2
 
 
 class Robot:
@@ -136,6 +172,10 @@ class Robot:
         s.pinNext = -1.0
         s.letGo = []             # times the pin guard let go
         s.fights = 0             # checks that ended in "fight on"
+        s.podF, s.podL = PodAxis((True, True)), PodAxis((True, True))
+        s.lastF = s.lastL = 0.0  # the drive's power in the last loop
+        s.unstick = 0.0
+        s.pDist = 0.0            # how far the position hold was off in the last loop
         s.aim = None             # auto aim: function t -> (x, y) of the hive cell, odometry frame (in), or None
 
     # ------------------------------------------------------------------ Localizer.update
@@ -158,6 +198,12 @@ class Robot:
                     s.ppW = wp
                 else:
                     s.ppVx, s.ppVy, s.ppW = vxp, vyp, wp
+                if g['BLIND'] and 1e-3 < dt < 0.2:
+                    m = (h + s.ppH) / 2
+                    c, sn = math.cos(m), math.sin(m)
+                    dx, dy = x - s.ppX, y - s.ppY
+                    s.podF.update(g, dt, s.lastF, (dx * c + dy * sn) / dt)
+                    s.podL.update(g, dt, s.lastL, (-dx * sn + dy * c) / dt)
             s.ppX, s.ppY, s.ppH = x, y, h
             s.ppReadT = now
         age = min(now - s.ppReadT, 0.1)
@@ -193,6 +239,7 @@ class Robot:
             s.turnIdleT = now
         else:
             if not s.hLocked:
+                s.unstick = 0.0
                 if g['LOCK'] == 'old':
                     ok = now - s.turnIdleT >= g['H_DELAY'] or abs(s.omega) < 0.3
                 else:                       # 'brake': stop the turn first, lock where it stopped
@@ -209,6 +256,13 @@ class Robot:
                     ccw = -g['H_KD'] * (s.omega - rate)
                 else:
                     ccw = g['H_KP'] * err - g['H_KD'] * (s.omega - rate) + g['H_KS'] * sgn(err)
+                # stuck short of it: the wheels need more to start; add it slowly until they move
+                towards = s.omega * sgn(err)
+                if not g['H_UP'] or s.pLocked and s.pDist > g['PIN_MIN_IN'] or abs(err) < g['H_UP_DB'] or abs(rate) >= 0.05 or towards >= g['H_UP_KEEP'] or towards <= -g['H_UP_W']:
+                    s.unstick = 0.0
+                elif towards < g['H_UP_W']:              # (creeping towards it: kept as it is)
+                    s.unstick = min(g['H_UP_MAX'], s.unstick + g['H_UP'] * dt)
+                ccw += sgn(err) * s.unstick
                 ccw += rate * TURN_ARM_IN / FREE_IPS * g.get('AIM_FF', 1.0)      # the power that turn rate takes
                 tc = clamp(-ccw, -1, 1)
                 active = True
@@ -255,22 +309,42 @@ class Robot:
             h = s.heading
             c, sn = math.cos(h), math.sin(h)
             exr, eyr = ex * c + ey * sn, -ex * sn + ey * c
-            dist = math.hypot(exr, eyr)
+            if g['BLIND'] in ('ignore', 'giveup'):           # a way the pod can't see: that error is left out
+                if exr and not s.podF.sees(exr):
+                    if g['BLIND'] == 'giveup':
+                        s.holdX, s.holdY = s.holdX - exr * c, s.holdY - exr * sn
+                    exr = 0.0
+                if eyr and not s.podL.sees(eyr):
+                    if g['BLIND'] == 'giveup':
+                        s.holdX, s.holdY = s.holdX + eyr * sn, s.holdY - eyr * c
+                    eyr = 0.0
+            dist = s.pDist = math.hypot(exr, eyr)
             fw = lf = 0.0
             if dist > g['P_DB']:
                 fw = g['P_KP'] * exr - g['P_KD'] * s.vx + g['P_KS'] * exr / dist
                 lf = g['P_KP'] * eyr - g['P_KD'] * s.vy + g['P_KS'] * eyr / dist
+                if g['BLIND'] in ('ignore', 'giveup'):
+                    fw, lf = s.seen_only(fw, lf)             # braking that way neither
             mx = g['P_MAX_SHOOT'] if shooting else g['P_MAX']
             mag = math.hypot(fw, lf)
             if mag > mx:
                 fw, lf = fw * mx / mag, lf * mx / mag
+            if g['BLIND'] == 'old':
+                fw, lf = s.seen_only(fw, lf)
             if g['PIN']:
                 fw, lf = s.pin_guard(now, dt, exr, eyr, dist, fw, lf, mx)
             else:
                 s.pinStage = 0
+            if g['BLIND']:
+                fw, lf = s.seen_only(fw, lf)                 # the pin guard's backing off too
             f, st = 0.0, 0.0
             fc, sc = fw, -lf
-        return mix(g['MIX'], (f, st, turn), (fc, sc, tc), g.get('P_FLOOR', 0.0))
+        out = mix(g['MIX'], (f, st, turn), (fc, sc, tc), g.get('P_FLOOR', 0.0))
+        s.lastF, s.lastL = out[0], -out[1]
+        return out
+
+    def seen_only(s, fw, lf):
+        return fw if s.podF.sees(fw) else 0.0, lf if s.podL.sees(lf) else 0.0
 
     def pin_guard(s, now, dt, exr, eyr, dist, fw, lf, mx):
         """The counter hit pushes hard but doesn't get back: is it pressing on something (a robot
@@ -364,7 +438,7 @@ def mix(mode, drv, cor, floor=0.0):
 class World:
     def __init__(s, mass=14.0, mu=1.0, inertia_k=1.0, voc=12.6, loop=0.010, jitter=0.3,
                  vel_noise=0.15, w_noise=0.004, seed=1, flip=False, odo_fwd=1.0, odo_side=1.0,
-                 pp_lag=0.0, cmd_at=0.5, stick=0.05, read_cost=0.0):
+                 pp_lag=0.0, cmd_at=0.5, stick=0.05, read_cost=0.0, drag=3.0, pod_back=1.0):
         s.m = mass
         s.I = inertia_k * mass * (0.457 ** 2 + 0.457 ** 2) / 12
         s.mu = mu
@@ -386,12 +460,19 @@ class World:
         # read_cost (s): a loop that reads the Pinpoint is this much longer, and `loop` is then a loop
         # WITHOUT a read (21 Dec robot log, flywheel off: ~12 ms loops, ~18 ms with the read)
         s.read_cost = read_cost
+        s.drag = drag                   # N per m/s along each wheel's rollers
+        # pod_back: the share the forward pod counts when it rolls BACKWARD (0 = the robot of 22 Dec: its
+        # wheel didn't roll on the floor that way)
+        s.pod_back = pod_back
         s.odx = s.ody = 0.0
         s.x = s.y = s.h = 0.0
         s.vX = s.vY = s.w = 0.0
         s.ww = [0.0] * 4
         s.V = voc
         s.hist = []            # (t, x, y, h, vX, vY, w) every 1 ms, for the Pinpoint's speeds
+
+    def odo_true(s):
+        return s.odo_fwd == 1 and s.odo_side == 1 and s.pod_back == 1
 
     def pinpoint(s, t):
         """What one bulk read returns (inches, rad): pose now; speeds = 3 ms average + noise."""
@@ -408,7 +489,7 @@ class World:
         else:
             vx = vy = w = 0.0
         g = s.rng.gauss
-        ox, oy = (s.x, s.y) if s.odo_fwd == 1 and s.odo_side == 1 else (s.odx, s.ody)
+        ox, oy = (s.x, s.y) if s.odo_true() else (s.odx, s.ody)
         hh = s.h
         if s.pp_lag > 0 and s.hist:
             r = s.hist[end - 1]
@@ -432,9 +513,11 @@ class World:
         next_rec = 0.0
         next_hist = 0.0
         trace = []
-        cr = 3.0                        # roller drag N per m/s
+        cr = s.drag
         while t < t_end:
             if t >= next_loop:
+                if pend:                # the last loop wrote its powers before this one began
+                    u, pend = pend[1], None
                 fw, sf, tn = sticks(t)
                 robot.localize(t, s.pinpoint)
                 f, st, to = robot.assist(t, fw, sf, tn, shooting(t))
@@ -524,8 +607,10 @@ class World:
             s.x += s.vX * DT
             s.y += s.vY * DT
             ovX, ovY = s.vX, s.vY
-            if s.odo_fwd != 1 or s.odo_side != 1:       # what a wrongly set-up Pinpoint integrates
+            if not s.odo_true():                        # what a wrongly set-up Pinpoint / a bad pod integrates
                 ovr = s.odo_fwd * (s.vX * c + s.vY * sn)
+                if ovr < 0:
+                    ovr *= s.pod_back
                 ovs = s.odo_side * (-s.vX * sn + s.vY * c)
                 ovX, ovY = ovr * c - ovs * sn, ovr * sn + ovs * c
                 s.odx += ovX * DT
@@ -534,7 +619,7 @@ class World:
             t += DT
             if t >= next_hist:
                 next_hist += 0.001
-                s.hist.append((t, s.x, s.y, s.h, ovX, ovY, s.w))
+                s.hist.append((t,) + ((s.x, s.y) if s.odo_true() else (s.odx, s.ody)) + (s.h, ovX, ovY, s.w))
                 if len(s.hist) > 50 + int(1000 * s.pp_lag):
                     del s.hist[:25]
             if t >= next_rec:
@@ -762,6 +847,29 @@ REAL = [
 ]
 
 
+# The robot as its own logs of 21-22 Dec show it (drivereplay.py replays the real drive commands in here; 45
+# clean drives from standing still). The robots above drive 1.35-1.5 x as far as ours did. With twice the gearbox
+# friction, more roller drag and more mass (the motors' rotors count too) the first one here goes sideways 0.98-1.00 x,
+# forward 1.17 x (the real forward pod was faulty and may have counted too little) and turns 1.21 x. Its loop takes 26 ms (20 without the supply's speed read) with a Pinpoint
+# read in each. Standing, it needs 0.10-0.12 turn power to start turning.
+LOG = dict(loop=0.022, read_cost=0.004, jitter=0.4, pp_lag=0.005, drag=7.0)
+TEAM = [
+    dict(LOG, mass=19.0, inertia_k=0.60, stick=0.11, cmd_at=0.8, seed=51),
+    dict(LOG, mass=19.0, inertia_k=0.30, stick=0.14, cmd_at=0.8, seed=52),
+    dict(LOG, mass=16.0, inertia_k=0.45, stick=0.11, cmd_at=1.0, mu=1.2, voc=13.2, seed=53),
+    dict(LOG, mass=19.0, inertia_k=0.80, stick=0.08, cmd_at=0.6, mu=0.8, voc=12.0, seed=54),
+    dict(LOG, mass=17.0, inertia_k=0.45, stick=0.13, cmd_at=0.8, vel_noise=0.6, w_noise=0.03, seed=55),
+    dict(LOG, mass=14.0, inertia_k=0.40, stick=0.09, cmd_at=1.0, voc=13.2, seed=56),
+]
+# ... and ones that swing with the gains of 20 Dec like ours did on 21 Dec (1-6 deg, ~6 a second)
+SWING = [
+    dict(LOG, mass=19.0, inertia_k=0.20, stick=0.14, cmd_at=1.0, seed=61),
+    dict(LOG, loop=0.028, mass=19.0, inertia_k=0.20, stick=0.12, cmd_at=1.0, seed=62),
+    dict(LOG, mass=14.0, inertia_k=0.20, stick=0.10, cmd_at=1.0, pp_lag=0.012, seed=63),
+    dict(LOG, loop=0.028, mass=19.0, inertia_k=0.30, stick=0.11, cmd_at=1.0, pp_lag=0.012, seed=64),
+]
+
+
 def still_wobble(g, w_kw, has_pose, newtons):
     """Standing still, nudged at 0.3 s: heading peak-to-peak (deg) from 2 to 5 s (a limit cycle)."""
     W = World(**w_kw)
@@ -908,9 +1016,13 @@ def tune(n_random=400, n_local=800, seed=8):
 # less; 1 = 'equal': light robots spun around). These are the values in RobotConstants.
 # 21 Dec: heading gains retuned with REAL (the robot's own loop) in the search, see REAL above
 # (20 Dec: H_KD 0.36, H_KS 0.035, H_DB 0.0047, H_KB 0.23, H_LOCK_W 0.41: swung standing still).
+# 22 Dec: position hold retuned on TEAM (the robot as its own logs show it): 0.215 / 0.035 -> 0.23 / 0.032.
+# Heading hold and turn brake stay: every calmer set that was found turned back later.
 TUNED = dict(BASE, VEL='mixed', LOCK='brake', MIX='stand',
              H_KP=2.2, H_KD=0.24, H_KS=0.017, H_DB=0.0016, H_KB=0.16, H_LOCK_W=0.47,
-             P_KP=0.215, P_KD=0.035, P_KS=0.05, P_DB=0.25, P_FLOOR=0.5, PIN=True)
+             P_KP=0.23, P_KD=0.032, P_KS=0.05, P_DB=0.25, P_FLOOR=0.5, PIN=True,
+             H_UP=0.6, H_UP_KEEP=0.15,                     # stuck short of the heading (HEADING_UNSTICK)
+             BLIND='ignore', BLIND_BOTH=True, BLIND_S=0.15)
 
 
 # pin guard (rule G421): 'we' = ours returns to its spot into a robot that shoved it and then stays,
@@ -959,9 +1071,9 @@ def _pin_count(args):
 
 
 def pin_test(g):
-    """python drivesim2d.py pins: the pin guard on all 11 robots, off vs on."""
+    """python drivesim2d.py pins: the pin guard on 15 robots, off vs on."""
     from multiprocessing import Pool
-    robots = ROBOTS + ROBUST
+    robots = TEAM + SWING + ROBOTS
     with Pool() as pool:
         for label, gg in (('counter hit without the pin guard', dict(g, PIN=False)), ('with the pin guard', dict(g, PIN=True))):
             res = pool.map(_pin_one, [(gg, w, sc) for sc in PIN_SCEN for w in robots])
@@ -994,6 +1106,46 @@ def backwards_test(g):
             dd = [math.hypot(p[1], p[2]) for p in tr]
             print('%-18s %-18s %6.1f in %6.1f in %7.0f' % (nm, lab, max(dd), dd[-1],
                                                         max(math.hypot(p[4], p[5]) for p in tr if p[0] > 0.7)))
+
+
+def _hold_one(args):
+    """hold_test: where one hit leaves the robot (in, true), and what a turn on the spot ends at (deg)"""
+    g, wkw, h, kind = args
+    W = World(pod_back=0.0 if kind == 'broken' else 1.0, **wkw)
+    r = Robot(g, True)
+    if kind == 'broken':
+        r.podF.seen = [True, False]
+    if kind == 'fresh':
+        r.podF.seen, r.podL.seen = [False, False], [False, False]
+    if kind == 'turn':
+        a = math.radians(h)
+        r.aim = lambda t: (200 * math.cos(a), 200 * math.sin(a))
+        tr = W.run(r, lambda t: (0, 0, 0), 2.2)
+        e = [math.degrees(wrap(a - math.radians(p[3]))) for p in tr if p[0] > 1.5]
+        return abs(sum(e) / len(e)), max(e) - min(e)
+    tr = W.run(r, lambda t: (0, 0, 0), 0.5 + h[1] + 2.0, [hit(0.5, *h)])
+    return tr[-1][1], tr[-1][2]
+
+
+def hold_test(now):
+    """python drivesim2d.py hold: the counter hit with a forward pod that counts nothing backward (22 Dec), with
+    good pods the driver hasn't moved yet, and where the heading hold / auto aim ends; 984ddfc against now."""
+    from multiprocessing import Pool
+    old = dict(now, P_KP=0.215, P_KD=0.035, H_UP=0.0, BLIND='old', BLIND_BOTH=False, BLIND_S=0.4)
+    hits = [h for n, h, shoot in STAND if not shoot] + [(150, 0.6, 175, 0.05, 1.5), (150, 0.6, 95, -0.05, 1.5)]
+    robots = TEAM + SWING
+    jobs = [(g, w, h, k) for g in (old, now) for k in ('broken', 'fresh') for h in hits for w in robots]
+    jobs += [(g, w, d, 'turn') for g in (old, now) for d in (3, -8, 30, -100) for w in robots]
+    with Pool() as pool:
+        res = list(zip(jobs, pool.map(_hold_one, jobs, chunksize=2)))
+    for label, g in (('984ddfc', old), ('now', now)):
+        b = [(j[2], r) for j, r in res if j[0] is g and j[3] == 'broken' and j[2][2] in (180, 175, 90, 95, -90)]
+        f = [math.hypot(*r) for j, r in res if j[0] is g and j[3] == 'fresh']
+        a = [r for j, r in res if j[0] is g and j[3] == 'turn']
+        print('%-8s broken pod: sideways %.1f in left (worst), drives at most %4.1f in backward past the spot | not driven yet:'
+              ' %d of %d hits not undone | turns end %.2f deg off (worst %.2f)' % (
+                  label, max(abs(r[1]) for h, r in b), max(0.0, max(-r[0] for h, r in b if h[2] in (180, 175))),
+                  sum(v > 1 for v in f), len(f), sum(r[0] for r in a) / len(a), max(r[0] for r in a)))
 
 
 def _aim_one(args):
@@ -1029,7 +1181,7 @@ def aim_test(g):
              ('driving past at full stick, 45 in away', (45.0, 40.0), DriveSticks(0.0, -1.0, 0.5, 1.6), [], 3.5, 0.5),
              ('driving at it at an angle, then letting go', (70.0, 25.0), DriveSticks(0.7, 0.0, 0.5, 1.2), [], 3.5, 1.2),
              ('aimed, hit on a corner (150 N, 0.15 s)', at(0), still, [hit(1.5, 150, 0.15, 90, 0.15)], 4.0, 1.5)]
-    robots = ROBOTS + ROBUST + REAL
+    robots = TEAM + SWING + ROBOTS + ROBUST
     with Pool() as pool:
         for label, gg in (('without the turn-rate feedforward', dict(g, AIM_FF=0.0)), ('auto aim', g)):
             res = pool.map(_aim_one, [(gg, w, sc) for sc in scen for w in robots], chunksize=4)
@@ -1066,6 +1218,9 @@ if __name__ == '__main__':
         sys.exit(0)
     if len(sys.argv) > 1 and sys.argv[1] == 'aim':
         aim_test(dict(TUNED))
+        sys.exit(0)
+    if len(sys.argv) > 1 and sys.argv[1] == 'hold':
+        hold_test(dict(TUNED))
         sys.exit(0)
     if len(sys.argv) > 1 and sys.argv[1] == 'pins':
         pin_test(dict(TUNED))

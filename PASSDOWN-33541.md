@@ -64,9 +64,11 @@ need a field check. See [Shot light](README-33541.md#shot-light-21-dec-2026) for
   standing, motors at 0, its wheel was rolled (by hand, it looks like) and counted backward too, up to 4.4 in at 35 in/s. So it is mechanical: driving
   backward the wheel doesn't roll on the floor. Look at the spring, the arms, the height, the screws, and for something that rubs.
   The setup of 11:50 was run with this fault as well: run it again after the repair.
-- **OPEN, code (`984ddfc`): sideways the counter hit is too weak while a push forward can't be undone.** The forward error it may not act on
-  still takes the power: 0.06-0.11 sideways where 0.8-0.9 was due. Forward hits: the robot stays where it was pushed (34-96 in in this log), it did
-  not drive there itself.
+- **22 Dec, NOT installed yet: counter hit fixed sideways and tuned in the simulator** (README "tuned on a simulated robot that drives
+  like ours"). In `984ddfc` (on the robot): pushed forward, it pushed sideways with 0.06-0.11 where 0.8-0.9 was due; and in directions not
+  driven yet that run it gave up when shoved. New: both fixed, back on its spot ~11 % sooner, heading and auto aim end ~0.1° off instead of
+  0.6° (worst 1.7°), and the supply's speed is only read while it runs (most likely what made the loop 26 ms instead of 20 since 09:53). Tested on the PC and against today's logs only. After installing: drive
+  a little each way, push it left / right / turned, watch for swinging (`HEADING_UNSTICK_PER_S = 0` takes the new part of the heading hold out).
 - **OPEN, 22 Dec: the Pinpoint's I2C cable fails now and then** (11:07, 11:09, 11:16, 11:18, 11:19, 11:22: `SDA_STUCK`, no data; no position at all
   in the 11:14 run). Up to `d60df64` heading and position then froze for 1-2 s; since `984ddfc` it reads again at once. (11:49-11:56: no freeze, but no failed read either, so not proven yet.) Expansion Hub 2 (LF,
   LB, intake, supply) also stopped answering at 11:18: check the cable between the hubs.
