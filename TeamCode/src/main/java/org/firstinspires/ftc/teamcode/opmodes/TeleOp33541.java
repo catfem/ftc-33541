@@ -195,6 +195,7 @@ public class TeleOp33541 extends LinearOpMode {
             // since this line came in (22 Dec logs); most likely that read
             log.setSupply(robot.supply.getPower() == 0 ? 0 : robot.supply.getRpm(), robot.supply.getPower());
             log.setDrive(robot.drive.getPowerForward(), -robot.drive.getPowerLeft(), robot.drive.getPowerTurn());
+            log.setSpeeds(robot.localizer.getSpeeds());
             log.log(runClock.seconds(), report != null ? report : "TELEOP",
                     robot.shooter.getPower(), robot.getVoltage(),
                     robot.shooter.getCurrentRpm(), robot.shooter.isEnabled() ? robot.shooter.getTargetRpm() : 0,

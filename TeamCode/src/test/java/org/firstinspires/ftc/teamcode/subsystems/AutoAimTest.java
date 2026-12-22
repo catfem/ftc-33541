@@ -1,7 +1,7 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
 import org.firstinspires.ftc.teamcode.RobotConstants;
-import org.firstinspires.ftc.teamcode.control.DriveAssist;
+import org.firstinspires.ftc.teamcode.control.TurnLoop;
 import org.firstinspires.ftc.teamcode.web.FieldStart;
 import org.junit.After;
 import org.junit.Before;
@@ -86,22 +86,25 @@ public class AutoAimTest {
     }
 
     @Test public void powerTurnsTowardsTheTargetAndNeverOverFull() {
-        assertTrue(DriveAssist.headingPower(0.5, 0, 0) > 0);       // target to the left: turn left
-        assertTrue(DriveAssist.headingPower(-0.5, 0, 0) < 0);
-        assertTrue(DriveAssist.headingPower(0.1, 3, 0) < 0);       // almost there and fast: brake
-        assertEquals(1, DriveAssist.headingPower(3, 0, 0), 0);
-        assertEquals(-1, DriveAssist.headingPower(-3, 0, 0), 0);
-        assertEquals(0, DriveAssist.headingPower(0, 0, 0), 0);
+        assertTrue(power(0.5, 0) > 0);                             // target to the left: turn left
+        assertTrue(power(-0.5, 0) < 0);
+        assertTrue(power(0.1, 3) < 0);                             // almost there and fast: brake
+        assertEquals(1, power(3, 0), 0);
+        assertEquals(-1, power(-3, 0), 0);
+        assertEquals(0, power(0, 0), 0);
     }
+
+    private static double power(double err, double omega) { return new TurnLoop().power(err, omega, 0, true, 0.01); }
 
     /** Turns a made-up robot {x, y, heading} with the real aim and power for 1.5 s, driving at (vx, vy) on the field. */
     private static double settle(ShotLight light, double[] robot, double vx, double vy) {
         double omega = 0, left = 0;
+        TurnLoop turn = new TurnLoop();
         for (int i = 0; i < 150; i++) {
             double c = Math.cos(robot[2]), s = Math.sin(robot[2]);
             double[] aim = light.presetAim(robot, vx * c + vy * s, -vx * s + vy * c);
             left = aim[0];
-            omega += (9 * DriveAssist.headingPower(aim[0], omega, aim[1]) - omega) * 0.1;
+            omega += (9 * turn.power(aim[0], omega, aim[1], true, 0.01) - omega) * 0.1;
             robot[2] += omega * 0.01;
             robot[0] += vx * 0.01;
             robot[1] += vy * 0.01;

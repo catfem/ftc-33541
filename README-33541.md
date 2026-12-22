@@ -681,19 +681,29 @@ turning 1.21), `SWING` four that swing with the 20 Dec gains like ours did on 21
 
 | Simulated, robots like ours | `984ddfc` | now |
 |---|---|---|
-| Hit: back on its spot after (average) | 0.97 s | 0.86 s |
-| Hit: past its spot (worst) | 0.10 in | 0.12 in |
-| Auto aim / heading: ends this far off, average (worst) | 0.60° (1.72) | 0.09° (0.29) |
-| Auto aim: within 1° for good after (average) | 1.26 s | 0.70 s |
-| Standing still: swing (worst) | 0.77° | 0.73° |
-| Broken forward pod: drives backward past its spot (worst, with `SWING`) | 9.2 in | 0 in |
+| Hit: back on its spot after (average) | 0.97 s | 0.83 s |
+| Hit: past its spot (worst) | 0.10 in | 0.03 in |
+| Hit: turns back past the heading (worst) | 0.5° | 2.0° |
+| Auto aim / heading: ends this far off, average (worst) | 0.60° (1.72) | 0.08° (0.28) |
+| Auto aim: within 1° for good after (average) | 1.26 s | 0.52 s |
+| Standing still: swing (worst) | 0.77° | 0.81° |
+| The same with a hub loop of 37 ms (worst, with `SWING`) | 16° | 2.4° |
+| Broken forward pod: drives backward past its spot (worst, with `SWING`) | 9.2 in | 0.3 in |
+| A robot stops close to our spot after a short hit: ours touches it for more than 3 s (15 robots) | 33 of 225 | 4 of 225 |
 | Good pods, not driven yet: hits not undone (with `SWING`) | 15 of 130 | 0 of 130 |
 
-- Position hold 0.215 / 0.035 → **0.23 / 0.032**. On much lighter robots than ours it goes up to 2 in past the spot (was 1).
-- **Unstick.** Ours needs 0.10-0.12 turn power to start turning (logs), so the heading hold and the auto aim stopped short. Standing
-  still and more than 0.34° off, the turn power now grows by 0.6 per second until it turns (`HEADING_UNSTICK_PER_S`, 0 = off).
-  More `HEADING_KS` instead would swing 6-10° on some of the robots. Not while the counter hit is pushing: the pin guard would let go later.
-- The heading hold's other gains and the pin guard stay; every calmer set found was slower.
+- **Turning speed from the Pinpoint's gyro (team idea).** The gyro's turn rate was only the damping of the heading hold. Now the hold
+  and the auto aim control that speed (`control/TurnLoop`): the further off, the faster, but slow enough to brake in time (8.5 rad/s per
+  rad, 9 rad/s²); then the power for that speed plus 0.18 per rad/s the gyro says it is too slow. If friction holds it (ours needs
+  0.10-0.12 turn power to start), the push grows. It reacts less to an old reading than the damping before (0.24), so a slow
+  loop makes it swing much less. Wobbles on the real robot: lower `TURN_KP` (0.14), then `TURN_PER_RAD` (7).
+  Light robots turn up to 4° past the target after a 100° turn (was 1.6).
+- **The gyro can't tell forward and sideways speed,** so it can't stand in for a broken pod. Those speeds are what the pods counted
+  since the last read, now without the 0.6 filter (~17 ms fresher), with the position hold at **0.26 / 0.036** (was 0.215 / 0.035).
+  The Pinpoint also works out speeds from the pods itself. In the simulator they save another 2 %, but only if they are at most ~20 ms
+  old and not noisy, and goBILDA doesn't say. The log now has both to compare (`vx`, `vy`, `pp_vx`, `pp_vy`, and `turn_rate`).
+- **Pin guard from 0.35 in** (`PIN_MIN_IN`, was 0.75). A robot that stopped 0.3-0.75 in from our spot was pressed on with ~0.2 power and never let
+  go. Others pushing or pinning ours: still never lets go (0 of 120), and no check in 540 ordinary runs.
 - The supply's speed is only read while it runs. The hub's loop went from ~20 to ~26 ms with the build of 22 Dec 09:53, most likely
   from reading it every loop for the log. The next log shows if that was it.
 - `python drivesim2d.py hold` runs the last rows of the table again. Not tried on the real robot yet.
@@ -760,12 +770,12 @@ robot started (the web page can place that spot). Untested on a robot: there is 
   1/√2 of it, which is the wheels, not the code.
 - **Heading hold.** Right stick let go while the robot still turns: it first brakes the turn
   (0.23 power per rad/s) and locks the heading only once it turns slower than 0.41 rad/s (at most
-  1 s), so it never swings back to where the stick was let go. Then PD on the Pinpoint's gyro
-  (2.2 power/rad, 0.36 per rad/s of the gyro's own turn rate) + 0.035 to break static friction;
-  within 0.27° it only damps.
+  1 s), so it never swings back to where the stick was let go. Then it controls the turning
+  speed the Pinpoint's gyro reports (`control/TurnLoop`, 22 Dec, see above); within 0.09° it only stops
+  the turn.
 - **Counter hit (standing only).** Sticks let go and the robot slower than 2 in/s: the spot and
   the heading are locked. Hit from any side (front, back, either side, a corner, a ram, a long
-  shove), the robot drives back to the spot (0.23 power/in, 0.032 per in/s, 0.05 to start; still
+  shove), the robot drives back to the spot (0.26 power/in, 0.036 per in/s, 0.05 to start; still
   within 0.25 in) and turns back to the heading. An off-centre hit also turns it: then the
   heading hold gets the power first and the position hold what is left, but at least half
   (`HOLD_MIN_SHARE` 0.5; 0 = heading strictly first, 1 = shared equally, see the table below).
@@ -775,7 +785,7 @@ robot started (the web page can place that spot). Untested on a robot: there is 
   wall or a field element, for more than 3 s: a MAJOR FOUL, and another every 3 s. The counter hit
   drives back to its spot, so if a robot shoves ours and then stays in the way, braced on a wall,
   ours would press on it for as long as it stays: **our** pin. When others push or pin **ours**,
-  it must fight on. So when the hold has pushed for 0.6 s without getting back (0.75 in or more off its
+  it must fight on. So when the hold has pushed for 0.6 s without getting back (0.35 in or more off its
   spot, slower than 1.5 in/s), it checks who is pushing whom:
   1. **Push nothing for 0.25 s.** Pushed away 0.3 in → a robot is pushing ours: fight on.
   2. **Back off gently (0.25 power, away from the spot) for up to 0.3 s.** It gets away (0.4 in,
@@ -784,7 +794,7 @@ robot started (the web page can place that spot). Untested on a robot: there is 
 
   After "fight on" it checks again only after 2 s. Telemetry (and the field view) say "pressing on
   something? check 1/2", then "LET GO ..." or why it fights on, for 3 s; the robot log has a line
-  for each. Closer than 0.75 in the hold pushes at most 0.21 power, so a braced robot can still drive
+  for each. Closer than 0.35 in the hold pushes at most ~0.14 power, so a braced robot can still drive
   away. `PIN_GUARD = false` turns it off.
 
   Simulated (`python drivesim2d.py pins`, all 11 robots). A robot shoves ours and then stays,
@@ -1129,11 +1139,11 @@ loop times, 10 of them matched to the 21-22 Dec logs); median, worst in brackets
 
 | | On the cell within 2° after | Turns past it by | Error 1 s later |
 |---|---|---|---|
-| Standing, 20° off | 0.39 s (0.70) | 0.1° (1.0) | 0.3° (0.7) |
-| Standing, 45° off | 0.53 s (0.82) | 0.2° (3.2) | 0.3° (0.9) |
-| Standing, 90° off | 0.67 s (0.98) | 0.3° (9.2) | 0.5° (1.9) |
-| Standing, 179° off | 0.86 s (1.37) | 0.3° (28.6) | 1.2° (28.6) |
-| Driving past at full stick, 45 in away | 0.49 s (1.57) | 1.1° (7.9) | 1.9° (4.2) |
+| Standing, 20° off | 0.27 s (0.53) | 0.4° (4.0) | 0.4° (0.6) |
+| Standing, 45° off | 0.41 s (0.71) | 0.3° (6.4) | 0.4° (0.9) |
+| Standing, 90° off | 0.63 s (0.90) | 0.2° (7.7) | 0.4° (1.3) |
+| Standing, 179° off | 0.90 s (1.21) | 0.3° (9.7) | 1.1° (9.7) |
+| Driving past at full stick, 45 in away | 0.57 s (1.46) | 1.4° (10.0) | 1.7° (2.4) |
 
 The worst cases in the big turns are the heaviest, most slippery robot. Not yet tried on the real robot.
 

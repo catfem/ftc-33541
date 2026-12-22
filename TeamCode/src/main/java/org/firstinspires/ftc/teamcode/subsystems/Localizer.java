@@ -66,6 +66,7 @@ public class Localizer {
     // Pinpoint: last read (odometry frame) and the speeds from consecutive reads
     private double ppX = 0, ppY = 0, ppH = 0, ppReadT = -1, ppTryT = -1;
     private double ppVx = 0, ppVy = 0, ppW = 0;          // field (odometry) frame, in/s and rad/s
+    private double ppOwnVx = 0, ppOwnVy = 0;             // the Pinpoint's own speeds (its frame, in/s)
     private GoBildaPinpointDriver.DeviceStatus ppStatus = GoBildaPinpointDriver.DeviceStatus.NOT_READY;
     private boolean ppReady = false;
     private int ppFailures = 0;
@@ -218,6 +219,8 @@ public class Localizer {
             y = pinpoint.getPosY(DistanceUnit.INCH);
             h = pinpoint.getHeading(UnnormalizedAngleUnit.RADIANS);
             wp = pinpoint.getHeadingVelocity(UnnormalizedAngleUnit.RADIANS);   // its gyro, same bulk read
+            ppOwnVx = pinpoint.getVelX(DistanceUnit.INCH);       // its own speeds, same bulk read: only logged
+            ppOwnVy = pinpoint.getVelY(DistanceUnit.INCH);
             rawForward = pinpoint.getEncoderX();                 // the pods' own counts, same bulk read
             rawSideways = pinpoint.getEncoderY();
         } catch (RuntimeException e) {
@@ -239,8 +242,8 @@ public class Localizer {
         y = pods.getY();
         if (ppReadT >= 0) {
             if (dt > 1e-3 && dt < 0.2) {                         // speeds from what the pods counted
-                ppVx += 0.6 * (count.getDx() / dt - ppVx);
-                ppVy += 0.6 * (count.getDy() / dt - ppVy);
+                ppVx = count.getDx() / dt;                       // (no filter: the counter hit brakes on it)
+                ppVy = count.getDy() / dt;
                 if (!gyroRate) ppW += 0.6 * ((h - ppH) / dt - ppW);
             }
         }
@@ -390,6 +393,8 @@ public class Localizer {
     public double getVy()    { return vy; }
     public double getOmega() { return omega; }
     public double getSpeed() { return Math.hypot(vx, vy); }
+    /** For the log: {gyro's turn rate (rad/s), speed counted by the pods x, y, the Pinpoint's own speed x, y (in/s, its frame)}. */
+    public double[] getSpeeds() { return new double[]{ppW, ppVx, ppVy, ppOwnVx, ppOwnVy}; }
 
     public String describe() {
         String odo;

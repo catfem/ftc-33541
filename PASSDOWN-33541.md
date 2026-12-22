@@ -66,9 +66,11 @@ need a field check. See [Shot light](README-33541.md#shot-light-21-dec-2026) for
   The setup of 11:50 was run with this fault as well: run it again after the repair.
 - **22 Dec, NOT installed yet: counter hit fixed sideways and tuned in the simulator** (README "tuned on a simulated robot that drives
   like ours"). In `984ddfc` (on the robot): pushed forward, it pushed sideways with 0.06-0.11 where 0.8-0.9 was due; and in directions not
-  driven yet that run it gave up when shoved. New: both fixed, back on its spot ~11 % sooner, heading and auto aim end ~0.1° off instead of
-  0.6° (worst 1.7°), and the supply's speed is only read while it runs (most likely what made the loop 26 ms instead of 20 since 09:53). Tested on the PC and against today's logs only. After installing: drive
-  a little each way, push it left / right / turned, watch for swinging (`HEADING_UNSTICK_PER_S = 0` takes the new part of the heading hold out).
+  driven yet that run it gave up when shoved. New: both fixed, back on its spot ~15 % sooner. **Heading hold and auto aim
+  control the turning speed the Pinpoint's gyro reports** (team idea, `control/TurnLoop`): on target after 0.5 s instead of 1.3, ~0.1° off instead of
+  0.6°. The pin guard now also lets go of a robot 0.35-0.75 in from our spot (it never did). The supply's speed is only read while it runs (most likely what made the loop 26 ms instead of 20 since 09:53). Tested on the PC and against today's logs only. After installing: drive
+  a little each way, push it left / right / turned, watch for swinging (then `TURN_KP` 0.18 -> 0.14). The next log
+  shows whether the Pinpoint's own x / y speeds (`pp_vx`, `pp_vy`) are as good as the counted ones (`vx`, `vy`).
 - **OPEN, 22 Dec: the Pinpoint's I2C cable fails now and then** (11:07, 11:09, 11:16, 11:18, 11:19, 11:22: `SDA_STUCK`, no data; no position at all
   in the 11:14 run). Up to `d60df64` heading and position then froze for 1-2 s; since `984ddfc` it reads again at once. (11:49-11:56: no freeze, but no failed read either, so not proven yet.) Expansion Hub 2 (LF,
   LB, intake, supply) also stopped answering at 11:18: check the cable between the hubs.
@@ -292,10 +294,9 @@ search changed only these:
    - Pull the logs. The `heading` column of `33541_shooter_<time>.csv` should stay within a few
      tenths of a degree while `drive` reads "holding heading" or "HOLDING spot".
 4. **If it still swings:**
-   - Lower `HEADING_KD` further. 0.20 and 0.18 also passed in the sim; a hard hit on a heavy
-     robot then swings back ~8°.
-   - If it feels sluggish coming back after a hit, raise `HEADING_KP` a little (2.2 → 2.5), not KD.
-   - In the sim, KP 3.3 with KD 0.24 swung again on the light builds.
+   - Builds from 22 Dec afternoon on (`control/TurnLoop`): lower `TURN_KP` (0.18 → 0.14), then `TURN_PER_RAD` (8.5 → 7).
+     Sluggish coming back after a hit: raise `TURN_PER_RAD` a little, not `TURN_KP`.
+   - Older builds: `HEADING_KD` down to 0.20 or 0.18; these two gains now only steer the Odometry Setup.
 5. **Test the counter hit** after the setup: standing, hit from the front, the sides and the
    corners. It should drive back to its spot and stop. If it ever runs off **towards** a
    push, the setup is wrong: run it again, and answer the questions by what the robot really does.

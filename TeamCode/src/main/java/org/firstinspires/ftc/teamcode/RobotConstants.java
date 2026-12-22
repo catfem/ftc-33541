@@ -85,9 +85,10 @@ public class RobotConstants {
     public static double ODO_CHECK_S = 0.4;
     /**
      * Turn rate = the Pinpoint gyro's own rate (same bulk read), not the heading change between
-     * two reads with a 0.6 filter (~25 ms late): the heading hold's damping works on it.
-     * Forward / sideways speeds stay from the pose change: in drivesim2d.py the Pinpoint's
-     * velocity registers were no better, and their real noise is unknown. false = as before.
+     * two reads with a 0.6 filter (~25 ms late): the heading hold controls it (TURN_KP).
+     * Forward / sideways speeds are not the gyro's: they are what the pods counted since the last read. The Pinpoint's
+     * own x / y speeds would save ~2 % in drivesim2d.py if they are as fresh as they should be; nobody says how noisy
+     * they are, so the log has both (vx, vy and pp_vx, pp_vy). false = as before.
      */
     public static boolean ODO_GYRO_RATE = true;
     /** Limelight fix accepted only below this speed (in/s) and turn rate (rad/s): blur. */
@@ -181,21 +182,22 @@ public class RobotConstants {
     // 5.5 deg past after a hard hit (was 1.4). KD 0.30 already wobbles on the lightest-turning build.
     /** Right stick released: hold the heading (Pinpoint gyro). */
     public static boolean HEADING_HOLD = true;
-    /** Turn power per radian of heading error, and per rad/s of turn rate (damping; the gyro's rate). */
+    /** Only the Odometry Setup still steers with these: turn power per radian of heading error, and per rad/s of turn rate. */
     public static double HEADING_KP = 2.2, HEADING_KD = 0.24;
     /** Turn power added to start a small correction (wheels stick below ~0.05), and the
      *  heading error (rad) below which the hold only damps (0.09 deg). */
     public static double HEADING_KS = 0.017, HEADING_DEADBAND_RAD = 0.0016;
     /**
-     * Stuck short of the heading: the real robot needs ~0.10-0.12 turn power to start turning (22 Dec logs), so the
-     * heading hold and the auto aim stopped up to 2 deg off. While it stands still (slower than HEADING_STUCK_RATE, rad/s)
-     * more than HEADING_STUCK_RAD (0.34 deg) off, the turn power grows by HEADING_UNSTICK_PER_S per second, up to
-     * HEADING_UNSTICK_MAX. It stays while the robot creeps there and is gone once it turns (HEADING_UNSTUCK_RATE).
-     * A higher HEADING_KS would do that too, but swings 6-10 deg on robots that turn as easily as ours did on 21 Dec. Simulated (drivesim2d.py, `hold`): auto aim ends 0.10 deg off
-     * instead of 0.60 (worst 0.29 instead of 1.72) and gets there 0.5 s sooner; no more swing. 0 = off.
+     * Heading hold and auto aim (control/TurnLoop): they control the turning SPEED the Pinpoint's gyro reports (team idea,
+     * 22 Dec). Wanted speed = TURN_PER_RAD (rad/s per rad off), but slow enough to stop in time with TURN_BRAKE (rad/s2),
+     * at most TURN_MAX (rad/s). TURN_KP = turn power per rad/s too slow. TURN_KI = how fast the push grows (power per
+     * second and rad/s) while friction holds it, at most TURN_PUSH_MAX, only while slower than TURN_PUSH_BELOW (rad/s).
+     * Simulated on robots matched to the 21-22 Dec logs, before (KP 2.2 / KD 0.24 on the heading) -> now: on target
+     * after 0.70 -> 0.52 s, with a hub loop as slow as 37 ms it swings 2.4 deg instead of 16.
+     * It wobbles on the real robot? TURN_KP first (0.14), then TURN_PER_RAD (7).
      */
-    public static double HEADING_UNSTICK_PER_S = 0.6, HEADING_UNSTICK_MAX = 0.12;
-    public static double HEADING_STUCK_RAD = 0.006, HEADING_STUCK_RATE = 0.05, HEADING_UNSTUCK_RATE = 0.15;
+    public static double TURN_PER_RAD = 8.5, TURN_BRAKE = 9, TURN_MAX = 7, TURN_KP = 0.18;
+    public static double TURN_KI = 1.0, TURN_PUSH_MAX = 0.15, TURN_PUSH_BELOW = 0.6;
     /**
      * Right stick released while the robot still turns: brake the turn first (turn power per
      * rad/s), and lock the heading only once it turns slower than HEADING_LOCK_RATE (rad/s), or
@@ -205,10 +207,10 @@ public class RobotConstants {
     public static double HEADING_BRAKE_KD = 0.16, HEADING_LOCK_RATE = 0.47, HEADING_LOCK_MAX_S = 1.0;
     /** Counter hit: sticks released and the robot stopped -> lock the spot (and heading) and come back to it if hit from any side. */
     public static boolean POSITION_HOLD = true;
-    /** Drive power per inch of position error, per in/s of speed (damping), and to start moving. 22 Dec: tuned again on a
-     *  simulated robot that drives like ours in the logs (it was 1.4 x too fast before): 0.215 / 0.035 -> 0.23 / 0.032,
-     *  back on its spot 11 % sooner, at most 0.12 in past it. */
-    public static double HOLD_KP_PER_IN = 0.23, HOLD_KD_PER_IPS = 0.032, HOLD_KS = 0.05;
+    /** Drive power per inch of position error, per in/s of speed (damping), and to start moving. 22 Dec: tuned again on
+     *  simulated robots that drive like ours in the logs (they drove 1.4 x too far before), with the speed of the
+     *  last read alone instead of a 0.6 filter (~17 ms fresher): 0.215 / 0.035 -> 0.26 / 0.036. */
+    public static double HOLD_KP_PER_IN = 0.26, HOLD_KD_PER_IPS = 0.036, HOLD_KS = 0.05;
     /** Closer than this (in) counts as "in place": no power (no buzzing; 0.17 with KS 0.084 buzzed 0.8 in
      *  in the sim on a robot reacting 50 % harder than modelled). */
     public static double HOLD_DEADBAND_IN = 0.25;
@@ -250,8 +252,10 @@ public class RobotConstants {
      *     rad/s: a robot squaring up on a wall creeps back into the room that makes) -> it was
      *     pressing on something that doesn't push: let go, the spot is here now. Can't -> something
      *     pins OURS on a wall: fight on.
-     * After "fight on" it checks again only after PIN_REPROBE_S. Closer than PIN_MIN_IN the hold
-     * pushes at most 0.21 power: a braced robot can still drive away.
+     * After "fight on" it checks again only after PIN_REPROBE_S.
+     * 22 Dec: PIN_MIN_IN 0.75 -> 0.35 in. A robot that stopped 0.3-0.75 in from our spot was pressed on with ~0.2 power
+     * and never let go: 33 of 225 simulated cases touched it for more than 3 s, now 4 (just outside the 0.25 in where
+     * the hold is off).
      * Simulated (tools/physim/drivesim2d.py, 11 robots; another robot shoved ours and then stays,
      * braced; front, left, front corner, back-left, after a short hit): let go 55 of 55, 1.1-2.5 s
      * after the contact began, pressing on it at most 1.1 s (3 s is the rule). Others pinning ours
@@ -262,7 +266,7 @@ public class RobotConstants {
      * stiffest robot 3.2 in instead of 2.5.
      */
     public static boolean PIN_GUARD = true;
-    public static double PIN_MIN_IN = 0.75, PIN_PUSH = 0.15, PIN_STILL_IPS = 1.5, PIN_STALL_S = 0.6;
+    public static double PIN_MIN_IN = 0.35, PIN_PUSH = 0.15, PIN_STILL_IPS = 1.5, PIN_STALL_S = 0.6;
     public static double PIN_EASE_S = 0.25, PIN_PUSHED_IN = 0.3;
     public static double PIN_BACK_S = 0.3, PIN_BACK_POWER = 0.25, PIN_FREE_IN = 0.4, PIN_FREE_IPS = 4.0, PIN_FREE_TURN = 0.15;
     public static double PIN_REPROBE_S = 2.0;

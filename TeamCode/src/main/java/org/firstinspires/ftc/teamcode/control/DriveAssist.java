@@ -22,7 +22,8 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *  - Heading hold (HEADING_HOLD, Pinpoint gyro): right stick turns; released, the robot first
  *    brakes the turn (HEADING_BRAKE_KD) and locks the heading only once it has stopped turning
  *    (HEADING_LOCK_RATE), so it never swings back to where the stick was let go; then it keeps
- *    that heading (bumps, uneven wheels, shots and hits can't turn it).
+ *    that heading (bumps, uneven wheels, shots and hits can't turn it). It controls the turning speed the gyro
+ *    reports (TurnLoop).
  *  - Auto aim (gamepad 1 right bumper): the heading hold's target is the hive cell instead of where
  *    the right stick was let go, every loop, so it also stays on it while the left stick drives
  *    (the turn rate that takes is fed forward). The right stick takes over at once.
@@ -67,7 +68,7 @@ public class DriveAssist {
     /** Auto aim: what is left to turn (rad, NaN: not aiming). */
     private double aimError = Double.NaN;
     private double headingTarget = 0;
-    private double unstick = 0;                 // turn power added while it is stuck short of the heading
+    private final TurnLoop turnLoop = new TurnLoop();
     private double holdOff = 0;                 // how far the counter hit was off its spot in the last loop (in)
     private final HoldSpot spot = new HoldSpot();
     private final ElapsedTime turnIdle = new ElapsedTime();
@@ -121,7 +122,7 @@ public class DriveAssist {
         }
         if (turning || !(HEADING_HOLD || aim != null) || !headingOk) {
             headingLocked = false;
-            unstick = 0;
+            turnLoop.reset();
             turnIdle.reset();
         } else {
             boolean braking = false;
@@ -136,12 +137,10 @@ public class DriveAssist {
             }
             if (headingLocked) {
                 double err = Localizer.wrap(headingTarget - loc.getOdomHeading());   // + = must turn left
-                // not while the counter hit pushes: pressing on a robot, it would turn against it (pin guard)
-                unstick = posLocked && holdOff > PIN_MIN_IN ? 0 : unstick(unstick, err, loc.getOmega(), targetRate, dt);
-                double ccw = headingPower(err, loc.getOmega(), targetRate) + Math.signum(err) * unstick;
-                turnOut = -Math.max(-1, Math.min(1, ccw));                            // + = clockwise
+                // no growing push while the counter hit pushes: pressing on a robot, it would turn against it (pin guard)
+                turnOut = -turnLoop.power(err, loc.getOmega(), targetRate, !posLocked || holdOff <= PIN_MIN_IN, dt);   // + = clockwise
             } else {
-                unstick = 0;
+                turnLoop.reset();
             }
             if ((braking || headingLocked) && !loc.isSetUp()) {
                 // guard: pushing hard one way, gyro says turning fast the other way, not slowing
@@ -227,20 +226,12 @@ public class DriveAssist {
         drive.driveRobotCentric(f, s, turnOut);
     }
 
-    /** Turn power (+ = left): error and turn rate in rad and rad/s, + = left; targetRate = how fast the target turns. */
+    /** The Odometry Setup's steering (the holds: TurnLoop). Turn power (+ = left): error and turn rate in rad and rad/s, + = left; targetRate = how fast the target turns. */
     public static double headingPower(double err, double omega, double targetRate) {
         double freeTurn = DRIVE_FREE_RPM * 2 * Math.PI / 60 * DRIVE_WHEEL_RADIUS_MM / DRIVE_TURN_ARM_MM;   // rad/s at full power
         double power = targetRate / freeTurn - HEADING_KD * (omega - targetRate);
         if (Math.abs(err) >= HEADING_DEADBAND_RAD) power += HEADING_KP * err + HEADING_KS * Math.signum(err);
         return Math.max(-1, Math.min(1, power));
-    }
-
-    /** The power added to a turn that is stuck short of its target (HEADING_UNSTICK_PER_S): grows while it stands, stays while it creeps. */
-    static double unstick(double now, double err, double omega, double targetRate, double dt) {
-        double towards = omega * Math.signum(err);
-        if (Math.abs(err) < HEADING_STUCK_RAD || Math.abs(targetRate) >= 0.05
-                || towards >= HEADING_UNSTUCK_RATE || towards <= -HEADING_STUCK_RATE) return 0;
-        return towards < HEADING_STUCK_RATE ? Math.min(HEADING_UNSTICK_MAX, now + HEADING_UNSTICK_PER_S * dt) : now;
     }
 
     /** Auto aim is on the hive (within AIM_DONE_DEG). */

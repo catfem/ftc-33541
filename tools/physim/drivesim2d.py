@@ -82,18 +82,20 @@ def clamp(x, lo, hi):
 BASE = dict(
     # heading hold (RobotConstants)
     H_KP=1.2, H_KD=0.08, H_KS=0.04, H_DB=0.009, H_DELAY=0.25, H_LOCK_W=0.3, H_KB=0.08,
-    H_UP=0.0, H_UP_MAX=0.12, H_UP_DB=0.006, H_UP_W=0.05, H_UP_KEEP=0.05,   # stuck short of the heading: + power per s
+    # ... or the turning speed the gyro reports is controlled (TurnLoop.java; T_KP 0 = off)
+    T_KP=0.0, T_PER_RAD=8.5, T_BRAKE=9.0, T_MAX=7.0, T_KI=1.0, T_PUSH=0.15, T_BELOW=0.6,
     # position hold
     P_KP=0.30, P_KD=0.04, P_KS=0.06, P_DB=0.15, P_ENGAGE=2.0, P_MAX=1.0, P_MAX_SHOOT=0.3,
     # localizer
     MIX='equal',         # see mix()
+    V_NEW=0.6,           # share of the newest read in the counted speeds (1 = no filter)
     VEL='diff',          # 'diff' = pose change + 0.6 filter (old), 'pp' = Pinpoint's own speeds
     LOCK='old',          # 'old' = lock at 0.25 s or |w| < 0.3 ; 'stop' = lock once |w| < H_LOCK_W
     ODO_PERIOD=0.02,
     RUN_S=0.2,           # guard: seconds of pushing one way while turning (not slowing) the other way
     # pin guard (counter hit): G421, a robot may not PIN an opponent more than 3 s
     PIN=False,           # off = as before
-    PIN_MIN_IN=0.75,     # only this far or more off its spot (nearer, the hold pushes <= 0.21: light)
+    PIN_MIN_IN=0.35,     # only this far or more off its spot (0.75 until 22 Dec: nearer ones were never let go)
     PIN_PUSH=0.15,       # ... and pushing at least this share of its max power
     PIN_STILL_IPS=1.5,   # "not getting back": slower than this towards (or away from) the spot
     PIN_STALL_S=0.6,     # pushing this long without getting back -> check
@@ -174,7 +176,7 @@ class Robot:
         s.fights = 0             # checks that ended in "fight on"
         s.podF, s.podL = PodAxis((True, True)), PodAxis((True, True))
         s.lastF = s.lastL = 0.0  # the drive's power in the last loop
-        s.unstick = 0.0
+        s.push = 0.0             # the speed loop's growing part
         s.pDist = 0.0            # how far the position hold was off in the last loop
         s.aim = None             # auto aim: function t -> (x, y) of the hive cell, odometry frame (in), or None
 
@@ -188,13 +190,13 @@ class Robot:
                 dt = now - s.ppReadT
                 if g['VEL'] == 'diff':
                     if 1e-3 < dt < 0.2:
-                        s.ppVx += 0.6 * ((x - s.ppX) / dt - s.ppVx)
-                        s.ppVy += 0.6 * ((y - s.ppY) / dt - s.ppVy)
+                        s.ppVx += g['V_NEW'] * ((x - s.ppX) / dt - s.ppVx)
+                        s.ppVy += g['V_NEW'] * ((y - s.ppY) / dt - s.ppVy)
                         s.ppW += 0.6 * ((h - s.ppH) / dt - s.ppW)
                 elif g['VEL'] == 'mixed':                  # gyro turn rate, speeds from the pose change
                     if 1e-3 < dt < 0.2:
-                        s.ppVx += 0.6 * ((x - s.ppX) / dt - s.ppVx)
-                        s.ppVy += 0.6 * ((y - s.ppY) / dt - s.ppVy)
+                        s.ppVx += g['V_NEW'] * ((x - s.ppX) / dt - s.ppVx)
+                        s.ppVy += g['V_NEW'] * ((y - s.ppY) / dt - s.ppVy)
                     s.ppW = wp
                 else:
                     s.ppVx, s.ppVy, s.ppW = vxp, vyp, wp
@@ -214,6 +216,20 @@ class Robot:
         c, sn = math.cos(s.heading), math.sin(s.heading)
         s.vx = s.ppVx * c + s.ppVy * sn
         s.vy = -s.ppVx * sn + s.ppVy * c
+
+    # ------------------------------------------------------------------ TurnLoop.power
+    def turn_loop(s, err, rate, may_push, dt):
+        g = s.g
+        e = abs(err)
+        there = e < g['H_DB']
+        want = 0.0 if there else sgn(err) * min(g['T_MAX'], g['T_PER_RAD'] * e, math.sqrt(2 * g['T_BRAKE'] * e))
+        slow = want + rate - s.omega
+        p = (want + rate) * TURN_ARM_IN / FREE_IPS + g['T_KP'] * slow + g['H_KS'] * sgn(want)
+        if there or not may_push or (s.push * slow < 0 and abs(s.omega) > 0.15):
+            s.push = 0.0
+        elif abs(p + s.push) < 1 and abs(s.omega) < g['T_BELOW']:
+            s.push = clamp(s.push + g['T_KI'] * slow * dt, -g['T_PUSH'], g['T_PUSH'])
+        return p + s.push
 
     # ------------------------------------------------------------------ DriveAssist.drive
     def assist(s, now, forward, strafe, turn, shooting):
@@ -236,10 +252,11 @@ class Robot:
             s.hTarget = s.heading + wrap(face + math.asin(min(1.0, AIM_EXIT_RIGHT_IN / r)))
         if turning or s.backwards or now < s.pauseUntil:
             s.hLocked = False
+            s.push = 0.0
             s.turnIdleT = now
         else:
             if not s.hLocked:
-                s.unstick = 0.0
+                s.push = 0.0
                 if g['LOCK'] == 'old':
                     ok = now - s.turnIdleT >= g['H_DELAY'] or abs(s.omega) < 0.3
                 else:                       # 'brake': stop the turn first, lock where it stopped
@@ -256,14 +273,9 @@ class Robot:
                     ccw = -g['H_KD'] * (s.omega - rate)
                 else:
                     ccw = g['H_KP'] * err - g['H_KD'] * (s.omega - rate) + g['H_KS'] * sgn(err)
-                # stuck short of it: the wheels need more to start; add it slowly until they move
-                towards = s.omega * sgn(err)
-                if not g['H_UP'] or s.pLocked and s.pDist > g['PIN_MIN_IN'] or abs(err) < g['H_UP_DB'] or abs(rate) >= 0.05 or towards >= g['H_UP_KEEP'] or towards <= -g['H_UP_W']:
-                    s.unstick = 0.0
-                elif towards < g['H_UP_W']:              # (creeping towards it: kept as it is)
-                    s.unstick = min(g['H_UP_MAX'], s.unstick + g['H_UP'] * dt)
-                ccw += sgn(err) * s.unstick
                 ccw += rate * TURN_ARM_IN / FREE_IPS * g.get('AIM_FF', 1.0)      # the power that turn rate takes
+                if g['T_KP']:                    # control the turning speed the gyro reports instead (TurnLoop.java)
+                    ccw = s.turn_loop(err, rate, not (s.pLocked and s.pDist > g['PIN_MIN_IN']), dt)
                 tc = clamp(-ccw, -1, 1)
                 active = True
             if active and not s.has_pose:   # guard (no setup only): pushing one way, gyro turning the other
@@ -1020,8 +1032,8 @@ def tune(n_random=400, n_local=800, seed=8):
 # Heading hold and turn brake stay: every calmer set that was found turned back later.
 TUNED = dict(BASE, VEL='mixed', LOCK='brake', MIX='stand',
              H_KP=2.2, H_KD=0.24, H_KS=0.017, H_DB=0.0016, H_KB=0.16, H_LOCK_W=0.47,
-             P_KP=0.23, P_KD=0.032, P_KS=0.05, P_DB=0.25, P_FLOOR=0.5, PIN=True,
-             H_UP=0.6, H_UP_KEEP=0.15,                     # stuck short of the heading (HEADING_UNSTICK)
+             T_KP=0.18, V_NEW=1.0,                         # (then H_KP and H_KD are not used)
+             P_KP=0.26, P_KD=0.036, P_KS=0.05, P_DB=0.25, P_FLOOR=0.5, PIN=True,
              BLIND='ignore', BLIND_BOTH=True, BLIND_S=0.15)
 
 
@@ -1033,6 +1045,10 @@ PIN_SCEN = [
     ('we: front corner shove, it stays', [hit(0.5, 150, 0.6, 30, 0.1, 1.5)], [wall(1.1, 99, 30, None, True)], 6.0, 'we'),
     ('we: short hit from front, it stays', [hit(0.5, 150, 0.15, 0, 0.08)], [wall(0.65, 99, 0, None, True)], 6.0, 'we'),
     ('we: shoved back-left, it stays', [hit(0.5, 150, 0.6, 135, 0.0, 1.5)], [wall(1.1, 99, 135, None, True)], 6.0, 'we'),
+] + [
+    ('we: short hit from %s, stops %s' % (n, k), [hit(0.5, 150, 0.15, d, 0.05)], [wall(t, 99, d, None, True)], 6.0, 'we')
+    for d, n in ((0, 'front'), (90, 'left'), (150, 'back left')) for t, k in ((0.57, 'close'), (0.61, 'near'), (0.7, 'further'))
+] + [
     ('they: pin ours on a wall 8 in behind', [hit(0.5, 200, 4.0, 0, 0.0, 1.5)], [wall(0, 99, 180, 8)], 7.5, 'they'),
     ('they: pin ours on a wall at its left', [hit(0.5, 200, 4.0, -90, 0.0, 1.5)], [wall(0, 99, 90, 6)], 7.5, 'they'),
     ('they: pin on a wall behind, off-centre', [hit(0.5, 200, 4.0, 15, 0.12, 1.5)], [wall(0, 99, 180, 8)], 7.5, 'they'),
@@ -1081,13 +1097,13 @@ def pin_test(g):
             for i, sc in enumerate(PIN_SCEN):
                 rs = res[i * len(robots):(i + 1) * len(robots)]
                 first = [x['let'][0] for x in rs if x['let']]
-                print('%-40s pressing on it up to %.1f s | let go %2d/%d%s | checks -> fight on %2d | pushed %.1f-%.1f in'
-                      % (sc[0], max(x['touch'] for x in rs), len(first), len(rs),
+                print('%-40s pressing on it up to %.1f s, %d of them > 3 s | let go %2d/%d%s | checks -> fight on %2d | pushed %.1f-%.1f in'
+                      % (sc[0], max(x['touch'] for x in rs), sum(x['touch'] > 3 for x in rs), len(first), len(rs),
                          ' (%.2f-%.2f s after it touched)' % (min(first), max(first)) if first and sc[4] == 'we' else '',
                          sum(x['fights'] for x in rs), min(x['peak'] for x in rs), max(x['peak'] for x in rs)))
         on = dict(g, PIN=True)
         res = pool.map(_pin_count, [(on, w) for w in robots]
-                       + [(dict(on, P_KP=on['P_KP'] * 1.5, H_KP=on['H_KP'] * 1.5), w) for w in robots])
+                       + [(dict(on, P_KP=on['P_KP'] * 1.5, H_KP=on['H_KP'] * 1.5, T_KP=on['T_KP'] * 1.5), w) for w in robots])
         print('\nordinary turns, stops, idle and standing hits (also gains x1.5): let go %d, checks %d in %d runs'
               % (sum(r[0] for r in res), sum(r[1] for r in res), sum(r[2] for r in res)))
 
@@ -1131,7 +1147,7 @@ def hold_test(now):
     """python drivesim2d.py hold: the counter hit with a forward pod that counts nothing backward (22 Dec), with
     good pods the driver hasn't moved yet, and where the heading hold / auto aim ends; 984ddfc against now."""
     from multiprocessing import Pool
-    old = dict(now, P_KP=0.215, P_KD=0.035, H_UP=0.0, BLIND='old', BLIND_BOTH=False, BLIND_S=0.4)
+    old = dict(now, P_KP=0.215, P_KD=0.035, V_NEW=0.6, T_KP=0.0, PIN_MIN_IN=0.75, BLIND='old', BLIND_BOTH=False, BLIND_S=0.4)
     hits = [h for n, h, shoot in STAND if not shoot] + [(150, 0.6, 175, 0.05, 1.5), (150, 0.6, 95, -0.05, 1.5)]
     robots = TEAM + SWING
     jobs = [(g, w, h, k) for g in (old, now) for k in ('broken', 'fresh') for h in hits for w in robots]
