@@ -701,7 +701,7 @@ turning 1.21), `SWING` four that swing with the 20 Dec gains like ours did on 21
 - **The gyro can't tell forward and sideways speed,** so it can't stand in for a broken pod. Those speeds are what the pods counted
   since the last read, now without the 0.6 filter (~17 ms fresher), with the position hold at **0.26 / 0.036** (was 0.215 / 0.035).
   The Pinpoint also works out speeds from the pods itself. In the simulator they save another 2 %, but only if they are at most ~20 ms
-  old and not noisy, and goBILDA doesn't say. The log now has both to compare (`vx`, `vy`, `pp_vx`, `pp_vy`, and `turn_rate`).
+  old and not noisy, and we found no figures for that. The log now has both to compare (`vx`, `vy`, `pp_vx`, `pp_vy`, and `turn_rate`).
 - **Pin guard from 0.35 in** (`PIN_MIN_IN`, was 0.75). A robot that stopped 0.3-0.75 in from our spot was pressed on with ~0.2 power and never let
   go. Others pushing or pinning ours: still never lets go (0 of 120), and no check in 540 ordinary runs.
 - The supply's speed is only read while it runs. The hub's loop went from ~20 to ~26 ms with the build of 22 Dec 09:53, most likely
