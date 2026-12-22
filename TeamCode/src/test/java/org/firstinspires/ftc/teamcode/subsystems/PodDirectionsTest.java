@@ -13,6 +13,7 @@ public class PodDirectionsTest {
     /** Where the robot is, and what the Pinpoint says. */
     private double x, y, h, vf, vl, px, py;
     private double wayF = 1, wayL = 1, seesF = 1, seesL = 1, motorsL = 1, wallX = 1e9;
+    private boolean blindBack = false;
     private PodDirections pods;
 
     private void start(boolean checked) {
@@ -36,6 +37,7 @@ public class PodDirectionsTest {
                 x += dx;
                 y += dy;
                 f *= wayF * seesF;
+                if (blindBack && f < 0) f = 0;
                 l *= wayL * seesL;
                 px += f * c - l * s;
                 py += f * s + l * c;
@@ -92,6 +94,52 @@ public class PodDirectionsTest {
             drive(3, 0.7, 0.5, 1, true);
             assertEquals("after ~230 in", 0, off(), 0.5);
             assertEquals(f < 0 || l < 0, pods.describe().contains("backwards"));
+        }
+    }
+
+    /** The forward pod of 22 Dec: it counted nothing going backward. */
+    @Test public void aPodBlindGoingBackwardIsNoticedAndTrustedAgain() {
+        start(true);
+        blindBack = true;
+        for (int i = 0; i < 2; i++) {
+            assertTrue(pods.canSeeForward(-1));
+            drive(0.8, 0.8, 0, 0, true);
+            drive(0.9, -0.8, 0, 0, true);
+        }
+        assertFalse(pods.canSeeForward(-1));
+        assertTrue(pods.canSeeForward(1) && pods.canSeeLeft(1) && pods.canSeeLeft(-1));
+        assertTrue(pods.describe(), pods.describe().contains("forward pod counts nothing going BACKWARD"));
+        blindBack = false;                                                     // plugged in again
+        drive(0.8, 0.8, 0, 0, true);
+        drive(0.9, -0.8, 0, 0, true);
+        assertTrue(pods.canSeeForward(-1));
+    }
+
+    @Test public void aHoldStopsSoonWhereThePodNeverCounted() {
+        start(true);
+        blindBack = true;
+        drive(0.8, 0.8, 0, 0, true);
+        drive(0.35, -1, 0, 0, false);                                          // the counter hit pushes back
+        assertTrue(pods.canSeeForward(-1));
+        drive(0.5, -1, 0, 0, false);
+        assertFalse(pods.canSeeForward(-1));
+        blindBack = false;
+        drive(0.5, 0.5, 0, 0, true);
+        drive(0.6, -0.8, 0, 0, true);                                          // the driver backs up once: it counts
+        assertTrue(pods.canSeeForward(-1));
+        wallX = 1e9;
+        seesF = 0;                                                             // now a robot blocks ours: fight on
+        drive(5, -1, 0, 0, false);
+        assertTrue(pods.canSeeForward(-1));
+    }
+
+    @Test public void aWallBehindIsNotABlindPod() {
+        start(true);
+        wallX = 30;
+        for (int i = 0; i < 20; i++) {                                         // forward into the wall, pressing, back a little
+            drive(1.5, 0.9, 0, 0, true);
+            drive(0.3 + 0.05 * i, -0.7, 0, 0, true);
+            assertTrue(pods.canSeeForward(1) && pods.canSeeForward(-1));
         }
     }
 

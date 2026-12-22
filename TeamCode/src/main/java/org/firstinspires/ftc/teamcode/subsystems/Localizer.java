@@ -31,6 +31,8 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * ODO_PERIOD_S and the pose is carried on with the last speeds in between. The Pinpoint is found
  * by its TYPE in the configuration, whatever its name.
  *
+ * The counter hit doesn't use the position on the field but what the pods counted (PodCount); see HoldSpot.
+ *
  * The position is the pods' alone. With an old or rough setup the first metres driven show which way each pod
  * counts (PodDirections).
  *
@@ -71,6 +73,9 @@ public class Localizer {
     private boolean ppOk = false;                        // read recently, READY
 
     private final PodDirections pods;
+    private final PodCount count = new PodCount();
+    private int badReads = 0;                            // in a row
+    private double impossibleT = -9;                     // the position's last leap
     private double powerForward = 0, powerLeft = 0;
     private boolean driven = false;
 
@@ -204,6 +209,7 @@ public class Localizer {
 
     private void readPinpoint(double now) {
         double x, y, h, wp;
+        int rawForward, rawSideways;
         ppTryT = now;
         try {
             pinpoint.update();
@@ -212,28 +218,41 @@ public class Localizer {
             y = pinpoint.getPosY(DistanceUnit.INCH);
             h = pinpoint.getHeading(UnnormalizedAngleUnit.RADIANS);
             wp = pinpoint.getHeadingVelocity(UnnormalizedAngleUnit.RADIANS);   // its gyro, same bulk read
+            rawForward = pinpoint.getEncoderX();                 // the pods' own counts, same bulk read
+            rawSideways = pinpoint.getEncoderY();
         } catch (RuntimeException e) {
-            ppFailures++;
+            badRead();
             return;
         }
-        if (ppStatus == GoBildaPinpointDriver.DeviceStatus.FAULT_BAD_READ) { ppFailures++; return; }
+        // Nothing came back: the SDK hands out zeros then. They are not the position (0, 0) (22 Dec logs: the
+        // position and the heading froze for 1-2 s after every one).
+        if (ppStatus == GoBildaPinpointDriver.DeviceStatus.FAULT_BAD_READ || pinpoint.getLoopTime() <= 0) { badRead(); return; }
+        badReads = 0;
         ppReady = ppStatus == GoBildaPinpointDriver.DeviceStatus.READY;
-        if (Double.isNaN(x) || Double.isNaN(y) || Double.isNaN(h)) { ppFailures++; return; }
+        if (Double.isNaN(x) || Double.isNaN(y) || Double.isNaN(h)) { badRead(); return; }
         boolean gyroRate = ODO_GYRO_RATE && !Double.isNaN(wp);
         double dt = ppReadT >= 0 ? now - ppReadT : 0;
         pods.update(dt, x, y, h, powerForward, powerLeft, driven);
+        count.update(dt, rawForward, rawSideways, x, y, h, wp, pods.getWayForward(), pods.getWayLeft());
+        if (!count.isPositionPossible()) impossibleT = now;
         x = pods.getX();
         y = pods.getY();
         if (ppReadT >= 0) {
-            if (dt > 1e-3 && dt < 0.2) {                         // speeds from the pods' motion
-                ppVx += 0.6 * (pods.getDx() / dt - ppVx);
-                ppVy += 0.6 * (pods.getDy() / dt - ppVy);
+            if (dt > 1e-3 && dt < 0.2) {                         // speeds from what the pods counted
+                ppVx += 0.6 * (count.getDx() / dt - ppVx);
+                ppVy += 0.6 * (count.getDy() / dt - ppVy);
                 if (!gyroRate) ppW += 0.6 * ((h - ppH) / dt - ppW);
             }
         }
         if (gyroRate) ppW = wp;                                  // the gyro's own rate: no lag
         ppX = x; ppY = y; ppH = h;
         ppReadT = now;
+    }
+
+    /** Try again at once, but a Pinpoint that stays silent only once a second (hammering one hung the hub, 19 Dec). */
+    private void badRead() {
+        ppFailures++;
+        if (++badReads >= 5) ppReady = false;
     }
 
     private void remember(double now) {
@@ -326,6 +345,27 @@ public class Localizer {
     public boolean hasHeading()   { return ppOk; }
     /** Position known: Pinpoint answering and READY, and the setup saved (directions checked). */
     public boolean hasOdometry()  { return pinpoint != null && setUp && ppOk; }
+    /** Counted by the pods alone, in a frame of its own: {x, y, heading} now (in, rad). For the counter hit. */
+    public double[] getPodPose() {
+        double age = Math.min(clock.seconds() - ppReadT, 0.1), hc = count.getHeading() - ppH;   // carried on like the position
+        double c = Math.cos(hc), s = Math.sin(hc);
+        return new double[]{count.getX() + (ppVx * c - ppVy * s) * age, count.getY() + (ppVx * s + ppVy * c) * age,
+                count.getHeading() + ppW * age};
+    }
+
+    /** The position on the field: {x, y, heading}, with the Limelight's fixes. */
+    public double[] getFieldPose() { return new double[]{getX(), getY(), getHeading()}; }
+
+    /** ... and it can be true: it didn't leap just now, and it is inside the field (no fix yet: within its length from the start). */
+    public boolean isFieldPosePossible() {
+        if (clock.seconds() - impossibleT < 0.3) return false;
+        return onField ? Math.abs(getX()) <= 72 && Math.abs(getY()) <= 72 : Math.hypot(ox, oy) <= 204;
+    }
+
+    /** The pods count the way this power pushes (robot frame). */
+    public boolean canSeeForward(double power) { return pods.canSeeForward(power); }
+    public boolean canSeeLeft(double power)    { return pods.canSeeLeft(power); }
+
     /** Position AND heading known: the position hold needs this. */
     public boolean hasPose()      { return hasOdometry() && hasHeading(); }
     /** The counter hit may drive on the position: the pods count the way the motors drive (PodDirections). */

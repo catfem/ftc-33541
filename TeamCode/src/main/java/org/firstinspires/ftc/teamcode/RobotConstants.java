@@ -200,6 +200,12 @@ public class RobotConstants {
     /** Closer than this (in) counts as "in place": no power (no buzzing; 0.17 with KS 0.084 buzzed 0.8 in
      *  in the sim on a robot reacting 50 % harder than modelled). */
     public static double HOLD_DEADBAND_IN = 0.25;
+    /**
+     * The counter hit measures its way back with what the pods counted since the spot was set (PodCount). The
+     * position on the field gets this share of it (0 = pods only), as long as it is possible: no leap, inside the
+     * field, and not further than HOLD_FIELD_APART_IN (in) from what the pods counted (control/HoldSpot, team 22 Dec).
+     */
+    public static double HOLD_FIELD_WEIGHT = 0.3, HOLD_FIELD_APART_IN = 4;
     /** Lock the spot once the robot is slower than this (in/s) after the sticks are released. */
     public static double HOLD_ENGAGE_SPEED_IPS = 2.0;
     /**

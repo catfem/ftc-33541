@@ -657,6 +657,21 @@ filled in what a pod missed on a bump. The team found it too inaccurate and it w
 simulator: commit `07906c6`). The motors are only used to check the pods' directions, as above; they never add
 or remove distance. The shooter log has the drive powers (`cmd_forward`, `cmd_right`, `cmd_turn`).
 
+**The counter hit measures with the pods' own count (22 Dec 2026, team idea).** From the moment it locks its spot it adds
+up the raw counts of the two pods itself (`subsystems/PodCount`) and drives back by that, not by the position on the
+field. The field position (with the Limelight's fixes, if there is one) has a share of 30 % (`HOLD_FIELD_WEIGHT`, 0 = pods
+only), and none while it is impossible: it leaps faster than a robot can move, it is outside the field, or it is more than 4 in
+from what the pods counted (`HOLD_FIELD_APART_IN`). Then the state line says "pods only". A leap never moves the spot
+(`control/HoldSpot`).
+- **A failed Pinpoint read is thrown away.** It comes back as all zeros, and the code took that for the position (0, 0): position and
+  heading froze for 1-2 s each time (22 Dec logs). Now it reads again at once, and only after 5 failures in a row
+  once a second.
+- **A pod that is blind in one direction.** On 22 Dec the forward pod counted nothing going backward, so a hold that had to
+  back up never saw itself arrive. The counter hit now stops pushing a way the pod has not counted in yet after 0.4 s, until
+  the driver has driven that way once and it counted. Driving shows it too (two tries with room behind). The line "Pods" says so. In the
+  22 Dec logs only BACKWARD was ever flagged; in 200 simulated drives a pod on the floor never was.
+- It can't make up for that pod: pushed forward, the robot stays there until the pod is repaired.
+
 **21 Dec: the heading swung back and forth standing still.** The 21 Dec hub logs show it
 swinging ±1.5–3° about 6.5 times a second while holding the heading. It started mostly right
 after driving, but sometimes on its own 10–40 s later; with the flywheel running it didn't.
@@ -1133,7 +1148,7 @@ The learned state from 17 Dec is backed up in `backups/v17dec-learned/`.
 | Path | Contents |
 |---|---|
 | `RobotConstants.java` | Every name and number, with the reason behind it |
-| `subsystems/` | Intake, Supply (full power), Shooter (PIDF + battery compensation), Drivetrain (+ reversal cap), Localizer (Pinpoint pods + gyro, Limelight), PodDirections (which way each pod counts), ShotLight (the green / red light) |
+| `subsystems/` | Intake, Supply (full power), Shooter (PIDF + battery compensation), Drivetrain (+ reversal cap), Localizer (Pinpoint pods + gyro, Limelight), PodDirections (which way each pod counts, blind ones), PodCount (the pods' own count for the counter hit), ShotLight (the green / red light) |
 | `control/` | `FlywheelModel` (motor + flywheel physics), `PIDFController`, `DriveAssist` (field-centric, heading hold, counter hit) |
 | `tuning/` | `BurstController` (one burst: per-pollen aims, supply hold, spin-up, flywheel power, counting, reports, counters), `PollenDetector`, `ShotWindow`, `BallReport`, `ShooterCalibrator`, `ShooterGainStore`, `ShooterLog`, `PollenLog` |
 | `opmodes/` | The OpModes above; `FeedControl` = the trigger logic shared by TeleOp, the test and Auto |

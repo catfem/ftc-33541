@@ -13,9 +13,19 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *  - setup checked: opposite means the MOTORS are wired wrong (LF / LB or RF / RB): the counter hit would run
  *    away, so it stays off until they agree.
  *
+ * And it notices a pod that is BLIND in one direction (22 Dec 2026: the forward pod counted nothing going backward).
+ * A hold that has to go that way would never see itself arrive and drive on and on, so it must not push that way.
+ * Noticed while driving: the pod counted at least BLIND_ROOM_IN one way, so there is room to go back; the motors push
+ * back for BLIND_S and it counts nothing. Twice in a row = blind; a wall or a robot just behind is not enough.
+ * A direction the pod has not counted in at all this run gets no such patience: a hold that pushes that way for BLIND_S
+ * without a count stops, until the pod has counted that way (drive there once).
+ * As soon as it counts that way again it is trusted again.
+ *
  * No hardware in here: the PC tests run it. Inches, seconds, radians, + = forward, left, counter-clockwise.
  */
 public class PodDirections {
+
+    private static final double BLIND_ROOM_IN = 12, BLIND_S = 0.4;
 
     /** One pod. */
     private static class Axis {
@@ -25,8 +35,43 @@ public class PodDirections {
         boolean agreed = false, against = false;
         double score = 0;
 
+        // blind in a direction: [0] = +, [1] = -
+        final double[] room = {0, 0};        // inches it counted the other way, less what it counted back
+        final int[] strikes = {0, 0};
+        final boolean[] seen = {false, false};       // it has counted that way this run
+        double pushedS = 0, countedS = 0;    // this push
+
+        void checkBlind(double dt, double power, double speed, boolean driven) {
+            for (int d = 0; d < 2; d++) {
+                double v = d == 0 ? speed : -speed;
+                room[d] = Math.max(0, Math.min(100, room[d] - v * dt));
+            }
+            if (power * push <= 0 || Math.abs(push) < 0.3) {
+                pushedS = countedS = 0;
+                return;
+            }
+            int d = push > 0 ? 0 : 1;
+            double part = speed * Math.signum(push) / (Math.abs(push) * 93);      // of the wheels' free speed
+            if (part > 0.2) {
+                countedS += dt;
+                if (countedS >= 0.1) {
+                    strikes[d] = 0;
+                    seen[d] = true;
+                }
+            } else if (part < 0.07 && !driven) {
+                pushedS += dt;
+                if (!seen[d] && pushedS >= BLIND_S) strikes[d] = 2;               // a hold, and it never counted that way
+            } else if (part < 0.07 && room[d] >= BLIND_ROOM_IN) {
+                pushedS += dt;
+                if (pushedS >= BLIND_S) {
+                    strikes[d]++;
+                    room[d] = 0;                                                  // only once per way back
+                    pushedS = 0;
+                }
+            }
+        }
+
         void check(double dt, double power, double speed, boolean checkedSetup) {
-            push += (power - push) * (1 - Math.exp(-dt / 0.2));
             if (agreed || power * push <= 0 || Math.abs(push) < 0.16 || Math.abs(speed) < 8) return;
             score = Math.max(-ODO_CHECK_S, score + (push * speed > 0 ? dt : -dt));
             if (score >= ODO_CHECK_S) {
@@ -47,7 +92,7 @@ public class PodDirections {
     private final Axis forward = new Axis(), left = new Axis();
     private boolean started = false;
     private double lastX, lastY, lastH;      // the Pinpoint's pose at the last read
-    private double x, y, dx, dy;
+    private double x, y, dx, dy, roomH;
 
     /** @param checkedSetup the Odometry Setup made sure which way the pods count */
     public PodDirections(boolean checkedSetup) { this.checkedSetup = checkedSetup; }
@@ -71,9 +116,22 @@ public class PodDirections {
         double f = mx * c + my * s, l = -mx * s + my * c;                                  // as the pods count
         forward.pathX += f * c;  forward.pathY += f * s;
         left.pathX -= l * s;     left.pathY += l * c;
+        if (dt > 1e-3 && dt < 0.2) {
+            double follow = 1 - Math.exp(-dt / 0.2);
+            forward.push += (powerForward - forward.push) * follow;
+            left.push += (powerLeft - left.push) * follow;
+        }
         if (driven && dt > 1e-3 && dt < 0.2) {
             forward.check(dt, powerForward, f / dt, checkedSetup);
             left.check(dt, powerLeft, l / dt, checkedSetup);
+        }
+        if (dt > 1e-3 && dt < 0.2) {
+            if (Math.abs(h - roomH) > 0.6) {                                               // turned: other things behind it
+                roomH = h;
+                forward.room[0] = forward.room[1] = left.room[0] = left.room[1] = 0;
+            }
+            forward.checkBlind(dt, powerForward, forward.way * f / dt, driven);
+            left.checkBlind(dt, powerLeft, left.way * l / dt, driven);
         }
         x = px;                                                                            // exactly the pods' position,
         y = py;
@@ -101,8 +159,21 @@ public class PodDirections {
         return checkedSetup ? !forward.against && !left.against : forward.agreed && left.agreed;
     }
 
+    /** -1: this pod counts backwards in the saved setup and is turned round. */
+    public int getWayForward() { return forward.way; }
+    public int getWayLeft() { return left.way; }
+
+    /** The pods count this way (power: + = forward / left): a hold may push there. */
+    public boolean canSeeForward(double power) { return forward.strikes[power >= 0 ? 0 : 1] < 2; }
+    public boolean canSeeLeft(double power) { return left.strikes[power >= 0 ? 0 : 1] < 2; }
+
     /** For the Driver Station, "" = nothing to say. */
     public String describe() {
+        String blind = (canSeeForward(-1) ? "" : " BACKWARD") + (canSeeForward(1) ? "" : " FORWARD")
+                + (canSeeLeft(1) ? "" : " LEFT") + (canSeeLeft(-1) ? "" : " RIGHT");
+        if (!blind.isEmpty())
+            return "!! The " + (canSeeForward(-1) && canSeeForward(1) ? "sideways" : "forward") + " pod counts nothing going" + blind
+                    + ": check the pod and its cable. The counter hit doesn't push that way";
         if (checkedSetup && !isDirectionOk())
             return "!! The robot goes " + (left.against ? "LEFT / RIGHT" : "FORWARD / BACK") + " the other way than its motors are told:"
                     + " check the drive motors' plugs and names (33541: Hardware Check). Counter hit OFF";

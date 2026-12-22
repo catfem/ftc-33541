@@ -61,8 +61,11 @@ need a field check. See [Shot light](README-33541.md#shot-light-21-dec-2026) for
   sees itself arrive (11:08: backward at 0.94 power, 9-13 in "off"). Check the pod, its spring and height, its cable and its Pinpoint plug.
   Then run the Odometry Setup again: the 11:05 one only drove forward and left, so it couldn't notice.
 - **OPEN, 22 Dec: the Pinpoint's I2C cable fails now and then** (11:07, 11:09, 11:16, 11:18, 11:19, 11:22: `SDA_STUCK`, no data; no position at all
-  in the 11:14 run). Heading and position then freeze for 1-2 s: once the Pinpoint isn't READY, the code only tries once a second. Expansion Hub 2 (LF,
+  in the 11:14 run). With the build on the robot (`d60df64`) heading and position then freeze for 1-2 s; the new code reads again at once. Expansion Hub 2 (LF,
   LB, intake, supply) also stopped answering at 11:18: check the cable between the hubs.
+- **22 Dec, NOT installed yet: the counter hit measures with the pods' own count** (README "The counter hit measures with"): the field
+  position has 30 % and none while it is impossible, failed reads are thrown away, and it stops pushing a way a pod counts nothing in.
+  Tested on the PC and against today's logs only.
 - The motor estimate of `faa5a10` changed the position by 0.6 in in all runs together: it was not what made it inaccurate.
 - **Next:** test standing still and the counter hit on the real robot (step 3 below).
 - **Not pushed:** branch `team33541-odometry-sideways` (`9a3f682`, `8aff067`, `12d2d3f` and this

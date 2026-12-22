@@ -30,7 +30,8 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *    stopped -> its spot and heading are locked; hit from any side (front, back, sides,
  *    corners) it drives back to the spot and turns back to the heading. An off-centre hit also
  *    turns it: the heading hold then gets the power it needs first, the position hold the rest
- *    but at least HOLD_MIN_SHARE.
+ *    but at least HOLD_MIN_SHARE. How far off the spot it is, it measures with what the pods counted; the
+ *    position on the field only has a share in that, and none while it is impossible (HoldSpot).
  *    While a burst is shooting the position hold may use only HOLD_MAX_POWER_SHOOTING, so the
  *    flywheel's battery is not pulled down. A push harder than the tiles' grip (~100 N on a
  *    14 kg robot) slides it anyway; it comes back when the push stops.
@@ -64,7 +65,8 @@ public class DriveAssist {
     private boolean headingLocked = false, posLocked = false;
     /** Auto aim: what is left to turn (rad, NaN: not aiming). */
     private double aimError = Double.NaN;
-    private double headingTarget = 0, holdX = 0, holdY = 0;
+    private double headingTarget = 0;
+    private final HoldSpot spot = new HoldSpot();
     private final ElapsedTime turnIdle = new ElapsedTime();
     private final ElapsedTime loopClock = new ElapsedTime();
     private boolean headingBackwards = false;   // the guard tripped: no heading use for this run
@@ -176,13 +178,11 @@ public class DriveAssist {
             pinStillS = 0;
         } else if (!posLocked && loc.getSpeed() < HOLD_ENGAGE_SPEED_IPS) {
             posLocked = true;
-            holdX = loc.getOdomX();
-            holdY = loc.getOdomY();
+            spot.set(loc.getPodPose());
         }
         if (posLocked) {
-            double ex = holdX - loc.getOdomX(), ey = holdY - loc.getOdomY();    // odometry frame
-            double h = loc.getOdomHeading(), c = Math.cos(h), sn = Math.sin(h);
-            double exr = ex * c + ey * sn, eyr = -ex * sn + ey * c;            // robot frame (fwd, left)
+            spot.update(loc.getPodPose(), loc.getFieldPose(), loc.isFieldPosePossible());
+            double exr = spot.getForward(), eyr = spot.getLeft();              // robot frame (fwd, left)
             double dist = Math.hypot(exr, eyr);
             double fwd = 0, left = 0;
             if (dist > HOLD_DEADBAND_IN) {
@@ -192,6 +192,9 @@ public class DriveAssist {
             double max = shooting ? HOLD_MAX_POWER_SHOOTING : HOLD_MAX_POWER;
             double mag = Math.hypot(fwd, left);
             if (mag > max) { fwd *= max / mag; left *= max / mag; }
+            boolean blind = !loc.canSeeForward(fwd) || !loc.canSeeLeft(left);
+            if (!loc.canSeeForward(fwd)) fwd = 0;                              // it would never see itself arrive
+            if (!loc.canSeeLeft(left)) left = 0;
             if (PIN_GUARD) {
                 double[] g = pinGuard(dt, exr, eyr, dist, fwd, left, max, loc);
                 fwd = g[0];
@@ -199,6 +202,8 @@ public class DriveAssist {
             } else {
                 pinStage = 0;
             }
+            if (!loc.canSeeForward(fwd)) fwd = 0;                              // the pin guard's backing off too
+            if (!loc.canSeeLeft(left)) left = 0;
             // the heading hold first: the drivetrain shares |f|+|s|+|t| <= 1, so the position
             // hold gets what the turn leaves, but at least HOLD_MIN_SHARE (a hit that turned the
             // robot is turned back first; 1 = shared out equally, as before)
@@ -206,8 +211,10 @@ public class DriveAssist {
             if (sum > room) { fwd *= room / sum; left *= room / sum; }
             f = fwd;
             s = -left;
-            state = String.format(Locale.US, "HOLDING spot (%.1f in off%s)%s", dist, shooting ? ", gentle: shooting" : "",
-                    pinStage == 1 ? " | pressing on something? check 1: push nothing"
+            state = String.format(Locale.US, "HOLDING spot (%.1f in off%s%s)%s", dist, shooting ? ", gentle: shooting" : "",
+                    spot.isFieldUsed() ? "" : ", pods only",
+                    blind ? " | can't push back: a pod counts nothing that way (see Pods)"
+                            : pinStage == 1 ? " | pressing on something? check 1: push nothing"
                             : pinStage == 2 ? " | pressing on something? check 2: back off" : "");
         } else {
             state = moving || turning ? "driver" : (headingLocked ? "holding heading" : "settling");
@@ -259,8 +266,7 @@ public class DriveAssist {
         }
         if (pinStage == 2) {                        // 2) back off gently: can it?
             if (dist - pinD0 >= PIN_FREE_IN && -vTo >= PIN_FREE_IPS && Math.abs(loc.getOmega()) < PIN_FREE_TURN) {
-                holdX = loc.getOdomX();             // nothing behind: it pressed on something
-                holdY = loc.getOdomY();
+                spot.set(loc.getPodPose());         // nothing behind: it pressed on something
                 pinStage = 0;
                 pinStillS = 0;
                 note("LET GO: was pressing on something (pin rule G421), the spot is here now");
@@ -294,7 +300,8 @@ public class DriveAssist {
 
     /** Hand what the holds hold to the live field views (FieldView), in the field frame. */
     public void publishView(Localizer loc) {
-        FieldView.setHold(posLocked, loc.toFieldX(holdX, holdY), loc.toFieldY(holdX, holdY),
+        double c = Math.cos(loc.getHeading()), s = Math.sin(loc.getHeading()), f = spot.getForward(), l = spot.getLeft();
+        FieldView.setHold(posLocked, loc.getX() + f * c - l * s, loc.getY() + f * s + l * c,
                 headingLocked, loc.toFieldHeading(headingTarget));
     }
 
