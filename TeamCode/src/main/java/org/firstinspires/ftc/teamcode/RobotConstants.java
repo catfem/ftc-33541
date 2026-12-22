@@ -351,6 +351,12 @@ public class RobotConstants {
     public static boolean DRIVE_REVERSAL_CAP = true;
     public static double DRIVE_BRAKE_CAP_V = 12.0;
     /**
+     * A wheel that starts (power above DRIVE_START_FROM) gets at most DRIVE_START_V volts, rising to full power within
+     * DRIVE_START_S seconds: more only spins it on the tiles. Simulated on our robot (drivesim2d.py): the same distance after
+     * 0.3, 0.6 and 1.2 s, the battery's lowest 9.7 instead of 8.6 V. DRIVE_START_S = 0: off.
+     */
+    public static double DRIVE_START_V = 8, DRIVE_START_S = 0.10, DRIVE_START_FROM = 0.3;
+    /**
      * Battery + switch + fuse + wiring resistance (ohm). Fitted on the 19 Dec logs: 2481 volt
      * readings vs the shooter's current: 12.58 V at 0-1 A, 11.99 V at 3-4 A, 11.09 V at 8-9 A.
      * (A healthy battery and wiring is ~0.08 ohm: this one loses 1.7 V per 10 A.)

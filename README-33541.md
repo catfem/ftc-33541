@@ -1057,6 +1057,23 @@ Simulated with that weight (`python tools/physim/drivesim2d.py strafe`): 4% furt
 sideways, on top of the above. The battery (~0.6 kg) moved 10 in back does it. Then set
 `DRIVE_YAW_FF = 0`. To check: heading hold off, full stick sideways: it should not turn.
 
+### Battery use (23 Dec 2026)
+
+Where the charge went in the logs of 22 Dec (35 min, estimated from the motor powers; intake and
+supply are not in the estimate): 97% while driving, 4% with the flywheel standing still. Standing
+costs almost nothing. So there is nothing to win by switching things off, only in how it drives:
+
+- **Start cap** (`DRIVE_START_V`): at every start the wheels spun on the tiles at full power, and the
+  battery fell from 11.7 to 8.9 V. A starting wheel now gets 8 V, and full power 0.1 s later.
+  Simulated on our robot: the same distance after 0.3, 0.6 and 1.2 s, lowest voltage 9.7 instead of
+  8.6 V, ~1% less energy.
+- Motor powers are only sent when they change (see "Loop time"), the reversal cap stays.
+
+**The big one is the wiring, not code.** Battery, switch, fuse and wires together have 0.166 ohm;
+~0.08 is normal. Every 10 A cost 1.7 V instead of 0.8. Fixing that gives about 0.4 V more while
+driving and 0.6 V more while shooting: a burst ~0.1 s shorter and ~3% more top speed. Check for warm
+connectors, a worn switch, thin or long wires, and try another battery.
+
 ### Loop time (23 Dec 2026)
 
 **Not measured on the robot yet**: the TeleOp shows its loop time, compare it with the numbers here.

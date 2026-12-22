@@ -115,6 +115,7 @@ BASE = dict(
     BLIND_BOTH=False,    # True: only while the pod stands still (moving the other way = being pushed: no check)
     # full speed sideways (DriveAssist.straighten and DRIVE_YAW_FF; `drivesim2d.py strafe`)
     SNAP=0.0,            # deg: at full stick this close to straight or sideways (of the robot) = exactly that
+    START_V=8.0, START_S=0.0,   # a wheel that starts gets this many volts, all of them START_S later (0 = off)
     YAW_FF=0.0,          # turn power against the turn that driving sideways makes, per sideways power
 )
 
@@ -152,6 +153,7 @@ class Robot:
 
     def __init__(s, g, has_pose=True):
         s.g = g
+        s.startT, s.uBefore = [None] * 4, [0.0] * 4
         s.has_pose = has_pose
         s.ppTryT = -1.0
         s.ppReadT = -1.0
@@ -414,6 +416,15 @@ class Robot:
                     u[k] = min(1, (emf - 12.0) / v)
                 elif e[k] < 0 and u[k] * v > emf + 12.0:
                     u[k] = max(-1, (emf + 12.0) / v)
+        for k in range(4):                       # start cap (Drivetrain.startCap)
+            if abs(u[k]) < 0.3:
+                s.startT[k] = None
+            elif s.startT[k] is None or u[k] * s.uBefore[k] < 0:
+                s.startT[k] = s.lastLoop
+            if s.startT[k] is not None and s.lastLoop - s.startT[k] < s.g['START_S']:
+                most = (s.g['START_V'] + (13 - s.g['START_V']) * (s.lastLoop - s.startT[k]) / s.g['START_S']) / max(6.0, volts)
+                u[k] = clamp(u[k], -most, most)
+            s.uBefore[k] = u[k]
         return u
 
 
@@ -1075,7 +1086,7 @@ TUNED = dict(BASE, VEL='mixed', LOCK='brake', MIX='stand',
              T_KP=0.18, V_NEW=1.0,                         # (then H_KP and H_KD are not used)
              P_KP=0.26, P_KD=0.036, P_KS=0.05, P_DB=0.25, P_FLOOR=0.5, PIN=True,
              BLIND='ignore', BLIND_BOTH=True, BLIND_S=0.15,
-             SNAP=8.0, YAW_FF=0.07)
+             SNAP=8.0, YAW_FF=0.07, START_S=0.10)
 
 
 # pin guard (rule G421): 'we' = ours returns to its spot into a robot that shoved it and then stays,

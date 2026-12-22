@@ -22,6 +22,9 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * is slower. What it removes is the plugging current - up to 2x stall per motor from the
  * battery - that pulled the battery to ~5 V in a full-speed reversal (simulated 8.6 V with it).
  *
+ * Start cap (DRIVE_START_V, DRIVE_START_S): a wheel that starts gets at most 8 V at first, all of it 0.1 s later. At full
+ * power it only spins on the tiles there, and that pulled the battery from 11.7 to 8.9 V at every start (22 Dec logs).
+ *
  * Optional: if any of the 4 motors is missing from the Driver Station configuration, the
  * drivetrain stays off (isAvailable() false, getMissing() names them) and the rest of the robot
  * still starts.
@@ -35,6 +38,8 @@ public class Drivetrain {
     private final double[] e = new double[4];
     private final double[] u = new double[4];
     private final double[] sent = {Double.NaN, Double.NaN, Double.NaN, Double.NaN};   // what the hub was told last
+    private final double[] startT = {Double.NaN, Double.NaN, Double.NaN, Double.NaN};  // when each wheel started (s, NaN: it doesn't drive)
+    private final double[] before = new double[4];
     private boolean groundKnown = false;
     private double volts = NOMINAL_VOLTAGE;
     private int capped = 0;
@@ -110,7 +115,21 @@ public class Drivetrain {
                 u[k] = c;
             }
         }
+        double now = System.nanoTime() / 1e9;
+        for (int k = 0; k < 4; k++) {
+            if (Math.abs(u[k]) < DRIVE_START_FROM) startT[k] = Double.NaN;
+            else if (Double.isNaN(startT[k]) || u[k] * before[k] < 0) startT[k] = now;
+            u[k] = startCap(u[k], now - startT[k], volts);
+            before[k] = u[k];
+        }
         send();
+    }
+
+    /** The power for a wheel that started `since` seconds ago (NaN: it doesn't drive): at most DRIVE_START_V, rising to all of it in DRIVE_START_S. */
+    static double startCap(double u, double since, double volts) {
+        if (!(since < DRIVE_START_S)) return u;
+        double most = (DRIVE_START_V + (13 - DRIVE_START_V) * since / DRIVE_START_S) / Math.max(6.0, volts);
+        return Math.max(-most, Math.min(most, u));
     }
 
     /** Every command takes ~0.7 ms of the loop: only what the wheels would notice (MOTOR_STEP). */
@@ -165,6 +184,7 @@ public class Drivetrain {
         if (!isAvailable()) return;
         java.util.Arrays.fill(u, 0);
         java.util.Arrays.fill(sent, 0);
+        java.util.Arrays.fill(startT, Double.NaN);
         for (DcMotorEx m : new DcMotorEx[]{fl, fr, bl, br}) m.setPower(0);
     }
 }
