@@ -5,7 +5,7 @@ Full detail is in [README-33541.md](README-33541.md) (controls, every tuning res
 and [SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md) (the shooter's physics and math).
 `TeamCode/README.md` covers the team's own OpModes (Shooter Bot, Hardware Check).
 
-**Since this handoff (22 Dec, on this laptop only, not installed).** The A speed now follows the
+**Since this handoff (22 Dec, installed 22 Dec 09:53, not pushed).** The A speed now follows the
 robot's distance and angle to the selected hive cell ("speed by distance", gamepad 1 START turns it
 off). With the back against the wall it is the tuned burst, unchanged. The light is green wherever
 the right speed gets 2 of 4 or more in: 28 in from the opening out to the wall, up to 69 in at an angle.
@@ -28,17 +28,18 @@ need a field check. See [Shot light](README-33541.md#shot-light-21-dec-2026) for
 
 ## In one minute
 
-- **On the robot now:** commit `12d2d3f`, installed 21 Dec 12:08 (APK md5 `c07bdf1a`). It has
+- **On the robot now:** commit `2cb7df0`, installed 22 Dec 09:53 (APK md5 `c79bced0`). Before it:
+  `12d2d3f`, installed 21 Dec 12:08 (md5 `c07bdf1a`), which has
   everything merged to `master` (PR #1 and PR #2), the new Odometry Setup (`9a3f682`) and the
   fix for **the chassis swinging back and forth while standing still** (`8aff067`: the heading
   hold's damping was too strong for the hub's real loop speed). After `8aff067` only the README
   and this page changed.
-- **22 Dec, not installed yet:** left / right driving was the wrong way round; the team fixed the wiring,
+- **New in `2cb7df0`, not tried on the robot yet:** left / right driving was the wrong way round; the team fixed the wiring,
   so the drive code is the normal one. Right trigger with the shooter off now runs the supply at
   800 rpm held by a PID (`SUPPLY_INTAKE_RPM`); bursts still feed at full power. The Odometry Setup now
   drives the robot itself (gamepad 1, hold A) instead of being turned and pushed by hand. Also new: speed
   by distance and auto aim (README).
-- **After installing: run 33541 Odometry Setup once.** The setup saved on 21 Dec was measured with the
+- **First thing to do: run 33541 Odometry Setup once.** The setup saved on 21 Dec was measured with the
   drive motors wired the wrong way round and is ignored: without a new one there is no position, counter hit,
   auto aim or speed by distance.
 - **Next:** test standing still and the counter hit on the real robot (step 3 below).
