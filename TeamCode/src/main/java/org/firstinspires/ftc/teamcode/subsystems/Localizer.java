@@ -13,6 +13,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
 import org.firstinspires.ftc.robotcore.external.navigation.UnnormalizedAngleUnit;
 import org.firstinspires.ftc.teamcode.tuning.OdometryStore;
+import org.firstinspires.ftc.teamcode.web.FieldStart;
 import org.firstinspires.ftc.teamcode.web.FieldView;
 
 import java.util.List;
@@ -33,8 +34,11 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *
  * The counter hit doesn't use the position on the field but what the pods counted (PodCount); see HoldSpot.
  *
- * The position is the pods' alone. With an old or rough setup the first metres driven show which way each pod
- * counts (PodDirections).
+ * The position is what the pods counted, plus two corrections (team, 22 Dec 2026: "our site is not perfect"):
+ *  - PositionBlend: the pods weighed against where the motors should have moved the robot. Only where a pod can't
+ *    be right (off the floor on a bump, or counting nothing one way) the prediction counts.
+ *  - FieldWalls: pushing against a wall, or being beyond one, says where the robot really is.
+ * With an old or rough setup the first metres driven show which way each pod counts (PodDirections).
  *
  * Heading = the Pinpoint's own gyro (no other gyro is used). It works without the setup (the
  * gyro zeroes itself at INIT, robot still); the position needs the setup. If the Pinpoint stops
@@ -77,7 +81,12 @@ public class Localizer {
     private final PodCount count = new PodCount();
     private int badReads = 0;                            // in a row
     private double impossibleT = -9;                     // the position's last leap
-    private double powerForward = 0, powerLeft = 0;
+    private double powerForward = 0, powerLeft = 0, volts = NOMINAL_VOLTAGE;
+    private final PositionBlend blend = new PositionBlend();
+    private FieldWalls walls = null;                     // from the first drive on: until then the start can be set
+    private double leapX = 0, leapY = 0;                 // the Pinpoint's position leapt by this much
+    private boolean sayWall = false;
+    private int wallsSaid = 0;
     private boolean driven = false;
 
     // pose now (odometry frame) and robot-frame speeds
@@ -169,11 +178,17 @@ public class Localizer {
 
     // ------------------------------------------------------------------ loop
 
-    /** The drive's power since the last loop (forward, left), before update(): only to check which way the pods count. */
-    public void setDrivePower(double forward, double left) {
+    /** The drive's power since the last loop (forward, left) and the battery, before update(): which way the pods should count, and how far. */
+    public void setDrivePower(double forward, double left, double batteryVolts) {
         powerForward = forward;
         powerLeft = left;
+        volts = batteryVolts > 1 ? batteryVolts : NOMINAL_VOLTAGE;
     }
+
+    /** The driver says: the robot stands flat against a wall now (gamepad 1, left stick held down). */
+    public void sayAtWall() { sayWall = true; }
+    /** ... and it was used this many times. */
+    public int getWallsSaid() { return wallsSaid; }
 
     /** The driver's left stick moves the robot now (not a hold): only then the pods' directions are checked. */
     public void setDriven(boolean driven) { this.driven = driven; }
@@ -238,8 +253,20 @@ public class Localizer {
         pods.update(dt, x, y, h, powerForward, powerLeft, driven);
         count.update(dt, rawForward, rawSideways, x, y, h, wp, pods.getWayForward(), pods.getWayLeft());
         if (!count.isPositionPossible()) impossibleT = now;
-        x = pods.getX();
-        y = pods.getY();
+        if (!count.isPositionPossible() && !count.isCaughtUp() && ppReadT >= 0) {     // it leapt: go on with what the pods counted
+            leapX += count.getDx() - pods.getDx();
+            leapY += count.getDy() - pods.getDy();
+        }
+        x = pods.getX() + leapX;
+        y = pods.getY() + leapY;
+        if (ppReadT >= 0) {
+            boolean ok = count.isPositionPossible() || count.isCaughtUp();
+            double dx = ok ? pods.getDx() : count.getDx(), dy = ok ? pods.getDy() : count.getDy(), before = blend.getPredicted();
+            blend.update(dt, dx, dy, h, h - ppH, powerForward, powerLeft, volts, driven);
+            if (!onField) useWalls(dt, x + blend.getAddX(), y + blend.getAddY(), h, blend.getPredicted() - before);
+        }
+        x += blend.getAddX() + (walls != null ? walls.getAddX() : 0);
+        y += blend.getAddY() + (walls != null ? walls.getAddY() : 0);
         if (ppReadT >= 0) {
             if (dt > 1e-3 && dt < 0.2) {                         // speeds from what the pods counted
                 ppVx = count.getDx() / dt;                       // (no filter: the counter hit brakes on it)
@@ -250,6 +277,20 @@ public class Localizer {
         if (gyroRate) ppW = wp;                                  // the gyro's own rate: no lag
         ppX = x; ppY = y; ppH = h;
         ppReadT = now;
+    }
+
+    private void useWalls(double dt, double x, double y, double h, double predicted) {
+        if (walls == null) {
+            if (!driven) return;
+            FieldStart start = FieldView.getStart();             // set on the web page, else back on the wall, facing our hive
+            walls = start != null ? new FieldWalls(start.x, start.y, start.heading)
+                    : new FieldWalls(SimShotDatabase.RED_INIT_X, SimShotDatabase.RED_INIT_Y, Math.PI);
+        }
+        double wasX = walls.getAddX(), wasY = walls.getAddY();
+        if (walls.update(dt, x, y, h, blend.getStepX(), blend.getStepY(), predicted, blend.getDoubt(), powerForward, powerLeft,
+                pods, blend.getStillS() >= 0.3, driven, sayWall)) wallsSaid++;
+        sayWall = false;
+        blend.corrected(walls.getAddX() - wasX, walls.getAddY() - wasY);
     }
 
     /** Try again at once, but a Pinpoint that stays silent only once a second (hammering one hung the hub, 19 Dec). */
@@ -396,6 +437,11 @@ public class Localizer {
     /** For the log: {gyro's turn rate (rad/s), speed counted by the pods x, y, the Pinpoint's own speed x, y (in/s, its frame)}. */
     public double[] getSpeeds() { return new double[]{ppW, ppVx, ppVy, ppOwnVx, ppOwnVy}; }
 
+    /** For the log: {x, y the prediction added, x, y the walls added} (in, odometry frame). */
+    public double[] getFixes() {
+        return new double[]{blend.getAddX(), blend.getAddY(), walls != null ? walls.getAddX() : 0, walls != null ? walls.getAddY() : 0};
+    }
+
     public String describe() {
         String odo;
         if (pinpointSilent != null)
@@ -417,6 +463,9 @@ public class Localizer {
                         Math.toDegrees(getHeading()), onField ? "(FIELD)" : "(from start)")
                 : String.format(Locale.US, "heading %.1f deg (no position)", Math.toDegrees(getHeading())));
         if (hasOdometry() && !pods.describe().isEmpty()) t.addData("Pods", pods.describe());
+        if (hasOdometry() && blend.getPredicted() > 0.5) t.addData("Predicted", "%.0f in the pods didn't count%s", blend.getPredicted(),
+                blend.blindWays().isEmpty() ? "" : " | a pod counts nothing going" + blend.blindWays());
+        if (walls != null && !walls.describe().isEmpty()) t.addData("Walls", walls.describe());
         if (pinpoint != null && !ppReady) t.addData("Pinpoint", "%s%s", ppStatus,
                 setUp ? "" : " (setup not run)");
         if (limelight != null) t.addData("Limelight", llInfo);

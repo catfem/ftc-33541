@@ -11,7 +11,8 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * fix) can't move it. The turn since the last read comes from the gyro; when the heading leaps too, from its rate.
  *
  * It also says whether the Pinpoint's position is possible: a robot can't go faster than TOP_IPS or turn faster
- * than TOP_RADPS.
+ * than TOP_RADPS. Two kinds of leap: the Pinpoint repeated an old answer for a while (22 Dec logs: 0.2-1 s) and then
+ * caught up, that way is real; anything else (it restarted, a bad read) is not.
  *
  * Which way a raw count goes for each pod is compared with the position in the first few mm (they come from the
  * same counts); until then the position's own steps are used.
@@ -44,8 +45,8 @@ public class PodCount {
     }
 
     private final Pod forwardPod = new Pod(), sidewaysPod = new Pod();
-    private boolean started = false, possible = true;
-    private double lastX, lastY, lastH;
+    private boolean started = false, possible = true, caughtUp = false;
+    private double lastX, lastY, lastH, sameS = 0;           // sameS: the same answer for this long
     private double x = 0, y = 0, heading = 0, dx = 0, dy = 0;
 
     /**
@@ -67,6 +68,9 @@ public class PodCount {
         double limit = TOP_IPS * Math.max(dt, 0.02) + 1, dh = h - lastH, mx = px - lastX, my = py - lastY;
         possible = Math.hypot(mx, my) <= limit && Math.abs(dh) <= TOP_RADPS * Math.max(dt, 0.02) + 0.1;
         double mid = possible ? (h + lastH) / 2 : h - omega * dt / 2;
+        caughtUp = !possible && sameS > 0.1 && Math.hypot(mx, my) <= TOP_IPS * (sameS + dt) + 1
+                && Math.hypot(px, py) > 1;                       // (0, 0) = it restarted
+        sameS = mx == 0 && my == 0 && dh == 0 ? Math.min(sameS + dt, 3) : 0;
         if (!possible) dh = omega * dt;
         lastX = px; lastY = py; lastH = h;
 
@@ -97,4 +101,6 @@ public class PodCount {
     public double getDy() { return dy; }
     /** The Pinpoint's last step was one a robot can make. */
     public boolean isPositionPossible() { return possible; }
+    /** It wasn't, but only because the Pinpoint had repeated an old answer: the way is real. */
+    public boolean isCaughtUp() { return caughtUp; }
 }

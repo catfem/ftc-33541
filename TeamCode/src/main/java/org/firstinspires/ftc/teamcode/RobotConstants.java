@@ -84,6 +84,26 @@ public class RobotConstants {
     /** Seconds of clear driving on an axis that decide which way its pod counts (old and rough setups). */
     public static double ODO_CHECK_S = 0.4;
     /**
+     * The prediction the pods are weighed against (subsystems/PositionBlend): what the drive does with full power at
+     * 12 V (in/s) before friction, how quickly it gets there (s), and the power that friction eats. Fitted to the real
+     * drives of 22 Dec with the aluminium robot (12 kg); it follows a changed robot by itself, per run. false = pods alone.
+     */
+    public static boolean ODO_PREDICT = true;
+    public static double ODO_PREDICT_FORWARD_IPS = 71, ODO_PREDICT_FORWARD_LAG_S = 0.305, ODO_PREDICT_FORWARD_FRICTION = 0.15;
+    public static double ODO_PREDICT_LEFT_IPS = 66, ODO_PREDICT_LEFT_LAG_S = 0.255, ODO_PREDICT_LEFT_FRICTION = 0.07;
+    /** The robot moves if the other pod or the gyro shake more than this (22 Dec logs: standing 0.00 and 0.002, moving 0.25 and 0.03 or more). */
+    public static double ODO_SHAKE_IPS = 0.15, ODO_SHAKE_RADPS = 0.02;
+    /**
+     * The walls correct the position (subsystems/FieldWalls). The field, wall to wall (in), and how far the robot reaches from its
+     * turning point to each side: MEASURE BOTH with a tape. Only the back is sure (it stands on the wall at INIT); the
+     * others are the wheels in the CAD, an intake or a plate may stick out further. ROBOT_SIZE_UNSURE_IN: so much those three may be
+     * wrong, a smaller error at a wall is left alone. 0 once they are measured.
+     */
+    public static boolean WALL_FIX = true;
+    public static double FIELD_SIZE_IN = 141;
+    public static double ROBOT_BACK_IN = 6.45, ROBOT_FRONT_IN = 6.45, ROBOT_LEFT_IN = 6.45, ROBOT_RIGHT_IN = 6.45;
+    public static double ROBOT_SIZE_UNSURE_IN = 2;
+    /**
      * Turn rate = the Pinpoint gyro's own rate (same bulk read), not the heading change between
      * two reads with a 0.6 filter (~25 ms late): the heading hold controls it (TURN_KP).
      * Forward / sideways speeds are not the gyro's: they are what the pods counted since the last read. The Pinpoint's

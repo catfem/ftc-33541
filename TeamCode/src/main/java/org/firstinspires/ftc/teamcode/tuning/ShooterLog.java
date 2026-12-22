@@ -37,7 +37,7 @@ public class ShooterLog {
     /** gap = ms between the last detected pollen and the one before (pollen 1: since the supply started). */
     public static final String HEADER = "t,stage,power,volts,rpm,target,feeding,burst,hits,exit,aim,dist,gap,supply"
             + ",vread,amps,x,y,heading,drive,supply_rpm,supply_power,cmd_forward,cmd_right,cmd_turn"
-            + ",turn_rate,vx,vy,pp_vx,pp_vy";
+            + ",turn_rate,vx,vy,pp_vx,pp_vy,predict_x,predict_y,wall_x,wall_y";
 
     // Extra columns (20 Dec 2026), set by setExtra() before log(); NaN / "" when not set:
     // vread = last real battery reading (volts = the corrected estimate), amps = battery current
@@ -59,6 +59,11 @@ public class ShooterLog {
 
     /** Localizer.getSpeeds() (22 Dec 2026), before log(): are the Pinpoint's own speeds as good as the counted ones? */
     public void setSpeeds(double[] speeds) { xSpeeds = speeds; }
+
+    private double[] xFixes = {Double.NaN, Double.NaN, Double.NaN, Double.NaN};
+
+    /** Localizer.getFixes() (22 Dec 2026), before log(): how much of x and y the pods didn't count (in; before any Limelight turn). */
+    public void setFixes(double[] fixes) { xFixes = fixes; }
 
     /** Supply motor speed and power (22 Dec 2026), before log(). */
     public void setSupply(double rpm, double power) {
@@ -96,11 +101,12 @@ public class ShooterLog {
         if (out == null) return;
         try {
             out.write(String.format(Locale.US, "%.4f,%s,%.4f,%.3f,%.1f,%.0f,%d,%d,%d,%.1f,%.1f,%d,%.0f,%d"
-                            + ",%.3f,%.2f,%.2f,%.2f,%.1f,%s,%.0f,%.2f,%.2f,%.2f,%.2f,%.3f,%.2f,%.2f,%.2f,%.2f",
+                            + ",%.3f,%.2f,%.2f,%.2f,%.1f,%s,%.0f,%.2f,%.2f,%.2f,%.2f,%.3f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f",
                     t, stage, power, volts, rpm, target, feeding ? 1 : 0, burst, hits,
                     exit, aim, disturbed ? 1 : 0, gapMs, supply, xVread, xAmps, xX, xY, xH, xDrive,
                     xSupplyRpm, xSupplyPower, xForward, xRight, xTurn,
-                    xSpeeds[0], xSpeeds[1], xSpeeds[2], xSpeeds[3], xSpeeds[4]));
+                    xSpeeds[0], xSpeeds[1], xSpeeds[2], xSpeeds[3], xSpeeds[4],
+                    xFixes[0], xFixes[1], xFixes[2], xFixes[3]));
             out.newLine();
             lines++;
             // Flush twice a second (and at once for a report) so a PC can follow it live over adb.

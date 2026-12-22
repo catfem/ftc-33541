@@ -25,6 +25,7 @@ the shooter is on (A / Y), so a burst never waits for it.
 | Left stick | Move. **Field-centric** (Pinpoint gyro, works without the setup): up = away from the driver, whichever way the robot faces |
 | Right stick (left-right) | Turn. Let go: the robot holds its heading |
 | back (share) | "Forward here": field-centric forward = the way the robot faces now |
+| Left stick held down 0.5 s | Standing flat against a wall: sets the position to that wall (rumble), see [position](#drive-position-and-battery-20-dec-2026) |
 | dpad left | Field-centric on / off (off = robot-centric, as before) |
 | dpad right | Counter hit on / off: standing still, hit from any side, the robot drives and turns back to its spot (driving is the driver's) |
 | Left bumper (hold) | Slow drive (`DRIVE_SLOW_SCALE` 35%), for lining up a shot |
@@ -652,10 +653,51 @@ turned round for this run, with everything it counted so far. The counter hit wa
 line "Pods" says what is missing. Nothing is saved. With a checked setup, "the other way" means the motors are
 wired wrong: the counter hit stays off.
 
-**The position is the pods' alone.** For a few hours on 22 Dec an estimate from the motors (powers x time + heading)
-filled in what a pod missed on a bump. The team found it too inaccurate and it was taken out again (code and
-simulator: commit `07906c6`). The motors are only used to check the pods' directions, as above; they never add
-or remove distance. The shooter log has the drive powers (`cmd_forward`, `cmd_right`, `cmd_turn`).
+**The position: pods + prediction + walls (22 Dec 2026).** Team: "our site is not perfect, it will always go slightly off and
+exceptionally off". Two corrections are added to what the pods count. Not tried on the real robot yet.
+
+- **Prediction (team idea, `subsystems/PositionBlend`).** From the drive powers and the battery it works out how fast the robot
+  should be going. The weight isn't a fixed number: a pod that rolls is far more exact than any prediction, so it counts 100 %. The prediction
+  takes over where a pod can't be right:
+  - **A bump:** the pod stops and starts again faster than a robot can. It was off the floor, and the way it missed is put back.
+  - **A blind pod:** it counts nothing one way (ours, backward) although the motors push and the robot shakes. After two such signs the
+    prediction counts 100 % that way, with what was missed before. The Driver Station line "Predicted" names the way.
+- **What was wrong with the first try** (22 Dec 10:55, commit `07906c6`, taken out as too inaccurate): it took the motor's data sheet, 93 in/s
+  without friction, and went 35-92 % too far. The new numbers are fitted to our real drives: 71 in/s forward, 66 sideways, with lag and friction
+  (`ODO_PREDICT_*`). Off by 6-7 % over 0.2 s, 9-10 % over 0.4 s, 14-22 % over 1 s. So good for a bump, only rough for a blind pod.
+- **Walls (`subsystems/FieldWalls`).** The pods only add up, so every small error stays. A wall is where it is:
+  - Push square against a wall for 0.3 s: the distance to that wall is corrected.
+  - A position beyond a wall is moved back onto it. If the robot drives on "through" it, there is no field here (or it didn't start with its back on
+    the wall): the walls are off for that run, and the line "Walls" says so.
+  - **Gamepad 1 left stick held down 0.5 s, standing flat against a wall:** "I'm at the wall", for big errors. It rumbles when used.
+  - **Measure with a tape:** the field wall to wall (`FIELD_SIZE_IN` 141) and the robot from its turning point to its front, left and right
+    (`ROBOT_*_IN`). Until then those three sides may be 2 in wrong (`ROBOT_SIZE_UNSURE_IN`), and an error smaller than that is left alone. Then set it to 0.
+- The heading is never changed, the counter hit still measures with the pods' own count, and nothing is saved.
+  `ODO_PREDICT` / `WALL_FIX` = false: off.
+
+Real drives of 22 Dec (forward pod blind backward). Nobody measured where the robot really was, but it can't leave the field: its turning point
+stays within ~128 x 128 in. Smallest square that holds the whole way (in, walls not used):
+
+| Log | 11:06 | 11:08 | 11:09 | 11:10 | 11:13 | 11:16 (9 min) | 11:30 | 11:36 | 11:53 |
+|---|---|---|---|---|---|---|---|---|---|
+| Pods alone | 149 | 89 | 185 | 196 | 183 | 418 | 164 | 113 | 203 |
+| With the prediction | 126 | 91 | 153 | 133 | 148 | 188 | 157 | 104 | 234 (pod rolled by hand in between) |
+
+Simulated, 24 drives of 60 s for each kind of pod, 12 kg robot (`fieldsim.py`), how far off (in): average (worst)
+
+| | Pods alone | Pods + prediction + walls |
+|---|---|---|
+| Good pods | 1.0 (6.2) | 0.9 (4.9) |
+| Uneven tiles | 4.0 (16.1) | 2.1 (8.5) |
+| Bumps that lift a pod | 18.1 (57.1) | 6.5 (36.6) |
+| Forward pod blind backward | 90.6 (278) | 39.2 (216) |
+
+- **A blind pod must be repaired.** 39 in off is better than 91, but useless for a shot from a distance.
+- **Not proven:** that our robot shakes when it pushes on a wall (the prediction needs that to tell "blind" from "standing"). In the simulator
+  it doesn't matter; a log of 3 s pushing against a wall forward, sideways and backward would show it.
+- The log has what was added: `predict_x`, `predict_y`, `wall_x`, `wall_y`.
+- **More would need parts.** Best first: repair the forward pod. Then the encoder cables of only RF and RB (our drive motors have encoders, both
+  are on the Control Hub that is read anyway): with the gyro that is a second odometry. A Limelight sees the AprilTags and removes every error that added up.
 
 **The counter hit measures with the pods' own count (22 Dec 2026, team idea).** From the moment it locks its spot it adds
 up the raw counts of the two pods itself (`subsystems/PodCount`) and drives back by that, not by the position on the
@@ -676,7 +718,7 @@ from what the pods counted (`HOLD_FIELD_APART_IN`). Then the state line says "po
 
 **22 Dec: tuned on a simulated robot that drives like ours.** `tools/physim/drivereplay.py` replays the drive powers of real
 logs in the simulator. The simulated robots drove 1.35-1.5 times as far as ours: ours has about twice the gearbox friction and
-its loop takes 26 ms, not 12-18. `TEAM` in `drivesim2d.py` are six robots around ours (sideways now 1.00 x, forward 1.17,
+its loop takes 26 ms, not 12-18. `TEAM` (now `WOOD`, see "Aluminium or wood" below) in `drivesim2d.py` are six robots around ours (sideways now 1.00 x, forward 1.17,
 turning 1.21), `SWING` four that swing with the 20 Dec gains like ours did on 21 Dec.
 
 | Simulated, robots like ours | `984ddfc` | now |
@@ -707,6 +749,11 @@ turning 1.21), `SWING` four that swing with the 20 Dec gains like ours did on 21
 - The supply's speed is only read while it runs. The hub's loop went from ~20 to ~26 ms with the build of 22 Dec 09:53, most likely
   from reading it every loop for the log. The next log shows if that was it.
 - `python drivesim2d.py hold` runs the last rows of the table again. Not tried on the real robot yet.
+- **Aluminium or wood (22 Dec, team: the robot was a wooden prototype and is aluminium now, ~12 kg).** Six robots each: `ALU` (12 kg, the rest
+  fitted to 65 real drives of 22 Dec: forward 1.08 x, left 0.99, turning 1.18) and `WOOD` (the 19 kg robots of the table above: a wide guess, no log is known to
+  be from it). Last word `alu` or `wood`: `python drivesim2d.py hold alu`, `aim`, `pins`, `drivereplay.py`, `fieldsim.py out.txt alu 24`; without it, both.
+  The gains above also hold on the light robot: auto aim within 2° after 0.15-1.1 s and no swinging, the pin guard never presses for more than
+  0.8 s. A 150 N hit on a corner spins it 46° (worst 83°) and it takes 2.2-2.5 s to come back: it is light and has little grip.
 
 **21 Dec: the heading swung back and forth standing still.** The 21 Dec hub logs show it
 swinging ±1.5–3° about 6.5 times a second while holding the heading. It started mostly right
@@ -1184,7 +1231,7 @@ The learned state from 17 Dec is backed up in `backups/v17dec-learned/`.
 | Path | Contents |
 |---|---|
 | `RobotConstants.java` | Every name and number, with the reason behind it |
-| `subsystems/` | Intake, Supply (full power), Shooter (PIDF + battery compensation), Drivetrain (+ reversal cap), Localizer (Pinpoint pods + gyro, Limelight), PodDirections (which way each pod counts, blind ones), PodCount (the pods' own count for the counter hit), ShotLight (the green / red light) |
+| `subsystems/` | Intake, Supply (full power), Shooter (PIDF + battery compensation), Drivetrain (+ reversal cap), Localizer (Pinpoint pods + gyro, Limelight), PodDirections (which way each pod counts, blind ones), PositionBlend (pods weighed against the prediction), FieldWalls (walls correct the position), PodCount (the pods' own count for the counter hit), ShotLight (the green / red light) |
 | `control/` | `FlywheelModel` (motor + flywheel physics), `PIDFController`, `DriveAssist` (field-centric, heading hold, counter hit) |
 | `tuning/` | `BurstController` (one burst: per-pollen aims, supply hold, spin-up, flywheel power, counting, reports, counters), `PollenDetector`, `ShotWindow`, `BallReport`, `ShooterCalibrator`, `ShooterGainStore`, `ShooterLog`, `PollenLog` |
 | `opmodes/` | The OpModes above; `FeedControl` = the trigger logic shared by TeleOp, the test and Auto |

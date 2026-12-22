@@ -36,6 +36,9 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *                     Gentle while a burst shoots. Driving is the driver's: no hold then.
  *                     Pin guard (rule G421): pressing on a robot that stays in the way, it lets
  *                     go within ~1 s (a new spot); pushed or pinned by others, it fights on.
+ *   left stick held   down for 0.5 s, robot standing flat against a wall: the position is set to that wall (rumble).
+ *     down            A short click does nothing (it happens by accident). Small errors are fixed
+ *                     without it, by pushing on a wall for 0.3 s (see subsystems/FieldWalls).
  *   left bumper       hold: slow drive (DRIVE_SLOW_SCALE), for lining up a shot
  *   A                 shooter ON - A speed (SHOOTER_NEAR_RPM)
  *   Y                 shooter ON - Y speed (SHOOTER_FAR_RPM)
@@ -92,6 +95,9 @@ public class TeleOp33541 extends LinearOpMode {
         Gamepad prev = new Gamepad();
         boolean startAlone = false;
         boolean wasReady = false;
+        int wallsSaid = 0;
+        double wallButtonT = 0;
+        boolean wallSaid = false;
         boolean guideButtonDown = false;
         boolean allianceButtonDown = false;
         String lastSpot = "";
@@ -136,6 +142,17 @@ public class TeleOp33541 extends LinearOpMode {
             if (gamepad1.back && !prev.back) {
                 robot.localizer.resetDriverForward();
                 assist.reset();
+            }
+            if (!gamepad1.left_stick_button) {
+                wallButtonT = runClock.seconds();
+                wallSaid = false;
+            } else if (!wallSaid && runClock.seconds() - wallButtonT >= 0.5) {
+                wallSaid = true;
+                robot.localizer.sayAtWall();
+            }
+            if (robot.localizer.getWallsSaid() != wallsSaid) {           // used: the driver feels it
+                wallsSaid = robot.localizer.getWallsSaid();
+                gamepad1.rumble(150);
             }
             if (gamepad1.dpad_left && !prev.dpad_left) FIELD_CENTRIC = !FIELD_CENTRIC;
             if (gamepad1.dpad_right && !prev.dpad_right) POSITION_HOLD = !POSITION_HOLD;
@@ -196,6 +213,7 @@ public class TeleOp33541 extends LinearOpMode {
             log.setSupply(robot.supply.getPower() == 0 ? 0 : robot.supply.getRpm(), robot.supply.getPower());
             log.setDrive(robot.drive.getPowerForward(), -robot.drive.getPowerLeft(), robot.drive.getPowerTurn());
             log.setSpeeds(robot.localizer.getSpeeds());
+            log.setFixes(robot.localizer.getFixes());
             log.log(runClock.seconds(), report != null ? report : "TELEOP",
                     robot.shooter.getPower(), robot.getVoltage(),
                     robot.shooter.getCurrentRpm(), robot.shooter.isEnabled() ? robot.shooter.getTargetRpm() : 0,

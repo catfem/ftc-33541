@@ -1,0 +1,81 @@
+package org.firstinspires.ftc.teamcode.subsystems;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import org.firstinspires.ftc.teamcode.RobotConstants;
+import org.junit.Test;
+
+/** The walls correct the position. The robot starts with its back on the +x wall of the field, facing -x. */
+public class FieldWallsTest {
+
+    private static final double DT = 0.026;
+    private final FieldWalls walls = new FieldWalls(64.05, -12.75, Math.PI);
+    private final PodDirections pods = new PodDirections(true);
+
+    /** Standing still at this position (odometry frame, without corrections) with this power. */
+    private boolean stand(double x, double y, double h, double forward, double left, double seconds, boolean said) {
+        boolean used = false;
+        for (double t = 0; t < seconds; t += DT) {
+            used |= walls.update(DT, x, y, h, 0, 0, 0, 0, forward, left, pods, true, forward != 0 || left != 0, said && t == 0);
+        }
+        return used;
+    }
+
+    @Test
+    public void atTheStartNothingChanges() {
+        stand(0, 0, 0, -0.5, 0, 1, false);
+        assertEquals(0, walls.getAddX(), 1e-9);
+        assertEquals(0, walls.getAddY(), 1e-9);
+        assertEquals(0, walls.getFixes());
+    }
+
+    @Test
+    public void pushingBackOnTheStartWallSetsItToZero() {
+        stand(1.8, 5, 0.03, -0.5, 0, 1, false);
+        assertEquals(-1.8, walls.getAddX(), 0.25);
+        assertEquals(0, walls.getAddY(), 1e-9);
+    }
+
+    @Test
+    public void farFromAWallAPushIsARobot() {
+        stand(40, 5, 0, 0.6, 0, 2, false);
+        assertEquals(0, walls.getAddX(), 1e-9);
+    }
+
+    @Test
+    public void beyondAWallIsMovedBackOntoIt() {
+        stand(-3, 0, 0, 0, 0, 0.1, false);
+        assertEquals(3, walls.getAddX(), 1e-9);
+        assertFalse(walls.isOff());
+    }
+
+    @Test
+    public void drivingThroughAWallMeansThereIsNone() {
+        for (double x = 0; x > -60; x -= 0.5) walls.update(DT, x, 0, 0, -0.5, 0, 0, 0, -0.4, 0, pods, false, true, false);
+        assertTrue(walls.isOff());
+        assertEquals(0, walls.getAddX(), 0);
+    }
+
+    @Test
+    public void theDriverSaysSo() {
+        assertTrue(stand(30, 5, 0.02, -0.4, 0, 0.1, true));          // thought to be 30 in away
+        assertEquals(-30, walls.getAddX(), 0.3);
+        assertFalse(stand(30, 5, 0.6, -0.4, 0, 0.1, true));          // not square: no
+        // turned with its left side to the start wall (heading -90 deg), pushing left
+        FieldWalls w = new FieldWalls(64.05, -12.75, Math.PI);
+        assertTrue(w.update(DT, 9, 20, -Math.PI / 2, 0, 0, 0, 0, 0, -0.4, pods, true, true, true));
+        assertEquals(-9 + RobotConstants.ROBOT_SIZE_UNSURE_IN, w.getAddX(), 0.01);
+    }
+
+    @Test
+    public void aRobotLongerThanTheCadIsNotMoved() {
+        // its front on the far wall, 1.5 in longer than ROBOT_FRONT_IN: right where the pods say
+        double x = RobotConstants.FIELD_SIZE_IN - RobotConstants.ROBOT_BACK_IN - RobotConstants.ROBOT_FRONT_IN - 1.5;
+        stand(x, 5, 0, 0.6, 0, 2, false);
+        assertEquals(0, walls.getAddX(), 0);
+        stand(x - 5, 5, 0, 0.6, 0, 0.1, true);                       // 5 in off, and the driver says so
+        assertEquals(5 + 1.5 - RobotConstants.ROBOT_SIZE_UNSURE_IN, walls.getAddX(), 1e-9);
+    }
+}

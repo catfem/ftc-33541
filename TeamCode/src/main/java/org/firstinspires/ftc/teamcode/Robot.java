@@ -72,7 +72,7 @@ public class Robot {
     public void update() {
         for (LynxModule hub : hubs) hub.clearBulkCache();
 
-        localizer.setDrivePower(drive.getPowerForward(), drive.getPowerLeft());   // since the last loop
+        localizer.setDrivePower(drive.getPowerForward(), drive.getPowerLeft(), voltage);   // since the last loop
         localizer.update();
         drive.setGroundSpeed(localizer.getVx(), localizer.getVy(), localizer.getOmega(), voltage,
                 localizer.hasPose() && localizer.isDirectionOk());
