@@ -15,7 +15,7 @@ import org.firstinspires.ftc.teamcode.subsystems.BotShooter;
  * to re-arm. The shooter stays off until a new B press. Servos hold their positions.
  *
  * NOT ON THE DRIVER STATION since 23 Dec 2026: at START it sends the gate servo "ballin" (BallServos, reversed) to the far end of
- * its travel. That was right for the old gate; the arm of now only has room from 0 (closed) to ~0.3. "33541 TeleOp" does
+ * its travel. That was right for the old gate; the arm of now only has room from 0 (closed) to ~0.2-0.25. "33541 TeleOp" does
  * everything this does. To use it again: new BallServos positions first, then remove @Disabled.
  */
 @Disabled

@@ -29,6 +29,8 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 | **Pollen counter** | Works at the real loop time: 4 counted in 29 of 32 real bursts (before 8) | "The pollen counter" |
 | **Shooter Bot hidden** | "33541: Shooter Bot" is off the Driver Station: it would drive the new gate arm far past its range at START | below |
 
+The robot as a 3D model with moving parts (private, from the CAD of 22 Dec): https://claude.ai/artifact/2vHMTpyd9dtJX9t5DAMGG2
+
 ## What to do next, in order
 
 1. **Look at the left back wheel (LB), wheels off the floor.** The logs say it most likely pushes 12-20% less than the others:
@@ -45,8 +47,9 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
    4. Bump the robot standing still, from every side: it comes back and stops.
    5. **33541 Auto** with "Tip + leave" at half speed (Y), free space, no balls, a hand on STOP. Then full speed, then with 4 pollen.
       "Tip + garden + park" last: where the pollen lie in the garden is a guess from the manual's drawing.
-4. **Give the gate more room:** open 0.25 leaves only ~3 mm between its arm and a pollen in the middle (new CAD); 0.30 would leave ~19 mm.
-   `BALLIN_OPEN`, not changed: the team decides.
+4. **Look at the open gate: does its arm press on the shooter's left side plate?** In the new CAD it opens upward and touches that plate at about
+   55 deg; 0.25 would be 67.5 deg (if servo 0 is the CAD's closed position and the servo turns 270 deg). Shooter on: if the arm touches or the servo hums, set
+   `BALLIN_OPEN` to 0.20 (54 deg: just free of the plate, ~6 mm beside a pollen in the middle). **Do not go above 0.25.** Not changed: the team decides.
 5. **Measure with a tape:** the field wall to wall; the robot from its turning point to its front, back, left and right
    (`FIELD_SIZE_IN`, `ROBOT_*_IN`, then `ROBOT_SIZE_UNSURE_IN = 0`).
 6. **Battery and wiring:** 0.166 ohm, a good one has ~0.08. Plugs, fuse, main switch, an older battery. That is ~0.4 V more
@@ -82,7 +85,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 | **33541 Shooter Test + Log** / **33541 Calibrate from latest log** | Step test, then the flywheel model from its log (START applies, STOP cancels) |
 | **33541: Hardware Check** | One wheel at a time, shooter encoder |
 | **33541: RGB Test** / **33541: Color Sensor Test** / **Motor Test** | One part at a time |
-| ~~33541: Shooter Bot~~ | Hidden since 23 Dec (`@Disabled`). At START it sends `ballin` to the far end of its travel; today's gate arm only has room from 0 to ~0.3. TeleOp does everything it did. **The team decides if it is deleted** (with `BotShooter`, `BallServos`, `Feeder`; Hardware Check needs `BotShooter`) |
+| ~~33541: Shooter Bot~~ | Hidden since 23 Dec (`@Disabled`). At START it sends `ballin` to the far end of its travel; today's gate arm only has room from 0 to ~0.2-0.25. TeleOp does everything it did. **The team decides if it is deleted** (with `BotShooter`, `BallServos`, `Feeder`; Hardware Check needs `BotShooter`) |
 
 Controls: README "Controls (TeleOp)". Gamepad 1 drives and shoots, gamepad 2 reports bursts and picks the target.
 
