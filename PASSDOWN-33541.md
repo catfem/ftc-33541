@@ -30,6 +30,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 | **Shooter Bot hidden** | "33541: Shooter Bot" is off the Driver Station: it would drive the new gate arm far past its range at START | below |
 
 The robot as a 3D model with moving parts (private, from the CAD of 22 Dec): https://claude.ai/artifact/2vHMTpyd9dtJX9t5DAMGG2
+Since 23 Dec it shows the **proposed new shooter** ("New shooter in the 3D model" below), which is **not on the robot**. The robot as it is, with belts and chains: version history, "Current robot with belts, chains".
 
 ## What to do next, in order
 
@@ -131,11 +132,27 @@ noted); the order of the rows still holds:
 | Nonstop, 5× flywheel + 2 motors, scatter ±60, steady feed | 3.81 | 82% | 221 ms |
 | **Nonstop, 5× flywheel + 2 motors, scatter ±30, steady feed** | **4.00** | **100%** | **220 ms** |
 
+### New shooter in the 3D model (proposal of 23 Dec: nothing built, no strength test)
+
+| Build order | Parts | Meant to | Code |
+|---|---|---|---|
+| 1 | Hood bar + sprung pad (2 springs, 2 M4x20), fits the old exit bar's holes | press every pollen the same (step 2); spring force is a first guess | new scoring window |
+| 1 | Pollen guides, 3 pieces, ~1.2 mm of play per side. Fit today's gate arm (~1.6 mm beside it) and today's left plate with 3 new 4.2 mm holes, at (y, z) = (-6, 241), (-6, 251), (31, 251) mm in the CAD | bring pollen in on the middle (step 2) | none |
+| 2 | Stop arm on the `ballin` servo's hub | hold the next pollen ~9 mm before the flywheel (step 3) | **gate values first, see below** |
+| 3, only for nonstop | Second flywheel motor (last motor port), 2 sprockets 10T, 22-link chain, 141.6 mm hex shaft, longer left side plate, chain cover, roller guard | get speed back faster (step 4) | new motor name, turns the opposite way (seen from its own shaft end) |
+| 3, only for nonstop | Steel roller 50 mm, ~0.9 kg, ~4.6x inertia, turned and **balanced**; dot anti-slip fabric goes on it again | lose less speed per pollen (step 4) | new Shooter Test, hit detection, see below |
+
+- **Stop arm: set `BALLIN_OPEN` to ~0.055 before it is powered.** 0.25 drives it into the left side plate. It has room only from ~13.5 deg (a pollen
+  just passes) to ~17 deg (touches the plate): 0.050 to 0.060 on a 270 deg servo. Creep up by hand first. Never use 0.055 with today's arm.
+- **Print before you buy:** the guides and the hood need no new motor and no lathe. Per pollen, a heavier roller only adds time (README): it pays off only nonstop.
+- **The steel roller stores ~46-50 J at 4500 rpm and runs on long after power off:** hands away until it stands still. The first flywheel chain (robot's right) has no cover.
+
 **Code work that comes with each mech change** (not started):
 - **New flywheel motor or mass:**
   - Run Shooter Test + Log, which fits a new model.
   - Divide the hit thresholds (`SHOT_ON_RPM`, `SHOT_OFF_RPM`, `SHOT_MIN_FALL_RPM`,
-    `SHOT_TOUCH_*`) by the inertia factor.
+    `SHOT_TOUCH_*`) by the inertia factor. **With the 4.6x roller that is most likely not enough:** one pollen
+    would take ~74 rpm (43-102) instead of ~340, and the hub reads in steps of 43 rpm. Plan a sensor at the shooter entry.
 - **Nonstop with a heavy flywheel:** the rpm dips run together, so hits can't be counted from
   rpm. It needs a sensor at the shooter entry (the `color` sensor is a candidate: ask first).
 - **New hood or squeeze:** a fresh scoring window, learned from gamepad 2 reports.

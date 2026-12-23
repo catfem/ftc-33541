@@ -492,6 +492,8 @@ need a sensor at the shooter entry.
    a match.
    After any flywheel change: a Shooter Test run, and the hit thresholds scale with it
    (`SHOT_ON_RPM`, `SHOT_POLLEN_RPM` and the others, ÷ the inertia factor; the sim does this, `-Ddetscale`).
+   At ~5× one pollen takes only ~70 rpm, under two of the hub's 43 rpm steps: plan a sensor at the shooter entry.
+   Parts for steps 2–4 are drawn in the 3D model (PASSDOWN "New shooter in the 3D model"), not built.
 
 Feed model for these runs (`-Dg19run=0.097,0.072,0.067`): a pollen needs that much supply running
 after the one before it when the supply did not stop (the 19 Dec nonstop logs), and the 18:23
