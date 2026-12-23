@@ -7,8 +7,9 @@ import org.firstinspires.ftc.teamcode.tuning.ShooterGainStore;
 import org.firstinspires.ftc.teamcode.tuning.ShotWindow;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.Executor;
 
 import static org.firstinspires.ftc.teamcode.RobotConstants.*;
 
@@ -19,29 +20,64 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *
  *   rpm(range, bearing) = the simulated table (SimShotDatabase.LOWEST, HIGHEST) + what the reports taught
  *
- * The table is sure to ~100 rpm from 32 in out to the wall, but only to ~350 rpm closer than 30 in (the
- * launch angle is not measured). So a gamepad 2 report of a burst shot AWAY from the wall teaches the
- * distance it was shot from: DISTANCE_LEARN_RPM up when all of it was LOW, down when all was HIGH,
- * fading out 8 in nearer and farther. It never moves the wall window, and a wall report never
- * moves this. What a shot from the side teaches about the wall's own distance (48-52 in) counts only from the side: from
- * 10 deg on, all of it from 20 deg. Saved in FIRST/settings/33541_shot_distance.txt. Nothing is learned without a report.
+ * LEARNING (23 Dec 2026): every gamepad 2 report is kept with the place it was shot from and the speed each pollen really left
+ * with. For every place (4 in x 15 deg) the learned part is the most likely correction (Bayes): how well it explains the
+ * reports from around there (REACH_IN, REACH_DEG), against how sure the table is there
+ * (SimShotDatabase.UNSURE: good at 44 in, a guess closer than 32 in). So a few LOW move a place much where the table is a guess
+ * and little where it is good, an IN says "right as it is", and one odd pollen can't throw it off. Left and right of the
+ * cell are the same shot. A place never moves the wall's speeds; near the wall the report teaches the scoring window too
+ * (wallShare), because what changed there (a new grip layer) changed the shot everywhere.
+ * Saved in FIRST/settings/33541_shot_places.txt. Nothing is learned without a report.
  *
  * Range (in) from the robot centre to the middle of the raised cell's opening; bearing (deg) from
  * the way the opening faces.
  */
 public class DistanceSpeed {
 
-    public static final String FILE_NAME = "33541_shot_distance.txt";
-    private static final double NODE_R0 = 24, NODE_STEP = 4, REACH_IN = 8, MAX_LEARNED = 600;
-    private static final int NODES = 13;                 // 24-72 in
+    public static final String FILE_NAME = "33541_shot_places.txt";
+    private static final double NODE_R0 = 24, NODE_STEP = 4, NODE_DEG = 15;
+    private static final int NODES = 13, ANGLES = 5;     // 24-72 in, 0-60 deg to either side
+    private static final double REACH_IN = 6, REACH_DEG = 25;
+    /** How far off the table may be: this many times what its fitted shots disagree on, and this much (rpm) besides, away from
+     *  the wall. Tuned in the simulator (tables 100-250 rpm off): 80 rpm learns the far shot (60 in) slower than a plain step
+     *  of 120 did, 220 rpm is no better than 160. */
+    private static final double UNSURE_TIMES = 2, UNSURE_RPM = 160;
+    private static final double MAX_LEARNED = 600, STEP = 20;
+    private static final int MAX_SHOTS = 160;            // pollen: ~40 bursts
+    /** From this share on a report teaches the scoring window too. */
+    private static final double WINDOW_SHARE = 0.5;
 
-    private final double[] learned = new double[NODES];
-    private double[] before = null;
-
-    /** Close enough to where the scoring window was learned to teach that window. */
-    public static boolean atWall(double range, double bearing) {
-        return Math.abs(range - SimShotDatabase.WALL_RANGE_IN) <= 4 && Math.abs(bearing) <= 20;
+    /** One reported pollen: from where, IN / LOW / HIGH, its speed less what the table adds there, pollen 0-3. */
+    private static final class Shot {
+        final double range, bearing, rpm;
+        final int status, pos;
+        final double counts;                             // less than 1: the shot has changed since (faded)
+        Shot(double range, double bearing, int status, double rpm, int pos, double counts) {
+            this.range = range; this.bearing = Math.abs(bearing); this.status = status; this.rpm = rpm; this.pos = pos; this.counts = counts;
+        }
     }
+
+    private final List<Shot> shots = new ArrayList<>();
+    /** The reports' part at every node. Never changed, only replaced (fit): the drive loop reads it. */
+    private double[][] learned = new double[NODES][ANGLES];
+
+    /** How much a shot from here is like one from the wall (1), where the scoring window was learned. */
+    private static double like(double range, double bearing) {
+        return near(range - SimShotDatabase.WALL_RANGE_IN, bearing);
+    }
+
+    private static double near(double in, double deg) {
+        return Math.exp(-(in * in / (REACH_IN * REACH_IN) + deg * deg / (REACH_DEG * REACH_DEG)) / 2);
+    }
+
+    /** How much a report from here counts for the scoring window: 1 at the wall, 0 where it is another shot (or an unknown place). */
+    public static double wallShare(double range, double bearing) {
+        double w = Double.isNaN(range + bearing) ? 0 : like(range, bearing);
+        return w >= WINDOW_SHARE ? w : 0;
+    }
+
+    /** Could a burst go in from here at all? If not, the position is wrong and a report says nothing about the place. */
+    public static boolean canScore(double range, double bearing) { return inFront(range, bearing) >= 0.5; }
 
     /**
      * Rpm to add to the wall's speeds here: how far the middle of the window that scores has moved, plus what the reports
@@ -51,7 +87,11 @@ public class DistanceSpeed {
      */
     public double rpm(double range, double bearing) {
         double f = inFront(range, bearing);
-        return f <= 0 ? 0 : f * ((table(SimShotDatabase.LOWEST, range, bearing) + table(SimShotDatabase.HIGHEST, range, bearing)) / 2 + learned(range, bearing));
+        return f <= 0 ? 0 : f * (tableRpm(range, bearing) + learned(range, bearing));
+    }
+
+    private static double tableRpm(double range, double bearing) {
+        return (table(SimShotDatabase.LOWEST, range, bearing) + table(SimShotDatabase.HIGHEST, range, bearing)) / 2;
     }
 
     /**
@@ -77,42 +117,84 @@ public class DistanceSpeed {
 
     /** The reports' part here. */
     double learned(double range, double bearing) {
-        double r = clamp((range - NODE_R0) / NODE_STEP, NODES - 1);
-        int i = Math.min((int) r, NODES - 2);
-        double a = node(i, bearing);
-        return a + (r - i) * (node(i + 1, bearing) - a);
+        double r = clamp((range - NODE_R0) / NODE_STEP, NODES - 1), b = clamp(Math.abs(bearing) / NODE_DEG, ANGLES - 1);
+        int i = Math.min((int) r, NODES - 2), j = Math.min((int) b, ANGLES - 2);
+        double u = r - i, v = b - j;
+        double[] near = learned[i], far = learned[i + 1];
+        return (1 - u) * ((1 - v) * near[j] + v * near[j + 1]) + u * ((1 - v) * far[j] + v * far[j + 1]);
     }
 
-    /** At the wall's distance the reports' part is only for shots from the side: straight on the scoring window has it all. */
-    private double node(int i, double bearing) {
-        return atWall(NODE_R0 + i * NODE_STEP, 0) ? learned[i] * clamp((Math.abs(bearing) - 10) / 10, 1) : learned[i];
-    }
-
-    /** One report of a burst shot from here. Returns the change here (rpm). */
-    public double learn(double range, double bearing, int[] codes) {
-        before = learned.clone();
-        int reported = 0, up = 0;
-        for (int c : codes) {
-            if (c != ShotWindow.IN && c != ShotWindow.LOW && c != ShotWindow.HIGH) continue;
-            reported++;
-            if (c == ShotWindow.LOW) up++;
-            else if (c == ShotWindow.HIGH) up--;
+    /** One report of a burst shot from here: IN / LOW / HIGH and the speed per pollen (NaN: not known), 0-3 = its place in the burst. */
+    public void learn(double range, double bearing, int[] codes, double[] exits) {
+        for (int k = 0; k < codes.length; k++) {
+            if (codes[k] != ShotWindow.IN && codes[k] != ShotWindow.LOW && codes[k] != ShotWindow.HIGH || Double.isNaN(exits[k])) continue;
+            shots.add(new Shot(range, bearing, codes[k], exits[k] - inFront(range, bearing) * tableRpm(range, bearing), k, 1));
         }
-        if (reported == 0) return 0;
-        double was = learned(range, bearing);
-        for (int i = 0; i < NODES; i++) {
-            double r = NODE_R0 + i * NODE_STEP, weight = 1 - Math.abs(r - range) / REACH_IN;
-            if (weight <= 0 || atWall(r, bearing)) continue;   // straight on the wall belongs to the scoring window
-            double next = learned[i] + weight * DISTANCE_LEARN_RPM * up / reported;
-            learned[i] = Math.max(-MAX_LEARNED, Math.min(MAX_LEARNED, next));
-        }
-        return learned(range, bearing) - was;
+        while (shots.size() > MAX_SHOTS) shots.remove(0);
     }
 
-    /** Takes back the last learn(). */
-    public void undoLast() {
-        if (before != null) System.arraycopy(before, 0, learned, 0, NODES);
-        before = null;
+    /**
+     * The shot changed (ShotWindow.changed: this sure) before a burst from here: the older reports from around here count less,
+     * and as much of all the others as a shot from here is like one from the wall (share), where it changed for all.
+     */
+    public void fade(double range, double bearing, double share, double changed) {
+        for (int i = 0; i < shots.size(); i++) {
+            Shot o = shots.get(i);
+            double here = Math.max(share, near(o.range - range, o.bearing - Math.abs(bearing)));
+            shots.set(i, new Shot(o.range, o.bearing, o.status, o.rpm, o.pos, o.counts * (1 - FADES * changed * here)));
+        }
+    }
+
+    /** The same reports and corrections, to learn on beside the drive loop. */
+    public DistanceSpeed copy() {
+        DistanceSpeed d = new DistanceSpeed();
+        d.shots.addAll(shots);
+        d.learned = learned;
+        return d;
+    }
+
+    /** The drive loop takes over what the learner worked out. */
+    public void take(DistanceSpeed learner) { learned = learner.learned; }
+
+    /** Works out every place's correction again, against this scoring window (A). Slow: not in the drive loop. */
+    public void fit(ShotWindow window) {
+        int half = (int) (MAX_LEARNED / STEP), n = 2 * half + 1;
+        double[][] says = new double[shots.size()][];    // ln(chance of that report) for every correction
+        for (int s = 0; s < says.length; s++) {
+            Shot o = shots.get(s);
+            double narrower = narrower(o.range, o.bearing);
+            says[s] = new double[n];
+            for (int d = 0; d < n; d++) says[s][d] = Math.log(window.chance("A", o.status, o.rpm - (d - half) * STEP, o.pos, narrower));
+        }
+        double[][] next = new double[NODES][ANGLES];
+        for (int i = 0; i < NODES; i++) for (int j = 0; j < ANGLES; j++) {
+            double range = NODE_R0 + i * NODE_STEP, bearing = j * NODE_DEG, unsure = unsure(range, bearing);
+            double[] ln = new double[n];
+            for (int d = 0; d < n; d++) ln[d] = -(d - half) * STEP * (d - half) * STEP / (2 * unsure * unsure);
+            for (int s = 0; s < says.length; s++) {
+                double w = near(shots.get(s).range - range, shots.get(s).bearing - bearing);
+                if (w < 0.02) continue;
+                for (int d = 0; d < n; d++) ln[d] += w * shots.get(s).counts * says[s][d];
+            }
+            double top = -Double.MAX_VALUE, sum = 0, mean = 0;
+            for (double v : ln) top = Math.max(top, v);
+            for (int d = 0; d < n; d++) {
+                double p = Math.exp(ln[d] - top);
+                sum += p;
+                mean += p * (d - half) * STEP;
+            }
+            next[i][j] = mean / sum;
+        }
+        learned = next;
+    }
+
+    /** How far the table may be off here (rpm, one sigma): next to nothing where the scoring window was learned. */
+    private static double unsure(double range, double bearing) {
+        double r = clamp((range - SimShotDatabase.SPEED_R0) / SimShotDatabase.SPEED_R_STEP, SimShotDatabase.UNSURE.length - 1);
+        int i = Math.min((int) r, SimShotDatabase.UNSURE.length - 2);
+        double shots = SimShotDatabase.UNSURE[i] + (r - i) * (SimShotDatabase.UNSURE[i + 1] - SimShotDatabase.UNSURE[i]);
+        double like = like(range, bearing);
+        return Math.max(1, Math.hypot(UNSURE_TIMES * shots, UNSURE_RPM) * Math.sqrt(1 - like * like));
     }
 
     private static double clamp(double v, double max) {
@@ -132,31 +214,31 @@ public class DistanceSpeed {
             if (!f.exists()) return;
             for (String line : ReadWriteFile.readFile(f).split("\n")) {
                 String[] p = line.trim().split("\\s+");
-                if (p.length != 3 || !p[0].equals("in")) continue;
+                if (p.length != 7 || !p[0].equals("shot")) continue;
                 try {
-                    double i = (Double.parseDouble(p[1]) - NODE_R0) / NODE_STEP, v = Double.parseDouble(p[2]);
-                    if (i >= 0 && i < NODES && i == Math.rint(i) && Math.abs(v) <= MAX_LEARNED) learned[(int) i] = v;
+                    int status = p[3].equals("IN") ? ShotWindow.IN : p[3].equals("LOW") ? ShotWindow.LOW : p[3].equals("HIGH") ? ShotWindow.HIGH : 99;
+                    int pos = Integer.parseInt(p[5]);
+                    if (status != 99 && pos >= 0 && pos < 4) shots.add(new Shot(Double.parseDouble(p[1]), Double.parseDouble(p[2]), status, Double.parseDouble(p[4]), pos, clamp(Double.parseDouble(p[6]), 1)));
                 } catch (NumberFormatException ignored) {
                     // skip a broken line
                 }
             }
         } catch (RuntimeException ignored) {
-            // corrupt file: the table alone
+            // corrupt file: what was read, or the table alone
         }
     }
 
-    /** Saves it as it is now; the writer does the writing (BurstController: not in the drive loop). */
-    public void save(Executor writer) {
+    /** Beside the drive loop: a slow write must not hold it up. */
+    public void save() {
         if (!ShooterGainStore.persist) return;
-        StringBuilder sb = new StringBuilder("# rpm the reports added at each distance (in) from the cell\n");
-        for (int i = 0; i < NODES; i++)
-            sb.append(String.format(Locale.US, "in %.0f %.1f\n", NODE_R0 + i * NODE_STEP, learned[i]));
-        writer.execute(() -> {
-            try {
-                ReadWriteFile.writeFile(file(), sb.toString());
-            } catch (RuntimeException ignored) {
-                // can't save: keep going
-            }
-        });
+        StringBuilder sb = new StringBuilder("# reported pollen: range (in), bearing (deg), landed, rpm less the table's, pollen 0-3, how much it still counts\n");
+        for (Shot o : shots)
+            sb.append(String.format(Locale.US, "shot %.1f %.0f %s %.0f %d %.3f\n", o.range, o.bearing,
+                    o.status == ShotWindow.IN ? "IN" : o.status == ShotWindow.LOW ? "LOW" : "HIGH", o.rpm, o.pos, o.counts));
+        try {
+            ReadWriteFile.writeFile(file(), sb.toString());
+        } catch (RuntimeException ignored) {
+            // can't save: keep going
+        }
     }
 }

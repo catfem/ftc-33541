@@ -61,8 +61,9 @@ public class ShotWindow {
         final int status;
         final double rpm;
         final int pos;                                   // pollen 0-3 in its burst, -1 = unknown
-        Obs(String tag, int status, double rpm, int pos) {
-            this.tag = tag; this.status = status; this.rpm = rpm; this.pos = pos;
+        final double counts;                             // 1 = shot at the wall, as the robot shoots now (faded)
+        Obs(String tag, int status, double rpm, int pos, double counts) {
+            this.tag = tag; this.status = status; this.rpm = rpm; this.pos = pos; this.counts = counts;
         }
     }
 
@@ -78,9 +79,6 @@ public class ShotWindow {
     private final double[] offsets = {0, 430, 720, 940};
     /** Bursts the shape has learned from (a saved shape without a count counts as settled). */
     private int shapeN = 0;
-    // Undo of the last learn(): how many observations it added, and the shape before it.
-    private int lastAdded = 0, shapeNBefore = 0;
-    private double[] offsetsBefore = null;
 
     /** One plan: start speed for pollen 1, each pollen's speed and chance to go in. */
     public static final class Plan {
@@ -125,12 +123,20 @@ public class ShotWindow {
         seed();
     }
 
-    /** The same reports and burst shape, not fitted yet: the fit of a new report runs on a copy, beside the drive loop. */
+    /** The same reports, burst shape and fit: a new report is learned and fitted on a copy, beside the drive loop. */
     ShotWindow copy() {
         ShotWindow w = new ShotWindow();
         w.obs.addAll(obs);
         System.arraycopy(offsets, 0, w.offsets, 0, offsets.length);
         w.shapeN = shapeN;
+        w.fitTag = fitTag;
+        w.fitLo = fitLo;
+        w.fitHi = fitHi;
+        w.fitFrom = fitFrom;
+        System.arraycopy(fitShift, 0, w.fitShift, 0, 4);
+        System.arraycopy(fitShort, 0, w.fitShort, 0, 4);
+        System.arraycopy(over, 0, w.over, 0, 4);             // a new fit makes new ones
+        System.arraycopy(past, 0, w.past, 0, 4);
         return w;
     }
 
@@ -171,7 +177,7 @@ public class ShotWindow {
             int n = t.length();
             char s = t.charAt(n - 2);
             base.add(new Obs("A", s == 'I' ? IN : s == 'L' ? LOW : HIGH, Double.parseDouble(t.substring(0, n - 2)),
-                    t.charAt(n - 1) - '0'));
+                    t.charAt(n - 1) - '0', 1));
         }
         System.arraycopy(SEED_19DEC_OFFSETS, 0, offsets, 0, 4);
         shapeN = 25;
@@ -182,33 +188,48 @@ public class ShotWindow {
 
     /**
      * Learns from ONE reported burst: status = IN / LOW / HIGH per pollen (Integer.MIN_VALUE = not
-     * reported), exits = detected speed of pollen 1-4 (NaN = not seen). The reported pollen move
-     * the window edges; the burst shape moves only if all 4 speeds were seen.
+     * reported), exits = detected speed of pollen 1-4 (NaN = not seen), counts = how much it says about
+     * the wall (1 = shot there). The reported pollen move the window edges; the burst shape moves only if
+     * all 4 speeds were seen.
      */
-    public void learn(String tag, int[] status, double[] exits) {
-        lastAdded = 0;
-        offsetsBefore = offsets.clone();
-        shapeNBefore = shapeN;
+    public void learn(String tag, int[] status, double[] exits, double counts) {
         if (tag == null) return;
+        boolean any = false;
         for (int i = 0; i < status.length && i < exits.length; i++) {
             if (status[i] == Integer.MIN_VALUE || Double.isNaN(exits[i])) continue;
-            obs.add(new Obs(tag, status[i], exits[i], i < 4 ? i : -1));
-            lastAdded++;
+            obs.add(new Obs(tag, status[i], exits[i], i < 4 ? i : -1, counts));
+            any = true;
         }
-        if (lastAdded > 0) learnShape(exits);
+        if (any) learnShape(exits);
         trim(tag);
         fitTag = null;
     }
 
-    /** Undoes the last learn() (its observations and its burst-shape change). */
-    public void undoLast() {
-        for (int i = 0; i < lastAdded && !obs.isEmpty(); i++) obs.remove(obs.size() - 1);
-        if (offsetsBefore != null) {
-            System.arraycopy(offsetsBefore, 0, offsets, 0, offsets.length);
-            shapeN = shapeNBefore;
+    /**
+     * Did the shot itself change before this burst (a new grip layer, tightened screws)? The chance of that: how much better
+     * the burst fits a window that has moved by some speed (CHANGE_RPM) than the one learned so far.
+     */
+    double changed(String tag, int[] status, double[] exits, double narrower) {
+        if (!known(tag)) return 0;
+        double moved = 0, total = 0, same = 0;
+        for (int d = -8; d <= 8; d++) {
+            double likely = 1, prior = Math.exp(-d * d / 8.0);   // two steps = CHANGE_RPM
+            for (int k = 0; k < status.length && k < exits.length; k++)
+                if (status[k] != Integer.MIN_VALUE && !Double.isNaN(exits[k])) likely *= chance(tag, status[k], exits[k] - d * CHANGE_RPM / 2, k, narrower);
+            moved += prior * likely;
+            total += prior;
+            if (d == 0) same = likely;
         }
-        lastAdded = 0;
-        offsetsBefore = null;
+        double odds = CHANGE_CHANCE * moved / total / Math.max(1e-12, same);
+        return odds / (1 + odds);
+    }
+
+    /** The reports so far were shot like today's only by this share: they count that much less from now on. */
+    void fade(String tag, double share) {
+        for (int i = 0; i < obs.size(); i++) {
+            Obs o = obs.get(i);
+            if (o.tag.equals(tag)) obs.set(i, new Obs(o.tag, o.status, o.rpm, o.pos, o.counts * share));
+        }
         fitTag = null;
     }
 
@@ -274,6 +295,16 @@ public class ShotWindow {
         return (1 - fitShort[k]) * seen(at(over[k], rpm - narrower) * (1 - at(past[k], rpm + narrower)), STRAY_IN);
     }
 
+    /** Chance that a pollen leaving at this speed is reported LOW / IN / HIGH, with the window's edges this much farther in. */
+    public double chance(String tag, int status, double rpm, int pos, double narrower) {
+        if (status == IN) return chanceIn(tag, rpm, pos, narrower);
+        fit(tag);
+        if (Double.isNaN(fitLo)) return 1;                   // no window yet: says nothing
+        int k = pos >= 0 && pos < 4 ? pos : 1;
+        return status == LOW ? (1 - fitShort[k]) * seen(1 - at(over[k], rpm - narrower), STRAY_OUT) + fitShort[k]
+                : (1 - fitShort[k]) * seen(at(past[k], rpm + narrower), STRAY_OUT);
+    }
+
     /** What the reports see of a chance: SHOT_STRAY of the pollen land anywhere, this share of those the same way. */
     private static double seen(double p, double stray) { return (1 - SHOT_STRAY) * p + SHOT_STRAY * stray; }
     private static final double STRAY_IN = 0.3, STRAY_OUT = 0.35;
@@ -313,15 +344,15 @@ public class ShotWindow {
         java.util.Arrays.fill(fitShift, 0);
         java.util.Arrays.fill(fitShort, 0);
         int minIn = Integer.MAX_VALUE, maxIn = 0;
-        List<List<int[]>> mine = new ArrayList<>();      // per pollen {speed in U, status, how many of those}
+        List<List<double[]>> mine = new ArrayList<>();   // per pollen {speed in U, status, how much those count}
         for (int k = 0; k < 4; k++) mine.add(new ArrayList<>());
         for (Obs o : all()) {
             if (!o.tag.equals(tag)) continue;
             int v = (int) Math.round(o.rpm / U);
-            List<int[]> of = mine.get(o.pos >= 0 && o.pos < 4 ? o.pos : 1);
-            int[] same = null;
-            for (int[] x : of) if (x[0] == v && x[1] == o.status) same = x;
-            if (same == null) of.add(new int[]{v, o.status, 1}); else same[2]++;
+            List<double[]> of = mine.get(o.pos >= 0 && o.pos < 4 ? o.pos : 1);
+            double[] same = null;
+            for (double[] x : of) if (x[0] == v && x[1] == o.status) same = x;
+            if (same == null) of.add(new double[]{v, o.status, o.counts}); else same[2] += o.counts;
             if (o.status == IN) { minIn = Math.min(minIn, v); maxIn = Math.max(maxIn, v); }
         }
         if (maxIn == 0) return;
@@ -332,7 +363,7 @@ public class ShotWindow {
         int from = first - shifts * shiftStep, n = last + width + 3 * widthStep + shifts * shiftStep - from + 1;
         double[][][] low = new double[4][SOFT.length][n], high = new double[4][SOFT.length][n];
         double[][] step = new double[SOFT.length][2001];
-        double all = 0, lo = 0, hi = 0;
+        double sum = 0, lo = 0, hi = 0;
         for (int s = 0; s < SOFT.length; s++) {
             for (int i = 0; i < 2001; i++) step[s][i] = sig((i - 1000) * U / (double) SOFT[s]);
             for (int dw = -3; dw <= 3; dw++) {
@@ -341,13 +372,13 @@ public class ShotWindow {
                 int wide = width + dw * widthStep;
                 double[][] likely = new double[4][n], shorts = new double[4][n];
                 for (int k = 0; k < 4; k++) for (int e = first - shifts * shiftStep; e <= last + shifts * shiftStep; e++) for (double q : SHORT) {
-                    double p = Math.exp(-q / SHORT_PRIOR);
-                    for (int[] o : mine.get(k)) {
-                        double in = step[s][clip(o[0] - e)], out = step[s][clip(o[0] - e - wide)];
-                        double x = 2 * ((1 - q) * (o[1] == LOW ? seen(1 - in, STRAY_OUT) : o[1] == HIGH ? seen(out, STRAY_OUT)
-                                : seen(in * (1 - out), STRAY_IN)) + (o[1] == LOW ? q : 0));
-                        for (int i = 0; i < o[2]; i++) p *= x;
+                    double p = -q / SHORT_PRIOR;
+                    for (double[] o : mine.get(k)) {
+                        double in = step[s][clip((int) o[0] - e)], out = step[s][clip((int) o[0] - e - wide)];
+                        p += o[2] * Math.log(2 * ((1 - q) * (o[1] == LOW ? seen(1 - in, STRAY_OUT) : o[1] == HIGH ? seen(out, STRAY_OUT)
+                                : seen(in * (1 - out), STRAY_IN)) + (o[1] == LOW ? q : 0)));
                     }
+                    p = Math.exp(p);
                     likely[k][e - from] += p;
                     shorts[k][e - from] += p * q;
                 }
@@ -360,7 +391,7 @@ public class ShotWindow {
                         w *= mass[k];
                     }
                     if (!(w > 0)) continue;
-                    all += w;
+                    sum += w;
                     lo += w * l;
                     hi += w * (l + wide);
                     for (int k = 0; k < 4; k++) for (int j = k == 1 ? 0 : -shifts; j <= (k == 1 ? 0 : shifts); j++) {
@@ -375,16 +406,16 @@ public class ShotWindow {
                 }
             }
         }
-        fitLo = lo / all * U;
-        fitHi = hi / all * U;
+        fitLo = lo / sum * U;
+        fitHi = hi / sum * U;
         fitFrom = from * U;
         for (int k = 0; k < 4; k++) {
-            fitShort[k] /= all;
-            fitShift[k] /= all;
+            fitShort[k] /= sum;
+            fitShift[k] /= sum;
             over[k] = new double[n];
             past[k] = new double[n];
             for (int s = 0; s < SOFT.length; s++) for (int e = 0; e < n; e++) {
-                double a = low[k][s][e] / all, b = high[k][s][e] / all;
+                double a = low[k][s][e] / sum, b = high[k][s][e] / sum;
                 if (a + b > 1e-9) for (int i = 0; i < n; i++) {
                     double p = step[s][clip(i - e)];
                     over[k][i] += a * p;
@@ -541,11 +572,12 @@ public class ShotWindow {
             for (String line : (simLoadFile != null ? readPlain(f) : ReadWriteFile.readFile(f)).split("\n")) {
                 String[] p = line.trim().split("\\s+");
                 try {
-                    if ((p.length == 4 || p.length == 5) && p[0].equals("obs")) {
+                    if (p.length >= 4 && p.length <= 6 && p[0].equals("obs")) {
                         int st = p[2].equals("IN") ? IN : p[2].equals("LOW") ? LOW : p[2].equals("HIGH") ? HIGH : 99;
-                        int pos = p.length == 5 ? Integer.parseInt(p[4]) : -1;   // old files: unknown
+                        int pos = p.length >= 5 ? Integer.parseInt(p[4]) : -1;   // old files: unknown
+                        double counts = p.length == 6 ? Double.parseDouble(p[5]) : 1;
                         if (pos < -1 || pos > 3) pos = -1;
-                        if (st != 99) read.add(new Obs(p[1], st, Double.parseDouble(p[3]), pos));
+                        if (st != 99) read.add(new Obs(p[1], st, Double.parseDouble(p[3]), pos, counts >= 0 && counts <= 1 ? counts : 1));
                     } else if (p.length == 5 && p[0].equals("off")) {
                         for (int k = 0; k < 4; k++) offsets[k] = Double.parseDouble(p[k + 1]);
                         sawOff = true;
@@ -585,8 +617,8 @@ public class ShotWindow {
             sb.append(String.format(Locale.US, "offn %d\n", shapeN));
             sb.append(String.format(Locale.US, "off %.0f %.0f %.0f %.0f\n", offsets[0], offsets[1], offsets[2], offsets[3]));
             for (Obs o : obs) {
-                sb.append(String.format(Locale.US, "obs %s %s %.0f %d\n", o.tag,
-                        o.status == IN ? "IN" : o.status == LOW ? "LOW" : "HIGH", o.rpm, o.pos));
+                sb.append(String.format(Locale.US, "obs %s %s %.0f %d %.3f\n", o.tag,
+                        o.status == IN ? "IN" : o.status == LOW ? "LOW" : "HIGH", o.rpm, o.pos, o.counts));
             }
             ReadWriteFile.writeFile(file(), sb.toString());
         } catch (RuntimeException ignored) {

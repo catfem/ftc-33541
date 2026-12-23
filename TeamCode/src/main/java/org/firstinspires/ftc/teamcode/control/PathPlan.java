@@ -67,6 +67,7 @@ public final class PathPlan {
 
     static final double CORNER_RAD = 0.5;
 
+
     /** @param halts  {place, 1 = shoots there, waits (s)} */
     private PathPlan(List<double[]> places, double speed, List<double[]> halts, boolean[] loads, boolean[] flowers) {
         n = places.size();

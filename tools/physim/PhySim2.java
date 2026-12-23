@@ -557,6 +557,11 @@ public class PhySim2 {
         List<String> lines = new ArrayList<>();
         for (int b = 0; b < bursts; b++) {
             burstNo = b + 1;
+            if (b == bursts / 2 && System.getProperty("then") != null) {   // -Dthen=range,bearing,shoterr: the second half from there
+                double[] q = Arrays.stream(System.getProperty("then").split(",")).mapToDouble(Double::parseDouble).toArray();
+                burst.setSpot(q[0], q[1]);
+                farther = new org.firstinspires.ftc.teamcode.subsystems.DistanceSpeed().rpm(q[0], q[1]) + q[2];
+            }
             runBurst();
             double bs = burst.getLastBurstS();
             if (!Double.isNaN(bs) && burst.getLastBurstInfo().endsWith("4")) { sumBurstS += bs; nBurstS++; }

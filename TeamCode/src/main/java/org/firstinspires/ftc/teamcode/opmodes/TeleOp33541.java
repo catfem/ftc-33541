@@ -52,7 +52,8 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *                     B in a burst stops the feed too; loading starts with the next press
  *   left trigger      hold: intake + supply reverse (spit out / unjam)
  *   right bumper      auto aim ON / OFF: the robot turns to the hive cell of the half it is in and stays on
- *                     it, also while the left stick drives. The right stick turns it off.
+ *                     it, also while the left stick drives (then it aims ahead: the pollen drifts along with the robot).
+ *                     The right stick turns it off.
  *   START (alone)     speed by distance ON / OFF. ON: the A speed follows how far (and at what angle)
  *                     the robot is from the cell of the half it is in; with the back against the
  *                     wall it is the tuned speed. OFF, no position, or Y: it doesn't.
@@ -64,14 +65,16 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * the one of gamepad 2's right stick click). It doesn't stop or reverse anything.
  *
  * GAMEPAD 2 - after each burst (it rumbles), report how pollen 1-4 landed (see BallReport):
- *   A / X / Y / B = IN / LOW / HIGH / MISS, right bumper = submit, share / back = undo,
+ *   A / X / Y / B = IN / LOW / HIGH / MISS, right bumper = submit,
+ *   share / back = UNDO: all that was learned and adjusted back to before the last reported burst, again = one further back,
  *   dpad left / right = pollen, dpad up / down = that pollen's trim (per-pollen control).
  *   The hive cell to shoot at follows the robot: the one that opens to the half of the field it is in.
  *   Left stick click = the other cell, until the robot drives over the middle.
  *   Right stick click = the hive: red (default) / blue.
  *   Both triggers together = model control ON (every START) / OFF (plain PIDF with the saved gains).
  *   This is the ONLY thing the robot learns from: a burst shot at the wall teaches the scoring
- *   window, one shot from anywhere else teaches the speed for that distance.
+ *   window, one shot from anywhere else teaches the speed for that place. Only full bursts: with fewer than 4 pollen
+ *   counted or reported nothing is learned or adjusted.
  *
  * Light ("rgb", goBILDA RGB Indicator Light, subsystems/StatusLight), the most important first: RED FLASHING = spit a ball out
  * (the opponent's nectar), ORANGE = the supply is stuck, WHITE (short) = a ball counted in, PURPLE = 4 of 4 balls

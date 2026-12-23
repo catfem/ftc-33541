@@ -9,6 +9,13 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 
 - **On the robot now:** commit `0168938`, installed 23 Dec 19:36 (hub and laptop file identical), used 19:39-20:10: 25 bursts, log read. **The new shooter works:** pollen 3 and 4 come
   0.18 s sooner each and leave at their speed (before 13-59 rpm too slow), 1.14 s from trigger to pollen 4. Only one report on gamepad 2 so far.
+- **Built, NOT installed yet: shots from the side, away from the wall and while driving; learning only from full bursts; undo.** README "Shots from the side". Only simulated.
+  - A gamepad 2 report from anywhere now moves the speed for that place by as much as it is worth. Before, only all LOW or all HIGH did anything there.
+  - Fewer than 4 pollen counted or reported: nothing is learned, nothing adjusted. The Driver Station says "NOT learned: not a full burst".
+  - Gamepad 2 share / back = undo: all back to before the last reported burst, again = one further back.
+  - With auto aim on, the robot aims beside the cell while it drives: that is the pollen's drift, not a fault.
+  - The new file on the hub is `33541_shot_places.txt`; the old `33541_shot_distance.txt` is no longer read.
+  - **Try it first:** 3 bursts of 4 from one place at the side with auto aim on, each reported; then undo once and look at the line it writes. Then shoot while driving slowly across.
 - **Built, NOT installed yet: what that log showed.** README "The evening log of 23 Dec" and "Walls".
   - The hive cell follows the robot. 10 of 23 bursts were shot from the other half with the wrong cell picked. **With auto aim on, driving over the middle turns the robot round.**
   - Auto: the hold pushed the robot ~60 in away while it shot, because one odd read had turned the sideways speed round. Now that is checked all the time.
@@ -265,7 +272,8 @@ noted); the order of the rows still holds:
 - **Read the logs:** `tools/burst_log.py`. Watch live: `tools/live_watch.py`.
 - **Settings on the hub** (`/sdcard/FIRST/settings/`):
   - `33541_shooter_pidf.txt`: model, gains, speeds, trims
-  - `33541_shooter_window_dec19b.txt`: gamepad 2 reports
+  - `33541_shooter_window_dec19b.txt`: gamepad 2 reports from the wall
+  - `33541_shot_places.txt`: gamepad 2 reports from everywhere else
   - `33541_odometry.txt`: the setup (must say `setup=pinpoint3`)
   - `33541_autos.txt`: your own autos from the web page, and which one is chosen
 - **Sims:**

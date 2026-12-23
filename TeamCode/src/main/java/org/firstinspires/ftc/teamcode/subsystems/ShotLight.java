@@ -74,26 +74,45 @@ public class ShotLight {
 
     /**
      * Where the robot stands from the selected cell: {inches from its opening, degrees off the
-     * way it faces}, or null (no position).
+     * way it faces}, or null (no position). While it drives: where it would have to stand still for the same shot (ahead).
      */
     public double[] spot(Localizer loc) {
         if (!loc.hasPose()) return null;
         boolean fixed = loc.isOnField();
-        double[] p = fieldPose(fixed ? loc.getX() : loc.getOdomX(), fixed ? loc.getY() : loc.getOdomY(),
-                fixed ? loc.getHeading() : loc.getOdomHeading(), fixed, FieldView.getStart());
+        double[] p = ahead(fieldPose(fixed ? loc.getX() : loc.getOdomX(), fixed ? loc.getY() : loc.getOdomY(),
+                fixed ? loc.getHeading() : loc.getOdomHeading(), fixed, FieldView.getStart()), loc.getVx(), loc.getVy(), cellX(), cellY());
         return spot(p[0], p[1]);
     }
 
+    private double cellX() { return (blueAlliance ? -1 : 1) * (farSide ? -1 : 1) * SimShotDatabase.CELL_OFFSET_IN; }
+    private double cellY() { return (blueAlliance ? -1 : 1) * SimShotDatabase.RED_INIT_Y; }
+
+    /**
+     * SHOOTING WHILE DRIVING: a pollen keeps the robot's speed, so in its 0.5-0.75 s of flight it drifts that far from where it
+     * was aimed (30 in/s sideways: ~18 in, past the hive). Returns the pose with that drift added: aimed and with the speed from
+     * there, it goes in. The drift is as long as the flight sideways, SHOT_LEAD_TOWARD of that toward or away (it comes down
+     * steeply; tools/physim's flights from a moving robot). Below SHOT_LEAD_FROM_IPS nothing, all of it from twice that:
+     * the hold's small corrections must not swing the robot. Never as if closer than SHOT_LEAD_CLOSEST_IN: the speeds there are
+     * for a steep shot, and driving at the hive makes it flatter. vx, vy = its speed forward and left (in/s).
+     */
+    static double[] ahead(double[] pose, double vx, double vy, double x, double y) {
+        double dx = x - pose[0], dy = y - pose[1], r = Math.hypot(dx, dy), speed = Math.hypot(vx, vy);
+        if (r < 6 || !(speed > SHOT_LEAD_FROM_IPS)) return pose;
+        double c = Math.cos(pose[2]), s = Math.sin(pose[2]), fx = vx * c - vy * s, fy = vx * s + vy * c;
+        double t = (0.5 + 0.012 * Math.max(0, Math.min(r, 74) - 40)) * Math.min(1, speed / SHOT_LEAD_FROM_IPS - 1);
+        double toward = Math.min(SHOT_LEAD_TOWARD * t * (fx * dx + fy * dy) / r, Math.max(0, r - SHOT_LEAD_CLOSEST_IN)), left = t * (fy * dx - fx * dy) / r;
+        double most = Math.min(1, SHOT_LEAD_MAX_IN / Math.hypot(toward, left));
+        return new double[]{pose[0] + most * (toward * dx - left * dy) / r, pose[1] + most * (toward * dy + left * dx) / r, pose[2]};
+    }
+
     double[] spot(double fieldX, double fieldY) {
-        double side = blueAlliance ? -1 : 1;
-        double cellX = side * (farSide ? -1 : 1) * SimShotDatabase.CELL_OFFSET_IN;
-        double dx = fieldX - cellX, dy = fieldY - side * SimShotDatabase.RED_INIT_Y;
+        double cellX = cellX(), dx = fieldX - cellX, dy = fieldY - cellY();
         return new double[]{Math.hypot(dx, dy), Math.toDegrees(wrap(Math.atan2(dy, dx) - (cellX > 0 ? 0 : Math.PI)))};
     }
 
     /**
      * Auto aim: {how far to turn so the shot goes at the cell's middle (rad, + = left), how fast that
-     * changes while the robot drives (rad/s)}, or null (no position).
+     * changes while the robot drives (rad/s)}, or null (no position). While it drives it aims ahead (ahead): beside the cell.
      */
     public double[] aim(Localizer loc) {
         if (!loc.hasPose()) return null;
@@ -104,9 +123,7 @@ public class ShotLight {
 
     /** At the preset cell from this field pose; vx, vy = the robot's speed forward and left (in/s). */
     double[] presetAim(double[] pose, double vx, double vy) {
-        double side = blueAlliance ? -1 : 1;
-        return aim(pose, side * (farSide ? -1 : 1) * SimShotDatabase.CELL_OFFSET_IN,
-                side * SimShotDatabase.RED_INIT_Y, SHOOTER_FACING_DEG, AIM_EXIT_RIGHT_IN, vx, vy);
+        return aim(ahead(pose, vx, vy, cellX(), cellY()), cellX(), cellY(), SHOOTER_FACING_DEG, AIM_EXIT_RIGHT_IN, vx, vy);
     }
 
     private static double[] aim(double[] pose, double x, double y, double facing, double exitRight, double vx, double vy) {

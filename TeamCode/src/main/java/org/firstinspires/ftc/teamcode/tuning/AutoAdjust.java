@@ -21,7 +21,8 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *
  * It can't see where a pollen lands: the scoring window and the aims are still learned only from gamepad 2 reports (an aim
  * only drops when the flywheel can't reach it). The supply still runs at full power; only when it lets a pollen go changes.
- * Every number has limits (ADJUST_*). What was learned stays from Auto to TeleOp until the robot is switched off; it is
+ * Takes and extra only from full bursts (team, 23 Dec 2026): when fewer than 4 pollen were counted, both go back to what they
+ * were before that burst (BurstController). Every number has limits (ADJUST_*). What was learned stays from Auto to TeleOp until the robot is switched off; it is
  * never saved. AUTO_ADJUST = false: all fixed, as before.
  */
 public class AutoAdjust {
@@ -91,6 +92,13 @@ public class AutoAdjust {
         if (k < 1 || k >= N || Double.isNaN(aim + exit)) return;
         // Up quickly, down slowly: it settles where about one pollen in four is still that short.
         extra[k] = Range.clip(extra[k] + (exit < aim - ADJUST_SHORT_RPM ? ADJUST_UP_RPM : -ADJUST_DOWN_RPM), 0, ADJUST_EXTRA_MAX);
+    }
+
+    /** What the pollen taught so far, to go back to (the motor's strength is measured between the bursts). */
+    double[] state() { return new double[]{takes, extra[1], extra[2], extra[3]}; }
+    void back(double[] state) {
+        takes = state[0];
+        System.arraycopy(state, 1, extra, 1, N - 1);
     }
 
     /** The model was just calibrated: the motor pushes as it says again. */

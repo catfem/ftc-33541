@@ -98,6 +98,8 @@ public final class SimShotDatabase {
             {518, 467, 481, 530, 540, 529, 525, 529, 540, 530, 481, 467, 518},
             {553, 510, 525, 566, 570, 555, 548, 555, 570, 566, 525, 510, 553}
     };
+    /** How much the fitted shots disagree on that at each range (rpm, one sigma). */
+    static final short[] UNSURE = {488, 488, 488, 488, 488, 488, 519, 462, 328, 272, 209, 157, 118, 86, 63, 42, 26, 13, 21, 32, 42, 55, 59, 69, 76, 82, 92, 99, 97, 107, 110, 113, 120, 134};
 
     // Text, because a Java class can't initialise this many numbers one by one: "arcs|spots".
     private static final String[] DATA = {

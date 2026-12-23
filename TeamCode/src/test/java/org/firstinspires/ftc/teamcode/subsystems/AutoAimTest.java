@@ -31,7 +31,33 @@ public class AutoAimTest {
         double[] robot = {cellX + 45, cellY - 40, Math.PI};
         double left = settle(light, robot, 0, 40);                // 40 in/s along the wall for 1.5 s
         assertTrue("lags by " + Math.toDegrees(left) + " deg", Math.abs(left) < Math.toRadians(2));
-        assertTrue(miss(robot, cellX, cellY) < 2);
+        // The pollen drifts 40 in/s x 0.56 s = 22 in along the wall: aimed that much beside the cell, against the drive.
+        double passes = robot[1] + (cellX - robot[0]) * Math.tan(robot[2]) - cellY;
+        assertEquals(-24, passes, 5);
+        double c = Math.cos(robot[2]), s = Math.sin(robot[2]);
+        assertTrue(miss(ShotLight.ahead(robot, 40 * s, 40 * c, cellX, cellY), cellX, cellY) < 2);
+    }
+
+    /** Shooting while driving: aim and distance are those of the place the pollen's drift makes of it. */
+    @Test public void aimsAheadOnlyWhenTheRobotReallyDrives() {
+        double x = SimShotDatabase.CELL_OFFSET_IN, y = SimShotDatabase.RED_INIT_Y;
+        double[] pose = {x + 48, y, Math.PI};                     // facing the cell: robot's left = field -y
+        assertSame(pose, ShotLight.ahead(pose, 0, 0, x, y));
+        assertSame(pose, ShotLight.ahead(pose, 3, -5, x, y));     // the hold's own small corrections
+        assertSame(pose, ShotLight.ahead(pose, Double.NaN, 0, x, y));
+        assertArrayEquals(new double[]{x + 48, y - 17.9, Math.PI}, ShotLight.ahead(pose, 0, 30, x, y), 0.1);
+        assertArrayEquals(new double[]{x + 48 - 10, y, Math.PI}, ShotLight.ahead(pose, 20, 0, x, y), 0.1);
+        assertArrayEquals(new double[]{x + 33, y, Math.PI}, ShotLight.ahead(pose, 60, 0, x, y), 1e-9);    // never closer
+        assertArrayEquals(new double[]{x + 28, y, Math.PI}, ShotLight.ahead(new double[]{x + 28, y, Math.PI}, 60, 0, x, y), 1e-9);
+        assertArrayEquals(new double[]{x + 48 + 15, y, Math.PI}, ShotLight.ahead(pose, -30, 0, x, y), 0.1);
+        double[] far = ShotLight.ahead(pose, 0, 100, x, y);
+        assertEquals(RobotConstants.SHOT_LEAD_MAX_IN, y - far[1], 1e-9);
+        double last = 0;                                          // grows smoothly from there on
+        for (double v = 0; v < 40; v += 0.5) {
+            double drift = y - ShotLight.ahead(pose, 0, v, x, y)[1];
+            assertTrue(drift >= last && drift < last + 1.5);
+            last = drift;
+        }
     }
 
     @Test public void everyReferenceAimsAtTheSamePlace() {

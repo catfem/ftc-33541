@@ -123,10 +123,10 @@ power, up to full. **Shooting is unchanged: a burst feeds at full power.**
 | A / X / Y / B | Pollen 1→4 is IN / LOW / HIGH / MISS |
 | dpad left / right | Pick a pollen (the same one the report marks) |
 | dpad up / down | That pollen's trim ±25 rpm (`POLLEN_TRIM_RPM`, saved) |
-| Right bumper | Submit |
+| Right bumper | Submit. Only a full burst teaches: 4 pollen counted and all 4 reported (MISS counts as reported) |
 | Left bumper | Clear |
 | Both triggers together | Model control on/off (on at every start; off = plain PIDF) |
-| share / back | Undo |
+| share / back | UNDO: all that was learned and adjusted goes back to before the last reported burst. Again = one report further back (up to 20, since INIT). Nothing reported yet: takes back what the last burst adjusted by itself |
 | Left stick click | The other hive cell. Normally not needed: the cell follows the robot (the one that opens to the half it is in); the click counts until it drives over the middle |
 | Right stick click | The hive: red / blue |
 
@@ -387,6 +387,8 @@ In the first bursts with the new layer pollen 1 took 429 and 490 rpm (log 14:03)
 | How hard the flywheel's motor pushes | climbing and holding between bursts, so before the first shot too | the timing, and the highest speed the aims may ask for |
 | Pollen 2-4 leaving more than 60 rpm below the aim | when the supply let it go at the right time | its supply waits for 30 rpm more next time (6 less when it was fast enough), 120 at most |
 
+Since the night of 23 Dec only a full burst (4 pollen counted) adjusts the first and the third; after any other they go back to how they were before it.
+
 It can't see where a pollen lands. The scoring window and the aims are still learned only from gamepad 2 reports, and the
 supply still runs at full power. What it learned stays from Auto to TeleOp until the robot is switched off, and is never saved.
 The Driver Station shows a line "AUTO ADJUST: ..." and says WEAK when the flywheel pushes less than 93% of its calibration
@@ -523,6 +525,44 @@ burst is ~0.08 s slower. Whole autos take the same time as before.
 0.06-0.11 s; `INTAKE_PUSH_S = 0.2` would save about half of that, if the 4th pollen still comes up then. `BURST_TIME_WEIGHT` 0.6 instead of 0.25: ~0.1 s faster on a low battery, ~10% fewer 4 of 4.
 
 Simulate: `-Dline=0.072,0.072,0.068,0.072 -Dg19s=0.018 -Dsamps=0.7 -Disag=0.7 -Dvread=0.055`; away from the wall `-Drange= -Dbearing= -Dspotlo= -Dspothi=`.
+
+### Shots from the side, away from the wall and while driving (23 Dec, night)
+
+**Only simulated, not on the robot yet.** What changed, and why:
+
+- **A report moves the speed for its place, by as much as it is worth.** Before, a burst had to be all LOW or all HIGH to move anything away from the wall, by
+  120 rpm, and close to the wall only the wall's window learned (burst 20 of 23 Dec, 45 in and -6 deg: IN / LOW / LOW / LOW, and the next one was as low). Now every report is
+  kept with its place and the speed each pollen really left with, and the most likely correction is worked out from all of them (`DistanceSpeed.fit`):
+  big steps where the simulated table is a guess (closer than 32 in), small ones where it is good. An IN counts too. Each pollen keeps its own aim as before.
+- **When the shot changes (new grip layer), the old reports fade.** If a burst fits a window about 120 rpm away better than the learned one, the older reports
+  count less, by up to 80 % (`CHANGE_RPM`, `CHANGE_CHANCE`, `FADES`). As long as they fit, all count alike.
+- **Only full bursts.** Fewer than 4 pollen counted or reported: no learning, and the auto adjust goes back to how it was before that burst. (How strong the
+  flywheel's motor is, is measured between the bursts, so that goes on.)
+- **Undo (gamepad 2 share / back)** goes back to the whole state before the last reported burst, step by step.
+- **Driving while shooting:** a pollen flies 0.5-0.8 s and drifts along with the robot, at 30 in/s across about 18 in. Auto aim, the light and the speed now
+  count that in (`ShotLight.ahead`), from 6 in/s on, so the hold's small corrections don't swing the robot.
+
+Simulated, 4 of 4 in, 24 reported bursts, 10 runs per place (7 places away from the wall: 30-60 in, 0-35 deg, table right or 100-250 rpm off):
+
+| | First 6 bursts | All 24 | Last 12 |
+|---|---|---|---|
+| Away from the wall, before → now | 64 → 78% | 80 → 85% | 89 → 89% |
+| The same, 12% of the pollen land at random | 44 → 54% | 55 → 58% | 55 → 55% |
+| At the wall, nothing changed | | 93 → 93% | 91 → 92% |
+| At the wall, the shot got 120 rpm weaker | | 55 → 55% | 62 → 72% |
+| At the wall, the shot got 200 rpm weaker (12 / 28 runs) | 0 → 2% | 34 → 56% | 66 → 87% |
+
+Pollen in while driving, before → now (flight simulation, speed scatter 45 rpm, aim 2 deg):
+
+| From | 20 in/s across | 30 in/s across | 20 in/s away | 30 in/s away | 20 in/s toward |
+|---|---|---|---|---|---|
+| 48 in, straight | 7 → 100% | 0 → 100% | 49 → 97% | 8 → 75% | 96 → 99% |
+| 44 in, 25 deg | 9 → 99% | 0 → 99% | 67 → 99% | 20 → 75% | 97 → 96% |
+| 58 in, 10 deg | 1 → 97% | 0 → 95% | 31 → 84% | 4 → 64% | 76 → 100% |
+| 40 in, -40 deg | 3 → 100% | 0 → 99% | 93 → 99% | 40 → 82% | 85 → 86% |
+
+This needs the right position and the auto aim on (gamepad 1 right bumper). **Turning matters as much as speed:** on 23 Dec several bursts were shot 5-14 deg beside the cell by the robot's own position.
+At 48 in 8 deg costs about 0.6 of the 4 pollen. The middle of the opening is within 2 deg of the best aim from every side, so no extra table is needed for shots from the side.
 
 ### The evening log of 23 Dec (23 bursts in TeleOp, 2 in auto)
 
@@ -775,7 +815,7 @@ For 4 of 4 the landing matters more than the speed. With every pollen at the win
 4. **Start speed:** the scoring window's plan, the start with the most pollen expected IN
    (`ShotWindow.plan`, using the learned burst shape: how far below pollen 1 each pollen leaves).
    At most `BURST_START_HEADROOM_RPM` (150 rpm) below full power on this battery.
-5. **Counting:** a burst with fewer than 4 pollen counted teaches the window pollen 1 only. Pollen
+5. **Counting (then; since 23 Dec night such a burst teaches nothing):** a burst with fewer than 4 pollen counted teaches the window pollen 1 only. Pollen
    this close together often look like one hit (simulated: about half the bursts).
 
 Removed with this change, all kept in the git history (commit `f9b3c9f` and earlier): the aimed
@@ -1603,20 +1643,16 @@ team tuned (0 change). Everywhere else each of the 4 pollen gets the same change
   speed. It turns red if the battery can't give it, and says how many rpm are missing.
 - **It needs** a position (Odometry Setup), the right cell on gamepad 2, and the A speed. With Y,
   no position, or gamepad 1 START off, the burst is the wall's burst, as before.
-- **The speed is fixed when a burst starts.** Stand still while shooting.
+- **The speed follows the robot, also in a burst** (since 23 Dec night): pollen not yet shot get the speed for where the robot is by then. Standing still is
+  still the most accurate, see [Shots from the side](#shots-from-the-side-away-from-the-wall-and-while-driving-23-dec-night).
 - **Far and close bursts take longer.** A faster flywheel needs longer to recover: about 0.75 s from
   32–48 in, 1.1 s from 28 in or from 60 in at an angle (simulated, 12.9 V battery).
 
-**Reports teach the distance.** Close in, the table is unsure by several hundred rpm (at 28 in the fits
-range from −25 to +700), because nobody has measured the launch angle. So report bursts from there on
-gamepad 2. A burst shot away from the wall moves the speed for its distance (`subsystems/DistanceSpeed`):
-up 120 rpm when every reported pollen was LOW, down when every one was HIGH, fading out 8 in nearer and
-farther. It never changes the wall's tuned window, and a wall report never changes the other distances'
-corrections. From the wall's own distance but from the side (48-52 in, more than 20°) it counts only for shots from the side (since 23 Dec;
-before, such a report changed nothing). A burst shot away from the wall **without** the speed for that distance (gamepad 1 START off), or with no
-position, is counted but teaches nothing: the Driver Station says "NOT learned" and why. Submitting again replaces the report, share/back undoes it. Saved in
-`33541_shot_distance.txt`. In the burst simulator with the table 200 rpm wrong on purpose (28–40 in),
-reports brought bursts back from 0.5–0.7 to 3.0 of 4.
+**Reports teach the place** (rewritten in the night of 23 Dec, `subsystems/DistanceSpeed`). Close in, the table is unsure by several hundred rpm (at 28 in the
+fits range from −25 to +700), because nobody has measured the launch angle. So report bursts from there on gamepad 2. How it learns:
+[Shots from the side](#shots-from-the-side-away-from-the-wall-and-while-driving-23-dec-night). A burst with fewer than 4 pollen counted or
+reported, with no position, from where nothing can go in, or shot while the robot drove teaches nothing: the Driver Station says "NOT learned" and why.
+Submitting again replaces the report, share/back undoes it. Saved in `33541_shot_places.txt`.
 
 **The fixed-speed presets.** With speed by distance off, there are 569 best spots at 25 speeds
 (4,125–4,800 rpm, up to every 25). Each speed and cell has its own green area. The light uses the planned
@@ -1682,6 +1718,7 @@ The Driver Station shows "AIMED" within 2.5° (`AIM_DONE_DEG`), or how far it st
 - It is the heading hold with the hive as its target, using the same gains. The turn rate needed to
   stay on the cell while driving is added directly, so it doesn't lag behind.
 - It only aims. The burst does not wait for it: watch for "AIMED" before pulling the trigger.
+- While the robot drives it aims beside the cell on purpose, against the drive: the pollen drifts along with the robot (since 23 Dec night).
 
 Simulated with `python tools/physim/drivesim2d.py aim` on 21 robot variants (9–20 kg, different grip and
 loop times, 10 of them matched to the 21-22 Dec logs); median, worst in brackets:
@@ -1710,8 +1747,9 @@ Everything else changes only when:
   bursts you don't report. The fit and the files are done beside the drive loop (since 23 Dec), so a report
   doesn't hold up the driving; the Driver Station shows what it learned a moment later. `SHOT_WINDOW_BUILD` other than `"dec19"` (e.g. `"dec19b"`, used while
   the new cross-bar was on) starts a fresh window in its own file, without the base.
-- **A burst shot away from the wall is reported.** It moves the speed for that distance only
-  (`33541_shot_distance.txt`), not the window (see [Shot light](#shot-light-21-dec-2026)).
+- **A burst shot away from the wall is reported.** It moves the speed for that place and what is near it
+  (`33541_shot_places.txt`). Close to the wall's spot it counts for the window too, the less the farther away.
+- **Only full bursts count, for all of this and for the auto adjust:** 4 pollen counted, and all 4 reported. With 3 of 3 nothing changes.
 - **You change a pollen's trim** (gamepad 2 dpad up / down). Saved at once. Submitting the same burst
   again replaces its report, and share/back undoes it.
 - **The odometry setup is run** ("33541 Odometry Setup", Y to save): pod directions and positions,
@@ -1728,7 +1766,7 @@ The settings are saved on the hub in `/sdcard/FIRST/settings/`:
 - `33541_shooter_window_dec19.txt`: your reports on the 19 Dec build (the analyzed 19 Dec base is
   in the code, not in this file; `33541_shooter_window.txt` is the old file, no longer read)
 - `33541_shooter_window_dec19b.txt`: the reports made with the new cross-bar (`SHOT_WINDOW_BUILD = "dec19b"`)
-- `33541_shot_distance.txt`: what reports from other distances added to the speed there
+- `33541_shot_places.txt`: the reports from away from the wall, with the place and the speed (the old `33541_shot_distance.txt` is no longer read)
 - `33541_odometry.txt`: the odometry setup
 
 The learned state from 17 Dec is backed up in `backups/v17dec-learned/`.

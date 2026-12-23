@@ -420,6 +420,20 @@ function windowTable(rows, wall, edge) {
     }));
 }
 
+// How much the fitted shots disagree on the middle of that window at each range (rpm, one sigma), straight on to 40 deg.
+function unsureRow(rows, wall) {
+    let last = 0;
+    return Array.from({ length: AIM_ROWS }, (_, i) => AIM_ROWS - 1 - i).map(i => {      // from far to close, where fewer shots go in
+        const all = [];
+        for (let deg = -40; deg <= 40; deg += AIM_B_STEP) {
+            const windows = rows[AIM_R0 + i * AIM_R_STEP][(deg + 180) / BEARING_STEP].windows;
+            const d = windows.map((w, n) => w && (w[0] + w[1] - wall[n][0] - wall[n][1]) / 2).filter(v => v !== null).sort((x, y) => x - y);
+            if (d.length > windows.length / 2) all.push((d[Math.floor(0.84 * d.length)] - d[Math.floor(0.16 * d.length)]) / 2);
+        }
+        return last = all.length ? all.reduce((a, b) => a + b, 0) / all.length : last;
+    }).reverse().map(Math.round);
+}
+
 async function main() {
     const t0 = Date.now(), shots = fitShots();
     const spread = f => { const a = shots.map(f).sort((x, y) => x - y); return [0.16, 0.5, 0.84].map(q => a[Math.floor(q * a.length)]); };
@@ -441,6 +455,7 @@ async function main() {
         const t = windowTable(free, wallWindow, e), zero = t[i0][mid] + (k - i0) * (t[i0 + 1][mid] - t[i0][mid]);
         return t.map(row => row.map(v => Math.round(v - zero)));
     });
+    const unsure = unsureRow(free, wallWindow);
     const width = wallWindow.map(w => w[1] - w[0]).sort((x, y) => x - y)[shots.length >> 1];
     const anySpeed = map.map(rows => {
         const best = rows.map(row => row?.map(score => score && Object.assign([bestSpeed(score)[1]], { fits: score.fits }))), arcs = [], spots = [];
@@ -482,11 +497,11 @@ async function main() {
         console.log(`${rpm} rpm | best ${best.toFixed(2)} of 4 | ` + (straight ? `straight ${straight[1]} in, green ${ranges[0]}-${ranges.at(-1)} in` : 'nothing straight on') +
             ` | spots ${cells.map(c => c.spots.length + (c.spots.length ? ` (${c.spots[0][0]}..${c.spots.at(-1)[0]} deg)` : '')).join(' + ')}`);
     });
-    if (!process.argv.includes('--dry')) write(presets, anySpeed, tables, wall, width);
+    if (!process.argv.includes('--dry')) write(presets, anySpeed, tables, wall, width, unsure);
     console.log(`${presets.length} speeds, ${presets.reduce((n, p) => n + p.cells[0].spots.length + p.cells[1].spots.length, 0)} spots, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 }
 
-function write(presets, anySpeed, tables, wall, width) {
+function write(presets, anySpeed, tables, wall, width, unsure) {
     const file = path.resolve(__dirname, '../../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/SimShotDatabase.java');
     const cell = c => c.arcs.map(a => a.join(' ')).join(';') + '|' + c.spots.map(s => s.join(' ')).join(';');
     const lines = text => text.match(/.{1,100}/g).map(t => `            + "${t}"`).join('\n').replace('            + ', '              ');
@@ -524,6 +539,8 @@ ${tables[0].map(row => `            {${row.join(', ')}}`).join(',\n')}
     }, HIGHEST = {
 ${tables[1].map(row => `            {${row.join(', ')}}`).join(',\n')}
     };
+    /** How much the fitted shots disagree on that at each range (rpm, one sigma). */
+    static final short[] UNSURE = {${unsure.join(', ')}};
 
     // Text, because a Java class can't initialise this many numbers one by one: "arcs|spots".
     private static final String[] DATA = {

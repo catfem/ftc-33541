@@ -71,37 +71,85 @@ public class DistanceSpeedTest {
         assertEquals(0, d.rpm(Double.NaN, 0), 0);
     }
 
-    @Test public void aReportTeachesItsOwnDistanceAndNeverTheWall() {
-        DistanceSpeed d = new DistanceSpeed();
-        double at30 = d.rpm(30, 0), at34 = d.rpm(34, 0), at44 = d.rpm(44, 0), wall = d.rpm(WALL, 0);
-        assertTrue(d.learn(30, 0, new int[]{LOW, LOW, LOW, LOW}) > 50);
-        assertTrue(d.rpm(30, 0) > at30 + 50);
-        assertTrue(d.rpm(34, 0) > at34);
-        assertEquals(at44, d.rpm(44, 0), 0);
-        d.undoLast();
-        assertEquals(at30, d.rpm(30, 0), 0);
-        d.learn(30, 0, new int[]{HIGH, HIGH, IN, IN});
-        assertTrue(d.rpm(30, 0) < at30);
-        d.undoLast();
-        assertEquals(0, d.learn(30, 0, new int[]{IN, IN, IN, IN}), 0);
-        assertEquals(0, d.learn(30, 0, new int[]{Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE}), 0);
-        for (double r = 24; r <= 72; r += 1) for (int n = 0; n < 40; n++) d.learn(r, 0, new int[]{LOW, LOW, LOW, LOW});
-        assertEquals(wall, d.rpm(WALL, 0), 25);          // only what the neighbours' line adds beside it
-        assertTrue(d.rpm(30, 0) <= at30 + 600);
+    /** One report of 4 pollen that left with the speed the robot would shoot with from there. */
+    private static void report(DistanceSpeed d, ShotWindow w, double range, double bearing, int... codes) {
+        double[] exits = new double[4];
+        for (int k = 0; k < 4; k++) exits[k] = 4400 + d.rpm(range, bearing);
+        d.learn(range, bearing, codes, exits);
+        d.fit(w);
+    }
+    private static ShotWindow wallWindow() {
+        ShotWindow w = new ShotWindow();
+        w.load();
+        return w;
     }
 
-    /** 48-52 in is the wall's distance, but from the side it is not the wall. */
-    @Test public void aShotFromTheSideAtTheWallsDistanceLearnsToo() {
+    @Test public void aReportTeachesThePlaceItWasShotFromAndNeverTheWall() {
+        ShotWindow w = wallWindow();
+        DistanceSpeed table = new DistanceSpeed(), d = new DistanceSpeed();
+        d.fit(w);
+        for (double r = 24; r <= 72; r += 4) assertEquals(table.rpm(r, 0), d.rpm(r, 0), 1e-6);    // no reports: the table
+        report(d, w, 30, 0, LOW, LOW, LOW, LOW);
+        assertTrue(d.rpm(30, 0) > table.rpm(30, 0) + 100);       // the table is only a guess there: a big step
+        assertTrue(d.rpm(34, 0) > table.rpm(34, 0) + 30);
+        assertTrue(d.rpm(30, 0) - table.rpm(30, 0) > d.rpm(34, 0) - table.rpm(34, 0));
+        assertEquals(table.rpm(WALL, 0), d.rpm(WALL, 0), 3);
+        d = new DistanceSpeed();
+        report(d, w, 30, 0, LOW, IN, LOW, IN);
+        DistanceSpeed good = new DistanceSpeed();
+        report(good, w, 44, 0, LOW, IN, LOW, IN);
+        double at30 = d.rpm(30, 0) - table.rpm(30, 0), at44 = good.rpm(44, 0) - table.rpm(44, 0);
+        assertTrue(at30 + " " + at44, at44 > 10 && at44 < 0.7 * at30);   // the table is good there: a small one
+        d = new DistanceSpeed();
+        report(d, w, 30, 0, HIGH, HIGH, HIGH, HIGH);
+        assertTrue(d.rpm(30, 0) < table.rpm(30, 0) - 60);
+        d = new DistanceSpeed();
+        report(d, w, 36, 0, IN, IN, IN, IN);
+        assertEquals(table.rpm(36, 0), d.rpm(36, 0), 30);        // right as it is
+        for (int n = 0; n < 40; n++) for (double r = 26; r <= 68; r += 6) report(d, w, r, 0, LOW, LOW, LOW, LOW);
+        assertEquals(table.rpm(WALL, 0), d.rpm(WALL, 0), 45);    // only what the line to 52 in (+600 there) adds
+        for (double r = 24; r < 72; r += 0.5) assertTrue(Math.abs(d.rpm(r, 0) - table.rpm(r, 0)) <= 600);
+    }
+
+    /** An IN is worth something too: what was right stays, one odd pollen doesn't throw it off. */
+    @Test public void aPlaceThatIsRightStaysThatWay() {
+        ShotWindow w = wallWindow();
         DistanceSpeed d = new DistanceSpeed();
-        double side = d.rpm(50, 35), other = d.rpm(50, -35), wall = d.rpm(WALL, 0), nearly = d.rpm(WALL, 9);
-        assertTrue(d.learn(50, 35, new int[]{LOW, LOW, LOW, LOW}) > 60);
-        assertTrue(d.rpm(50, 35) > side + 60);
-        assertTrue(d.rpm(50, -35) > other + 60);
-        assertEquals(wall, d.rpm(WALL, 0), 0);           // straight on nothing changes
-        assertEquals(nearly, d.rpm(WALL, 9), 0);
-        for (double b = 0; b < 40; b += 1) assertEquals(d.rpm(50, b), d.rpm(50, b + 1), 25);
-        d.undoLast();
-        assertEquals(side, d.rpm(50, 35), 0);
+        report(d, w, 32, 20, LOW, LOW, LOW, LOW);
+        double fixed = d.rpm(32, 20);
+        for (int n = 0; n < 6; n++) report(d, w, 32, 20, IN, IN, IN, IN);
+        assertEquals(fixed, d.rpm(32, 20), 60);
+        double right = d.rpm(32, 20);
+        report(d, w, 32, 20, IN, IN, IN, LOW);
+        assertEquals(right, d.rpm(32, 20), 25);
+    }
+
+    /** 48-52 in is the wall's distance, but from the side it is not the wall. Left and right are the same shot. */
+    @Test public void aShotFromTheSideLearnsForBothSides() {
+        ShotWindow w = wallWindow();
+        DistanceSpeed table = new DistanceSpeed(), d = new DistanceSpeed();
+        report(d, w, 50, 40, LOW, LOW, LOW, LOW);
+        assertTrue(d.rpm(50, 40) > table.rpm(50, 40) + 20);
+        assertEquals(d.rpm(50, 40) - table.rpm(50, 40), d.rpm(50, -40) - table.rpm(50, -40), 1e-6);
+        assertEquals(table.rpm(WALL, 0), d.rpm(WALL, 0), 3);
+        for (double b = -60; b < 60; b += 1) assertEquals(d.rpm(50, b), d.rpm(50, b + 1), 25);
+        assertEquals(1, DistanceSpeed.wallShare(WALL, 0), 1e-9);
+        assertTrue(DistanceSpeed.wallShare(45.5, 19) > 0.5 && DistanceSpeed.wallShare(45.5, 19) < 0.9);
+        assertEquals(0, DistanceSpeed.wallShare(50, 40), 0);
+        assertEquals(0, DistanceSpeed.wallShare(36, 0), 0);
+        assertEquals(0, DistanceSpeed.wallShare(Double.NaN, 0), 0);
+    }
+
+    /** The shot changed (a new grip layer): what was reported before counts less, there and wherever it is the same shot. */
+    @Test public void olderReportsFadeWhenTheShotChanged() {
+        ShotWindow w = wallWindow();
+        DistanceSpeed kept = new DistanceSpeed(), faded = new DistanceSpeed();
+        for (int n = 0; n < 5; n++) { report(kept, w, 32, 0, IN, IN, IN, IN); report(faded, w, 32, 0, IN, IN, IN, IN); }
+        faded.fade(32, 0, 0, 1);
+        double was = kept.rpm(32, 0);
+        report(kept, w, 32, 0, LOW, LOW, LOW, LOW);
+        report(faded, w, 32, 0, LOW, LOW, LOW, LOW);
+        assertTrue(faded.rpm(32, 0) - was > 1.5 * (kept.rpm(32, 0) - was));
     }
 
     /** The speed is the scoring window's, moved by the distance: when reports move the window, it moves everywhere. */
@@ -142,41 +190,148 @@ public class DistanceSpeedTest {
         b.applyReport(high);                             // a second report of the burst replaces the first
         assertTrue(b.getDistanceRpm() < new DistanceSpeed().rpm(32, 0));
         b.undoReport();
-        assertEquals(new DistanceSpeed().rpm(32, 0), b.getDistanceRpm(), 1e-9);
+        assertEquals(new DistanceSpeed().rpm(32, 0), b.getDistanceRpm(), 1e-6);
         assertEquals(window, b.describeWindow(5000));
 
-        BurstController w = burst(WALL, 0, false, low);  // from the wall: the window learns, the distance doesn't
+        BurstController w = burst(WALL, 0, false, low);  // from the wall: the window learns, no place does
         assertNotEquals(window, w.describeWindow(5000));
         w.setSpot(32, 0);
-        assertEquals(new DistanceSpeed().rpm(32, 0), w.getDistanceRpm(), 1e-9);
+        assertEquals(new DistanceSpeed().rpm(32, 0), w.getDistanceRpm(), 1e-6);
         w.undoReport();
         assertEquals(window, w.describeWindow(5000));
     }
 
-    /** The wall's speeds from somewhere else, or from nobody knows where: that says nothing about the wall. */
-    @Test public void aBurstThatWasNotAtTheWallNeverTeachesTheWall() {
+    /** 23 Dec: burst 20 from 45 in, -6 deg went IN / LOW / LOW / LOW and only the wall's window learned: the next was as low. */
+    @Test public void aBurstFromCloseToTheWallTeachesBoth() {
+        BallReport.Status[] st = {BallReport.Status.IN, BallReport.Status.LOW, BallReport.Status.LOW, BallReport.Status.LOW};
+        BurstController b = burst(45, -6, false, null);
+        String window = b.describeWindow(5000);
+        double was = b.getDistanceRpm();
+        b.applyReport(st);
+        assertTrue(b.getDistanceRpm() > was);
+        assertNotEquals(window, b.describeWindow(5000));
+        assertTrue(b.getLastAction(), b.getLastAction().contains("for 45 in, -6 deg"));
+        b.undoReport();
+        assertEquals(was, b.getDistanceRpm(), 1e-6);
+        assertEquals(window, b.describeWindow(5000));
+    }
+
+    /** The window without the aims (they follow the battery), what AutoAdjust learned from pollen. */
+    private static String learned(BurstController b) { return b.describeWindow(5000).replaceAll(" [|] aims.*", ""); }
+    private static String adjusted(BurstController b) { return b.getAdjust().describe().replaceAll("flywheel push[^|]*", ""); }
+
+    /** Team, 23 Dec: "not to adjust or learn anything when its not full". */
+    @Test public void onlyAFullBurstAdjustsOrTeaches() {
+        BallReport.Status in = BallReport.Status.IN, low = BallReport.Status.LOW, none = BallReport.Status.NONE;
+        takes = 420;                                         // a new grip layer: something to adjust to
+        String adjusted = null;
+        for (int pollen = 1; pollen <= 4; pollen++) {
+            org.firstinspires.ftc.teamcode.tuning.AutoAdjust.forget();
+            loaded = pollen;
+            BurstController b = new BurstController();
+            b.setPreset(false);
+            String normal = adjusted(b), window = learned(b);
+            shoot(b, WALL, 0, false);
+            adjusted = adjusted(b);
+            BallReport.Status[] st = {low, pollen > 1 ? low : none, pollen > 2 ? low : none, pollen > 3 ? low : none};
+            b.applyReport(st);
+            if (pollen < 4) {
+                assertEquals(pollen + " pollen", normal, adjusted);
+                assertEquals(pollen + " pollen", window, learned(b));
+                assertTrue(b.getLastAction(), b.getLastAction().contains("NOT learned: not a full burst"));
+                b.applyReport(new BallReport.Status[]{low, low, low, low});      // 4 reported, but it didn't count 4
+                assertEquals(window, learned(b));
+            } else {
+                assertNotEquals(normal, adjusted);
+                assertNotEquals(window, learned(b));
+                b.applyReport(new BallReport.Status[]{in, in, in, none});        // corrected: one didn't come
+                assertEquals(window, learned(b));
+            }
+        }
+    }
+
+    /** Gamepad 2 SHARE: one learned report back with every press, with what AutoAdjust took since. */
+    @Test public void undoGoesBackStepByStep() {
         BallReport.Status[] low = new BallReport.Status[4];
         Arrays.fill(low, BallReport.Status.LOW);
-        RobotConstants.SHOT_SPEED_BY_DISTANCE = false;
-        String window = new BurstController().describeWindow(5000);
-        for (double[] spot : new double[][]{{65, 0}, {WALL, 60}, {Double.NaN, Double.NaN}}) {
+        now = 100;
+        BurstController b = new BurstController();
+        b.setPreset(false);
+        takes = 420;
+        double[][] spots = {{WALL, 0}, {32, 0}, {45, -6}};
+        String[] window = new String[4], adjust = new String[4];
+        double[] at32 = new double[4];
+        for (int i = 0; i < 3; i++) {
+            window[i] = learned(b);
+            adjust[i] = adjusted(b);
+            b.setSpot(32, 0);
+            at32[i] = b.getDistanceRpm();
+            shoot(b, spots[i][0], spots[i][1], false);
+            b.applyReport(low);
+        }
+        loaded = 3;
+        shoot(b, WALL, 0, false);                            // changes nothing, so it is no step
+        for (int i = 2; i >= 0; i--) {
+            b.undoReport();
+            assertTrue(b.getLastAction(), b.getLastAction().startsWith("UNDONE: everything as it was before burst " + (i + 1)));
+            assertEquals("step " + i, window[i], learned(b));
+            assertEquals("step " + i, adjust[i], adjusted(b));
+            b.setSpot(32, 0);
+            assertEquals("step " + i, at32[i], b.getDistanceRpm(), 1e-6);
+        }
+        b.undoReport();                                      // no more steps: it stays there
+        assertTrue(b.getLastAction(), b.getLastAction().startsWith("No learned report to undo"));
+        assertEquals(adjust[0], adjusted(b));
+
+        loaded = 4;                                          // nobody reports: back to before the last burst
+        shoot(b, WALL, 0, false);
+        String one = adjusted(b);
+        assertNotEquals(adjust[0], one);
+        shoot(b, WALL, 0, false);
+        assertNotEquals(one, adjusted(b));
+        b.undoReport();
+        assertEquals(one, adjusted(b));
+    }
+
+    /** Driving away from the hive while shooting: the later pollen get the speed for where the robot is by then. */
+    @Test public void theAimsFollowARobotThatDrivesOn() {
+        BallReport.Status[] low = new BallReport.Status[4];
+        Arrays.fill(low, BallReport.Status.LOW);
+        double[] standing = burst(54, 0, false, null).getAims();
+        drives = 15;
+        BurstController b = burst(54, 0, false, null);
+        double[] driving = b.getAims();
+        assertTrue(driving[3] - standing[3] > 60);
+        assertTrue(driving[3] - standing[3] > driving[1] - standing[1]);
+        String window = b.describeWindow(5000);
+        b.applyReport(low);
+        assertEquals(window, b.describeWindow(5000));
+        assertTrue(b.getLastAction(), b.getLastAction().contains("the robot drove while it shot"));
+    }
+
+    /** From nobody knows where, or from where nothing goes in: that says nothing about the wall, nor about that place. */
+    @Test public void aBurstFromAnUnknownPlaceTeachesNothing() {
+        BallReport.Status[] low = new BallReport.Status[4];
+        Arrays.fill(low, BallReport.Status.LOW);
+        for (double[] spot : new double[][]{{Double.NaN, Double.NaN}, {77, 86}, {40, 120}}) {
             BurstController b = burst(spot[0], spot[1], false, null);
             String before = b.describeWindow(5000);
             b.applyReport(low);
             assertEquals(before, b.describeWindow(5000));
             assertTrue(b.getLastAction(), b.getLastAction().contains("NOT learned"));
             b.undoReport();
+            assertTrue(b.getLastAction(), b.getLastAction().startsWith("No learned report to undo"));
             assertEquals(before, b.describeWindow(5000));
-            b.setSpot(65, 0);
-            RobotConstants.SHOT_SPEED_BY_DISTANCE = true;
-            assertEquals(new DistanceSpeed().rpm(65, 0), b.getDistanceRpm(), 1e-9);
-            RobotConstants.SHOT_SPEED_BY_DISTANCE = false;
         }
-        assertEquals(window, new BurstController().describeWindow(5000));
-        BurstController w = burst(WALL, 0, false, null);     // at the wall it still learns with speed by distance off
+        RobotConstants.SHOT_SPEED_BY_DISTANCE = false;       // with speed by distance off it still knows how fast they left
+        BurstController w = burst(WALL, 0, false, null);
         String before = w.describeWindow(5000);
         w.applyReport(low);
         assertNotEquals(before, w.describeWindow(5000));
+        BurstController far = burst(64, 0, false, null);
+        far.applyReport(low);
+        assertEquals(before, far.describeWindow(5000));
+        assertTrue(far.getLastAction(), far.getLastAction().contains("learned for 64 in"));
     }
 
     /** On the robot the fit runs beside the drive loop; the loop goes on with the old window until the new one is there. */
@@ -205,7 +360,7 @@ public class DistanceSpeedTest {
         b.undoReport();
         waitFor(b);
         assertEquals(before, b.describeWindow(5000));
-        assertEquals("Undid the last report", b.getLastAction());
+        assertTrue(b.getLastAction(), b.getLastAction().contains("nothing more to undo"));
     }
 
     private static void waitFor(BurstController b) throws InterruptedException {
@@ -270,6 +425,18 @@ public class DistanceSpeedTest {
         now = 100;
         BurstController b = new BurstController();
         b.setPreset(far);
+        shoot(b, range, bearing, far);
+        if (st != null) b.applyReport(st);
+        return b;
+    }
+
+    /** This many pollen are in the robot; it drives this fast (in/s) away from the hive while it shoots. */
+    private int loaded = 4;
+    private double drives = 0, takes = 330;
+
+    private void shoot(BurstController b, double range, double bearing, boolean far) {
+        double t0 = now, r = range;
+        int done = b.getBurstsDone();
         b.setSpot(range, bearing);
         FlywheelModel model = new FlywheelModel();
         double rpm = 4000, power = 0, volts = 13, target = (far ? 4200 : 5000) + more, released = Double.NaN;
@@ -278,18 +445,19 @@ public class DistanceSpeedTest {
         Arrays.fill(recent, rpm);
         int out = 0;
         double lastOut = 1e9;
-        for (int i = 0; i < 600 && b.getBurstsDone() == 0; i++) {
+        for (int i = 0; i < 600 && (b.getBurstsDone() == done || now < lastOut + 0.8); i++) {   // until the last hit is over
             now += 0.01;
-            boolean held = now > 102 && now < lastOut + 0.4;     // the driver lets go after pollen 4
+            if (feeding && drives != 0) b.setSpot(r += drives * 0.01, bearing);
+            boolean held = now > t0 + 2 && now < lastOut + 0.4;  // the driver lets go after the last pollen
             if (now > lastOut + 0.4) feeding = false;
-            if (held && b.startReady(now - 102, target)) feeding = true;
+            if (held && b.startReady(now - t0 - 2, target)) feeding = true;
             boolean supply = feeding && !b.holdSupply();
             if (!supply) released = Double.NaN;
             else if (Double.isNaN(released)) released = now;
             rpm = model.predict(rpm, power, 0.01, volts);
-            if (supply && now - released >= 0.09 && out < 4) {   // this pollen takes its speed
-                rpm -= 330;
-                if (++out == 4) lastOut = now;
+            if (supply && now - released >= 0.09 && out < loaded) {   // this pollen takes its speed
+                rpm -= takes;
+                if (++out == loaded) lastOut = now;
                 released = Double.NaN;
             }
             System.arraycopy(recent, 1, recent, 0, 3);           // the hub's speed is an average too
@@ -297,8 +465,6 @@ public class DistanceSpeedTest {
             double p = b.update(now, true, target, Arrays.stream(recent).average().orElse(rpm), power, volts, model, feeding, held);
             power = Double.isNaN(p) ? 0.9 : p;
         }
-        assertEquals("the burst finished: " + b.getLastAction() + ", pollen out " + out + ", rpm " + rpm + ", feeding " + feeding, 1, b.getBurstsDone());
-        if (st != null) b.applyReport(st);
-        return b;
+        assertEquals("the burst finished: " + b.getLastAction() + ", pollen out " + out + ", rpm " + rpm + ", feeding " + feeding, done + 1, b.getBurstsDone());
     }
 }

@@ -18,7 +18,9 @@ import org.firstinspires.ftc.teamcode.RobotConstants;
  *   B                   MISS  (sideways / jam - not a speed problem, not learned)
  *   right bumper        SUBMIT -> learn (a second submit for the same burst replaces the first)
  *   left bumper         clear the report
- *   share / back        undo the last learned report
+ *   share / back        UNDO: everything learned and adjusted goes back to how it was before the last reported burst;
+ *                       again = before the one before that. No report yet: what the last burst adjusted by itself
+ * Only a full burst teaches: 4 pollen counted, all 4 reported (B = MISS counts as reported).
  */
 public class BallReport {
 
@@ -111,7 +113,7 @@ public class BallReport {
             sb.append(i == selected ? " >" : "  ").append(i + 1).append(':').append(balls[i].label);
         }
         t.addLine(sb.toString());
-        t.addLine("  A=in X=low Y=high B=miss  dpad L/R=pollen U/D=its trim  RB=submit LB=clear  share=undo");
+        t.addLine("  A=in X=low Y=high B=miss  dpad L/R=pollen U/D=its trim  RB=submit LB=clear  SHARE=UNDO (again = one further back)");
         t.addLine("  Report: " + lastAction);
     }
 }

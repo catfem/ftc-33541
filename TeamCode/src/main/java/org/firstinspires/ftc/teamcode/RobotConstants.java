@@ -204,11 +204,15 @@ public class RobotConstants {
     public static double AIM_EXIT_RIGHT_IN = 0;
     /** "AIMED" on the Driver Station: within this angle (deg). The simulated burst wants +-4. */
     public static double AIM_DONE_DEG = 2.5;
+    /**
+     * SHOOTING WHILE DRIVING (ShotLight.ahead): the aim and the speed count on the pollen drifting along with the robot, from
+     * this speed on (in/s; all of it from twice that), at most SHOT_LEAD_MAX_IN. SHOT_LEAD_TOWARD: the share of the flight a
+     * drift toward or away from the hive lasts; SHOT_LEAD_CLOSEST_IN: it never counts as closer than this. Simulated from 48 in,
+     * driving across at 20 / 30 / 45 in/s: 100 / 100 / 93 % in (without: 7 / 0 / 0 %).
+     */
+    public static double SHOT_LEAD_FROM_IPS = 6, SHOT_LEAD_MAX_IN = 30, SHOT_LEAD_TOWARD = 0.84, SHOT_LEAD_CLOSEST_IN = 33;
     /** Red when the speed needed here is this much above what the battery gives (rpm). */
     public static double SHOT_LIGHT_SHORT_RPM = 60;
-    /** A report of a burst shot away from the wall moves that distance's speed by this much when all
-     *  reported pollen were LOW (up) or HIGH (down), less when only some were (rpm). */
-    public static double DISTANCE_LEARN_RPM = 120;
     /** Separate aim cue within this angle of the hive (deg). Simulated at the best spot, 4400 rpm: 3.1 of 4
      *  in when aimed, 2.6-2.8 at 6 deg off, 2.1-2.4 at 10 (was 10). */
     public static double SHOT_LIGHT_ANGLE_DEG = 6;
@@ -650,6 +654,12 @@ public class RobotConstants {
      * (SimShotDatabase.WALL_WINDOW_RPM), sure to about SHOT_WIDTH_SURE_RPM.
      */
     public static double SHOT_STRAY = 0.15, SHOT_WIDTH_SURE_RPM = 50;
+    /**
+     * THE SHOT CHANGED (a new grip layer, tightened screws): when a reported burst fits a window that moved by about CHANGE_RPM
+     * better than the learned one, the older reports count less, by up to FADES. CHANGE_CHANCE: how likely that is before
+     * looking at the burst. Otherwise all reports count alike, however old.
+     */
+    public static double CHANGE_RPM = 120, CHANGE_CHANCE = 0.2, FADES = 0.8;
     /**
      * AUTO ADJUST (tuning/AutoAdjust, 23 Dec 2026): the shooter measures while it shoots how much speed a pollen really takes
      * and how hard the motor really pushes, and counts and times the pollen with that instead of the fixed numbers.
