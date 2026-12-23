@@ -75,6 +75,7 @@ power, up to full. **Shooting is unchanged: a burst feeds at full power.**
   the light turns purple and gamepad 1 blips 3 times.
   - Staying = the reading hardly changes for 0.4 s, or the ball is there for 1.5 s however it wobbles (`COLOR_STEADY`, `COLOR_FULL_S`, `COLOR_FULL_ANY_S`).
     In the real log of 22 Dec the 4th stands within 5 %, while a slow one going by (1.15 s) changes all the time.
+  - **A jam looks the same:** if the supply jams with 2 balls and the 3rd stops at the sensor, it also says FULL, and purple hides the orange "stuck".
   - It rolls on after all: not full, the counted number is back. With the trigger released a standing ball says nothing.
   - **Never more than 4 any more.** Before, the 4th one shaking at the sensor was counted again and again (simulated, moving 0.6 in: more than 4 in
     83 % of loads, up to 35), so the light flashed red. A real 5th ball can't be seen: there is one at the sensor already. Let go at purple.
