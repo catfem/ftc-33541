@@ -28,7 +28,7 @@ public class RobotConstants {
     /** ballin position at init and while the shooter is off (closed: the brake). Flipped by the team on 22 Dec, was 0.2 closed / 0 open. */
     public static double BALLIN_BRAKE = 0.0;
     /** ballin position while the shooter is on (open: pollen can go through). */
-    public static double BALLIN_OPEN  = 0.25;
+    public static double BALLIN_OPEN  = 0.23;
     // Flower servos: a mirrored pair, flower2 moves the other way (subsystems/Flowers).
     public static final String FLOWER_1 = "flower1", FLOWER_2 = "flower2";
     /** Up (both, at START), and where gamepad 1 X moves each (team, 22 Dec: 0.68 / 0.65, then 0.02 higher). */
