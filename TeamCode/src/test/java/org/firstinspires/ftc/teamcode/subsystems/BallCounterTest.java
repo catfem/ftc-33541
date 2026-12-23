@@ -17,7 +17,7 @@ public class BallCounterTest {
 
     /** A ball: where its middle is along the path (in, 0 = in front of the sensor), its size and color. */
     private static class Rolling {
-        double x, radius = 1.4;
+        double x, radius = 1.4, stop = 99, wobble = 0, hz = 6;     // stop: no further than this; there the intake wheel shakes it by this much (in)
         double[] color = YELLOW;
         Rolling(double x) { this.x = x; }
     }
@@ -46,7 +46,10 @@ public class BallCounterTest {
         /** Moves everything on by v (in/s, + = into the robot) for s seconds. */
         void run(double s, double v) {
             for (double end = t + s; t < end; t += 0.0005) {
-                for (Rolling b : balls) b.x += v * 0.0005;
+                for (Rolling b : balls) {
+                    b.x += v * 0.0005;
+                    if (b.x > b.stop) b.x = b.stop;
+                }
                 double raw = 0;
                 for (int k = -2; k <= 2; k++) {
                     double slope = Math.tan(Math.toRadians(6 * k)), best = 12;
@@ -78,8 +81,9 @@ public class BallCounterTest {
 
         /** Distance along one ray to the ball's side (in), 99 = past it. The ball rolls off by `off` above the sensor. */
         private double hit(Rolling b, double slope) {
+            double x = b.x < b.stop || direction == 0 ? b.x : b.x + b.wobble * Math.sin(2 * Math.PI * b.hz * t);
             double r = Math.sqrt(Math.max(0.01, b.radius * b.radius - off * off)), y = gap + b.radius;
-            double a = 1 + slope * slope, h = y + slope * b.x, c = y * y + b.x * b.x - r * r, q = h * h - a * c;
+            double a = 1 + slope * slope, h = y + slope * x, c = y * y + x * x - r * r, q = h * h - a * c;
             return q < 0 ? 99 : (h - Math.sqrt(q)) / a * Math.sqrt(a);
         }
     }
@@ -144,7 +148,7 @@ public class BallCounterTest {
     public void aBallStandingInFrontCountsOnceAndNotAfterItIsSpitOut() {
         Sim sim = sim(YELLOW);
         while (sim.balls[0].x < -0.3) sim.run(0.005, 40);
-        sim.run(1, 0);
+        sim.run(0.2, 0);                                     // longer with the intake pulling: full
         assertEquals("in while it stands there", 1, sim.counter.size());
         sim.direction = 0;
         sim.run(1, 0);
@@ -155,13 +159,102 @@ public class BallCounterTest {
 
         sim = sim(YELLOW);
         while (sim.balls[0].x < -0.3) sim.run(0.005, 40);
-        sim.run(1, 0);
+        sim.run(0.2, 0);
         sim.direction = -1;
         sim.run(0.3, -40);
         assertEquals(0, sim.counter.size());
         sim.direction = 1;
         sim.run(0.5, 0);
         assertEquals(0, sim.counter.size());
+    }
+
+    /** Loads of `n` balls lining up from the gate, the last one standing about at the sensor if there are 4. {counted right, FULL right}. */
+    private static double[] linedUp(int n, double v, double space, double wobble, double hold) {
+        int runs = 200;
+        int[] ok = java.util.stream.IntStream.range(0, runs).parallel().map(i -> {
+            Sim sim = new Sim(77 * i + 3);
+            sim.gap = 0.4 + 0.6 * sim.rnd.nextDouble();
+            sim.off = 0.7 * sim.rnd.nextDouble();
+            sim.room = 20 + 150 * sim.rnd.nextDouble();
+            sim.shade = sim.rnd.nextDouble();
+            sim.balls = new Rolling[n];
+            double at = 1.6 * sim.rnd.nextDouble() - 0.8;                 // where the 4th one comes to stand
+            for (int k = 0; k < n; k++) {
+                sim.balls[k] = new Rolling(-6 - k * (2.8 + space));
+                sim.balls[k].stop = at + 2.9 * (3 - k);
+                sim.balls[k].wobble = wobble;
+                sim.balls[k].hz = 3 + 9 * sim.rnd.nextDouble();
+            }
+            sim.run((6 + at + (n - 1) * (2.8 + space) + 2.9 * (4 - n)) / v + hold, v);
+            return (sim.counter.size() == n ? 1 : 0) + (sim.counter.isFull() == (n == 4) ? 2 : 0);
+        }).toArray();
+        return new double[]{java.util.Arrays.stream(ok).filter(k -> (k & 1) > 0).count() / (double) runs,
+                java.util.Arrays.stream(ok).filter(k -> (k & 2) > 0).count() / (double) runs};
+    }
+
+    @Test
+    public void aBallThatStaysAtTheSensorMeansFull() {
+        for (double v : new double[]{5, 10, 20, 40, 80})
+            for (double space : new double[]{0, 1, 4}) {
+                String s = v + " in/s, " + space + " in apart ";
+                double[] still = linedUp(4, v, space, 0, 1), shaken = linedUp(4, v, space, 0.3, 1.7), three = linedUp(3, v, space, 0.2, 1);
+                assertTrue(s + "4 of 4 " + still[0] + " " + still[1], still[0] >= 0.99 && still[1] >= 0.99);
+                assertTrue(s + "shaken " + shaken[0] + " " + shaken[1], shaken[0] >= 0.99 && shaken[1] >= 0.99);
+                assertTrue(s + "3 are not full " + three[1], three[1] >= 0.99);
+            }
+    }
+
+    @Test
+    public void fullWhateverWasCountedAndNeverFive() {
+        Sim sim = sim(RED);                                  // three were put in by hand
+        sim.balls[0].stop = 0.2;
+        sim.run(1, 40);
+        assertEquals("pollen pollen pollen RED", sim.counter.list());
+        assertTrue(sim.counter.isFull());
+        assertEquals("4 of 4 FULL", sim.counter.toString());
+        sim.run(5, 40);                                      // the intake goes on pulling at it
+        sim.balls[0].wobble = 1.5;
+        sim.run(5, 40);
+        assertEquals("pollen pollen pollen RED", sim.counter.list());
+        sim.direction = -1;
+        sim.balls[0].stop = 99;
+        sim.run(0.3, -40);
+        assertEquals("spat out", "pollen pollen pollen", sim.counter.list());
+        assertTrue(!sim.counter.isFull());
+
+        sim = sim(YELLOW);
+        sim.balls[0].stop = 0;
+        sim.run(1, 40);
+        sim.counter.setFired(1);
+        assertEquals("one shot", 3, sim.counter.size());
+        assertTrue(!sim.counter.isFull());
+        for (int k = 2; k <= 4; k++) sim.counter.setFired(k);
+        assertEquals(0, sim.counter.size());
+
+        sim = sim(YELLOW, YELLOW, YELLOW, YELLOW, YELLOW, YELLOW);
+        sim.run(1.5, 40);
+        assertEquals("never more than 4: no room", 4, sim.counter.size());
+        sim = sim(YELLOW, YELLOW, YELLOW, YELLOW, BLUE);
+        sim.run(1.5, 40);
+        assertEquals("the last color stays", "pollen pollen pollen BLUE", sim.counter.list());
+    }
+
+    @Test
+    public void notFullWhenItRollsOnOrTheIntakeIsOff() {
+        Sim sim = sim(YELLOW);
+        sim.balls[0].stop = 0;
+        sim.run(1, 40);
+        assertEquals(4, sim.counter.size());
+        sim.balls[0].stop = 99;                              // it was only held up
+        sim.run(0.6, 40);
+        assertEquals("there was room after all", 1, sim.counter.size());
+        assertTrue(!sim.counter.isFull());
+
+        sim = sim(YELLOW);
+        while (sim.balls[0].x < 0) sim.run(0.005, 40);
+        sim.direction = 0;                                   // trigger let go with the ball in front
+        sim.run(5, 0);
+        assertTrue("standing because nothing pulls says nothing", !sim.counter.isFull());
     }
 
     @Test

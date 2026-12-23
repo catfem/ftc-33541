@@ -29,6 +29,9 @@ public class RobotConstants {
     public static double BALLIN_BRAKE = 0.0;
     /** ballin position while the shooter is on (open: pollen can go through). */
     public static double BALLIN_OPEN  = 0.23;
+    /** It gets there in this time (s), then no power: the gate stays by itself (team, 23 Dec). BALLIN_HOLD = true: it holds, as before. */
+    public static double BALLIN_RELEASE_S = 0.6;
+    public static boolean BALLIN_HOLD = false;
     // Flower servos: a mirrored pair, flower2 moves the other way (subsystems/Flowers).
     public static final String FLOWER_1 = "flower1", FLOWER_2 = "flower2";
     /** Up (both, at START), and where gamepad 1 X moves each (team, 22 Dec: 0.68 / 0.65, then 0.02 higher). */
@@ -46,6 +49,13 @@ public class RobotConstants {
     public static double COLOR_GONE = 0.6, COLOR_RISE = 1.4;
     /** A ball standing in front of the sensor this long (s) is in; so long after it passed its color may still come. */
     public static double COLOR_STAY_S = 0.15, COLOR_LATE_S = 0.045;
+    /**
+     * Full, 4 of 4 (team, 23 Dec): a ball stands at the sensor while the intake pulls. Standing = its reflection stays within
+     * COLOR_STEADY times for COLOR_FULL_S (s), or it is there for COLOR_FULL_ANY_S, however it wobbles. Gone for COLOR_EMPTY_S
+     * with the intake pulling = it rolled on, not full. Real log of 22 Dec: the 4th stood within 1.05 times, a slow one that
+     * went by changed 1.3 times in 0.4 s and was gone after 1.15 s.
+     */
+    public static double COLOR_STEADY = 1.2, COLOR_FULL_S = 0.4, COLOR_FULL_ANY_S = 1.5, COLOR_EMPTY_S = 0.3;
     /** Darker than this (red + green + blue) says nothing about the color. */
     public static double COLOR_MIN_LIGHT = 60;
     /** Time between two readings (s). Only while the intake runs, on a thread of its own. */

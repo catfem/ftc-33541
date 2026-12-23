@@ -15,7 +15,7 @@ public class StatusLight {
 
     /** What the light says, the most important first. Two colors = it changes between them. */
     public enum Sign {
-        SPIT_OUT("red", "off", "spit a ball out: the opponent's nectar (G408) or more than 4 (G407)"),
+        SPIT_OUT("red", "off", "spit a ball out: the opponent's nectar (G408)"),
         STUCK("orange", null, "the supply is stuck (or its encoder cable is out)"),
         COUNTED("white", null, "a ball went in"),
         FULL_SHOOT("purple", "green", "4 of 4 balls, and a burst scores from here"),
@@ -69,10 +69,11 @@ public class StatusLight {
 
     static Sign choose(Sign shot, int balls, boolean wrong, boolean shooterOn, boolean atSpeed, boolean stuck, boolean counted) {
         if (shot == Sign.OFF) return Sign.OFF;
-        if (wrong || balls > MAX_BALLS) return Sign.SPIT_OUT;
-        if (stuck) return Sign.STUCK;
+        if (wrong) return Sign.SPIT_OUT;
+        boolean loaded = balls == MAX_BALLS && !shooterOn;
+        if (stuck && !loaded) return Sign.STUCK;         // full: the supply pushes against the closed gate, of course it stands
         if (counted) return Sign.COUNTED;
-        if (balls == MAX_BALLS && !shooterOn) return shot == Sign.SHOOT ? Sign.FULL_SHOOT : Sign.FULL;
+        if (loaded) return shot == Sign.SHOOT ? Sign.FULL_SHOOT : Sign.FULL;
         return shooterOn && !atSpeed && shot != Sign.NO_SHOT ? Sign.SPEEDING_UP : shot;
     }
 

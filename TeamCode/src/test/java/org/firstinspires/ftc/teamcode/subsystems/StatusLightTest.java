@@ -18,7 +18,6 @@ public class StatusLightTest {
         assertEquals(Sign.FULL, loading(Sign.NO_SHOT, 4));
         assertEquals(Sign.FULL, loading(Sign.UNKNOWN, 4));
         assertEquals(Sign.FULL_SHOOT, loading(Sign.SHOOT, 4));
-        assertEquals(Sign.SPIT_OUT, loading(Sign.SHOOT, 5));
     }
 
     @Test public void withTheShooterOnGreenMeansShootNow() {
@@ -32,6 +31,8 @@ public class StatusLightTest {
     @Test public void theMostImportantFirst() {
         assertEquals(Sign.SPIT_OUT, StatusLight.choose(Sign.SHOOT, 4, true, true, true, true, true));
         assertEquals(Sign.STUCK, StatusLight.choose(Sign.SHOOT, 4, false, true, true, true, true));
+        assertEquals(Sign.STUCK, StatusLight.choose(Sign.SHOOT, 3, false, false, false, true, false));
+        assertEquals("full: the supply stands against the gate", Sign.FULL, StatusLight.choose(Sign.NO_SHOT, 4, false, false, false, true, false));
         assertEquals(Sign.COUNTED, StatusLight.choose(Sign.SHOOT, 4, false, false, false, false, true));
         assertEquals(Sign.OFF, StatusLight.choose(Sign.OFF, 5, true, true, true, true, true));
     }

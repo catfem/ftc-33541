@@ -71,13 +71,13 @@ public class Flowers {
     }
 
     /** The position first, then the power: a released servo doesn't jump to the old one. */
-    private static void move(Servo servo, double position) {
+    static void move(Servo servo, double position) {
         if (servo == null) return;
         servo.setPosition(position);
         if (servo instanceof PwmControl) ((PwmControl) servo).setPwmEnable();
     }
 
-    private static void release(Servo servo) {
+    static void release(Servo servo) {
         if (servo instanceof PwmControl) ((PwmControl) servo).setPwmDisable();
     }
 

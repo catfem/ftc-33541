@@ -160,8 +160,7 @@ public class BallSensor {
         if (sensor == null) return "no \"" + COLOR_SENSOR + "\" (REV Color Sensor V3) in the configuration";
         if (bad >= 5) return "!! the color sensor doesn't answer: check its cable";
         synchronized (counter) {
-            return counter + (counter.size() > 0 ? ": " + counter.list() : "")
-                    + (counter.size() > MAX_BALLS ? "  !! only " + MAX_BALLS + " allowed (G407)" : "");
+            return counter + (counter.size() > 0 ? ": " + counter.list() : "");
         }
     }
 

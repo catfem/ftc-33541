@@ -74,7 +74,7 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *   window, one shot from anywhere else teaches the speed for that distance.
  *
  * Light ("rgb", goBILDA RGB Indicator Light, subsystems/StatusLight), the most important first: RED FLASHING = spit a ball out
- * (opponent's nectar, more than 4), ORANGE = the supply is stuck, WHITE (short) = a ball counted in, PURPLE = 4 of 4 balls
+ * (the opponent's nectar), ORANGE = the supply is stuck, WHITE (short) = a ball counted in, PURPLE = 4 of 4 balls
  * (PURPLE / GREEN: and a burst scores from here), BLUE = wait for the flywheel, GREEN = a burst from here can go in,
  * RED = it can't, YELLOW = no position or no spot yet. After INIT all its colors in turn until START.
  *
@@ -127,6 +127,7 @@ public class TeleOp33541 extends LinearOpMode {
         ElapsedTime sinceTold = new ElapsedTime();
         robot.light.breatheUntilStart(this, () -> {               // waits for START
             robot.look();
+            robot.gate.update(false, false);
             if (gamepad1.b && !gamepad1.start) fromAuto[0] = null;
             if (sinceTold.seconds() < 0.25) return;
             sinceTold.reset();

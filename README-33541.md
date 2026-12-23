@@ -3,8 +3,10 @@
 Mecanum drive, intake, supply and flywheel shooter, for the 19 Dec 2026 build. Built on FTC SDK 12.0 (`master`).
 Motors in the Driver Station configuration: `intake`, `supply`, `shooter`, and the drive `LF`, `RF`, `LB`, `RB`.
 Servo `ballin`: the ball gate. It closes to 0 (`BALLIN_BRAKE`) at init and stays there while the shooter
-is off, so loading can't push pollen through (overflow); it opens to 0.25 (`BALLIN_OPEN`) whenever
+is off, so loading can't push pollen through (overflow); it opens to 0.23 (`BALLIN_OPEN`) whenever
 the shooter is on (A / Y), so a burst never waits for it.
+**No holding power (23 Dec):** it has 0.6 s (`BALLIN_RELEASE_S`) to get there, then its power is cut and it stays by itself, open and closed.
+Each time the intake starts it is sent to closed once more, in case a pollen stood in its way. If pollen push it open while loading: `BALLIN_HOLD = true`.
 
 ## OpModes
 
@@ -68,8 +70,17 @@ power, up to full. **Shooting is unchanged: a burst feeds at full power.**
 (`subsystems/BallSensor` reads it, `BallCounter` counts). **It only watches: no motor follows it.**
 - The Driver Station line "Balls" shows how many are in the robot and which, next to be shot first: "3 of 4: pollen pollen RED".
   A burst takes the shot ones off; after 4 it is 0.
+- **FULL (23 Dec): a ball that stays at the sensor while the intake pulls means 4 of 4,** whatever was counted (balls put in by hand too). With
+  the gate at the end of the supply the balls line up from there, and the 4th one ends at the sensor. The Driver Station shows "4 of 4 FULL",
+  the light turns purple and gamepad 1 blips 3 times.
+  - Staying = the reading hardly changes for 0.4 s, or the ball is there for 1.5 s however it wobbles (`COLOR_STEADY`, `COLOR_FULL_S`, `COLOR_FULL_ANY_S`).
+    In the real log of 22 Dec the 4th stands within 5 %, while a slow one going by (1.15 s) changes all the time.
+  - It rolls on after all: not full, the counted number is back. With the trigger released a standing ball says nothing.
+  - **Never more than 4 any more.** Before, the 4th one shaking at the sensor was counted again and again (simulated, moving 0.6 in: more than 4 in
+    83 % of loads, up to 35), so the light flashed red. A real 5th ball can't be seen: there is one at the sensor already. Let go at purple.
+  - Simulated loads of 4 at 5-80 in/s, standing still or shaking: 4 of 4 and FULL every time; 3 balls are never full.
 - **Gamepad 1 blips 3 times at 4 balls**, the most a robot may hold (G407). It rumbles long for the opponent's
-  nectar (G408). Our alliance is red until gamepad 2's right stick is clicked. Pollen preloaded by hand is not counted.
+  nectar (G408). Our alliance is red until gamepad 2's right stick is clicked. Pollen preloaded by hand is not counted (until FULL).
 - Yellow = pollen, red / blue = nectar. Rollers, hands and walls have no ball's color and don't count.
 - A pollen is past the sensor in 20-70 ms. With the SDK's setting (measured every 100 ms) read once per loop, no simulated
   load was counted right from 1 m/s up. So the sensor measures every 6 ms, and a thread of its own reads it every 8 ms, only
@@ -1276,8 +1287,8 @@ One goBILDA RGB Indicator Light, a **servo named `rgb`**. It shows what matters 
 
 | Light | Means | Driver |
 |---|---|---|
-| **Red, flashing** | The opponent's nectar is in the robot (G408), or more than 4 balls (G407) | Left trigger: spit it out |
-| **Orange** | The supply is at full power and doesn't turn for 0.4 s: stuck (or its encoder cable is out) | Left trigger, then again |
+| **Red, flashing** | The opponent's nectar is in the robot (G408) | Left trigger: spit it out |
+| **Orange** | The supply is at full power and doesn't turn for 0.4 s: stuck (or its encoder cable is out). Not while 4 of 4 wait at the closed gate | Left trigger, then again |
 | **White**, a short blink | The color sensor counted a ball in | |
 | **Purple** | **4 of 4 balls**, shooter off | Drive to where it turns green |
 | **Purple / green in turn** | 4 of 4 balls, and a burst scores from here | A, then right trigger |
@@ -1287,7 +1298,7 @@ One goBILDA RGB Indicator Light, a **servo named `rgb`**. It shows what matters 
 | **Yellow** | It doesn't know: no position, or no shot spot | See the Driver Station |
 
 - Green, red and yellow mean what they always did (see [Shot light](#shot-light-21-dec-2026)). With fewer than 4 balls they show while loading too.
-- The balls are counted by the color sensor, so pollen put in by hand (the preload) don't count: no purple for those.
+- The balls are counted by the color sensor, so pollen put in by hand (the preload) don't count: no purple for those until the intake has run and a ball stays at the sensor.
 - The Driver Station line "Light" and the web page (Live) say the same in words. **33541: RGB Test** shows every sign for 3 s.
 - It changes at most twice a second (`LIGHT_BLINK_S`). `subsystems/StatusLight` decides, `SHOT_LIGHT_ON = false` turns it off.
 - Tested on the PC only, not on the robot yet.

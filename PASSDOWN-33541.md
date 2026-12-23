@@ -7,12 +7,13 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 
 ## In one minute
 
-- **On the robot now:** commit `d4e08f2` (ball gate closed 0 / open 0.25), installed 22 Dec 22:03.
-- **Built and waiting, NOT on the robot:** everything of 23 Dec below. It is tested on the PC only (147 unit
+- **On the robot now:** commit `d4e08f2` (ball gate closed 0 / open 0.25), installed 22 Dec 22:03, the last install noted here. On 23 Dec the team
+  asked about a light flashing red, which only the newer code does: a newer build is probably on it. Check before relying on this line.
+- **Built and waiting, NOT on the robot:** everything of 23 Dec below. It is tested on the PC only (153 unit
   tests, all simulators). Nothing of it has moved the real robot yet.
 - **Backup from before it:** git tag `robot-before-goal-22dec`, and the folder
   `StudioProjects/ftc33541-backups/20261222_before_goal_auto_ui`.
-- **Not pushed:** branch `team33541-odometry-sideways` is only on this laptop.
+- **Pushed only as a backup:** `backup/20261223-1013` on GitHub, up to `933d479`. The branch `team33541-odometry-sideways` itself is only on this laptop.
 
 ## New on 23 Dec (not on the robot yet)
 
@@ -20,7 +21,9 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 |---|---|---|
 | **33541 Auto** | One autonomous: 5 ready-made autos and your own from the web page. Loads, waits, lowers the arms, shoots, parks, keeps the time; TeleOp goes on from where it ended. Replaces "Drive Path" and "Shoot Preload" | "Auto" |
 | **Web page** | New: draw and pick autos, live field, both hives the right way round | "Live field view" |
-| **RGB light** | Purple = 4 of 4 balls, purple / green = and shoot from here, blue = wait for the flywheel, orange = supply stuck, red flashing = spit a ball out, white = ball counted; green / red / yellow as before | "The RGB light" |
+| **RGB light** | Purple = 4 of 4 balls, purple / green = and shoot from here, blue = wait for the flywheel, orange = supply stuck, red flashing = the opponent's nectar is in, white = ball counted; green / red / yellow as before | "The RGB light" |
+| **Full** | A ball that stays at the color sensor while the intake pulls = 4 of 4, whatever was counted. Never 5 any more: that was the 4th one shaking, seen as new balls (light flashing red) | "Color sensor" |
+| **Gate without power** | `ballin` opens to 0.23 (team), and is not powered once it is there, open or closed | top of the README |
 | **4 of 4 more often** | The supply stops ahead of the next pollen; the shortest burst that keeps 4 of 4. Simulated: 80 -> 93% at 13.2 V, 72 -> 87% at 12.4 V, 0.03-0.12 s longer | "Stop ahead and aims for time" |
 | **Loop time** | The Pinpoint is read in its own thread. Expected 12-18 ms, was 20-28 | "Loop time" |
 | **Strafing** | The stick snaps to straight within 8 deg, the turn is countered before it starts: ~4-5% further | "Full speed sideways" |
@@ -49,8 +52,10 @@ Since 23 Dec it shows the **proposed new shooter** ("New shooter in the 3D model
    5. **33541 Auto** with "Tip + leave" at half speed (Y), free space, no balls, a hand on STOP. Then full speed, then with 4 pollen.
       "Tip + garden + park" last: where the pollen lie in the garden is a guess from the manual's drawing.
 4. **Look at the open gate: does its arm press on the shooter's left side plate?** In the new CAD it opens upward and touches that plate at about
-   55 deg; 0.25 would be 67.5 deg (if servo 0 is the CAD's closed position and the servo turns 270 deg). Shooter on: if the arm touches or the servo hums, set
+   55 deg; 0.23 (team, 23 Dec) would be 62 deg (if servo 0 is the CAD's closed position and the servo turns 270 deg). Shooter on: if the arm touches or the servo hums in the first 0.6 s, set
    `BALLIN_OPEN` to 0.20 (54 deg: just free of the plate, ~6 mm beside a pollen in the middle). **Do not go above 0.25.** Not changed: the team decides.
+   **And the closed gate, now without power:** shooter off, load 4 and keep the trigger held at purple. The balls push the arm the way it opens. If it
+   gives way, `BALLIN_HOLD = true`.
 5. **Measure with a tape:** the field wall to wall; the robot from its turning point to its front, back, left and right
    (`FIELD_SIZE_IN`, `ROBOT_*_IN`, then `ROBOT_SIZE_UNSURE_IN = 0`).
 6. **Battery and wiring:** 0.166 ohm, a good one has ~0.08. Plugs, fuse, main switch, an older battery. That is ~0.4 V more
@@ -64,11 +69,11 @@ Since 23 Dec it shows the **proposed new shooter** ("New shooter in the 3D model
 |---|---|---|
 | Drive | `LF` `RF` `LB` `RB` | goBILDA 435 rpm, 104 mm mecanum, brake on release, no drive encoders used (`RUN_WITHOUT_ENCODER`) |
 | Intake, supply, shooter | `intake` `supply` `shooter` | flywheel 1:1 (10T:10T chain), 1 motor |
-| Ball gate | servo `ballin` | closed `BALLIN_BRAKE` 0 at init and with the shooter off (-0.03 was tried and taken back 22 Dec); open `BALLIN_OPEN` 0.25 with the shooter on (0.2, then 0.23 earlier on 22 Dec; flipped 22 Dec evening; before: 0.2 closed / 0 open) |
+| Ball gate | servo `ballin` | closed `BALLIN_BRAKE` 0 at init and with the shooter off (-0.03 was tried and taken back 22 Dec); open `BALLIN_OPEN` 0.23 with the shooter on (team, 23 Dec; 0.2, 0.23, 0.25 on 22 Dec; flipped 22 Dec evening; before: 0.2 closed / 0 open). No power once it is there (23 Dec, `BALLIN_HOLD`) |
 | Odometry | `pinpoint` (goBILDA Pinpoint, Control Hub I2C bus 1) | 2 pods; the heading is the Pinpoint's own gyro (the navX code was removed 20 Dec) |
 | Light | servo `rgb` (goBILDA RGB Indicator Light) | one color per state (README "The RGB light"); missing = just no light |
 | Flowers | servos `flower1` `flower2` | mirrored: opposite ways. Up (0) at START and then not held; gamepad 1 X = down 0.66 / 0.63 (`FLOWER_1_DOWN`, `FLOWER_2_DOWN`), held, and back up (22 Dec). Model control on/off moved from X to gamepad 2 both triggers |
-| Color sensor | `color` (REV Color Sensor V3, Control Hub I2C 0) | at the intake: counts the balls in and out, only watches (22 Dec). `subsystems/BallSensor`, `BallCounter` |
+| Color sensor | `color` (REV Color Sensor V3, Control Hub I2C 0) | at the intake: counts the balls in and out, one that stays there = full, 4 of 4 (23 Dec); only watches. `subsystems/BallSensor`, `BallCounter` |
 
 - There's no `imu` in the config, and the code doesn't need one. The Control Hub's built-in
   BHI260AP answers on I2C bus 0, but nothing uses it.
@@ -173,7 +178,7 @@ noted); the order of the rows still holds:
 - Everything under "What to do next".
 - **The supply jams while intaking** with 2 pollen in (log 22 Dec: full power, 0 rpm). The team fixes it mechanically.
 - **The Pinpoint's I2C cable failed now and then on 22 Dec**, and Expansion Hub 2 stopped answering once (11:18): check the cable between the hubs.
-- **Color sensor:** 4 of 4 pollen counted right, one at a time. Still to try: 4 in one go, nectar, spitting out. It only watches; ask the team before it moves anything (idea: stop the intake at 4).
+- **Color sensor:** 4 of 4 pollen counted right, one at a time. Still to try: 4 in one go and FULL (purple about 0.5 s after the 4th stops), nectar, spitting out. It only watches; ask the team before it moves anything (idea: stop the intake at 4).
 - **Flowers sink when up?** Then `FLOWER_HOLD_UP = true`.
 - **Push the branch and open a PR** when the team asks.
 - **Not approved, do not build:** the web page off by default, the gate at START, a time limit on the counter hit.

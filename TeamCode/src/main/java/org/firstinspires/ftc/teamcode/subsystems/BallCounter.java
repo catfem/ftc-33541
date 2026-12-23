@@ -15,6 +15,9 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *  - It only counts with a ball's color: pollen yellow, nectar red or blue. Rollers, hands and walls don't count.
  *  - Intake forward: a ball that passes is in. Reverse: it is out. A ball that stops in front of the sensor is in
  *    after COLOR_STAY_S, and out again if the intake then spits it out.
+ *  - FULL (team, 23 Dec 2026): the balls line up from the gate at the end of the supply, so the one that stays at the sensor
+ *    while the intake pulls is the 4th: 4 of 4, whatever was counted. A ball passing by, however slowly, changes the reading
+ *    all the time; one that stands there doesn't. Never more than 4: there is no room, it was one ball seen twice.
  */
 public class BallCounter {
 
@@ -38,16 +41,22 @@ public class BallCounter {
     // the light with no ball in view, taken off so that a bright room doesn't wash the color out
     private double roomR = Double.NaN, roomG, roomB;
     private int fired = 0;
+    // a ball at the sensor while the intake pulls: since when, since when its reading is steady, and its best color
+    private boolean full = false;
+    private double hereT = Double.NaN, steadyT, smooth, low, high, seenT, readT, hereMatch;
+    private Ball here = Ball.NONE;
+    private int assumed = 0;                             // balls that were not counted, but full says they are in
 
     /** One reading: time (s), reflection (0 to 2047), red / green / blue, and which way the intake runs (+1 in, -1 out, 0 off). */
     public void update(double t, int near, int r, int g, int b, int direction) {
         if (direction != 0) inward = direction > 0;
+        watchFull(t, near, r, g, b, direction > 0);
         double level = near - EMPTY;
         if (!front) {
             valley = Math.min(valley, level);
             if (near >= rawAt(COLOR_BALL_IN) && level >= COLOR_RISE * valley) {
                 front = true;
-                frontIsIn = !inward;                         // spitting out: it comes from inside
+                frontIsIn = !inward || full;                 // spitting out, or the 4th one wobbling: it comes from inside
                 frontT = t;
                 peak = level;
                 if (lateUntil < 0) forgetColor();
@@ -57,9 +66,12 @@ public class BallCounter {
         }
 
         if (front || lateUntil >= 0) {
-            look(r, g, b);
-            if (!Double.isNaN(roomR)) look(Math.max(0, r - roomR), Math.max(0, g - roomG), Math.max(0, b - roomB));
-        } else {
+            double[] seen = ballColor(r, g, b);
+            if (seen != null && seen[1] < match) {
+                match = seen[1];
+                kind = KINDS[(int) seen[0]];
+            }
+        } else if (near < rawAt(COLOR_BALL_IN)) {        // not from a ball that still stands there
             double k = Double.isNaN(roomR) ? 1 : 0.1;
             if (k == 1) roomR = roomG = roomB = 0;
             roomR += k * (r - roomR);
@@ -90,8 +102,68 @@ public class BallCounter {
 
     private void crossed(boolean out) {
         last = kind;
-        if (!out) inside.addLast(kind);
-        else inside.pollLast();
+        if (out) {
+            inside.pollLast();
+            notFull();
+        } else if (!full) {                              // full: it is the 4th one, moving a little
+            inside.addLast(kind);
+            atMostFour();
+        }
+    }
+
+    /** Is a ball standing at the sensor while the intake pulls? Then the robot is full. */
+    private void watchFull(double t, int near, int r, int g, int b, boolean pulling) {
+        boolean resumed = t - readT > 0.1;               // the sensor is not read while the intake is off
+        readT = t;
+        double[] seen = near >= rawAt(COLOR_BALL_IN) ? ballColor(r, g, b) : null;
+        if (seen == null) {
+            hereT = Double.NaN;
+            if (!pulling || resumed) seenT = t;          // it can't roll on by itself
+            else if (full && t - seenT > COLOR_EMPTY_S) {
+                for (; assumed > 0; assumed--) inside.pollFirst();       // it rolled on: there was room
+                full = false;
+            }
+            return;
+        }
+        seenT = t;
+        if (!pulling || full) {
+            hereT = Double.NaN;
+            return;
+        }
+        if (Double.isNaN(hereT)) {
+            hereT = steadyT = t;
+            hereMatch = 9;
+            smooth = low = high = near;
+        }
+        smooth += 0.3 * (near - smooth);                 // the sensor's noise off (~20 ms)
+        if (seen[1] < hereMatch) { hereMatch = seen[1]; here = KINDS[(int) seen[0]]; }
+        low = Math.min(low, smooth);
+        high = Math.max(high, smooth);
+        if (high > COLOR_STEADY * low) {                 // it still moves: from here on again
+            steadyT = t;
+            low = high = smooth;
+        }
+        if (t - steadyT < COLOR_FULL_S && t - hereT < COLOR_FULL_ANY_S) return;
+        full = frontIsIn = true;
+        if (inside.isEmpty() || inside.peekLast() != here) inside.addLast(here);       // it was not counted
+        atMostFour();
+        for (; inside.size() < MAX_BALLS; assumed++) inside.addFirst(Ball.POLLEN);
+    }
+
+    private void notFull() {
+        full = false;
+        assumed = 0;
+    }
+
+    /** One too many: the last one was seen twice, or else (another color) one before it. */
+    private void atMostFour() {
+        while (inside.size() > MAX_BALLS) {
+            Ball newest = inside.pollLast();
+            if (inside.peekLast() != newest) {
+                inside.addLast(newest);
+                inside.pollFirst();
+            }
+        }
     }
 
     private void forgetColor() {
@@ -99,25 +171,30 @@ public class BallCounter {
         match = 9;
     }
 
-    private void look(double r, double g, double b) {
+    /** {which of SHARES this light looks like, how far off}, as it is or without the room's light; null = no ball's color. */
+    private double[] ballColor(double r, double g, double b) {
+        double[] asItIs = closest(r, g, b);
+        double[] ball = Double.isNaN(roomR) ? null : closest(Math.max(0, r - roomR), Math.max(0, g - roomG), Math.max(0, b - roomB));
+        return ball == null || asItIs != null && asItIs[1] <= ball[1] ? asItIs : ball;
+    }
+
+    private static double[] closest(double r, double g, double b) {
         double sum = r + g + b;
-        if (sum < COLOR_MIN_LIGHT) return;
+        if (sum < COLOR_MIN_LIGHT) return null;
         int best = 0;
         double d = 9;
         for (int i = 0; i < SHARES.length; i++) {
             double di = Math.hypot(Math.hypot(r / sum - SHARES[i][0], g / sum - SHARES[i][1]), b / sum - SHARES[i][2]);
             if (di < d) { d = di; best = i; }
         }
-        if (KINDS[best] != Ball.NONE && d < match) {
-            match = d;
-            kind = KINDS[best];
-        }
+        return KINDS[best] == Ball.NONE ? null : new double[]{best, d};
     }
 
     /** How many pollen this burst has shot so far (0 to 4): they are not in the robot any more. */
     public void setFired(int hits) {
         for (int i = fired; i < hits; i++) inside.pollFirst();
         if (hits >= MAX_BALLS && fired < hits) inside.clear();   // a full burst empties it, whatever was counted
+        if (hits > fired) notFull();
         fired = hits;
     }
 
@@ -126,6 +203,8 @@ public class BallCounter {
     /** The last one that went in or out. */
     public Ball getLast() { return last; }
     public boolean isInFront() { return front; }
+    /** A ball stands at the sensor: the supply is full up to the gate. */
+    public boolean isFull() { return full; }
 
     /** "pollen pollen RED", the next one to be shot first. */
     public String list() {
@@ -145,5 +224,5 @@ public class BallCounter {
     static double rawAt(double inches) { return 26.98 + 325.961 * Math.pow(inches, -1 / 0.75934); }
 
     @Override
-    public String toString() { return String.format(Locale.US, "%d of %d", size(), MAX_BALLS); }
+    public String toString() { return String.format(Locale.US, "%d of %d%s", size(), MAX_BALLS, full ? " FULL" : ""); }
 }

@@ -115,7 +115,7 @@ public class Robot {
                 : voltRead;
 
         shooter.update(voltage);
-        gate.setOpen(shooter.isEnabled());    // open while the shooter is on, brake while it is off
+        gate.update(shooter.isEnabled(), intake.getPower() > 0);    // open while the shooter is on, brake while it is off
         localizer.setArmsDown(flowers.isDown());
         flowers.update();                     // the first loop after START: both up (0), then released
         balls.update(intake.getPower(), shooter.isEnabled());

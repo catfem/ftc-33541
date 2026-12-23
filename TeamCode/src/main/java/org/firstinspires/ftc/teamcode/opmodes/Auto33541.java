@@ -73,6 +73,7 @@ public class Auto33541 extends LinearOpMode {
         ElapsedTime sinceTold = new ElapsedTime();
         robot.light.breatheUntilStart(this, () -> {
             robot.look();
+            robot.gate.update(false, false);
             if (AutoStore.getRevision() != revision[0]) {                  // changed on the page
                 revision[0] = AutoStore.getRevision();
                 name = AutoStore.getChosen().name;
