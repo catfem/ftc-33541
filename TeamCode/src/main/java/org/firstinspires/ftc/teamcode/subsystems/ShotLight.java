@@ -28,6 +28,7 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
 public class ShotLight {
 
     private String state = "";
+    private double vx = 0, vy = 0;                           // the robot's speed (forward, left, in/s) for the light
     private boolean green = false;
     /** The cell that is NOT up at the start of a match. */
     private boolean farSide;
@@ -73,37 +74,40 @@ public class ShotLight {
     }
 
     /**
-     * Where the robot stands from the selected cell: {inches from its opening, degrees off the
-     * way it faces}, or null (no position). While it drives: where it would have to stand still for the same shot (ahead).
+     * Where the robot stands from the selected cell: {inches from its opening, degrees off the way it faces, rpm more because it
+     * drives}, or null (no position). While it drives: the place whose speed it needs (DrivingShot).
      */
-    public double[] spot(Localizer loc) {
-        if (!loc.hasPose()) return null;
+    public double[] spot(Localizer loc) { return loc.hasPose() ? presetSpot(pose(loc), loc.getVx(), loc.getVy()) : null; }
+
+    /** The same from this field pose at this speed (forward, left, in/s). */
+    public double[] presetSpot(double[] pose, double vx, double vy) {
+        DrivingShot d = driving(pose, vx, vy);
+        double[] at = spot(d.speedX, d.speedY);
+        return new double[]{at[0], at[1], d.rpm};
+    }
+
+    /** A shot from here at this speed can go in (WalkingShot waits until then). */
+    public boolean canGoIn(Localizer loc) { return !loc.hasPose() || canGoIn(pose(loc), loc.getVx(), loc.getVy()); }
+
+    /** The same from this field pose at this speed. Not from further than 68 in: there the speed by distance ends (DistanceSpeed). */
+    public boolean canGoIn(double[] pose, double vx, double vy) {
+        double[] at = presetSpot(pose, vx, vy);
+        return driving(pose, vx, vy).in >= SHOT_WALK_IN && at[0] < 68 && DistanceSpeed.canScore(at[0], at[1]);
+    }
+
+    private double[] pose(Localizer loc) {
         boolean fixed = loc.isOnField();
-        double[] p = ahead(fieldPose(fixed ? loc.getX() : loc.getOdomX(), fixed ? loc.getY() : loc.getOdomY(),
-                fixed ? loc.getHeading() : loc.getOdomHeading(), fixed, FieldView.getStart()), loc.getVx(), loc.getVy(), cellX(), cellY());
-        return spot(p[0], p[1]);
+        return fieldPose(fixed ? loc.getX() : loc.getOdomX(), fixed ? loc.getY() : loc.getOdomY(),
+                fixed ? loc.getHeading() : loc.getOdomHeading(), fixed, FieldView.getStart());
+    }
+
+    private DrivingShot driving(double[] pose, double vx, double vy) {
+        double c = Math.cos(pose[2]), s = Math.sin(pose[2]);
+        return new DrivingShot(pose[0], pose[1], vx * c - vy * s, vx * s + vy * c, cellX(), cellY());
     }
 
     private double cellX() { return (blueAlliance ? -1 : 1) * (farSide ? -1 : 1) * SimShotDatabase.CELL_OFFSET_IN; }
     private double cellY() { return (blueAlliance ? -1 : 1) * SimShotDatabase.RED_INIT_Y; }
-
-    /**
-     * SHOOTING WHILE DRIVING: a pollen keeps the robot's speed, so in its 0.5-0.75 s of flight it drifts that far from where it
-     * was aimed (30 in/s sideways: ~18 in, past the hive). Returns the pose with that drift added: aimed and with the speed from
-     * there, it goes in. The drift is as long as the flight sideways, SHOT_LEAD_TOWARD of that toward or away (it comes down
-     * steeply; tools/physim's flights from a moving robot). Below SHOT_LEAD_FROM_IPS nothing, all of it from twice that:
-     * the hold's small corrections must not swing the robot. Never as if closer than SHOT_LEAD_CLOSEST_IN: the speeds there are
-     * for a steep shot, and driving at the hive makes it flatter. vx, vy = its speed forward and left (in/s).
-     */
-    static double[] ahead(double[] pose, double vx, double vy, double x, double y) {
-        double dx = x - pose[0], dy = y - pose[1], r = Math.hypot(dx, dy), speed = Math.hypot(vx, vy);
-        if (r < 6 || !(speed > SHOT_LEAD_FROM_IPS)) return pose;
-        double c = Math.cos(pose[2]), s = Math.sin(pose[2]), fx = vx * c - vy * s, fy = vx * s + vy * c;
-        double t = (0.5 + 0.012 * Math.max(0, Math.min(r, 74) - 40)) * Math.min(1, speed / SHOT_LEAD_FROM_IPS - 1);
-        double toward = Math.min(SHOT_LEAD_TOWARD * t * (fx * dx + fy * dy) / r, Math.max(0, r - SHOT_LEAD_CLOSEST_IN)), left = t * (fy * dx - fx * dy) / r;
-        double most = Math.min(1, SHOT_LEAD_MAX_IN / Math.hypot(toward, left));
-        return new double[]{pose[0] + most * (toward * dx - left * dy) / r, pose[1] + most * (toward * dy + left * dx) / r, pose[2]};
-    }
 
     double[] spot(double fieldX, double fieldY) {
         double cellX = cellX(), dx = fieldX - cellX, dy = fieldY - cellY();
@@ -112,18 +116,37 @@ public class ShotLight {
 
     /**
      * Auto aim: {how far to turn so the shot goes at the cell's middle (rad, + = left), how fast that
-     * changes while the robot drives (rad/s)}, or null (no position). While it drives it aims ahead (ahead): beside the cell.
+     * changes while the robot drives (rad/s)}, or null (no position). While it drives it aims beside the cell (DrivingShot).
      */
     public double[] aim(Localizer loc) {
-        if (!loc.hasPose()) return null;
-        boolean fixed = loc.isOnField();
-        return presetAim(fieldPose(fixed ? loc.getX() : loc.getOdomX(), fixed ? loc.getY() : loc.getOdomY(),
-                fixed ? loc.getHeading() : loc.getOdomHeading(), fixed, FieldView.getStart()), loc.getVx(), loc.getVy());
+        return loc.hasPose() ? presetAim(pose(loc), loc.getVx(), loc.getVy(), System.nanoTime() / 1e9) : null;
+    }
+
+    /** The lead of the last loops, running after it by SHOT_LEAD_RATE_S, and when that was (s). */
+    private double leadBefore = 0, leadT = Double.NaN;
+
+    /**
+     * The same, once per loop at time t (s): when the robot gets faster or turns round, the aim beside the cell swings over. How fast
+     * is part of the rate, or the robot would turn after it.
+     */
+    public double[] presetAim(double[] pose, double vx, double vy, double t) {
+        double[] aim = presetAim(pose, vx, vy);
+        double lead = driving(pose, vx, vy).lead, dt = t - leadT;
+        leadT = t;
+        if (aim == null || !(dt < 0.2) || SHOT_LEAD_RATE_S <= 0) {      // the first one after a while
+            leadBefore = lead;
+            return aim;
+        }
+        double rate = (lead - leadBefore) / SHOT_LEAD_RATE_S;
+        leadBefore += rate * Math.min(dt, SHOT_LEAD_RATE_S);
+        aim[1] += Math.max(-SHOT_LEAD_RATE_MAX, Math.min(SHOT_LEAD_RATE_MAX, rate));
+        return aim;
     }
 
     /** At the preset cell from this field pose; vx, vy = the robot's speed forward and left (in/s). */
-    double[] presetAim(double[] pose, double vx, double vy) {
-        return aim(ahead(pose, vx, vy, cellX(), cellY()), cellX(), cellY(), SHOOTER_FACING_DEG, AIM_EXIT_RIGHT_IN, vx, vy);
+    public double[] presetAim(double[] pose, double vx, double vy) {
+        DrivingShot d = driving(pose, vx, vy);
+        return aim(new double[]{d.aimX, d.aimY, pose[2]}, cellX(), cellY(), SHOOTER_FACING_DEG, AIM_EXIT_RIGHT_IN, vx, vy);
     }
 
     private static double[] aim(double[] pose, double x, double y, double facing, double exitRight, double vx, double vy) {
@@ -167,6 +190,8 @@ public class ShotLight {
         if (!SHOT_LIGHT_ON) { state = "off (SHOT_LIGHT_ON = false)"; return; }
         if (!loc.hasPose()) { state = "YELLOW: no position (check Pinpoint and Odometry Setup)"; return; }
         boolean fixed = loc.isOnField();
+        vx = loc.getVx();
+        vy = loc.getVy();
         if (byDistance) updateAnySpeed(startRpm, shortRpm, fixed ? loc.getX() : loc.getOdomX(),
                 fixed ? loc.getY() : loc.getOdomY(), fixed ? loc.getHeading() : loc.getOdomHeading(), fixed, FieldView.getStart());
         else updatePreset(startRpm, fixed ? loc.getX() : loc.getOdomX(), fixed ? loc.getY() : loc.getOdomY(),
@@ -201,8 +226,14 @@ public class ShotLight {
     /** The speed follows the distance: green wherever some speed scores, and the battery gives it. */
     void updateAnySpeed(double rpm, double shortRpm, double x, double y, double heading, boolean fieldFix, FieldStart start) {
         int cell = farSide ? 1 : 0;
+        double[] pose = fieldPose(x, y, heading, fieldFix, start);
+        DrivingShot d = driving(pose, vx, vy);
         show(presetName(fieldFix, start) + String.format(Locale.US, " %.0f rpm for here", rpm), presetZone(
-                fieldPose(x, y, heading, fieldFix, start), SimShotDatabase.ANY_ARCS[cell], SimShotDatabase.ANY_SPOTS[cell]));
+                new double[]{d.speedX, d.speedY, pose[2]}, SimShotDatabase.ANY_ARCS[cell], SimShotDatabase.ANY_SPOTS[cell]));
+        if (green && d.in < SHOT_WALK_IN) {
+            green = false;
+            state = "RED: driving this fast this way, few go in from here";
+        }
         if (green && shortRpm > SHOT_LIGHT_SHORT_RPM) {
             green = false;
             state = String.format(Locale.US, "RED: this battery is %.0f rpm short of the %.0f rpm needed here | easier at %.0f in (now %.0f)",

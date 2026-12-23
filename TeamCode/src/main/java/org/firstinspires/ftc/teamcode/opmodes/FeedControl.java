@@ -5,6 +5,7 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.Robot;
 import org.firstinspires.ftc.teamcode.control.IntakePush;
+import org.firstinspires.ftc.teamcode.control.WalkingShot;
 import org.firstinspires.ftc.teamcode.tuning.BurstController;
 
 /**
@@ -31,7 +32,7 @@ public class FeedControl {
 
     private final ElapsedTime burstTimer = new ElapsedTime();
     private final IntakePush push = new IntakePush();
-    private boolean prevShooting = false, started = false, offInBurst = false;
+    private boolean prevShooting = false, started = false, offInBurst = false, walkWaits = false;
 
     /** This loop: right trigger held with the shooter on. */
     public boolean shooting;
@@ -43,7 +44,12 @@ public class FeedControl {
     public int supply;
 
     /** Call once per loop, after the shooter target is set. */
-    public void update(Gamepad g, Robot robot, BurstController burst) {
+    public void update(Gamepad g, Robot robot, BurstController burst) { update(g, robot, burst, null, false); }
+
+    /** The same with shooting while driving (null: without): waits = the next pollen must wait until the robot is aimed. */
+    public void update(Gamepad g, Robot robot, BurstController burst, WalkingShot walk, boolean waits) {
+        burst.setWalking(walk != null && walk.isOn(), waits);
+        walkWaits = waits;
         boolean held = g.right_trigger > 0.2;
         if (!held || robot.shooter.isEnabled()) offInBurst = false;
         else if (prevShooting) offInBurst = true;            // (Auto loads right after its burst: not there)
@@ -64,7 +70,7 @@ public class FeedControl {
             push.reset();
         }
         // Once the supply has started, the burst keeps going until the trigger is released.
-        if (shooting && !started && burst.startReady(burstTimer.seconds(), robot.shooter.getTargetRpm())) started = true;
+        if (shooting && !started && !walkWaits && burst.startReady(burstTimer.seconds(), robot.shooter.getTargetRpm())) started = true;
         spinWait = shooting && !started;
         feeding = shooting && !spinWait;
         if (spinWait) {

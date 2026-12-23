@@ -204,13 +204,17 @@ public class RobotConstants {
     public static double AIM_EXIT_RIGHT_IN = 0;
     /** "AIMED" on the Driver Station: within this angle (deg). The simulated burst wants +-4. */
     public static double AIM_DONE_DEG = 2.5;
+    /** SHOOTING WHILE DRIVING (subsystems/DrivingShot): aim and speed count on the pollen drifting along with the robot, from this speed on (in/s; all of it from twice that). */
+    public static double SHOT_LEAD_FROM_IPS = 6;
+    /** Auto aim while driving: how fast the aim beside the cell swings over is measured over this time (s), and counts up to this much (rad/s). */
+    public static double SHOT_LEAD_RATE_S = 0.1, SHOT_LEAD_RATE_MAX = 3;
     /**
-     * SHOOTING WHILE DRIVING (ShotLight.ahead): the aim and the speed count on the pollen drifting along with the robot, from
-     * this speed on (in/s; all of it from twice that), at most SHOT_LEAD_MAX_IN. SHOT_LEAD_TOWARD: the share of the flight a
-     * drift toward or away from the hive lasts; SHOT_LEAD_CLOSEST_IN: it never counts as closer than this. Simulated from 48 in,
-     * driving across at 20 / 30 / 45 in/s: 100 / 100 / 93 % in (without: 7 / 0 / 0 %).
+     * The burst while driving (control/WalkingShot): the supply starts once the robot is aimed within SHOT_WALK_DEG and at least
+     * SHOT_WALK_IN of the pollen can go in (DrivingShot.in); with the left stick let go it waits at most SHOT_WALK_WAIT_S more. In
+     * the burst a pollen on its way is held again when the robot is more than SHOT_WALK_ON_DEG off, or the flywheel
+     * twice SHOT_WALK_OVER_RPM too fast (the driver turned round or stopped).
      */
-    public static double SHOT_LEAD_FROM_IPS = 6, SHOT_LEAD_MAX_IN = 30, SHOT_LEAD_TOWARD = 0.84, SHOT_LEAD_CLOSEST_IN = 33;
+    public static double SHOT_WALK_DEG = 6, SHOT_WALK_IN = 0.5, SHOT_WALK_WAIT_S = 0.6, SHOT_WALK_ON_DEG = 9, SHOT_WALK_OVER_RPM = 40;
     /** Red when the speed needed here is this much above what the battery gives (rpm). */
     public static double SHOT_LIGHT_SHORT_RPM = 60;
     /** Separate aim cue within this angle of the hive (deg). Simulated at the best spot, 4400 rpm: 3.1 of 4

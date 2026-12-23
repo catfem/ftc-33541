@@ -9,6 +9,7 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.robotcore.internal.system.AppUtil;
 import org.firstinspires.ftc.teamcode.Robot;
 import org.firstinspires.ftc.teamcode.control.DriveAssist;
+import org.firstinspires.ftc.teamcode.control.WalkingShot;
 import org.firstinspires.ftc.teamcode.tuning.BallReport;
 import org.firstinspires.ftc.teamcode.tuning.BurstController;
 import org.firstinspires.ftc.teamcode.tuning.ShooterGainStore;
@@ -49,7 +50,10 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *                     shooter ON  -> a burst: the supply starts once the flywheel holds pollen 1's
  *                     aim; per-pollen control (BURST_PER_POLLEN) then holds each next pollen until
  *                     the flywheel is at ITS aim (see BurstController), until released.
- *                     B in a burst stops the feed too; loading starts with the next press
+ *                     B in a burst stops the feed too; loading starts with the next press.
+ *                     WHILE THE LEFT STICK DRIVES (speed by distance on, position known): the robot turns to the hive by
+ *                     itself, aims beside it for the drift, and each pollen waits until it is aimed. Driving goes on as
+ *                     before; the right stick takes the turning back until the trigger is let go (control/WalkingShot)
  *   left trigger      hold: intake + supply reverse (spit out / unjam)
  *   right bumper      auto aim ON / OFF: the robot turns to the hive cell of the half it is in and stays on
  *                     it, also while the left stick drives (then it aims ahead: the pollen drifts along with the robot).
@@ -107,6 +111,7 @@ public class TeleOp33541 extends LinearOpMode {
         BurstController burst = new BurstController();
         FeedControl feed = new FeedControl();
         DriveAssist assist = new DriveAssist();
+        WalkingShot walk = new WalkingShot();
         BallReport ballReport = new BallReport();
         Gamepad prev = new Gamepad();
         boolean startAlone = false;
@@ -121,6 +126,7 @@ public class TeleOp33541 extends LinearOpMode {
         boolean wrongBefore = false;
         ElapsedTime loopTimer = new ElapsedTime();
         ElapsedTime runClock = new ElapsedTime();
+        ElapsedTime walkClock = new ElapsedTime();
 
         telemetry.setDisplayFormat(Telemetry.DisplayFormat.MONOSPACE);
         FieldStart[] fromAuto = {robot.localizer.getCarried()};
@@ -173,16 +179,19 @@ public class TeleOp33541 extends LinearOpMode {
             }
             if (gamepad1.dpad_left && !prev.dpad_left) FIELD_CENTRIC = !FIELD_CENTRIC;
             if (gamepad1.dpad_right && !prev.dpad_right) POSITION_HOLD = !POSITION_HOLD;
-            // Auto aim: right bumper on / off, the right stick takes the turn back (off).
+            // Auto aim: right bumper on / off, the right stick takes the turn back (off). The trigger pulled while driving: by itself.
             robot.shotLight.followRobot(robot.localizer);
             double turn = deadband(gamepad1.right_stick_x);
             if (gamepad1.right_bumper && !prev.right_bumper) autoAim = !autoAim;
             if (turn != 0) autoAim = false;
-            double[] aim = autoAim ? robot.shotLight.aim(robot.localizer) : null;
             double driveScale = gamepad1.left_bumper ? DRIVE_SLOW_SCALE : 1.0;
+            double forward = driveScale * deadband(-gamepad1.left_stick_y), sideways = driveScale * deadband(gamepad1.left_stick_x);
+            walk.update(walkClock.seconds(), feed.shooting && burst.followsDistance(), forward != 0 || sideways != 0, turn != 0, robot.localizer.getSpeed());
+            walkClock.reset();
+            double[] aim = autoAim || walk.isOn() ? robot.shotLight.aim(robot.localizer) : null;
             assist.drive(
-                    driveScale * deadband(-gamepad1.left_stick_y),
-                    driveScale * deadband(gamepad1.left_stick_x),
+                    forward,
+                    sideways,
                     driveScale * turn,
                     feed.shooting, aim, robot.localizer, robot.drive);
             assist.publishView(robot.localizer);
@@ -208,10 +217,10 @@ public class TeleOp33541 extends LinearOpMode {
             if (gamepad1.start) startAlone = (startAlone || !prev.start) && !gamepad1.a && !gamepad1.b;
             else if (prev.start && startAlone) SHOT_SPEED_BY_DISTANCE = !SHOT_SPEED_BY_DISTANCE;
             double[] standing = robot.shotLight.spot(robot.localizer);
-            burst.setSpot(standing == null ? Double.NaN : standing[0], standing == null ? Double.NaN : standing[1]);
+            burst.setSpot(standing == null ? Double.NaN : standing[0], standing == null ? Double.NaN : standing[1], standing == null ? 0 : standing[2]);
 
             // ------------------------------------------------ intake + supply + burst, report
-            feed.update(gamepad1, robot, burst);
+            feed.update(gamepad1, robot, burst, walk, walk.waits(feed.feeding, aim, robot.shotLight.canGoIn(robot.localizer)));
             String report = ballReport.update(gamepad2, burst);
 
             // ------------------------------------------------ balls the color sensor counted in
@@ -265,14 +274,14 @@ public class TeleOp33541 extends LinearOpMode {
             sinceTold.reset();
             robot.shotLight.publishView(robot.shooter.isEnabled());
             if (!details) {
-                screen(robot, burst, feed, assist, ballReport, autoAim, aim, wrongNectar, loopMs);
+                screen(robot, burst, feed, assist, ballReport, autoAim, walk, aim, wrongNectar, loopMs);
                 continue;
             }
             if (!MODEL_CONTROL) telemetry.addLine("!! MODEL CONTROL OFF (gamepad 2 both triggers): plain PIDF, no start-speed plan !!");
             telemetry.addData("Drive", robot.drive.isAvailable()
                     ? (gamepad1.left_bumper ? "SLOW" : "full speed")
                     : "OFF - " + robot.drive.getMissing() + " not in the configuration");
-            telemetry.addData("Auto aim", !autoAim ? "off (GP1 right bumper)" : aim == null
+            telemetry.addData("Auto aim", !autoAim && !walk.isOn() ? "off (GP1 right bumper; by itself for a shot while driving)" : aim == null
                     ? "CAN'T AIM: no position (check Pinpoint and Odometry Setup)"
                     : String.format(Locale.US, "%s | %+.1f deg left to turn", assist.isAimed() ? "AIMED" : "turning", Math.toDegrees(aim[0])));
             assist.addTelemetry(telemetry, robot.localizer, robot.drive);
@@ -342,7 +351,7 @@ public class TeleOp33541 extends LinearOpMode {
     }
 
     /** The short screen: what the drivers need in a match. */
-    private void screen(Robot robot, BurstController burst, FeedControl feed, DriveAssist assist, BallReport report, boolean autoAim, double[] aim,
+    private void screen(Robot robot, BurstController burst, FeedControl feed, DriveAssist assist, BallReport report, boolean autoAim, WalkingShot walk, double[] aim,
                         boolean wrongNectar, double loopMs) {
         if (!MODEL_CONTROL) telemetry.addLine("!! MODEL CONTROL OFF (GP2 both triggers)");
         if (!robot.drive.isAvailable()) telemetry.addLine("!! NO DRIVING: " + robot.drive.getMissing() + " not in the configuration");
@@ -354,8 +363,9 @@ public class TeleOp33541 extends LinearOpMode {
         telemetry.addData("Shooter", !robot.shooter.isEnabled() ? "off (A)" : String.format(Locale.US, "%s | %.0f of %.0f rpm",
                 feed.spinWait ? burst.spinUpStatus(feed.sinceTrigger()) : feed.feeding ? "pollen " + Math.min(4, burst.getNextBall() + 1)
                         : wait.isEmpty() ? robot.shooter.getStatus() : wait, robot.shooter.getCurrentRpm(), robot.shooter.getTargetRpm()));
-        telemetry.addData("Aim", !autoAim ? "by hand" : aim == null ? "CAN'T AIM: no position"
-                : String.format(Locale.US, "%s %+.1f deg", assist.isAimed() ? "AIMED" : "turning", Math.toDegrees(aim[0])));
+        telemetry.addData("Aim", !autoAim && !walk.isOn() ? "by hand" : aim == null ? "CAN'T AIM: no position"
+                : String.format(Locale.US, "%s %+.1f deg%s", assist.isAimed() ? "AIMED" : "turning", Math.toDegrees(aim[0]),
+                        walk.waitsFor().isEmpty() ? walk.isOn() ? " | shooting while driving" : "" : " | WAITS: " + walk.waitsFor()));
         telemetry.addData("Balls", robot.balls.getStatus());
         telemetry.addData("Drive", "%s%s", gamepad1.left_bumper ? "SLOW, " : "", assist.getState());
         telemetry.addData("Flowers", robot.flowers.isDown() ? "DOWN" : "up");

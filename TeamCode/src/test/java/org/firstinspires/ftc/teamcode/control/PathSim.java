@@ -28,7 +28,7 @@ public final class PathSim {
 
     private PathSim() { }
 
-    private static final double IN = 0.0254, FREE_W = 435 * 2 * Math.PI / 60, STALL_T = 18.7 * 0.0980665, R_M = 12 / 9.2;
+    static final double IN = 0.0254, FREE_W = 435 * 2 * Math.PI / 60, STALL_T = 18.7 * 0.0980665, R_M = 12 / 9.2;
     private static final double KT = STALL_T / 9.2, KE = (12 - 0.25 * R_M) / FREE_W, WHEEL_R = 0.052, J_W = 5.5e-4, DT = 0.0005, SQ2 = Math.sqrt(2);
     private static final double[][] WHEELS = {{0.1075, 0.145, 1}, {-0.1075, 0.145, -1}, {0.1075, -0.145, -1}, {-0.1075, -0.145, 1}};
 
@@ -126,11 +126,11 @@ public final class PathSim {
     }
 
     /** Flywheel, supply and the pollen in it. */
-    private static final class Shooter {
+    static final class Shooter {
         final FlywheelModel model = new FlywheelModel(13272.8, 2781.9, 104.6);
         final BurstController burst = new BurstController();
         final ArrayDeque<double[]> hist = new ArrayDeque<>();
-        double rpm, power, contact, touchedAt, triggerT, slow = 9999;
+        double rpm, power, contact, touchedAt, triggerT, slow = 9999, left;
         int balls;
         boolean on, supply, loading, triggered, started, feeding, pushing;
         final IntakePush push = new IntakePush();
@@ -150,15 +150,19 @@ public final class PathSim {
 
         /** The OpMode and FeedControl, once per loop. */
         void loop(double t, double volts, PathEvents events, double[] spot) {
+            loop(t, volts, events.isSpinning(), events.isLoading(), events.isFiring(), false, spot);
+        }
+
+        void loop(double t, double volts, boolean spins, boolean loads, boolean fires, boolean waits, double[] spot) {
             clock = t;
-            on = events.isSpinning();
-            loading = events.isLoading();
-            burst.setSpot(spot[0], spot[1]);
-            boolean shooting = events.isFiring() && on;
+            on = spins;
+            loading = loads;
+            burst.setSpot(spot[0], spot[1], spot.length > 2 ? spot[2] : 0);
+            boolean shooting = fires && on;
             if (shooting && !triggered) triggerT = t;
             triggered = shooting;
             if (!shooting) { started = false; push.reset(); slow = 9999; }
-            if (shooting && !started && burst.startReady(t - triggerT, SHOOTER_NEAR_RPM)) started = true;
+            if (shooting && !started && !waits && burst.startReady(t - triggerT, SHOOTER_NEAR_RPM)) started = true;
             feeding = shooting && started;
             supply = feeding && !burst.holdSupply();
             double p = burst.update(t, on, SHOOTER_NEAR_RPM, seen(), power, volts, model, feeding, shooting);
@@ -177,6 +181,7 @@ public final class PathSim {
             if (balls > 0 && line.getMoved() - touchedAt >= need[Math.min(3, burst.getNextBall())]) {
                 touchedAt = line.getMoved();
                 balls--;
+                left = rpm;
                 slow = Math.min(slow, rpm - burst.getDistanceRpm());
                 contact = 338;
             }
@@ -203,7 +208,6 @@ public final class PathSim {
         double[] now = null;                                                // the burst it is at (Result.bursts)
         PodDirections pods = new PodDirections(true);
         Result out = new Result();
-        double inertia = r.inertia * r.mass * (0.457 * 0.457 * 2) / 12, fmax = r.mu * r.mass * 9.81 / 4, stick = r.stick * STALL_T;
         out.trouble = trouble;
         double x = plan.x[0] * IN, y = plan.y[0] * IN, h = plan.h[0], vx = 0, vy = 0, w = 0, volts = r.voc;
         double[] ww = new double[4], u = new double[4], before = new double[4], startT = {Double.NaN, Double.NaN, Double.NaN, Double.NaN}, pend = null;
@@ -311,38 +315,15 @@ public final class PathSim {
                 if (doneAt >= 0 && t > doneAt + 0.6) break;                  // it may still roll
             }
             if (pend != null && t >= pendAt) { u = pend; pend = null; }
-            double c = Math.cos(h), s = Math.sin(h), vf = vx * c + vy * s, vl = -vx * s + vy * c;
-            for (int k = 0; k < 3; k++) {
-                double amps = 0.6;
-                for (int m = 0; m < 4; m++) amps += u[m] * (u[m] * volts - KE * ww[m]) / R_M;
-                if (shooter != null) amps += shooter.amps(volts);
-                volts = r.voc - 0.166 * amps;
-            }
+            volts = battery(r, u, ww, volts, shooter);
             out.minVolts = Math.min(out.minVolts, volts);
             if (shooter != null) shooter.step(t, volts);
-            double ff = 0, fl = 0, tau = 0;
-            for (int k = 0; k < 4; k++) {
-                double load = 1 + Math.signum(WHEELS[k][0]) * r.cg * IN / 0.1075;
-                double wx = WHEELS[k][0] - r.cg * IN, wy = WHEELS[k][1], cs = WHEELS[k][2], cx = vf - w * wy, cy = vl + w * wx;
-                double slip = (WHEEL_R * ww[k] - cx + cs * cy) / SQ2, fp = fmax * load * Math.tanh(slip / 0.03);
-                if (Math.abs(slip) > 0.05) fp *= 0.85;
-                double va = (cs * cx + cy) / SQ2, a = fp / SQ2 - r.drag * load * va * cs / SQ2, b = -cs * fp / SQ2 - r.drag * load * va / SQ2;
-                ff += a;
-                fl += b;
-                tau += wx * b - wy * a;
-                double tq = KT * (u[k] * volts - KE * ww[k]) / R_M * (k == 1 ? r.weakLb : 1) - WHEEL_R * fp / SQ2;
-                if (Math.abs(ww[k]) < 0.3 && Math.abs(tq) <= stick) ww[k] = 0;
-                else ww[k] += (tq - stick * Math.signum(ww[k] != 0 ? ww[k] : tq)) / J_W * DT;
-            }
-            double fx = ff * c - fl * s, fy = ff * s + fl * c;
-            if (t >= trouble.t0 && t < trouble.t1) { fx += trouble.fx; fy += trouble.fy; }
+            double fx = 0, fy = 0;
+            if (t >= trouble.t0 && t < trouble.t1) { fx = trouble.fx; fy = trouble.fy; }
             if (x > trouble.wallX * IN && t < trouble.wallGone) fx -= 2e5 * (x - trouble.wallX * IN) + 1700 * vx;
-            vx += fx / r.mass * DT;
-            vy += fy / r.mass * DT;
-            w += tau / inertia * DT;
-            x += vx * DT;
-            y += vy * DT;
-            h += w * DT;
+            double[] b = {x, y, h, vx, vy, w};
+            step(r, b, ww, u, volts, fx, fy);
+            x = b[0]; y = b[1]; h = b[2]; vx = b[3]; vy = b[4]; w = b[5];
             driftX += r.drift * vx * DT / IN;
             driftY += r.drift * vy * DT / IN;
             t += DT;
@@ -358,6 +339,43 @@ public final class PathSim {
         out.end = Math.hypot(x / IN - plan.x[plan.n - 1], y / IN - plan.y[plan.n - 1]);
         out.endDeg = Math.abs(Math.toDegrees(PathPlan.wrap(h - plan.h[plan.n - 1])));
         return out;
+    }
+
+    /** The battery's voltage with these motor powers and wheel speeds, and the shooter's motors. */
+    static double battery(Robot r, double[] u, double[] ww, double volts, Shooter shooter) {
+        for (int k = 0; k < 3; k++) {
+            double amps = 0.6;
+            for (int m = 0; m < 4; m++) amps += u[m] * (u[m] * volts - KE * ww[m]) / R_M;
+            if (shooter != null) amps += shooter.amps(volts);
+            volts = r.voc - 0.166 * amps;
+        }
+        return volts;
+    }
+
+    /** One step of DT. b = {x, y (m), heading, their speeds} on the field, ww = the wheels' speeds, u = the motors' powers, fx / fy = a push (N). */
+    static void step(Robot r, double[] b0, double[] ww, double[] u, double volts, double pushX, double pushY) {
+        double fmax = r.mu * r.mass * 9.81 / 4, stick = r.stick * STALL_T, inertia = r.inertia * r.mass * (0.457 * 0.457 * 2) / 12;
+        double w = b0[5], c = Math.cos(b0[2]), s = Math.sin(b0[2]), vf = b0[3] * c + b0[4] * s, vl = -b0[3] * s + b0[4] * c;
+        double ff = 0, fl = 0, tau = 0;
+        for (int k = 0; k < 4; k++) {
+            double load = 1 + Math.signum(WHEELS[k][0]) * r.cg * IN / 0.1075;
+            double wx = WHEELS[k][0] - r.cg * IN, wy = WHEELS[k][1], cs = WHEELS[k][2], cx = vf - w * wy, cy = vl + w * wx;
+            double slip = (WHEEL_R * ww[k] - cx + cs * cy) / SQ2, fp = fmax * load * Math.tanh(slip / 0.03);
+            if (Math.abs(slip) > 0.05) fp *= 0.85;
+            double va = (cs * cx + cy) / SQ2, a = fp / SQ2 - r.drag * load * va * cs / SQ2, b = -cs * fp / SQ2 - r.drag * load * va / SQ2;
+            ff += a;
+            fl += b;
+            tau += wx * b - wy * a;
+            double tq = KT * (u[k] * volts - KE * ww[k]) / R_M * (k == 1 ? r.weakLb : 1) - WHEEL_R * fp / SQ2;
+            if (Math.abs(ww[k]) < 0.3 && Math.abs(tq) <= stick) ww[k] = 0;
+            else ww[k] += (tq - stick * Math.signum(ww[k] != 0 ? ww[k] : tq)) / J_W * DT;
+        }
+        b0[3] += (ff * c - fl * s + pushX) / r.mass * DT;
+        b0[4] += (ff * s + fl * c + pushY) / r.mass * DT;
+        b0[5] += tau / inertia * DT;
+        b0[0] += b0[3] * DT;
+        b0[1] += b0[4] * DT;
+        b0[2] += b0[5] * DT;
     }
 
     private static double offPoint(PathPlan plan, PathFollower follower, double x, double y) {

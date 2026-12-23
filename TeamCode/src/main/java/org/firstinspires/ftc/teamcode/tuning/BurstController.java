@@ -310,10 +310,22 @@ public class BurstController {
      * Where the robot stands: inches from its centre to the cell's opening, and degrees off the way
      * the opening faces (NaN, NaN: unknown). Call every loop before update().
      */
-    public void setSpot(double range, double bearing) {
+    public void setSpot(double range, double bearing) { setSpot(range, bearing, 0); }
+
+    /** The same while the robot drives: driveRpm more than standing there (DrivingShot). */
+    public void setSpot(double range, double bearing, double driveRpm) {
         this.range = range;
         this.bearing = bearing;
+        this.driveRpm = driveRpm;
     }
+
+    /** Shooting while driving (WalkingShot), every loop before update(): it is on, and the next pollen must wait for the aim. */
+    public void setWalking(boolean walking, boolean waits) {
+        this.walking = walking;
+        walkWaits = walking && waits;
+    }
+    private boolean walking = false, walkWaits = false;
+    private double driveRpm = 0;
 
     /** The aims follow the distance now. */
     public boolean followsDistance() {
@@ -323,7 +335,7 @@ public class BurstController {
 
     /** Rpm added to every pollen's aim for the distance (0: at the wall, or not following it). */
     public double getDistanceRpm() {
-        return followsDistance() ? distance.rpm(range, bearing) : 0;
+        return followsDistance() ? distance.rpm(range, bearing) + driveRpm : 0;
     }
 
     /** Gamepad 1 dpad up / down: how much the driver moved the target from the A / Y speed (rpm). */
@@ -353,7 +365,7 @@ public class BurstController {
      */
     public boolean holdSupply() {
         return perPollen() && burstActive
-                && ((!released && hits >= 1 && hits < N) || !Double.isNaN(earlyStopT));
+                && ((!released && hits >= 1 && hits < N) || !Double.isNaN(earlyStopT) || walkWaits && hits < N);
     }
 
     /** Gamepad 2 dpad up / down: pollen k's trim (saved). Not while a burst is live. */
@@ -562,6 +574,8 @@ public class BurstController {
         }
         wasFeeding = feeding;
         if (burstActive) followSpot();
+        // Driving, the next aim may be lower at once and the flywheel only coasts down: it waits at the aim, not at the most that scores.
+        if (burstActive && walking && perPollen()) for (int k = hits; k < N; k++) most[k] = aims[k];
 
         detector.expect(adjust.getTakes() / POLLEN_TAKES_RPM, !burstActive || !AUTO_ADJUST || hits < 1 || hits >= N
                 || movedOn() > 0.5 * POLLEN_TRAVEL_S[hits]);
@@ -634,13 +648,21 @@ public class BurstController {
             aheadStop = false;
         }
 
+        // Driving, and the driver turned round or stopped: the pollen on its way waits again.
+        if (walking && perPollen() && burstActive && released && hits >= 1 && hits < N
+                && (walkWaits || speedOnArrival(now, rpm, voltage, model, hits) > aims[hits] + 2 * SHOT_WALK_OVER_RPM)) {
+            released = false;
+            holdSince = now;
+        }
+
         // Per-pollen: let the held pollen go once the flywheel will be at its aim on arrival.
         if (perPollen() && burstActive && !released && hits >= 1 && hits < N) {
             double aim = aims[hits];
             double at = speedOnArrival(now, rpm, voltage, model, hits);
             boolean settled = now - lastHit >= POLLEN_DROP_S;
-            rightSpeed = at >= aim - POLLEN_TOL_RPM && at <= Math.max(most[hits], aim + POLLEN_OVER_RPM);
-            if (rightSpeed || settled && (now - holdSince >= POLLEN_WAIT_MAX_S || stuckBelow(aim))) {
+            if (walkWaits) holdSince = now;                  // turning to the hive is not waiting for the speed
+            rightSpeed = !walkWaits && at >= aim - POLLEN_TOL_RPM && at <= (walking ? aim + SHOT_WALK_OVER_RPM : Math.max(most[hits], aim + POLLEN_OVER_RPM));
+            if (rightSpeed || settled && !walkWaits && (now - holdSince >= POLLEN_WAIT_MAX_S || stuckBelow(aim))) {
                 released = true;
                 waitMs[hits] = 1000 * (now - holdSince);
                 releaseT[hits] = now;
@@ -806,7 +828,8 @@ public class BurstController {
     /** The robot drives during the burst: the pollen that haven't left yet get the speed for where it is now. */
     private void followSpot() {
         double a = Math.toRadians(bearing), b = Math.toRadians(burstBearing);
-        if (Math.hypot(range * Math.cos(a) - burstRange * Math.cos(b), range * Math.sin(a) - burstRange * Math.sin(b)) > SAME_SPOT_IN) burstMoved = true;
+        if (Math.hypot(range * Math.cos(a) - burstRange * Math.cos(b), range * Math.sin(a) - burstRange * Math.sin(b)) > SAME_SPOT_IN
+                || Math.abs(driveRpm) > POLLEN_OVER_RPM) burstMoved = true;     // a short push is not driving
         double change = followsDistance() ? getDistanceRpm() - aimedRpm : 0;
         if (Math.abs(change) < 10) return;                   // standing, it stays as it was planned
         aimedRpm += change;

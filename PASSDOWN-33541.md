@@ -13,9 +13,11 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
   - A gamepad 2 report from anywhere now moves the speed for that place by as much as it is worth. Before, only all LOW or all HIGH did anything there.
   - Fewer than 4 pollen counted or reported: nothing is learned, nothing adjusted. The Driver Station says "NOT learned: not a full burst".
   - Gamepad 2 share / back = undo: all back to before the last reported burst, again = one further back.
-  - With auto aim on, the robot aims beside the cell while it drives: that is the pollen's drift, not a fault.
+  - **Shooting while driving:** right trigger held + left stick: the robot turns to the hive by itself, aims beside it for the pollen's drift (no fault), and each pollen waits until
+    it is aimed. Right stick = you turn, until the trigger is let go. Standing bursts are exactly as before. Simulated: 3.3 of 4 in (before 0.3), best slowly across or away,
+    bad when driving at the hive. README "Shooting while driving". It needs the right position: INIT at the wrong spot turns it to the wrong place.
   - The new file on the hub is `33541_shot_places.txt`; the old `33541_shot_distance.txt` is no longer read.
-  - **Try it first:** 3 bursts of 4 from one place at the side with auto aim on, each reported; then undo once and look at the line it writes. Then shoot while driving slowly across.
+  - **Try it first:** 3 bursts of 4 from one place at the side with auto aim on, each reported; then undo once and look at the line it writes. Then hold the trigger while driving across, stick at 0.3, then 0.5. Room around the robot: it turns by itself.
 - **Built, NOT installed yet: what that log showed.** README "The evening log of 23 Dec" and "Walls".
   - The hive cell follows the robot. 10 of 23 bursts were shot from the other half with the wrong cell picked. **With auto aim on, driving over the middle turns the robot round.**
   - Auto: the hold pushed the robot ~60 in away while it shot, because one odd read had turned the sideways speed round. Now that is checked all the time.

@@ -31,33 +31,53 @@ public class AutoAimTest {
         double[] robot = {cellX + 45, cellY - 40, Math.PI};
         double left = settle(light, robot, 0, 40);                // 40 in/s along the wall for 1.5 s
         assertTrue("lags by " + Math.toDegrees(left) + " deg", Math.abs(left) < Math.toRadians(2));
-        // The pollen drifts 40 in/s x 0.56 s = 22 in along the wall: aimed that much beside the cell, against the drive.
-        double passes = robot[1] + (cellX - robot[0]) * Math.tan(robot[2]) - cellY;
-        assertEquals(-24, passes, 5);
+        // The pollen drifts along with the robot: aimed that much beside the cell, against the drive.
         double c = Math.cos(robot[2]), s = Math.sin(robot[2]);
-        assertTrue(miss(ShotLight.ahead(robot, 40 * s, 40 * c, cellX, cellY), cellX, cellY) < 2);
+        DrivingShot d = new DrivingShot(robot[0], robot[1], 0, 40, cellX, cellY);
+        assertTrue(miss(new double[]{d.aimX, d.aimY, robot[2]}, cellX, cellY) < 2);
+        double passes = robot[1] + (cellX - robot[0]) * Math.tan(robot[2]) - cellY;
+        assertEquals(-26, passes, 6);
     }
 
-    /** Shooting while driving: aim and distance are those of the place the pollen's drift makes of it. */
+    /** Shooting while driving: aim, place and speed count on the pollen drifting along. */
     @Test public void aimsAheadOnlyWhenTheRobotReallyDrives() {
-        double x = SimShotDatabase.CELL_OFFSET_IN, y = SimShotDatabase.RED_INIT_Y;
-        double[] pose = {x + 48, y, Math.PI};                     // facing the cell: robot's left = field -y
-        assertSame(pose, ShotLight.ahead(pose, 0, 0, x, y));
-        assertSame(pose, ShotLight.ahead(pose, 3, -5, x, y));     // the hold's own small corrections
-        assertSame(pose, ShotLight.ahead(pose, Double.NaN, 0, x, y));
-        assertArrayEquals(new double[]{x + 48, y - 17.9, Math.PI}, ShotLight.ahead(pose, 0, 30, x, y), 0.1);
-        assertArrayEquals(new double[]{x + 48 - 10, y, Math.PI}, ShotLight.ahead(pose, 20, 0, x, y), 0.1);
-        assertArrayEquals(new double[]{x + 33, y, Math.PI}, ShotLight.ahead(pose, 60, 0, x, y), 1e-9);    // never closer
-        assertArrayEquals(new double[]{x + 28, y, Math.PI}, ShotLight.ahead(new double[]{x + 28, y, Math.PI}, 60, 0, x, y), 1e-9);
-        assertArrayEquals(new double[]{x + 48 + 15, y, Math.PI}, ShotLight.ahead(pose, -30, 0, x, y), 0.1);
-        double[] far = ShotLight.ahead(pose, 0, 100, x, y);
-        assertEquals(RobotConstants.SHOT_LEAD_MAX_IN, y - far[1], 1e-9);
-        double last = 0;                                          // grows smoothly from there on
-        for (double v = 0; v < 40; v += 0.5) {
-            double drift = y - ShotLight.ahead(pose, 0, v, x, y)[1];
-            assertTrue(drift >= last && drift < last + 1.5);
-            last = drift;
+        double x = SimShotDatabase.CELL_OFFSET_IN, y = SimShotDatabase.RED_INIT_Y, far = x + 46;     // the cell opens to +x
+        for (double[] v : new double[][]{{0, 0}, {3, -5}, {Double.NaN, 0}}) {                       // the hold's own small corrections
+            DrivingShot d = new DrivingShot(far, y, v[0], v[1], x, y);
+            assertFalse(d.driving);
+            assertArrayEquals(new double[]{far, y, far, y, 0, 0, 1}, new double[]{d.aimX, d.aimY, d.speedX, d.speedY, d.rpm, d.lead, d.in}, 0);
         }
+        DrivingShot up = new DrivingShot(far, y, 0, 30, x, y), down = new DrivingShot(far, y, 0, -30, x, y);
+        assertEquals(y + 19, up.aimY, 1.5);                  // it lands 19 in further up: as if shot from there
+        assertEquals(-up.lead, down.lead, 1e-9);
+        assertEquals(Math.atan(19 / 46.0), up.lead, 0.04);   // facing -x, left is -y: aimed left of the cell
+        assertEquals(0, up.rpm, 1e-9);                       // sideways: only a place further off
+        assertTrue(Math.hypot(up.speedX - x, up.speedY - y) > 48);
+        DrivingShot away = new DrivingShot(far, y, 30, 0, x, y), at = new DrivingShot(far, y, -30, 0, x, y);
+        assertEquals(0, away.lead, 1e-9);
+        assertEquals(340, away.rpm, 5);                      // slower towards the hive by itself: more speed
+        assertTrue(at.rpm < 0);
+        assertTrue(new DrivingShot(x + 30, y, -30, 0, x, y).rpm > 400);       // close in it must go up steeply
+        assertTrue(new DrivingShot(x + 30, y, -45, 0, x, y).in < 0.5);        // and hardly any goes in
+        assertTrue(new DrivingShot(x + 62, y, 60, 0, x, y).in < 0.5);
+        double lead = 0;
+        for (double v = 0; v < 75; v += 0.5) {               // it all sets in smoothly
+            DrivingShot d = new DrivingShot(far, y, 0, v, x, y);
+            assertTrue(d.lead >= lead && d.lead < lead + Math.toRadians(3));
+            lead = d.lead;
+        }
+    }
+
+    /** When it turns round, the aim swings over: the rate says so, standing it says nothing. */
+    @Test public void theRateCountsTheSwingOfTheAim() {
+        ShotLight light = new ShotLight();
+        double[] pose = {SimShotDatabase.CELL_OFFSET_IN + 46, SimShotDatabase.RED_INIT_Y, Math.PI};
+        double t = 0, sum = 0;
+        for (; t < 1; t += 0.02) assertEquals(0, light.presetAim(pose, 0, 0, t)[1], 1e-9);
+        for (double v = 0; v <= 30; v += 1.5, t += 0.02) sum += 0.02 * (light.presetAim(pose, 0, v, t)[1] - light.presetAim(pose, 0, v)[1]);
+        for (int i = 0; i < 40; i++, t += 0.02) sum += 0.02 * (light.presetAim(pose, 0, 30, t)[1] - light.presetAim(pose, 0, 30)[1]);
+        assertEquals(light.presetAim(pose, 0, 30)[0] - light.presetAim(pose, 0, 0)[0], sum, 0.05);     // all of the swing, no more
+        assertTrue(Math.abs(light.presetAim(pose, 0, 30, t)[1] - light.presetAim(pose, 0, 30)[1]) < 0.02);
     }
 
     @Test public void everyReferenceAimsAtTheSamePlace() {

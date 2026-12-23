@@ -38,7 +38,7 @@ far past its range (`BallServos`).
 | A / Y | Shooter on at the A / Y speed. Also picks the scoring window (A or Y) the bursts plan from and the reports teach |
 | B | Shooter off. In a burst the feed stops too, until the right trigger is let go |
 | dpad up / down | All 4 pollen 50 rpm faster / slower, on top of the planned speeds (the A / Y window stays; A or Y again = back to 0) |
-| Right trigger | Shooter off: load (intake + supply). Shooter on: a burst (below). Hold it until all 4 pollen are out. Turning the shooter on while loading starts a fresh spin-up wait: the supply never feeds before the flywheel is ready. In a burst the intake gives the last pollen a short push ("Intake push") |
+| Right trigger | Shooter off: load (intake + supply). Shooter on: a burst (below). Hold it until all 4 pollen are out. Turning the shooter on while loading starts a fresh spin-up wait: the supply never feeds before the flywheel is ready. **While the left stick drives, the robot turns to the hive by itself and each pollen waits until it is aimed** ([Shooting while driving](#shooting-while-driving-23-dec-night)). In a burst the intake gives the last pollen a short push ("Intake push") |
 | Left trigger | Reverse (unjam) |
 | X | Flowers (`flower1`, `flower2`, opposite ways) up / down. Down: 0.66 and 0.63 (`FLOWER_1_DOWN`, `FLOWER_2_DOWN`), held. Up: 0, driven there and released after 1 s (`FLOWER_HOLD_UP` = true: held). Both go up at START, nothing moves at INIT |
 | Right stick click | Driver Station screen: short / with all details |
@@ -539,8 +539,7 @@ Simulate: `-Dline=0.072,0.072,0.068,0.072 -Dg19s=0.018 -Dsamps=0.7 -Disag=0.7 -D
 - **Only full bursts.** Fewer than 4 pollen counted or reported: no learning, and the auto adjust goes back to how it was before that burst. (How strong the
   flywheel's motor is, is measured between the bursts, so that goes on.)
 - **Undo (gamepad 2 share / back)** goes back to the whole state before the last reported burst, step by step.
-- **Driving while shooting:** a pollen flies 0.5-0.8 s and drifts along with the robot, at 30 in/s across about 18 in. Auto aim, the light and the speed now
-  count that in (`ShotLight.ahead`), from 6 in/s on, so the hold's small corrections don't swing the robot.
+- **Driving while shooting:** its own section, next.
 
 Simulated, 4 of 4 in, 24 reported bursts, 10 runs per place (7 places away from the wall: 30-60 in, 0-35 deg, table right or 100-250 rpm off):
 
@@ -552,17 +551,46 @@ Simulated, 4 of 4 in, 24 reported bursts, 10 runs per place (7 places away from 
 | At the wall, the shot got 120 rpm weaker | | 55 → 55% | 62 → 72% |
 | At the wall, the shot got 200 rpm weaker (12 / 28 runs) | 0 → 2% | 34 → 56% | 66 → 87% |
 
-Pollen in while driving, before → now (flight simulation, speed scatter 45 rpm, aim 2 deg):
-
-| From | 20 in/s across | 30 in/s across | 20 in/s away | 30 in/s away | 20 in/s toward |
-|---|---|---|---|---|---|
-| 48 in, straight | 7 → 100% | 0 → 100% | 49 → 97% | 8 → 75% | 96 → 99% |
-| 44 in, 25 deg | 9 → 99% | 0 → 99% | 67 → 99% | 20 → 75% | 97 → 96% |
-| 58 in, 10 deg | 1 → 97% | 0 → 95% | 31 → 84% | 4 → 64% | 76 → 100% |
-| 40 in, -40 deg | 3 → 100% | 0 → 99% | 93 → 99% | 40 → 82% | 85 → 86% |
-
-This needs the right position and the auto aim on (gamepad 1 right bumper). **Turning matters as much as speed:** on 23 Dec several bursts were shot 5-14 deg beside the cell by the robot's own position.
+This needs the right position. **Turning matters as much as speed:** on 23 Dec several bursts were shot 5-14 deg beside the cell by the robot's own position.
 At 48 in 8 deg costs about 0.6 of the 4 pollen. The middle of the opening is within 2 deg of the best aim from every side, so no extra table is needed for shots from the side.
+
+### Shooting while driving (23 Dec, night)
+
+**Only simulated, not on the robot yet.** Hold the right trigger while the left stick drives (shooter on, speed by distance on, position known):
+
+- **The robot turns to the hive by itself** and you keep driving. The right stick takes the turning back until the trigger is let go. Auto aim need not be on.
+- **It aims beside the hive on purpose:** a pollen flies 0.6-0.9 s and drifts along with the robot, at 30 in/s across about 18 in. The flywheel's speed counts
+  that in too: driving away it needs more, driving at the hive from far less, from close up much more (`DrivingShot`, from 6 in/s on).
+- **Each pollen waits until it is aimed:** within 6° to start, 9° during the burst, and only where at least half can go in. If you turn round or stop, a pollen on its
+  way is held again. Let go of the stick and it waits at most 0.6 s more, so a wrong position never blocks the burst. The screen says "WAITS: ..." and why.
+- **Your sticks are never slowed down.** At full stick the turning needs motor power too: up to ~17 % less way while the robot turns far.
+- **Standing nothing changes:** no turning by itself, no waiting, the same bursts to the last digit (`PhySim2`, 12 and 13 V, at the wall and from 40 in / 30°).
+- The light now counts the drive as well (before it did not, although this page said so): red = driving this fast this way, few go in.
+- Nothing is learned from these bursts ("the robot drove while it shot").
+
+Pollen in, of 4 (six robots of ~12 kg, 648 drives, shot at 30-60 in; 0.3 / 0.5 / 0.75 / 1 = how far the left stick is pushed). Before = heading held, trigger pulled while driving:
+
+| Drive | 0.3 | 0.5 | 0.75 | 1 | Before → now, all |
+|---|---|---|---|---|---|
+| Across | 3.9 | 3.9 | 3.5 | 3.5 | 0.1 → 3.7 |
+| Across, close to the hive | 3.6 | 3.6 | 3.4 | 3.1 | 0.3 → 3.4 |
+| Away from the hive | 3.9 | 3.8 | 3.8 | 3.7 | 0.3 → 3.8 |
+| Away at an angle | 4.0 | 3.8 | 3.8 | 3.9 | 0.2 → 3.9 |
+| In a curve | 3.9 | 3.8 | 3.5 | 3.4 | 0.3 → 3.7 |
+| Stop and go | 3.8 | 3.8 | 3.3 | 3.2 | 0.1 → 3.5 |
+| Left and right all the time | 4.0 | 3.3 | 2.7 | 2.4 | 0.4 → 3.1 |
+| At the hive | 3.8 | 3.1 | 2.3 | 1.8 | 0.8 → 2.8 |
+| At the hive, at an angle | 3.5 | 2.3 | 1.8 | 1.7 | 0.2 → 2.3 |
+| **All** | **3.8** | **3.5** | **3.1** | **3.0** | **0.3 → 3.3** |
+
+Standing in the same simulation: about 3.8 of 4. **So: slowly, across or away. Not at the hive:** closer than ~34 in few go in at any speed. A burst takes ~0.4 s longer than
+one pulled without aiming, more when the robot has to turn far first.
+
+What helped, in this order: the flywheel stays at the next pollen's aim instead of the most that scores (2.75 → 3.27; it can only coast down, and the aim drops when
+the driver stops), holding a pollen again until it is aimed, the speed table for driving away / at the hive, counting how fast the aim swings over when the robot speeds up.
+
+Repeat it: `WalkingSim` (the robot, with the real `BurstController`, `ShotLight` and `WalkingShot`) prints when and how each pollen leaves, `node tools/physim/walkin.cjs <its output>`
+flies them; `node tools/physim/driving_shots.cjs` makes the tables of `DrivingShot`. Settings: `SHOT_LEAD_*` and `SHOT_WALK_*`.
 
 ### The evening log of 23 Dec (23 bursts in TeleOp, 2 in auto)
 
@@ -1717,7 +1745,8 @@ The Driver Station shows "AIMED" within 2.5° (`AIM_DONE_DEG`), or how far it st
   aimed shot lands to one side, `AIM_EXIT_RIGHT_IN` corrects it: 1 in is about 1° (+ = aim further left).
 - It is the heading hold with the hive as its target, using the same gains. The turn rate needed to
   stay on the cell while driving is added directly, so it doesn't lag behind.
-- It only aims. The burst does not wait for it: watch for "AIMED" before pulling the trigger.
+- Standing, it only aims and the burst does not wait for it: watch for "AIMED" before pulling the trigger. While driving the burst waits,
+  see [Shooting while driving](#shooting-while-driving-23-dec-night).
 - While the robot drives it aims beside the cell on purpose, against the drive: the pollen drifts along with the robot (since 23 Dec night).
 
 Simulated with `python tools/physim/drivesim2d.py aim` on 21 robot variants (9–20 kg, different grip and
