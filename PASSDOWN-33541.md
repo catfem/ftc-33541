@@ -7,18 +7,18 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 
 ## In one minute
 
-- **On the robot now:** commit `139cc8e`, everything of 23 Dec below, installed 23 Dec 13:49 (hub and laptop file identical; Pinpoint and color
-  sensor found at the start). Before it: `94754af` (13:37), the team's own build of 23 Dec 13:06, and `d4e08f2` of 22 Dec 22:03.
+- **On the robot now:** commit `9354d5e`, everything of 23 Dec below, installed 23 Dec 13:56 (hub and laptop file identical; Pinpoint and color
+  sensor found at the start). Before it: `139cc8e` (13:49), `94754af` (13:37), the team's own build of 23 Dec 13:06, and `d4e08f2` of 22 Dec 22:03.
 - **New in it, not tried on the robot yet:** the closed gate holds with power again, and one ball with a dip in it is not counted twice (3 balls, 4 shown).
 - **The color sensor was turned another way** (team, 23 Dec ~13:46). Checked with a log of 4 loads: the limits stay. That log showed one more
-  mistake, fixed but **NOT on the robot yet:** the 4th ball spat out was sometimes not counted, so the next 3 showed 4.
+  mistake, fixed and installed 13:56, not tried yet: the 4th ball spat out was sometimes not counted, so the next 3 showed 4.
 - **Tested on the PC only** (156 unit tests, all simulators) except where a line says otherwise. The team has run OpModes with builds of
   23 Dec (hub logs of 12:36 to 13:16), those logs have not been read yet.
 - **Backup from before it:** git tag `robot-before-goal-22dec`, and the folder
   `StudioProjects/ftc33541-backups/20261222_before_goal_auto_ui`.
 - **Pushed only as a backup:** `backup/20261223-1013` on GitHub, up to `94754af`. The branch `team33541-odometry-sideways` itself is only on this laptop.
 
-## New on 23 Dec (on the robot since 13:37, last install 13:49)
+## New on 23 Dec (on the robot since 13:37, last install 13:56)
 
 | What | In short | README |
 |---|---|---|
