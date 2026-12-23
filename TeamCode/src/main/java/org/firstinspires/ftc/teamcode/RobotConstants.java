@@ -189,18 +189,10 @@ public class RobotConstants {
     /** Which way the shooter fires, degrees from the robot's front (0 = forward, 180 = backward). */
     public static double SHOOTER_FACING_DEG = 0;
     /**
-     * Default distance from the robot's centre to the middle of the raised cell's opening when a
-     * burst scores (in): the robot's back against the wall, where every reported burst was shot from.
-     * Used with one mark; two or more marks from different angles measure it.
-     */
-    public static double SHOT_RANGE_IN = 48;
-    /** Weight of that default against the marks (1 = as much as one mark's position). */
-    public static double SHOT_RANGE_PRIOR_WEIGHT = 0.2;
-    /**
      * SPEED BY DISTANCE (22 Dec 2026, team: "the robot should be able to shoot at any distance"): with a
      * position and a selected cell, every pollen's aim follows the distance and angle to it
      * (subsystems/DistanceSpeed). 0 change with the back against the wall, where the scoring window
-     * was learned. Gamepad 1 START toggles it; the Y speed and marked spots never follow.
+     * was learned. Gamepad 1 START toggles it; the Y speed never follows.
      */
     public static boolean SHOT_SPEED_BY_DISTANCE = true;
     /**
@@ -217,18 +209,9 @@ public class RobotConstants {
     /** A report of a burst shot away from the wall moves that distance's speed by this much when all
      *  reported pollen were LOW (up) or HIGH (down), less when only some were (rpm). */
     public static double DISTANCE_LEARN_RPM = 120;
-    /** Marked spots: green within this distance of the mark (in). A mark only proves its own spot; the
-     *  presets carry their own, wider areas (at 4400 rpm straight on: 32-51 in). */
-    public static double SHOT_LIGHT_DIST_IN = 2.0;
-    /** Manually marked zone either side of the mark. Presets use the simulated angular spans. */
-    public static double SHOT_ZONE_HALF_ANGLE_DEG = 45;
     /** Separate aim cue within this angle of the hive (deg). Simulated at the best spot, 4400 rpm: 3.1 of 4
      *  in when aimed, 2.6-2.8 at 6 deg off, 2.1-2.4 at 10 (was 10). */
     public static double SHOT_LIGHT_ANGLE_DEG = 6;
-    /** Marks this far apart in direction count as measuring the distance (telemetry only). */
-    public static double SHOT_LIGHT_MIN_SPREAD_DEG = 15;
-    /** Gamepad 2 START held this long: clear all marks. */
-    public static double SHOT_LIGHT_CLEAR_HOLD_S = 1.5;
 
     // ---------------------------------------------------------------- field-centric drive + holds
     /** Gamepad 1 left stick moves the robot on the FIELD (away from the driver = forward). */

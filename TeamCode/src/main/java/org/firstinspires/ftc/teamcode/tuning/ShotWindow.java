@@ -125,6 +125,18 @@ public class ShotWindow {
         seed();
     }
 
+    /** The same reports and burst shape, not fitted yet: the fit of a new report runs on a copy, beside the drive loop. */
+    ShotWindow copy() {
+        ShotWindow w = new ShotWindow();
+        w.obs.addAll(obs);
+        System.arraycopy(offsets, 0, w.offsets, 0, offsets.length);
+        w.shapeN = shapeN;
+        return w;
+    }
+
+    /** Does the slow part now (the first lo(), hi() or plan after a report does it otherwise). */
+    void prepare(String tag) { fit(tag); }
+
     /**
      * The 19 Dec 2026 reports of THIS build (26 bursts, 19 Dec 01:47-02:04 laptop time, the 18 Dec
      * nonstop burst, 12.1-13.3 V): 80 pollen, "speed + I/L/H + pollen 0-3", oldest first. Pollen 1

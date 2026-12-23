@@ -8,6 +8,7 @@ import org.firstinspires.ftc.teamcode.tuning.ShotWindow;
 
 import java.io.File;
 import java.util.Locale;
+import java.util.concurrent.Executor;
 
 import static org.firstinspires.ftc.teamcode.RobotConstants.*;
 
@@ -22,7 +23,8 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * launch angle is not measured). So a gamepad 2 report of a burst shot AWAY from the wall teaches the
  * distance it was shot from: DISTANCE_LEARN_RPM up when all of it was LOW, down when all was HIGH,
  * fading out 8 in nearer and farther. It never moves the wall window, and a wall report never
- * moves this. Saved in FIRST/settings/33541_shot_distance.txt. Nothing is learned without a report.
+ * moves this. What a shot from the side teaches about the wall's own distance (48-52 in) counts only from the side: from
+ * 10 deg on, all of it from 20 deg. Saved in FIRST/settings/33541_shot_distance.txt. Nothing is learned without a report.
  *
  * Range (in) from the robot centre to the middle of the raised cell's opening; bearing (deg) from
  * the way the opening faces.
@@ -49,7 +51,7 @@ public class DistanceSpeed {
      */
     public double rpm(double range, double bearing) {
         double f = inFront(range, bearing);
-        return f <= 0 ? 0 : f * ((table(SimShotDatabase.LOWEST, range, bearing) + table(SimShotDatabase.HIGHEST, range, bearing)) / 2 + learned(range));
+        return f <= 0 ? 0 : f * ((table(SimShotDatabase.LOWEST, range, bearing) + table(SimShotDatabase.HIGHEST, range, bearing)) / 2 + learned(range, bearing));
     }
 
     /**
@@ -73,15 +75,21 @@ public class DistanceSpeed {
         return (1 - u) * ((1 - v) * t[i][j] + v * t[i][j + 1]) + u * ((1 - v) * t[i + 1][j] + v * t[i + 1][j + 1]);
     }
 
-    /** The reports' part at this distance. */
-    double learned(double range) {
+    /** The reports' part here. */
+    double learned(double range, double bearing) {
         double r = clamp((range - NODE_R0) / NODE_STEP, NODES - 1);
         int i = Math.min((int) r, NODES - 2);
-        return learned[i] + (r - i) * (learned[i + 1] - learned[i]);
+        double a = node(i, bearing);
+        return a + (r - i) * (node(i + 1, bearing) - a);
     }
 
-    /** One report of a burst shot from this distance. Returns the change there (rpm). */
-    public double learn(double range, int[] codes) {
+    /** At the wall's distance the reports' part is only for shots from the side: straight on the scoring window has it all. */
+    private double node(int i, double bearing) {
+        return atWall(NODE_R0 + i * NODE_STEP, 0) ? learned[i] * clamp((Math.abs(bearing) - 10) / 10, 1) : learned[i];
+    }
+
+    /** One report of a burst shot from here. Returns the change here (rpm). */
+    public double learn(double range, double bearing, int[] codes) {
         before = learned.clone();
         int reported = 0, up = 0;
         for (int c : codes) {
@@ -91,14 +99,14 @@ public class DistanceSpeed {
             else if (c == ShotWindow.HIGH) up--;
         }
         if (reported == 0) return 0;
-        double was = learned(range);
+        double was = learned(range, bearing);
         for (int i = 0; i < NODES; i++) {
             double r = NODE_R0 + i * NODE_STEP, weight = 1 - Math.abs(r - range) / REACH_IN;
-            if (weight <= 0 || atWall(r, 0)) continue;     // the wall belongs to the scoring window
+            if (weight <= 0 || atWall(r, bearing)) continue;   // straight on the wall belongs to the scoring window
             double next = learned[i] + weight * DISTANCE_LEARN_RPM * up / reported;
             learned[i] = Math.max(-MAX_LEARNED, Math.min(MAX_LEARNED, next));
         }
-        return learned(range) - was;
+        return learned(range, bearing) - was;
     }
 
     /** Takes back the last learn(). */
@@ -137,15 +145,18 @@ public class DistanceSpeed {
         }
     }
 
-    public void save() {
+    /** Saves it as it is now; the writer does the writing (BurstController: not in the drive loop). */
+    public void save(Executor writer) {
         if (!ShooterGainStore.persist) return;
-        try {
-            StringBuilder sb = new StringBuilder("# rpm the reports added at each distance (in) from the cell\n");
-            for (int i = 0; i < NODES; i++)
-                sb.append(String.format(Locale.US, "in %.0f %.1f\n", NODE_R0 + i * NODE_STEP, learned[i]));
-            ReadWriteFile.writeFile(file(), sb.toString());
-        } catch (RuntimeException ignored) {
-            // can't save: keep going
-        }
+        StringBuilder sb = new StringBuilder("# rpm the reports added at each distance (in) from the cell\n");
+        for (int i = 0; i < NODES; i++)
+            sb.append(String.format(Locale.US, "in %.0f %.1f\n", NODE_R0 + i * NODE_STEP, learned[i]));
+        writer.execute(() -> {
+            try {
+                ReadWriteFile.writeFile(file(), sb.toString());
+            } catch (RuntimeException ignored) {
+                // can't save: keep going
+            }
+        });
     }
 }

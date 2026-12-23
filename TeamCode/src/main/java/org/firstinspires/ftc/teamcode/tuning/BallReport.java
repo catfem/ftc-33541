@@ -33,6 +33,7 @@ public class BallReport {
     private final Status[] balls = new Status[BALLS];
     private final Gamepad prev = new Gamepad();
     private int selected = 0, seenBurst = 0;
+    private boolean learning = false;
     private String lastAction = "Shoot a burst, then report pollen 1-4 here";
 
     public BallReport() {
@@ -50,6 +51,10 @@ public class BallReport {
      */
     public String update(Gamepad g, BurstController burst) {
         String submitted = null;
+        if (learning && !burst.isLearning()) {               // what it learned, once it is done (beside the drive loop)
+            learning = false;
+            lastAction = burst.getLastAction();
+        }
         if (burst.getBurstsDone() != seenBurst) {            // a new burst to report
             seenBurst = burst.getBurstsDone();
             clear();
@@ -66,10 +71,11 @@ public class BallReport {
             burst.adjustTrim(selected, -RobotConstants.POLLEN_TRIM_STEP);
             lastAction = burst.getLastAction();
         }
-        if (g.a && !prev.a) mark(Status.IN);
+        // not with START held: START + A / B is how the Driver Station assigns gamepads
+        if (g.a && !prev.a && !g.start) mark(Status.IN);
         if (g.x && !prev.x) mark(Status.LOW);
         if (g.y && !prev.y) mark(Status.HIGH);
-        if (g.b && !prev.b) mark(Status.MISS);
+        if (g.b && !prev.b && !g.start) mark(Status.MISS);
 
         if (g.right_bumper && !prev.right_bumper) {
             StringBuilder sb = new StringBuilder();
@@ -77,6 +83,7 @@ public class BallReport {
             submitted = "REPORT_burst" + seenBurst + "_" + sb;
             burst.applyReport(balls.clone());
             lastAction = burst.getLastAction();
+            learning = burst.isLearning();
             g.rumbleBlips(2);
             clear();
         }

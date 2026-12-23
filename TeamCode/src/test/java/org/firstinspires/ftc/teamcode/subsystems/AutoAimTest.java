@@ -3,27 +3,16 @@ package org.firstinspires.ftc.teamcode.subsystems;
 import org.firstinspires.ftc.teamcode.RobotConstants;
 import org.firstinspires.ftc.teamcode.control.TurnLoop;
 import org.firstinspires.ftc.teamcode.web.FieldStart;
-import org.junit.After;
-import org.junit.Before;
 import org.junit.Test;
 
 import static org.junit.Assert.*;
 
 public class AutoAimTest {
-    private boolean persist;
-
-    @Before public void noFiles() {
-        persist = ShotLight.persist;
-        ShotLight.persist = false;
-    }
-
-    @After public void restore() { ShotLight.persist = persist; }
-
     @Test public void turnsTheShotOntoTheSelectedCellForBothCellsAndAlliances() {
         for (int blue = 0; blue < 2; blue++) for (int far = 0; far < 2; far++) {
             ShotLight light = new ShotLight();
             if (blue == 1) light.toggleAlliance();
-            if (far == 1) light.nextGuide();
+            if (far == 1) light.nextCell();
             double side = blue == 1 ? -1 : 1, out = far == 1 ? -side : side;
             double cellX = out * SimShotDatabase.CELL_OFFSET_IN, cellY = side * SimShotDatabase.RED_INIT_Y;
             for (double bearing : new double[]{-60, -20, 0, 45}) for (double heading = -170; heading < 190; heading += 40) {

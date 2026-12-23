@@ -1,0 +1,99 @@
+# Copy the robot's CSV logs from the Control Hub to this computer, then delete them on the hub to free its storage.
+#
+#   .\pull-logs.ps1             copy, check every copy, delete the checked ones on the hub
+#   .\pull-logs.ps1 -CopyOnly   copy and check only: nothing is deleted
+#
+# The logs go to robot-logs\<day>\ in this project (not in git). A log is deleted on the hub only after its copy here has
+# the same MD5 checksum. Only our own logs (33541_*.csv) are touched: no settings, nothing of the FTC SDK.
+# Refuses while an OpMode is running (its log is still growing).
+#
+# Needs: the Control Hub connected over USB (or adb over Wi-Fi) and Android Studio's SDK installed.
+# If Windows blocks the script: powershell -ExecutionPolicy Bypass -File .\pull-logs.ps1
+param([switch]$CopyOnly, [string]$Adb, [string]$To)
+
+$ErrorActionPreference = 'Continue'
+function Say($msg) { Write-Host "[logs] $msg" }
+
+$hubDir = '/sdcard/FIRST/data'
+if (-not $To) { $To = Join-Path $PSScriptRoot 'robot-logs' }
+if (-not $Adb) {
+    $sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { Join-Path $env:LOCALAPPDATA 'Android\Sdk' }
+    $Adb = Join-Path $sdk 'platform-tools\adb.exe'
+}
+if (-not (Test-Path $Adb)) { Say "FAIL: adb not found at $Adb"; exit 1 }
+
+# --- hub connected? Only a Control Hub: the Driver Hub shows up over adb too.
+$devices = @(& $Adb devices -l 2>$null | Where-Object { $_ -match '^\S+\s+device\s' })
+$hub = @($devices | Where-Object { $_ -match 'model:Control_Hub' })
+if ($hub.Count -eq 0) {
+    if ($devices -match 'model:Driver_Hub') { Say 'FAIL: this is the DRIVER Hub. Plug the USB cable into the CONTROL Hub.' }
+    else { Say 'FAIL: Control Hub not connected over adb (plug in USB)' }
+    exit 1
+}
+$env:ANDROID_SERIAL = ($hub[0] -split '\s+')[0]      # every adb command below goes to this hub
+
+# Our logs on the hub: name -> size (bytes), or $null when the hub didn't answer.
+function Get-HubLogs {
+    $out = @(& $Adb shell "cd $hubDir && for f in 33541_*.csv; do [ -f `$f ] && stat -c '%s %n' `$f; done; echo END" 2>$null)
+    if (-not ($out | Where-Object { $_.Trim() -eq 'END' })) { return $null }
+    $logs = @{}
+    foreach ($line in $out) {
+        # nothing but this kind of name is ever copied or deleted
+        if ($line.Trim() -match '^(\d+) (33541_[A-Za-z0-9_-]+\.csv)$') { $logs[$Matches[2]] = [long]$Matches[1] }
+    }
+    return $logs
+}
+function Get-HubFree {
+    $c = ("$(& $Adb shell "df -h $hubDir | tail -1" 2>$null)").Trim() -split '\s+'      # filesystem, size, used, free, ...
+    if ($c.Count -ge 5) { $c[3] } else { '?' }
+}
+function Get-Md5($file) { (Get-FileHash $file -Algorithm MD5).Hash.ToLower() }
+
+# --- OpMode running? (a log that grows; the hub has no clock battery, so sizes are compared, not times)
+$first = Get-HubLogs
+Start-Sleep -Milliseconds 2500
+$logs = Get-HubLogs
+if ($null -eq $first -or $null -eq $logs) { Say 'FAIL: lost the connection to the hub (check the cable and the plugs). Nothing deleted.'; exit 1 }
+foreach ($name in $logs.Keys) {
+    if ($first[$name] -ne $logs[$name]) { Say "REFUSED: an OpMode is running ($name is still growing). Stop it first."; exit 2 }
+}
+if ($logs.Count -eq 0) { Say "No logs on the hub. Free space there: $(Get-HubFree)"; exit 0 }
+$mb = ($logs.Values | Measure-Object -Sum).Sum / 1MB
+Say ('{0} logs on the hub, {1:n1} MB. Free space there: {2}' -f $logs.Count, $mb, (Get-HubFree))
+
+# --- copy, check, delete: one log at a time, so a pulled cable costs nothing
+$copied = 0; $deleted = 0; $freed = 0; $failed = @()
+foreach ($name in ($logs.Keys | Sort-Object)) {
+    $day = if ($name -match '_(\d{4})(\d\d)(\d\d)_\d{6}\.csv$') { "$($Matches[1])-$($Matches[2])-$($Matches[3])" } else { 'other' }
+    $dir = Join-Path $To $day
+    New-Item -ItemType Directory -Force $dir | Out-Null
+    $there = ((& $Adb shell "md5sum $hubDir/$name" 2>$null | Out-String).Trim() -split '\s+')[0]
+    if ($there -notmatch '^[0-9a-f]{32}$') { $failed += $name; Say "$name : the hub didn't answer, kept there"; continue }
+
+    # Already here from an earlier run? Another log with the same name (the hub's clock was wrong) gets a number.
+    $file = Join-Path $dir $name; $n = 2
+    while ((Test-Path $file) -and (Get-Md5 $file) -ne $there) {
+        $file = Join-Path $dir ($name -replace '\.csv$', "-$n.csv"); $n++
+    }
+    if (-not (Test-Path $file)) {
+        $part = "$file.part"
+        & $Adb pull "$hubDir/$name" $part 2>$null | Out-Null
+        if (-not (Test-Path $part) -or (Get-Md5 $part) -ne $there) {
+            Remove-Item $part -ErrorAction SilentlyContinue
+            $failed += $name; Say "$name : the copy is not the same, kept on the hub"; continue
+        }
+        Move-Item $part $file
+        $copied++
+    }
+    if ($CopyOnly) { continue }
+
+    $gone = (& $Adb shell "rm $hubDir/$name && echo GONE" 2>$null | Out-String).Trim()
+    if ($gone -eq 'GONE') { $deleted++; $freed += $logs[$name] }
+    else { $failed += $name; Say "$name : copied, but the hub couldn't delete it" }
+}
+
+Say "$copied new logs copied to $To"
+if ($CopyOnly) { Say 'Nothing deleted on the hub (-CopyOnly).' }
+else { Say ('{0} logs deleted on the hub: {1:n1} MB freed. Free space there now: {2}' -f $deleted, ($freed / 1MB), (Get-HubFree)) }
+if ($failed.Count -gt 0) { Say "FAIL: $($failed.Count) logs not finished, see above. Run it again."; exit 3 }
+Say 'DONE'

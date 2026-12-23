@@ -247,22 +247,18 @@ public final class FieldView {
                 sb.append(",\"x\":"); num(sb, zone.x, 2);
                 sb.append(",\"y\":"); num(sb, zone.y, 2);
                 sb.append(",\"radius\":"); num(sb, zone.radius, 2);
-                sb.append(",\"tolerance\":"); num(sb, zone.tolerance, 2);
                 sb.append(",\"step\":"); num(sb, SimShotDatabase.RANGE_STEP_IN, 2);
                 sb.append(",\"axis\":"); num(sb, zone.axis, 6);
-                sb.append(",\"halfAngle\":"); num(sb, zone.halfAngle, 6);
                 sb.append(",\"point\":["); num(sb, zone.pointX, 3);
                 sb.append(','); num(sb, zone.pointY, 3);
                 sb.append(','); num(sb, zone.pointHeading, 6);
                 sb.append(']');
-                if (zone.arcs != null) {
-                    sb.append(",\"expected\":"); num(sb, zone.expected, 1);
-                    int known = zone.arcs == ZONES[0].arcs ? 0 : zone.arcs == ZONES[1].arcs ? 1 : -1;
-                    if (known >= 0) sb.append(",\"cell\":").append(known);        // the page has these from autosJson
-                    else {
-                        sb.append(",\"arcs\":"); rows(sb, zone.arcs);
-                        sb.append(",\"spots\":"); rows(sb, zone.spots);
-                    }
+                sb.append(",\"expected\":"); num(sb, zone.expected, 1);
+                int known = zone.arcs == ZONES[0].arcs ? 0 : zone.arcs == ZONES[1].arcs ? 1 : -1;
+                if (known >= 0) sb.append(",\"cell\":").append(known);        // the page has these from autosJson
+                else {
+                    sb.append(",\"arcs\":"); rows(sb, zone.arcs);
+                    sb.append(",\"spots\":"); rows(sb, zone.spots);
                 }
                 sb.append('}');
             }

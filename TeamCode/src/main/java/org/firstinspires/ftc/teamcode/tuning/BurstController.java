@@ -12,7 +12,15 @@ import org.firstinspires.ftc.teamcode.subsystems.Shooter;
 import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import java.util.function.DoubleSupplier;
+import java.util.function.Supplier;
 
 import static org.firstinspires.ftc.teamcode.RobotConstants.*;
 
@@ -53,13 +61,17 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * pollen's aim is then the wall's aim + DistanceSpeed.rpm (0 at the wall, where the window was
  * learned). Fixed when a burst starts. No spot, the Y speed, or no window yet: the wall's aims.
  *
+ * GAMEPAD 1 DPAD UP / DOWN: the target's change from the A / Y speed goes onto every pollen's aim.
+ *
  * AUTO ADJUST (AutoAdjust, 23 Dec 2026): how much speed a pollen takes, how hard the flywheel's motor pushes and how much
  * longer a pollen must wait that leaves too slow are measured in every burst and used at once.
  *
  * LEARNING where the pollen land: only a gamepad 2 report (applyReport) does that: the reported pollen go into
  * the scoring window (edges + burst shape), which plans the next start speed. A burst on its own
  * never changes the window. A burst shot away from the wall teaches its distance (DistanceSpeed), not the
- * window. A second report of the same burst replaces the first; undoReport takes it back.
+ * window. One shot from there WITHOUT the speed for that distance, or from an unknown place, teaches nothing (Y: its own
+ * window). The fit and the files are done beside the drive loop (WORKER), which takes the new window when it is ready.
+ * A second report of the same burst replaces the first; undoReport takes it back.
  * A burst with fewer than 4 pollen counted teaches pollen 1 only (two pollen close together can
  * look like one hit, and then the later speeds belong to the wrong pollen).
  */
@@ -75,7 +87,28 @@ public class BurstController {
     private final PollenDetector detector = new PollenDetector();
     private final AutoAdjust adjust = AutoAdjust.shared();
     private boolean learnTook = false;
-    private final ShotWindow window = new ShotWindow();
+    /** What the loop plans from: only read. The reports go into the learner, and a fitted copy of that takes its place. */
+    private ShotWindow window = new ShotWindow();
+    private final ShotWindow learner;
+    /** One thread for all OpModes: learns, fits and saves in the order of the reports. */
+    private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "33541 reports");
+        t.setDaemon(true);
+        return t;
+    });
+    private final AtomicReference<Learned> learned = new AtomicReference<>();
+    /** Reports and undos given to the learner, and how many of them are in the window. */
+    private int asked = 0, taken = 0;
+    /** What to say once the newest report is in the window (null: nothing). */
+    private Supplier<String> tell = null;
+    private static final class Learned {
+        final int number;
+        final String tag, error;
+        final ShotWindow window;
+        Learned(int number, String tag, ShotWindow window, String error) {
+            this.number = number; this.tag = tag; this.window = window; this.error = error;
+        }
+    }
     private ShotWindow.Plan plan = null;
     private String planTag = "A";
     /**
@@ -98,7 +131,11 @@ public class BurstController {
     private double range = Double.NaN, bearing = Double.NaN;
     private double burstRange = Double.NaN, burstBearing = Double.NaN, burstDistanceRpm = 0;
     private double lastRange = Double.NaN, lastBearing = Double.NaN, lastDistanceRpm = 0;
-    private boolean learnedDistance = false, aKnown = false;
+    private boolean burstFollowed = false, lastFollowed = false, aKnown = false;
+    /** What the last report taught. */
+    private enum Taught { NOTHING, WINDOW, DISTANCE }
+    private Taught taught = Taught.NOTHING;
+    private String taughtTag = "A";
 
     // ---- battery (start-speed trim) and the flywheel now
     private double startVolts = 0, rpmNow = 0;
@@ -176,17 +213,68 @@ public class BurstController {
     private static final double BATTERY_WARN_IN = 0.15;
 
     public BurstController() {
+        if (simClock == null) {
+            try {
+                WORKER.submit(() -> { }).get(2, TimeUnit.SECONDS);   // the last OpMode's reports are saved first
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } catch (ExecutionException | TimeoutException ignored) {
+                // read what is there
+            }
+        }
         window.load();
+        learner = window.copy();
         distance.load();
-        windowChanged();
+        windowChanged("A");
     }
 
-    /** The A window was loaded or taught: is there one, and pollen 1's best speed from it. */
-    private void windowChanged() {
+    /** This window was loaded or taught: is there one for A, and pollen 1's best speed from it. */
+    private void windowChanged(String tag) {
         aKnown = window.known("A");
-        freeStart = aKnown ? planFor("A", SHOOTER_MAX_RPM, SHOOTER_MAX_RPM).start : Double.NaN;
+        if (tag.equals("A")) freeStart = aKnown ? planFor("A", SHOOTER_MAX_RPM, SHOOTER_MAX_RPM).start : Double.NaN;
         planT = -10;                                         // re-plan now
     }
+
+    /** Beside the drive loop; in the PC simulation, with its own time, at once. */
+    private static void inBackground(Runnable r) {
+        if (simClock != null) r.run();
+        else WORKER.execute(r);
+    }
+
+    /** The learner takes this change, saves it and fits a new window, which the loop then takes (takeLearned). */
+    private void teach(String tag, Consumer<ShotWindow> change) {
+        final int number = ++asked;
+        inBackground(() -> {
+            try {
+                change.accept(learner);
+                learner.save();
+                ShotWindow next = learner.copy();
+                next.prepare(tag);
+                learned.set(new Learned(number, tag, next, null));
+            } catch (RuntimeException e) {                   // out of a thread of its own it would close the robot app
+                learned.set(new Learned(number, tag, null, e.toString()));
+            }
+        });
+        if (simClock != null) takeLearned();
+    }
+
+    /** Every loop outside a burst: is a new window ready? */
+    private void takeLearned() {
+        Learned l = learned.getAndSet(null);
+        if (l == null) return;
+        taken = l.number;
+        if (l.window != null) {
+            window = l.window;
+            windowChanged(l.tag);
+        }
+        if (isLearning()) return;                            // a newer report is still on its way
+        if (l.error != null) lastAction = "!! Report NOT learned: " + l.error;
+        else if (tell != null) lastAction = tell.get();
+        tell = null;
+    }
+
+    /** A report is still being learned (a moment, beside the drive loop). */
+    public boolean isLearning() { return taken < asked; }
 
     /**
      * Where the robot stands: inches from its centre to the cell's opening, and degrees off the way
@@ -208,10 +296,15 @@ public class BurstController {
         return followsDistance() ? distance.rpm(range, bearing) : 0;
     }
 
+    /** Gamepad 1 dpad up / down: how much the driver moved the target from the A / Y speed (rpm). */
+    private double driverRpm(double target) {
+        return target <= 0 ? 0 : target - (tagFor(target).equals("Y") ? SHOOTER_FAR_RPM : SHOOTER_NEAR_RPM);
+    }
+
     /** How far pollen 1's best speed here is above what the flywheel reaches on this battery (rpm, 0: it does). */
     public double getShortRpm() {
         if (topRpm <= 0 || Double.isNaN(freeStart)) return 0;
-        return Math.max(0, freeStart + getDistanceRpm() + POLLEN_TRIM_RPM[0] - startBatteryTrim()
+        return Math.max(0, freeStart + driverRpm(liveTarget) + getDistanceRpm() + POLLEN_TRIM_RPM[0] - startBatteryTrim()
                 - Math.min(reachStart(), SHOOTER_MAX_RPM));
     }
 
@@ -332,6 +425,7 @@ public class BurstController {
      */
     public double update(double now, boolean shooterOn, double target, double rpm, double power,
                          double voltage, FlywheelModel model, boolean feeding, boolean held) {
+        if (!burstActive) takeLearned();
         line.update(now, supplyRuns ? 1 : 0, voltage);
         if (supplyRuns && now - ranT < 0.2) ranS += now - ranT;
         ranT = now;
@@ -392,6 +486,7 @@ public class BurstController {
             hits = 0;
             detector.reset();
             liveBurstNo = 0;
+            liveTarget = 0;                                  // the driver's change (driverRpm) goes with it
             return Double.NaN;
         }
 
@@ -409,8 +504,9 @@ public class BurstController {
             liveBurstNo = bursts + 1;
             lastExitRpm = Double.NaN;
             readySince = steadySince = -1;
-            burstRange = followsDistance() ? range : Double.NaN;
-            burstBearing = followsDistance() ? bearing : Double.NaN;
+            burstRange = range;
+            burstBearing = bearing;
+            burstFollowed = followsDistance();
             burstDistanceRpm = getDistanceRpm();
             startAim = startRpm(target);
             startHold = startAim + startSag();
@@ -568,7 +664,9 @@ public class BurstController {
                     && speedOnArrival(now, rpm, voltage, model, 0) >= startRpm(target) - (plan.start - plan.least);
             return fullPower ? 1.0 : hold(model, currentAim, rpm, voltage);
         }
-        if (!burstActive || !feeding || hits >= BALLS_PER_BURST) return Double.NaN;
+        if (!feeding) return Double.NaN;
+        // All 4 counted and the trigger still held: on at pollen 4's aim. One may have been counted twice, and the next burst
+        // starts from about there; the A / Y speed itself is up to 600 rpm higher.
         currentAim = startAim;
         if (hits == 0) {
             // Pollen 1 starts squeezing ~0.1 s before it is detected, and every bit of speed it
@@ -579,7 +677,7 @@ public class BurstController {
             // Each pollen its own aim: the supply lets it go there. The flywheel speeds on at full power to the highest that
             // scores as well: a late pollen then leaves the next one less to win back.
             currentAim = aims[Math.min(hits, N - 1)];
-            double up = most[Math.min(hits, N - 1)];
+            double up = hits < N ? most[hits] : aims[N - 1];
             fullPower = rpm < up - 15;
             return fullPower ? 1.0 : hold(model, up, rpm, voltage);
         }
@@ -631,7 +729,7 @@ public class BurstController {
     private double startRpm(double target) {
         double max = MODEL_CONTROL ? reachStart() : SHOOTER_MAX_RPM;
         if (perPollen()) return pollenAim(0, target);
-        return Range.clip((plan != null ? plan.start : target + BURST_START_BOOST_RPM) - startBatteryTrim(),
+        return Range.clip((plan != null ? plan.start + driverRpm(target) : target + BURST_START_BOOST_RPM) - startBatteryTrim(),
                 0, Math.min(max, SHOOTER_MAX_RPM));
     }
 
@@ -642,10 +740,10 @@ public class BurstController {
 
     /**
      * Per-pollen aim of pollen k: the window's best speed for it (no window yet: the A / Y speed),
-     * plus its trim and the distance's, minus the high-battery trim; at most what the flywheel can reach.
+     * plus its trim, the driver's change and the distance's, minus the high-battery trim; at most what the flywheel can reach.
      */
     private double pollenAim(int k, double target) {
-        double base = plan != null ? plan.speeds[k] : target;
+        double base = plan != null ? plan.speeds[k] + driverRpm(target) : target;
         double max = k == 0 ? reachStart() : reach();
         return Range.clip(base + getDistanceRpm() + POLLEN_TRIM_RPM[k] - startBatteryTrim(), 0, Math.min(max, SHOOTER_MAX_RPM));
     }
@@ -692,6 +790,7 @@ public class BurstController {
         lastRange = burstRange;
         lastBearing = burstBearing;
         lastDistanceRpm = burstDistanceRpm;
+        lastFollowed = burstFollowed;
         lastTag = planTag;                                   // planTag is fixed while a burst runs
         lastAction = got + " pollen in " + getLastBurstInfo() + (lastUnsure ? " (count unsure: only pollen 1 is learned)" : "")
                 + " - report them on gamepad 2 (RB = submit)";
@@ -732,31 +831,44 @@ public class BurstController {
         if (pollenLog != null) pollenLog.report(now(), bursts, st);
 
         String tag = lastTag != null ? lastTag : tagFor(lastTarget);
-        if (learnedBurst == bursts) undoLearned();           // replaces this burst's earlier report
+        boolean again = learnedBurst == bursts;              // replaces this burst's earlier report
         learnedBurst = bursts;
-        learnedDistance = !Double.isNaN(lastRange) && !DistanceSpeed.atWall(lastRange, lastBearing);
-        if (learnedDistance) {
+        tell = null;
+        boolean wall = DistanceSpeed.atWall(lastRange, lastBearing);
+        taughtTag = tag;
+        taught = !tag.equals("A") || wall ? Taught.WINDOW : lastFollowed ? Taught.DISTANCE : Taught.NOTHING;
+        if (taught == Taught.NOTHING) {
+            // The wall's speeds, shot from somewhere else: says nothing about the wall, nor about that distance's own speed.
+            lastAction = String.format(Locale.US, "Report %d/%d IN counted, NOT learned: %s", in, reported, Double.isNaN(lastRange + lastBearing)
+                    ? "no position, so nobody knows where that burst was shot from"
+                    : String.format(Locale.US, "shot from %.0f in, but not with the speed for that distance", lastRange));
+            return;
+        }
+        if (taught == Taught.DISTANCE) {
             // Shot from somewhere else: this distance learns, the wall's tuned window stays as it is.
-            double change = distance.learn(lastRange, codes);
-            distance.save();
+            if (again) distance.undoLast();
+            double change = distance.learn(lastRange, lastBearing, codes);
+            distance.save(BurstController::inBackground);
             lastAction = String.format(Locale.US, "Report %d/%d IN learned for %.0f in: %+.0f rpm there (wall speeds unchanged)",
                     in, reported, lastRange, change);
             return;
         }
         double[] wallExits = lastExits.clone();              // the window counts in the wall's rpm
         for (int k = 0; k < N; k++) wallExits[k] -= lastDistanceRpm;
-        window.learn(tag, codes, wallExits);
-        window.save();
-        windowChanged();
-        ShotWindow.Plan p = perPollen() ? planFor(tag, reachStart(), reach()) : window.plan(tag, reachStart() + 30);
-        lastAction = p == null
-                ? String.format(Locale.US, "Report %d/%d IN learned - window %s needs an IN first", in, reported, tag)
-                : perPollen()
-                ? String.format(Locale.US, "Report %d/%d IN learned%s. Window %.0f-%.0f -> next aims %.0f %.0f %.0f %.0f (+trims), expect %.1f IN",
-                        in, reported, lastUnsure ? " (pollen 1 only: count unsure)" : "", p.lo, p.hi,
-                        p.speeds[0], p.speeds[1], p.speeds[2], p.speeds[3], p.expectedIn)
-                : String.format(Locale.US, "Report %d/%d IN learned%s. Window %.0f-%.0f -> next start %.0f, expect %.1f IN",
-                        in, reported, lastUnsure ? " (pollen 1 only: count unsure)" : "", p.lo, p.hi, p.start, p.expectedIn);
+        final String learnedText = String.format(Locale.US, "Report %d/%d IN learned", in, reported), unsure = lastUnsure ? " (pollen 1 only: count unsure)" : "";
+        lastAction = learnedText + "...";
+        tell = () -> {
+            ShotWindow.Plan p = perPollen() ? planFor(tag, reachStart(), reach()) : window.plan(tag, reachStart() + 30);
+            return learnedText + (p == null ? " - window " + tag + " needs an IN first"
+                    : perPollen()
+                    ? String.format(Locale.US, "%s. Window %.0f-%.0f -> next aims %.0f %.0f %.0f %.0f (+trims), expect %.1f IN",
+                            unsure, p.lo, p.hi, p.speeds[0], p.speeds[1], p.speeds[2], p.speeds[3], p.expectedIn)
+                    : String.format(Locale.US, "%s. Window %.0f-%.0f -> next start %.0f, expect %.1f IN", unsure, p.lo, p.hi, p.start, p.expectedIn));
+        };
+        teach(tag, w -> {
+            if (again) w.undoLast();
+            w.learn(tag, codes, wallExits);
+        });
     }
 
     /** Per-pollen counter: adds (+1) or takes back (-1) one report's IN / LOW / HIGH per pollen. */
@@ -779,20 +891,15 @@ public class BurstController {
             countedCodes = null;
         }
         if (pollenLog != null) pollenLog.undo(now(), learnedBurst);
-        undoLearned();
         learnedBurst = -1;
         lastAction = "Undid the last report";
-    }
-
-    private void undoLearned() {
-        if (learnedDistance) {
+        tell = null;
+        if (taught == Taught.DISTANCE) {
             distance.undoLast();
-            distance.save();
-        } else {
-            window.undoLast();
-            window.save();
+            distance.save(BurstController::inBackground);
+        } else if (taught == Taught.WINDOW) {
+            teach(taughtTag, ShotWindow::undoLast);
         }
-        windowChanged();
     }
 
     /** Gamepad 1 A (far = false) or Y (far = true) was pressed: plan from and learn into that window. */

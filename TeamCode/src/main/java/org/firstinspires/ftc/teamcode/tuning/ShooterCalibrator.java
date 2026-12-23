@@ -303,6 +303,7 @@ public class ShooterCalibrator {
             RobotConstants.MODEL_B = r.b;
             RobotConstants.MODEL_C = r.c;
             new FlywheelModel().applyGains();   // the saved fixed gains (model control OFF) follow
+            AutoAdjust.shared().calibrated();   // what it learned about the old model is in the new one
             done.append("model");
         }
         if (!Double.isNaN(r.gap) && r.gap > 0.03 && r.gap < 1) {

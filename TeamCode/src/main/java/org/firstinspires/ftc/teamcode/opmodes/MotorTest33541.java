@@ -100,7 +100,11 @@ public class MotorTest33541 extends LinearOpMode {
             }
             if (now.left_bumper && !prev.left_bumper) {
                 velocityMode = !velocityMode;
-                for (Slot s : slots) if (s.motor != null) s.motor.setPower(0);   // re-applied below
+                for (Slot s : slots) if (s.motor != null) {
+                    s.motor.setPower(0);                                         // re-applied below
+                    // with RUN_USING_ENCODER the hub takes even setPower() for a speed
+                    s.motor.setMode(velocityMode ? DcMotor.RunMode.RUN_USING_ENCODER : DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+                }
             }
             prev.copy(now);
 

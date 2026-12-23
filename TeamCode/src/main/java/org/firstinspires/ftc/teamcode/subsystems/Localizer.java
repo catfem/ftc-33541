@@ -295,7 +295,10 @@ public class Localizer {
 
     private void useWalls(double dt, double x, double y, double h, double predicted) {
         if (walls == null) {
-            if (!driven) return;
+            if (!driven) {
+                sayWall = false;                                 // not driven yet: INIT is the better guess, and not kept for later
+                return;
+            }
             FieldStart start = FieldView.getStart();             // set on the web page, else back on the wall, facing our hive
             walls = start != null ? new FieldWalls(start.x, start.y, start.heading)
                     : new FieldWalls(SimShotDatabase.RED_INIT_X, SimShotDatabase.RED_INIT_Y, Math.PI);

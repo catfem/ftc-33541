@@ -14,7 +14,6 @@ import org.firstinspires.ftc.teamcode.tuning.ShooterCalibrator;
 import org.firstinspires.ftc.teamcode.tuning.PollenLog;
 import org.firstinspires.ftc.teamcode.tuning.ShooterLog;
 
-import java.io.File;
 import java.util.Locale;
 
 import static org.firstinspires.ftc.teamcode.RobotConstants.*;
@@ -79,7 +78,7 @@ public class ShooterTest33541 extends LinearOpMode {
 
             switch (stage) {
                 case WAIT:
-                    if (gamepad1.a && !prev.a) {
+                    if (gamepad1.a && !prev.a && !gamepad1.start) {      // START + A assigns the gamepad
                         log = new ShooterLog(AppUtil.ROBOT_DATA_DIR);
                         pollenLog = new PollenLog(AppUtil.ROBOT_DATA_DIR);
                         burst.setPollenLog(pollenLog);
@@ -119,17 +118,17 @@ public class ShooterTest33541 extends LinearOpMode {
                     if (gamepad1.dpad_down && !prev.dpad_down && robot.shooter.isEnabled())
                         robot.shooter.adjustTargetRpm(-SHOOTER_RPM_STEP);
 
+                    double[] standing = robot.shotLight.spot(robot.localizer);      // as in TeleOp: speeds, and what a report teaches
+                    burst.setSpot(standing == null ? Double.NaN : standing[0], standing == null ? Double.NaN : standing[1]);
                     feed.update(gamepad1, robot, burst);
                     report = ballReport.update(gamepad2, burst);
 
-                    if (gamepad1.b && !prev.b) {
+                    if (gamepad1.b && !prev.b && !gamepad1.start) {
                         robot.stopAll();
-                        if (log != null) log.close();
                         if (pollenLog != null) pollenLog.close();
                         result = finish(log);
                         applied = result != null && result.error == null ? ShooterCalibrator.apply(result) : "";
                         robot.shooter.model.reload();
-                        if (applied.contains("model")) burst.getAdjust().calibrated();
                         stage = Stage.DONE;
                         gamepad1.rumbleBlips(3);
                     }
@@ -181,17 +180,20 @@ public class ShooterTest33541 extends LinearOpMode {
         robot.stopAll();
         if (pollenLog != null) pollenLog.close();
         if (log != null && stage != Stage.DONE) {
-            log.close();
             ShooterCalibrator.Result r = finish(log);
             if (r != null && r.error == null) ShooterCalibrator.apply(r);
         }
     }
 
-    /** Calibrate from the latest log (the one just written). */
+    /** Closes this test's log and calibrates from it: never from an older one, whatever the robot's clock says. */
     private static ShooterCalibrator.Result finish(ShooterLog log) {
-        File latest = ShooterLog.latest(AppUtil.ROBOT_DATA_DIR);
-        if (latest == null && log != null) latest = log.getFile();
-        return latest == null ? null : ShooterCalibrator.calibrate(latest);
+        if (log == null) return null;
+        boolean written = log.isOk();
+        log.close();
+        if (written) return ShooterCalibrator.calibrate(log.getFile());
+        ShooterCalibrator.Result r = new ShooterCalibrator.Result();
+        r.error = "this test's log could not be written (storage full?)";
+        return r;
     }
 
     private static String stageText(Stage s, int step) {
@@ -201,7 +203,7 @@ public class ShooterTest33541 extends LinearOpMode {
                     STEPS[Math.min(step, STEPS.length - 1)][0]);
             case HOLD:  return "HOLD at the A speed";
             case BURST: return "BURSTS: load, hold RT to shoot.  X shooter on/off.  B = DONE";
-            default:    return "DONE - calibrated from the latest log";
+            default:    return "DONE - calibrated from this test's log";
         }
     }
 }

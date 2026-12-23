@@ -23,13 +23,15 @@ import org.firstinspires.ftc.teamcode.tuning.BurstController;
  *                  touches the roller: POLLEN_EARLY_STOP), else it never stops or slows. A hold
  *                  that starts in BurstController.update stops the supply in the same loop, and the
  *                  intake with it.
+ *                  Shooter switched off in a burst with the trigger still held: both stop, until the
+ *                  trigger is released. The flywheel still turns and the gate needs time to close.
  *   left trigger   intake + supply reverse (spit out / unjam).
  */
 public class FeedControl {
 
     private final ElapsedTime burstTimer = new ElapsedTime();
     private final IntakePush push = new IntakePush();
-    private boolean prevShooting = false, started = false;
+    private boolean prevShooting = false, started = false, offInBurst = false;
 
     /** This loop: right trigger held with the shooter on. */
     public boolean shooting;
@@ -42,7 +44,10 @@ public class FeedControl {
 
     /** Call once per loop, after the shooter target is set. */
     public void update(Gamepad g, Robot robot, BurstController burst) {
-        update(g.right_trigger > 0.2, g.left_trigger > 0.2, robot, burst);
+        boolean held = g.right_trigger > 0.2;
+        if (!held || robot.shooter.isEnabled()) offInBurst = false;
+        else if (prevShooting) offInBurst = true;            // (Auto loads right after its burst: not there)
+        update(held && !offInBurst, g.left_trigger > 0.2, robot, burst);
     }
 
     /** The same without a gamepad (Auto): forwardHeld = right trigger, reverseHeld = left trigger. */

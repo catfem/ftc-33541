@@ -6,6 +6,7 @@ import org.firstinspires.ftc.robotcore.internal.system.AppUtil;
 import org.firstinspires.ftc.teamcode.RobotConstants;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.Locale;
 
 /**
@@ -75,7 +76,8 @@ public final class ShooterGainStore {
     public static boolean save() {
         if (!persist) return true;
         try {
-            ReadWriteFile.writeFile(file(), String.format(Locale.US,
+            // OrThrow: writeFile() only logs a full storage, and this would then say "saved"
+            ReadWriteFile.writeFileOrThrow(file(), String.format(Locale.US,
                     "kP=%s\nkI=%s\nkD=%s\nkF=%s\nkS=%s\nnearRpm=%s\nfarRpm=%s\n"
                             + "modelA=%s\nmodelB=%s\nmodelC=%s\nstartBoost=%s\ngap=%s\n"
                             + "pollenTrim1=%s\npollenTrim2=%s\npollenTrim3=%s\npollenTrim4=%s\n",
@@ -87,7 +89,7 @@ public final class ShooterGainStore {
                     RobotConstants.POLLEN_TRIM_RPM[0], RobotConstants.POLLEN_TRIM_RPM[1],
                     RobotConstants.POLLEN_TRIM_RPM[2], RobotConstants.POLLEN_TRIM_RPM[3]));
             return true;
-        } catch (RuntimeException e) {
+        } catch (IOException | RuntimeException e) {
             return false;
         }
     }

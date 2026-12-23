@@ -82,3 +82,6 @@ lint/tmp/
 
 # 33541 simulator build output
 tools/physim/out/
+
+# logs copied from the robot (pull-logs.ps1)
+robot-logs/

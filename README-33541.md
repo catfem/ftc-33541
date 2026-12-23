@@ -36,8 +36,8 @@ far past its range (`BallServos`).
 | dpad right | Counter hit on / off: standing still, hit from any side, the robot drives and turns back to its spot (driving is the driver's) |
 | Left bumper (hold) | Slow drive (`DRIVE_SLOW_SCALE` 35%), for lining up a shot |
 | A / Y | Shooter on at the A / Y speed. Also picks the scoring window (A or Y) the bursts plan from and the reports teach |
-| B | Shooter off |
-| dpad up / down | ±50 rpm (the A / Y window stays) |
+| B | Shooter off. In a burst the feed stops too, until the right trigger is let go |
+| dpad up / down | All 4 pollen 50 rpm faster / slower, on top of the planned speeds (the A / Y window stays; A or Y again = back to 0) |
 | Right trigger | Shooter off: load (intake + supply). Shooter on: a burst (below). Hold it until all 4 pollen are out. Turning the shooter on while loading starts a fresh spin-up wait: the supply never feeds before the flywheel is ready. In a burst the intake gives the last pollen a short push ("Intake push") |
 | Left trigger | Reverse (unjam) |
 | X | Flowers (`flower1`, `flower2`, opposite ways) up / down. Down: 0.66 and 0.63 (`FLOWER_1_DOWN`, `FLOWER_2_DOWN`), held. Up: 0, driven there and released after 1 s (`FLOWER_HOLD_UP` = true: held). Both go up at START, nothing moves at INIT |
@@ -127,9 +127,11 @@ power, up to full. **Shooting is unchanged: a burst feeds at full power.**
 | Left bumper | Clear |
 | Both triggers together | Model control on/off (on at every start; off = plain PIDF) |
 | share / back | Undo |
-| START (tap) | A burst scored from this spot: the shot light learns where the hive is |
-| START (hold 1.5 s) | Clear the shot spots (after starting from a different spot) |
-| Left stick click | Cycle the shot light through the start-side cell, far-side cell and saved marks when available |
+| Left stick click | The hive cell to shoot at: start side / far side (the light, the speed and auto aim use it) |
+| Right stick click | The hive: red / blue |
+
+START does nothing here by itself: START + A / B is how the Driver Station assigns a gamepad, so A and B are ignored while it is held
+(also on gamepad 1, and in the Shooter Test).
 
 ## The 19 Dec 2026 build ("Car.step")
 
@@ -1468,7 +1470,7 @@ One goBILDA RGB Indicator Light, a **servo named `rgb`**. It shows what matters 
 | **Blue** | Shooter on, right spot, the flywheel is not at its speed yet | Wait |
 | **Green** | A burst scores from here (shooter on: and the flywheel is ready) | Shoot |
 | **Red** | No burst scores from here | Drive |
-| **Yellow** | It doesn't know: no position, or no shot spot | See the Driver Station |
+| **Yellow** | It doesn't know: no position, or no good spot at this speed | See the Driver Station |
 
 - Green, red and yellow mean what they always did (see [Shot light](#shot-light-21-dec-2026)). With fewer than 4 balls they show while loading too.
 - The balls are counted by the color sensor, so pollen put in by hand (the preload) don't count: no purple for those until the intake has run and a ball stays at the sensor.
@@ -1490,35 +1492,21 @@ Compare the light with the color and servo port on the Driver Station.
 The standard hub outputs about 1,104 µs for red at 0.280, above the 1,100 µs cutoff.
 [goBILDA indicator](https://www.gobilda.com/rgb-indicator-light-pwm-controlled/) · [PWM settings](https://crossbotics.com/ftc-helper/docs/reference/parts/lights/)
 
-TeleOp starts on the start-side cell unless there are saved marks. The light works while
+**The area is calculated** (23 Dec, team: "remove mark mode, use math calculated area"): spots can no longer be marked by hand, and
+marks saved on the hub (`33541_shot_spots.txt`) are not read any more. TeleOp starts on the start-side cell. The light works while
 driving with the shooter off. It previews A before the first spin-up and keeps the last
 planned speed after B. On the field page the shot-light panel shows the commanded colour,
 shooter status and aiming guidance. The field map labels the red and blue hives and outlines
 the selected cell in white. The dashed line points to the cell, the dashed circle shows the
-suggested range and the green area shows where to shoot from. Dots are the preset's best spots. A
-diamond marks the one nearest to the robot, or your saved mark. Its short line shows which way to face. The panel
-gives the point's X, Y and heading. With a mark relative to an unplaced INIT the map shows
-the estimated hive in that local frame.
+suggested range and the green area shows where to shoot from. Dots are the area's best spots. A
+diamond marks the one nearest to the robot. Its short line shows which way to face. The panel
+gives the point's X, Y and heading.
 
 | Colour | Means |
 |---|---|
 | **Green** | Robot centre inside the green area. Check the separate turn cue before shooting. |
 | **Red** | Robot centre outside the green area. |
-| **Yellow** | The robot doesn't know: no position (save the Odometry Setup first: the Pinpoint gives the heading without it, but not the position), no shot spot yet, or no good spot at this speed |
-
-**Teaching it (gamepad 2 START).** With web INIT or a Limelight fix, select the alliance and
-raised cell in preset mode. Tap START at a spot where a burst scored. The distance from the
-selected hive cell to that spot sets the circle radius. The latest mark is the midpoint of
-the green arc. It extends 45° left and right, with 2 in of tolerance either side of the radius.
-To change cells, select the new preset before marking again.
-
-Without a field reference, point the shooter at the hive when marking. With one mark it assumes the
-default distance (`SHOT_RANGE_IN` 48 in, the robot's back against the wall), so green stretches
-along the arc at that distance. Mark a second scoring spot from another angle (15° or more apart) and the lines
-cross at the hive: the distance is then measured, not assumed. Every mark refines it (least
-squares, the default counts as 0.2 of a mark). If the marks say the shooter fires the other way,
-the light turns the direction round and the Driver Station says to set `SHOOTER_FACING_DEG`.
-Hold START 1.5 s to clear all marks.
+| **Yellow** | The robot doesn't know: no position (save the Odometry Setup first: the Pinpoint gives the heading without it, but not the position), or no good spot at this speed |
 
 **Simulated shooting zones.** Presets use Pinpoint and a saved Odometry Setup. TeleOp chooses
 the first available reference and shows its name on the Driver Station.
@@ -1531,7 +1519,7 @@ the first available reference and shows its name on the Driver Station.
    against the perimeter wall on the initially raised cell's side, front facing the hive.
 
 In 33541 TeleOp, A or Y on gamepad 1 starts the shooter and updates the guidance speed.
-Click the **gamepad 2 left stick** to cycle the cells and any saved marks. Select
+Click the **gamepad 2 left stick** to change the cell. Select
 the side that is currently up after each hive tip. “Start-side” denotes the initially raised
 cell. The preset alliance starts red each run. Click the **gamepad 2 right stick** for blue.
 The Driver Station shows range, approach angle, the turn needed to aim, the nearest best spot and
@@ -1564,8 +1552,8 @@ team tuned (0 change). Everywhere else each of the 4 pollen gets the same change
 - **Beside the hive (70-80° and more), under it and beyond 66-74 in the change fades to 0:** nothing goes in from there.
 - **The light** is green wherever the right speed gets 2 of 4 or more in, and the Driver Station shows that
   speed. It turns red if the battery can't give it, and says how many rpm are missing.
-- **It needs** a position (Odometry Setup), the right cell on gamepad 2, and the A speed. With Y, saved
-  marks, no position, or gamepad 1 START off, the burst is the wall's burst, as before.
+- **It needs** a position (Odometry Setup), the right cell on gamepad 2, and the A speed. With Y,
+  no position, or gamepad 1 START off, the burst is the wall's burst, as before.
 - **The speed is fixed when a burst starts.** Stand still while shooting.
 - **Far and close bursts take longer.** A faster flywheel needs longer to recover: about 0.75 s from
   32–48 in, 1.1 s from 28 in or from 60 in at an angle (simulated, 12.9 V battery).
@@ -1575,7 +1563,9 @@ range from −25 to +700), because nobody has measured the launch angle. So repo
 gamepad 2. A burst shot away from the wall moves the speed for its distance (`subsystems/DistanceSpeed`):
 up 120 rpm when every reported pollen was LOW, down when every one was HIGH, fading out 8 in nearer and
 farther. It never changes the wall's tuned window, and a wall report never changes the other distances'
-corrections. Submitting again replaces the report, share/back undoes it. Saved in
+corrections. From the wall's own distance but from the side (48-52 in, more than 20°) it counts only for shots from the side (since 23 Dec;
+before, such a report changed nothing). A burst shot away from the wall **without** the speed for that distance (gamepad 1 START off), or with no
+position, is counted but teaches nothing: the Driver Station says "NOT learned" and why. Submitting again replaces the report, share/back undoes it. Saved in
 `33541_shot_distance.txt`. In the burst simulator with the table 200 rpm wrong on purpose (28–40 in),
 reports brought bursts back from 0.5–0.7 to 3.0 of 4.
 
@@ -1607,19 +1597,13 @@ spots reach about 60° to either side and shots from beside or behind the cell a
 Run `node tools/physim/shot_presets.cjs` to regenerate both tables (about 30 s; `--dry` only prints).
 It fits the shot, flies pollen in 3-D at every inch and every 2.5° around the cell with ±4° of aim
 error, drops spots where the robot would touch a wall, the hive frame or a flower, and writes
-`SimShotDatabase.java`. Manual marks still use the fixed ±45° arc.
+`SimShotDatabase.java`.
 
 **Simulated, not yet checked on the field.** Only the wall spot is backed by real reports. The model
 assumes a stationary robot and no other robots.
 
-With marks only and no field reference, how far off the light is 60° around the hive (same formula,
-made-up marks): if the real distance is 45 in and the default says 48, one mark is off by 1.4 in and 3°. Two marks 30° apart are off by under 0.5 in and 1°.
-
-**Where it stays right.** Without web placement or a Limelight fix, positions count from where the robot stood at
-INIT, so the saved marks (`FIRST/settings/33541_shot_spots.txt`) are right only if the robot
-starts on the same spot. Clear them after starting elsewhere (or on the other alliance). When the
-Limelight puts the robot on the field, the marks taken then are in field coordinates and stay
-right from any start. **After the hive tips**, the up cell is on the other side: mark again.
+**Where it stays right.** Without web placement or a Limelight fix, positions count from where the robot stood at INIT: start at the usual
+spot, or place it on the web page. **After the hive tips**, the up cell is on the other side: gamepad 2 left stick click.
 
 **How much distance and aim matter at one fixed speed** (the same model, 4,400 rpm, straight on; pollen
 in of 4):
@@ -1633,8 +1617,7 @@ in of 4):
 | In | 0.2 | 1.7 | 2.0 | 2.3 | 2.6 | 2.8 | 3.0 | 3.1 | 2.9 | 2.6 | 2.4 | 2.1 | 1.8 |
 
 Too close costs far more than too far: under 30 in the pollen are still climbing past the lip. Within
-6° of aim the burst keeps 2.3 or more, so the cue is ±6° (it was ±10°). A manual mark only proves
-its own spot, so it stays ±2 in (`SHOT_LIGHT_DIST_IN`).
+6° of aim the burst keeps 2.3 or more, so the cue is ±6° (it was ±10°).
 
 ## Auto aim (22 Dec 2026)
 
@@ -1644,8 +1627,7 @@ right-stick input gives the turn back to the driver and switches auto aim off, a
 The Driver Station shows "AIMED" within 2.5° (`AIM_DONE_DEG`), or how far it still has to turn.
 
 - It uses the same position as the shot light: Limelight, then web INIT, then sim INIT. With a wrong
-  starting place it aims at the wrong place. Without a position it says so and does nothing. With saved marks
-  selected it aims at the marked hive.
+  starting place it aims at the wrong place. Without a position it says so and does nothing.
 - The CAD has the shooter's exit on the middle line of the robot, so it aims straight at the cell. If every
   aimed shot lands to one side, `AIM_EXIT_RIGHT_IN` corrects it: 1 in is about 1° (+ = aim further left).
 - It is the heading hold with the hive as its target, using the same gains. The turn rate needed to
@@ -1676,7 +1658,8 @@ Everything else changes only when:
   (`tuning/ShotWindow`). The window picks each pollen's next aim (the start speed with
   `BURST_PER_POLLEN` off). The window is fitted on the 26 analyzed bursts of 19 Dec (a fixed base,
   never pushed out) plus your own reports since (the last 120 pollen). Nothing is learned from
-  bursts you don't report. `SHOT_WINDOW_BUILD` other than `"dec19"` (e.g. `"dec19b"`, used while
+  bursts you don't report. The fit and the files are done beside the drive loop (since 23 Dec), so a report
+  doesn't hold up the driving; the Driver Station shows what it learned a moment later. `SHOT_WINDOW_BUILD` other than `"dec19"` (e.g. `"dec19b"`, used while
   the new cross-bar was on) starts a fresh window in its own file, without the base.
 - **A burst shot away from the wall is reported.** It moves the speed for that distance only
   (`33541_shot_distance.txt`), not the window (see [Shot light](#shot-light-21-dec-2026)).
@@ -1687,7 +1670,8 @@ Everything else changes only when:
   checked while driving, every run (see "Any setup works").
 - **A calibration is run.** "Shooter Test + Log" or "Calibrate from latest log" refits the flywheel
   model (`control/FlywheelModel`, which sets the PIDF gains) and the burst gap. Run one after
-  anything on the shooter changes (roller, chain, motor, friction).
+  anything on the shooter changes (roller, chain, motor, friction). The test calibrates from its own log only, "latest log" from
+  the newest on the hub: after `pull-logs.ps1` there is none until the next run.
 
 The settings are saved on the hub in `/sdcard/FIRST/settings/`:
 
@@ -1727,6 +1711,10 @@ plugged in, is in [`SHOOTER-MATH-33541.md`](SHOOTER-MATH-33541.md).
 ## Install and simulate
 
 - `.\install-robot.ps1`: build and install over USB. It refuses while an OpMode is running.
+- `.\pull-logs.ps1`: copies our logs (`33541_*.csv`) from the Control Hub to `robot-logs\<day>\` in this project and then deletes them on
+  the hub to free its storage. A log is deleted only after its copy has the same MD5 checksum; settings and the SDK's own files are never
+  touched. It refuses while an OpMode is running. `-CopyOnly` deletes nothing. The logs are not in git: keep the folder if you need them.
+  Tested with a pretend hub on the PC, not on the real one yet.
 - `sh tools/physim/run.sh learn 120 1 12.9` runs a physics simulation of bursts on the 19 Dec build
   with the real robot code (Git Bash), fitted to the 19 Dec logs: driven push wheel, pollen gaps
   97 / 72 / 67 ms of supply running (`-Dg19`), speed loss `-Ddropx=0.65`, the 01:54 Shooter Test

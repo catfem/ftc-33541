@@ -530,12 +530,6 @@ function drawLiveZone() {
   if (!z || !isLive() || !last.pos) return;
   const [x, y] = z.field ? [z.x, z.y] : toView(z.x, z.y), axis = z.field ? z.axis : hView(z.axis), known = z.cell != null ? D && D.zones[z.cell] : z;
   if (known && known.arcs) drawZone(x, y, axis, known.arcs, known.spots, z.step, 0.5);
-  else if (z.radius) {                             // a marked spot
-    ctx.beginPath();
-    ctx.arc(px(x), py(y), (z.radius + z.tolerance) * K, -axis - z.halfAngle, -axis + z.halfAngle);
-    ctx.arc(px(x), py(y), Math.max(0, z.radius - z.tolerance) * K, -axis + z.halfAngle, -axis - z.halfAngle, true);
-    ctx.closePath(); ctx.fillStyle = C.ok; ctx.globalAlpha = 0.5; ctx.fill(); ctx.globalAlpha = 1;
-  }
   const [rx, ry] = toView(last.x, last.y);
   ctx.strokeStyle = C.ok; ctx.lineWidth = 1.5; ctx.setLineDash([4, 5]); line(rx, ry, x, y); ctx.setLineDash([]);
 }

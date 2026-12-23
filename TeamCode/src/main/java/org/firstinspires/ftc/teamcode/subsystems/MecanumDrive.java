@@ -5,6 +5,7 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
+import org.firstinspires.ftc.teamcode.RobotConstants;
 
 /**
  * Team 33541 mecanum drivetrain.
@@ -22,9 +23,13 @@ public class MecanumDrive {
     public static final String RIGHT_FRONT = "RF";
     public static final String RIGHT_BACK  = "RB";
 
-    // ---- Motor directions: positive power should spin every wheel "forward" ----
-    private static final DcMotorSimple.Direction LEFT_DIRECTION  = DcMotorSimple.Direction.FORWARD;
-    private static final DcMotorSimple.Direction RIGHT_DIRECTION = DcMotorSimple.Direction.REVERSE;
+    // ---- Motor directions: positive power spins every wheel "forward", as in the TeleOp's Drivetrain ----
+    private static final DcMotorSimple.Direction LEFT_DIRECTION  = direction(RobotConstants.REVERSE_LEFT_DRIVE);
+    private static final DcMotorSimple.Direction RIGHT_DIRECTION = direction(RobotConstants.REVERSE_RIGHT_DRIVE);
+
+    private static DcMotorSimple.Direction direction(boolean reverse) {
+        return reverse ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD;
+    }
 
     private final DcMotor leftFront;
     private final DcMotor leftBack;

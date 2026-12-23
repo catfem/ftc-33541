@@ -1,7 +1,5 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
-import org.junit.After;
-import org.junit.Before;
 import org.junit.Test;
 import org.firstinspires.ftc.teamcode.web.FieldStart;
 import org.firstinspires.ftc.teamcode.web.FieldView;
@@ -11,18 +9,7 @@ import org.firstinspires.ftc.teamcode.tuning.ShooterGainStore;
 import static org.junit.Assert.*;
 
 public class ShotLightPresetTest {
-    private boolean previousPersist;
-    private ShotLight light;
-
-    @Before public void startAtSimInit() {
-        previousPersist = ShotLight.persist;
-        ShotLight.persist = false;
-        light = new ShotLight();
-    }
-
-    @After public void restoreSettings() {
-        ShotLight.persist = previousPersist;
-    }
+    private final ShotLight light = new ShotLight();
 
     private static final double INIT_X = 72 - 7.95;       // back against the wall
     /** At 4400 rpm: how far the best straight-on spot is from the opening, from INIT, and from the pivot. */
@@ -50,7 +37,7 @@ public class ShotLightPresetTest {
             assertTrue(light.isGreen());
             assertTrue(light.describe().contains("turn"));
         }
-        light.nextGuide();
+        light.nextCell();
         for (int i = 0; i < SimShotDatabase.RPM.length; i++) {
             double rpm = SimShotDatabase.RPM[i];
             light.updatePreset(rpm, INIT_X - 15.76 - straight(i, 0), 0, Math.PI, false, null);
@@ -152,8 +139,8 @@ public class ShotLightPresetTest {
                     assertEquals(spot[2], Double.parseDouble(shown.group(3)), 0);
                 }
             }
-            light.nextGuide();
-            blue.nextGuide();
+            light.nextCell();
+            blue.nextCell();
         }
     }
 
@@ -193,19 +180,6 @@ public class ShotLightPresetTest {
         }
     }
 
-    @Test public void markedArcUsesTheActualCellAndTheMarkedRadiusAndBearing() {
-        // Red start-side cell at (15.76,-12.75). Mark 30 inches away at 30 degrees.
-        light.markField(15.76 + 30 * Math.cos(Math.PI / 6), 2.25, 0);
-        assertTrue(light.fit(true));
-        for (double deg : new double[]{-16, -15, 30, 75, 76}) {
-            double a = Math.toRadians(deg);
-            light.updateFieldMark(15.76 + 30 * Math.cos(a), -12.75 + 30 * Math.sin(a), 0);
-            assertEquals(deg >= -15 && deg <= 75, light.isGreen());
-        }
-        light.updateFieldMark(15.76 + 33, -12.75, Math.PI);
-        assertFalse(light.isGreen());
-    }
-
     @Test public void nearestRpmIsUsedAndUnknownRpmClearsGreen() {
         double first = SimShotDatabase.RPM[0], forward = INIT_X - 15.76 - straight(0, 0);
         light.updatePreset(first - 24, forward, 0, 0, false, null);
@@ -243,7 +217,7 @@ public class ShotLightPresetTest {
         assertFalse(light.isGreen());
         light.updatePreset(4400, -SPOT_X, 12.75, 0, true, null);
         assertTrue(light.isGreen());
-        light.nextGuide();
+        light.nextCell();
         light.updatePreset(4400, SPOT_X, 12.75, -Math.PI, true, null);
         assertTrue(light.isGreen());
     }

@@ -15,6 +15,18 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
   the code thought: a useless stop in nearly every burst. Now the feed counts travel instead of time, every pollen has a speed window, the window knows the hive's real shape
   and the bounces, and pollen 4 is not aimed higher for nothing. Simulated: 4 of 4 +6 to +17 points at every battery level, 0.1 s shorter around 12 V, the same time on a full one. README "The whole opening counts".
   **Try it first:** 10 bursts of 4 at the wall, reported on gamepad 2 (the last reports are from 21 Dec, before the new grip layer), then pull the log.
+- **In the same build, NOT installed yet: the code review's 14 fixes, and no mark mode any more.** What you notice:
+  - The shooting area is always the calculated one. Gamepad 2 START does nothing now, left stick click = start-side / far-side cell.
+  - Assigning a gamepad (START + A / B) no longer starts the shooter or marks a pollen.
+  - B in a burst also stops the feed, until the right trigger is let go.
+  - Gamepad 1 dpad up / down now really changes the shots (before only the number on the screen).
+  - The flywheel stays at pollen 4's speed while the trigger is held (before it ran up to 5000).
+  - Reports from the side at the wall's distance are learned; reports without a known place, or shot with the wall's speed from elsewhere, are not
+    ("NOT learned" on the screen). The learning no longer holds up the driving.
+  - Hardware Check turns the wheels the same way as TeleOp. **Look at one wheel once:** it should turn forward.
+  - Motor Test "PLAIN POWER" is real plain power, "SAVED" is only shown when the file was written, the Shooter Test uses its own log.
+  Simulated: bursts the same as before (13 V: 79-81% 4 of 4 in both, 5400 bursts each), all autos 132 of 132 bursts, 2.30 s.
+  From 50 in at 35 deg with the table 150 rpm too low: 7 -> 93% 4 of 4 after 12 reported bursts (before it learned nothing there).
 - **INIT at the robot's start spot (back to the wall, straight at the hive), or press gamepad 1 START.** In 9 of those 19 bursts the robot thought it stood somewhere else and
   changed the speed by up to 294 rpm. The new build ignores places from where nothing goes in, but not every wrong spot.
 - **New, try it:** two cures for the wobble at a standstill. The slow one (push, jerk, push): the turn motors rest once it stands.
@@ -38,7 +50,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 - **New in it, not tried on the robot yet:** the closed gate holds with power again, and one ball with a dip in it is not counted twice (3 balls, 4 shown).
 - **The color sensor was turned another way** (team, 23 Dec ~13:46). Checked with a log of 4 loads: the limits stay. That log showed one more
   mistake, fixed and installed 13:56, not tried yet: the 4th ball spat out was sometimes not counted, so the next 3 showed 4.
-- **Tested on the PC only** (174 unit tests, all simulators) except where a line says otherwise. The team has run OpModes with builds of
+- **Tested on the PC only** (178 unit tests, all simulators) except where a line says otherwise. The team has run OpModes with builds of
   23 Dec (hub logs of 12:31 to 14:09, read: the wobble, the balls, the bursts).
 - **Backup from before it:** git tag `robot-before-goal-22dec`, and the folder
   `StudioProjects/ftc33541-backups/20261222_before_goal_auto_ui`.
@@ -240,6 +252,8 @@ noted); the order of the rows still holds:
     rpm, target, feeding, burst, hits, …, x, y, heading, drive.
   - `33541_pollen_<time>.csv` has one row per pollen.
   - The hub has no clock battery, so file times can be off.
+  - **Copy them here and free the hub:** `.\pull-logs.ps1` (to `robot-logs\<day>\`; deletes on the hub only what was copied and
+    checked; `-CopyOnly` deletes nothing). Tested with a pretend hub only.
 - **Read the logs:** `tools/burst_log.py`. Watch live: `tools/live_watch.py`.
 - **Settings on the hub** (`/sdcard/FIRST/settings/`):
   - `33541_shooter_pidf.txt`: model, gains, speeds, trims

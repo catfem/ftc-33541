@@ -83,9 +83,10 @@ public class BurstControllerTest {
             double sum = 0;
             for (double[] r : last) sum += r[1];
             double read = Math.round(sum / last.size() / 42.857) * 42.857;
-            double p = burst.update(t, true, 4600, read, u, VOLTS, MODEL, true, true);
+            boolean feeding = t >= wait;
+            double p = burst.update(t, true, target, read, u, VOLTS, MODEL, feeding, true);
             u = Double.isNaN(p) ? 0.9 : p;
-            boolean run = !burst.holdSupply();
+            boolean run = feeding && !burst.holdSupply();
             if (runs && !run) {
                 stops++;
                 if (touched == 0) tooEarly++;
@@ -93,6 +94,7 @@ public class BurstControllerTest {
             }
             runs = run;
             for (int k = 0; k < 4; k++) aim[k] = burst.getAims()[k];
+            end = rpm;
         }
     }
 
@@ -124,6 +126,31 @@ public class BurstControllerTest {
         }
         assertTrue("without it a pollen leaves " + worst + " rpm too slow", worst > 150);
     }
+
+    /** All 4 are out and the trigger is still held: the flywheel stays where pollen 4 left, for one counted twice and for the next burst. */
+    @Test public void theFlywheelStaysAtTheLastAimWhileTheTriggerIsHeld() throws Exception {
+        java.io.File file = java.io.File.createTempFile("window", ".txt");
+        file.deleteOnExit();
+        try (java.io.PrintWriter w = new java.io.PrintWriter(file)) {
+            for (int k = 0; k < 4; k++) for (int v = 4040; v <= 4760; v += 40) w.printf("obs A %s %d %d%n", v < 4140 ? "LOW" : v > 4660 ? "HIGH" : "IN", v, k);
+        }
+        ShotWindow.simLoadFile = file;
+        target = 5000;
+        wait = 1;                                        // as on the robot: first the plan and the start speed, then the supply
+        try {
+            for (double loop : new double[]{0.010, 0.020}) {
+                shoot(4, loop, 4);
+                assertEquals(4, touched);
+                assertTrue("aim " + aim[3], aim[3] < 4700);
+                assertEquals("loop " + loop, aim[3], end, 60);
+            }
+        } finally {
+            target = 4600;
+            wait = 0;
+            ShotWindow.simLoadFile = null;
+        }
+    }
+    private double target = 4600, wait = 0, end;
 
     @Test public void theSupplyRunsOnWhenNoPollenComes() {
         for (int pollen = 0; pollen <= 2; pollen++) {
