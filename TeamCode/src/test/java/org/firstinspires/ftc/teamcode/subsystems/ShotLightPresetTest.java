@@ -47,6 +47,30 @@ public class ShotLightPresetTest {
         }
     }
 
+    /** 23 Dec 2026: 10 of 23 bursts were shot from the other half with the start-side cell still picked. */
+    @Test public void theCellFollowsTheRobot() {
+        assertFalse(cellIsFar());
+        light.followRobot(60);
+        assertFalse(cellIsFar());
+        light.followRobot(-3);                               // just over the middle: not yet
+        assertFalse(cellIsFar());
+        light.followRobot(-10);
+        assertTrue(cellIsFar());
+        light.followRobot(3);
+        assertTrue(cellIsFar());
+        light.nextCell();                                    // the driver's own pick stays in this half
+        light.followRobot(-50);
+        assertFalse(cellIsFar());
+        light.followRobot(20);
+        light.followRobot(-20);
+        assertTrue(cellIsFar());
+        light.toggleAlliance();                              // blue: the other way round
+        light.followRobot(-20);
+        assertFalse(cellIsFar());
+    }
+
+    private boolean cellIsFar() { return light.isFarSide(); }
+
     @Test public void theTableHasTheManualsHivesAndManySpots() {
         // Competition Manual figure 9-10: lip 53.5 in up, 25.5 in between the hives. The opening's
         // middle is 15.76 in from the pivot (42.91 in long hive, tilted 30 degrees).

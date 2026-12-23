@@ -56,6 +56,14 @@ public class PollenDetector {
         aloneT = took = Double.NaN;
     }
 
+    /** The hit just reported can't be a pollen (the caller knows): the next one is looked for from here on, as if it hadn't been. */
+    public void notAPollen() {
+        on = touch = false;
+        endT = prevT;
+        lastHitT = -100;
+        aloneT = Double.NaN;
+    }
+
     /**
      * What one pollen takes now against the normal (1 = SHOT_POLLEN_RPM), and whether the supply has run far enough since
      * the last touch to bring another one (if not, more missing speed is one pollen that takes more, not two).

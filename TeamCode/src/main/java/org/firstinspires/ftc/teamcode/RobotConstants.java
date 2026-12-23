@@ -685,6 +685,12 @@ public class RobotConstants {
     /** Pollen 1 comes at most this much (s of travel) earlier: before that, no dip of the flywheel is its touch. */
     public static double POLLEN_FIRST_EARLY_S = 0.03;
     /**
+     * A "hit" sooner than this (s) after the supply starts from a standstill is no pollen. Of 279 first hits of 21-23 Dec 2026
+     * the earliest real one was seen after 68 ms; one at 26 ms was the battery dip of the supply's own start, and that burst
+     * then counted 4 with one pollen still inside.
+     */
+    public static double POLLEN_FIRST_SEEN_S = 0.055;
+    /**
      * The supply and the intake: up to speed within about this time (s), standing again within this; battery current while
      * starting (falls as they speed up) and running (A). The logs of 23 Dec: the battery drops 0.8-0.9 V when the supply
      * starts, 0.4 V more with the intake's push, and the flywheel gains next to nothing meanwhile.

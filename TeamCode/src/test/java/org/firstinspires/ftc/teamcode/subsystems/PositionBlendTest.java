@@ -86,6 +86,20 @@ public class PositionBlendTest {
         assertEquals("", blend.blindWays());
     }
 
+    /** 23 Dec 2026: twice held by something it had slid along, and 17 in were put back that the robot never drove. */
+    @Test
+    public void aPodThatRolledWellThatWayIsNotBlindAfterTwoPushes() {
+        drive(-0.8, 1.2, 1, 1);
+        for (int i = 0; i < 2; i++) {
+            drive(0, 0.4, 1, 1);
+            drive(0.6, 0.5, 1, 1);
+            drive(0, 0.4, 1, 1);
+            drive(-0.6, 0.6, 1, 1, true);
+        }
+        assertEquals("", blend.blindWays());
+        assertEquals(0, off(), 1e-9);
+    }
+
     @Test
     public void pushingOnAWallAgainAndAgainIsNotBlind() {
         drive(-0.6, 0.8, 1, 1);

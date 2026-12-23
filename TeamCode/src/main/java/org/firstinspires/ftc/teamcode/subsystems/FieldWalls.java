@@ -1,18 +1,25 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
+import org.firstinspires.ftc.teamcode.control.PathPlan;
+
 import static org.firstinspires.ftc.teamcode.RobotConstants.*;
 
 /**
  * The field's four walls correct the position (22 Dec 2026). The pods can only add up, so every small error stays; a
- * wall is where it is. Three ways:
+ * wall is where it is. Four ways:
  *
  *  - OUTSIDE: the robot can't be beyond a wall. A position that is, is moved back onto it. If the robot keeps on going
  *    THROUGH a wall (WALL_GONE_IN) there is none: it didn't start where it says it did, or there is no field here
  *    (workshop). Then the walls are off for this run and their corrections are taken back.
  *  - PUSHING: the driver pushes against a wall, square to it, and the robot stands still for WALL_PUSH_S. Then it
  *    touches the wall. Used when the position is about there anyway (2 in + what the pods may be off by now, at most
- *    WALL_REACH_IN); a robot or a pollen in between is further away or changes little.
+ *    WALL_REACH_IN); a robot or a pollen in between is further away or changes little. Not where a flower may be in
+ *    between: it stands 4 in into the field, right beside the far shooting place.
  *  - The driver says so (gamepad 1, left stick held down 0.5 s, robot standing): the same without that limit.
+ *  - FROM WALL TO WALL (23 Dec 2026): in all 12 long logs of 22-23 Dec the pods counted 144-149 in from one wall to the
+ *    other, not 141, so every crossing ended 4-6 in beyond the wall. Which of the two is right only a tape can say; the
+ *    walls and the hive are where the position needs them either way. So the crossings of this run say how much too far the
+ *    pods count (at most STRETCH_MAX; never too little: a robot that turned back before the wall looks like that).
  *
  * Only the coordinate towards the wall changes, never the heading. Not used with a Limelight fix (that is better).
  *
@@ -24,6 +31,12 @@ public class FieldWalls {
     private static final double WALL_PUSH_S = 0.3, WALL_PUSH_POWER = 0.25, WALL_STILL_IPS = 1.5, WALL_SQUARE_RAD = Math.toRadians(6);
     private static final double WALL_REACH_IN = 24, WALL_GONE_IN = 24, OUTSIDE_TOL_IN = 1.0, TOUCH_TOL_IN = 0.75;
     private static final double SAY_REACH_IN = 60, SAY_SQUARE_RAD = Math.toRadians(12);
+    /** What the pods may be off: this share of the way since the last wall (23 Dec logs: 3 in a crossing once the stretch is known). */
+    private static final double UNSURE_SHARE = 0.03;
+    /** A flower may be in the way if the robot comes this near to it along the wall (in), and with what it may be off along it, at most. */
+    private static final double FLOWER_NEAR_IN = 1.5, FLOWER_UNSURE_IN = 4;
+    /** From wall to wall: seen from this share of the field on; crossings this close together (in) belong together; two are needed. */
+    private static final double CROSSED = 0.75, SAME_IN = 2.5, STRETCH_MAX = 1.08, STRETCH_DOUBT = 4;
 
     private final double startX, startY, startH;             // field pose of the odometry frame's origin
     private boolean off = false;
@@ -32,6 +45,68 @@ public class FieldWalls {
     private int fixes = 0;
     private boolean frontBusy = false;
     private String info = "";
+    private final Crossings[] crossings = {new Crossings(), new Crossings()};      // field x, y
+    private double stretch = 1;
+
+    /** How far it is from wall to wall as the pods count it, along one direction of the field. */
+    private static class Crossings {
+        private final double[] widths = new double[24];
+        private int n = 0;
+        private double growing = 0;
+        private int towards = 0;                             // the side it reaches out to now: +1, -1 (0: not known yet)
+        private double most = 0, last = Double.NaN;          // furthest there, and furthest at the other side before that
+
+        /** The robot reaches from here to there now (pods alone, in). @return a crossing was measured or grew */
+        boolean reaches(double from, double to) {
+            if (towards == 0) { towards = 1; most = to; }
+            boolean grew = false;
+            double now = towards > 0 ? to : from;
+            if ((now - most) * towards > 0) {
+                most = now;
+                double w = Double.isNaN(last) ? 0 : Math.abs(most - last);
+                if (w > CROSSED * FIELD_SIZE_IN) {
+                    growing = w;
+                }
+            }
+            double back = towards > 0 ? from : to;           // far enough from there: now it goes to the other side
+            if (Math.abs(most - back) > CROSSED * FIELD_SIZE_IN && (most - back) * towards > 0) {
+                if (growing > 0) { widths[n++ % widths.length] = growing; growing = 0; grew = true; }
+                last = most;
+                towards = -towards;
+                most = back;
+            }
+            return grew;
+        }
+    }
+
+    /**
+     * The pods count this many times too far: where most of the crossings that are at least as long as the field lie. (Many
+     * crossings end before the wall; those are all different.)
+     */
+    private double stretch() {
+        double best = 0, sum = 0;
+        for (Crossings a : crossings) for (double w : a.widths) {
+            if (w < FIELD_SIZE_IN || w > STRETCH_MAX * FIELD_SIZE_IN) continue;
+            double count = 0, all = 0;
+            for (Crossings b : crossings) for (double v : b.widths)
+                if (v >= FIELD_SIZE_IN && Math.abs(v - w) <= SAME_IN) { count++; all += v; }
+            if (count > best || count == best && all > sum) { best = count; sum = all; }
+        }
+        return best < 2 ? 1 : (STRETCH_DOUBT + sum / FIELD_SIZE_IN) / (STRETCH_DOUBT + best);
+    }
+
+    /** A flower may be between the robot and wall i: it stands on the floor there, 5.5 in wide. */
+    private boolean flowerNear(int i, double fieldX, double fieldY, double fieldH) {
+        double along = i < 2 ? fieldY : fieldX, off = Math.min(FLOWER_UNSURE_IN, unsure[i < 2 ? 1 : 0]);
+        for (int k = 2; k < PathPlan.things().length; k++) {
+            double[] f = PathPlan.things()[k];
+            double out = i == 0 ? f[0] : i == 1 ? -f[0] : i == 2 ? f[1] : -f[1], at = i < 2 ? f[1] : f[0], half = i < 2 ? f[3] : f[2];
+            if (out < FIELD_SIZE_IN / 4) continue;           // at another wall
+            double side = at > along ? 1 : -1, dir = (i < 2 ? Math.PI / 2 : 0) + (side > 0 ? 0 : Math.PI) - fieldH;
+            if (Math.abs(at - along) < half + reach(dir) + FLOWER_NEAR_IN + off) return true;
+        }
+        return false;
+    }
 
     public FieldWalls(double startX, double startY, double startH) {
         this.startX = startX;
@@ -73,8 +148,14 @@ public class FieldWalls {
                           double powerForward, double powerLeft, PodDirections pods, boolean quiet, boolean driven, boolean said) {
         if (!WALL_FIX || off || dt <= 0) return false;
         double c = Math.cos(startH), s = Math.sin(startH), fh = h + startH, path = Math.hypot(stepX, stepY);
-        unsure[0] += 0.01 * path + 0.3 * predicted;
-        unsure[1] += 0.01 * path + 0.3 * predicted;
+        unsure[0] += UNSURE_SHARE * path + 0.3 * predicted;
+        unsure[1] += UNSURE_SHARE * path + 0.3 * predicted;
+        double ux = startX + x * c - y * s, uy = startY + x * s + y * c;                        // the pods alone, on the field
+        boolean grew = crossings[0].reaches(ux - reach(Math.PI - fh), ux + reach(-fh));
+        grew |= crossings[1].reaches(uy - reach(-Math.PI / 2 - fh), uy + reach(Math.PI / 2 - fh));
+        if (grew) stretch = stretch();
+        addX += (1 / stretch - 1) * stepX;
+        addY += (1 / stretch - 1) * stepY;
         double vx = (stepX * c - stepY * s) / dt, vy = (stepX * s + stepY * c) / dt;            // field
         double cp = Math.cos(fh), sp = Math.sin(fh);
         double px = powerForward * cp - powerLeft * sp, py = powerForward * sp + powerLeft * cp;
@@ -105,7 +186,7 @@ public class FieldWalls {
             boolean sees = Math.abs(rf) > Math.abs(rl) ? pods.canSeeForward(rf) : pods.canSeeLeft(rl);
             boolean touches = !frontBusy || rf < 0.5;
             boolean pushes = touches && driven && push > WALL_PUSH_POWER && push > 1.5 * Math.abs(i < 2 ? py : px) && Math.abs(v) < WALL_STILL_IPS
-                    && square < WALL_SQUARE_RAD && (sees || quiet);
+                    && square < WALL_SQUARE_RAD && (sees || quiet) && !flowerNear(i, fx, fy, fh);
             pushS[i] = pushes ? pushS[i] + dt : 0;
             if (pushS[i] >= WALL_PUSH_S && Math.abs(g) <= Math.min(WALL_REACH_IN, 2 + unsure[i / 2] + doubt)) {
                 if (Math.abs(g) > TOUCH_TOL_IN) {
@@ -159,6 +240,11 @@ public class FieldWalls {
     public double getAddY() { return addY; }
     public boolean isOff() { return off; }
     public int getFixes() { return fixes; }
+    /** So many times too far do the pods count, from wall to wall (1 = right, or not known yet). */
+    public double getStretch() { return stretch; }
     /** For the Driver Station, "" = nothing yet. */
-    public String describe() { return info; }
+    public String describe() {
+        return stretch < 1.005 ? info : info + (info.isEmpty() ? "" : " | ")
+                + String.format(java.util.Locale.US, "the pods count %.1f%% too far from wall to wall: taken off", 100 * (stretch - 1));
+    }
 }

@@ -7,16 +7,23 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 
 ## In one minute
 
-- **On the robot now:** commit `c3c0402`, everything of 23 Dec below, installed 23 Dec 15:45 (hub and laptop file identical; Pinpoint and color
-  sensor found at the start). New in it and **only simulated so far:** the wobble cures, auto adjust, the intake push and pollen 1's timing.
+- **On the robot now:** commit `0168938`, installed 23 Dec 19:36 (hub and laptop file identical), used 19:39-20:10: 25 bursts, log read. **The new shooter works:** pollen 3 and 4 come
+  0.18 s sooner each and leave at their speed (before 13-59 rpm too slow), 1.14 s from trigger to pollen 4. Only one report on gamepad 2 so far.
+- **Built, NOT installed yet: what that log showed.** README "The evening log of 23 Dec" and "Walls".
+  - The hive cell follows the robot. 10 of 23 bursts were shot from the other half with the wrong cell picked. **With auto aim on, driving over the middle turns the robot round.**
+  - Auto: the hold pushed the robot ~60 in away while it shot, because one odd read had turned the sideways speed round. Now that is checked all the time.
+  - The supply's own start is no longer counted as pollen 1.
+  - Walls: the pods count 144-149 in from wall to wall instead of 141, that is learned in every run; a flower is no longer taken for a wall; a good pod is no longer called blind after two pushes.
+  - Only simulated. **Try it first:** the auto at half speed; then drive to the far side: the light and "speed by distance" must be for the far cell without a click.
+- **Before it:** `c3c0402`, everything of 23 Dec below, installed 23 Dec 15:45. New in it and **only simulated so far:** the wobble cures, auto adjust, the intake push and pollen 1's timing.
   It has run since (19 bursts, 15:46-16:04, log read): **the intake push works, 17 of 18 full bursts had all 4 out.** But the bursts got slow and their timing wrong, see the next line.
   Before it: `9354d5e` (13:56), `139cc8e` (13:49), `94754af` (13:37), the team's own build of 23 Dec 13:06, and `d4e08f2` of 22 Dec 22:03.
-- **Built, NOT installed yet: the whole opening counts, and the burst waits less.** The push pulls the battery down ~0.4 V more, so the supply started slower than
+- **On the robot since 19:36: the whole opening counts, and the burst waits less.** The push pulls the battery down ~0.4 V more, so the supply started slower than
   the code thought: a useless stop in nearly every burst. Now the feed counts travel instead of time, every pollen has a speed window, the window knows the hive's real shape
   and the bounces, and pollen 4 is not aimed higher for nothing. Simulated: 4 of 4 +6 to +17 points at every battery level, 0.1 s shorter around 12 V, the same time on a full one. README "The whole opening counts".
   **Try it first:** 10 bursts of 4 at the wall, reported on gamepad 2 (the last reports are from 21 Dec, before the new grip layer), then pull the log.
-- **In the same build, NOT installed yet: the code review's 14 fixes, and no mark mode any more.** What you notice:
-  - The shooting area is always the calculated one. Gamepad 2 START does nothing now, left stick click = start-side / far-side cell.
+- **In the same build: the code review's 14 fixes, and no mark mode any more.** What you notice:
+  - The shooting area is always the calculated one. Gamepad 2 START does nothing now, left stick click = the other cell.
   - Assigning a gamepad (START + A / B) no longer starts the shooter or marks a pollen.
   - B in a burst also stops the feed, until the right trigger is let go.
   - Gamepad 1 dpad up / down now really changes the shots (before only the number on the screen).
@@ -28,7 +35,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
   Simulated: bursts the same as before (13 V: 79-81% 4 of 4 in both, 5400 bursts each), all autos 132 of 132 bursts, 2.30 s.
   From 50 in at 35 deg with the table 150 rpm too low: 7 -> 93% 4 of 4 after 12 reported bursts (before it learned nothing there).
 - **INIT at the robot's start spot (back to the wall, straight at the hive), or press gamepad 1 START.** In 9 of those 19 bursts the robot thought it stood somewhere else and
-  changed the speed by up to 294 rpm. The new build ignores places from where nothing goes in, but not every wrong spot.
+  changed the speed by up to 294 rpm. It now ignores places from where nothing goes in, but not every wrong spot.
 - **New, try it:** two cures for the wobble at a standstill. The slow one (push, jerk, push): the turn motors rest once it stands.
   The fast one (5 swings a second, fresh battery): `TURN_KP` 0.18 -> 0.10. README "Resting" and "Fast swing".
 - **New, try it: auto adjust.** The shooter measures how much speed a pollen takes, how strong the flywheel is and which
@@ -96,7 +103,7 @@ Since 23 Dec it shows the **proposed new shooter** ("New shooter in the 3D model
    55 deg; 0.23 (team, 23 Dec) would be 62 deg (if servo 0 is the CAD's closed position and the servo turns 270 deg). Shooter on: if the arm touches or the servo hums in the first 0.6 s, set
    `BALLIN_OPEN` to 0.20 (54 deg: just free of the plate, ~6 mm beside a pollen in the middle). **Do not go above 0.25.** Not changed: the team decides.
    **The closed gate** (it holds with power again): shooter off, load 4 and keep the trigger held at purple. It must stay closed.
-5. **Measure with a tape:** the field wall to wall; the robot from its turning point to its front, back, left and right
+5. **Measure with a tape:** the field wall to wall (**141 or ~147 in? The pods say 147**); the robot from its turning point to its front, back, left and right
    (`FIELD_SIZE_IN`, `ROBOT_*_IN`, then `ROBOT_SIZE_UNSURE_IN = 0`).
 6. **Battery and wiring:** 0.166 ohm, a good one has ~0.08. Plugs, fuse, main switch, an older battery. That is ~0.4 V more
    when driving and ~0.6 V more when shooting, worth more than any code.

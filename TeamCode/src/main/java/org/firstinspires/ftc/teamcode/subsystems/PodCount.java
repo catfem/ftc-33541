@@ -14,8 +14,10 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * than TOP_RADPS. Two kinds of leap: the Pinpoint repeated an old answer for a while (22 Dec logs: 0.2-1 s) and then
  * caught up, that way is real; anything else (it restarted, a bad read) is not.
  *
- * Which way a raw count goes for each pod is compared with the position in the first few mm (they come from the
- * same counts); until then the position's own steps are used.
+ * Which way a raw count goes for each pod is compared with the position (they come from the same counts); until it is
+ * known the position's own steps are used. It is compared all the time, not only in the first few mm: on 23 Dec 2026 one
+ * odd read before the first drive decided it the wrong way round for the whole auto, the sideways speed had the wrong
+ * sign, and the hold pushed the robot 60 in away from its place while it shot.
  *
  * No hardware in here: the PC tests run it. Inches, seconds, radians, + = forward, left, counter-clockwise.
  */
@@ -23,11 +25,13 @@ public class PodCount {
 
     /** The drive reaches ~93 in/s and ~8 rad/s; with room for being hit. */
     static final double TOP_IPS = 130, TOP_RADPS = 14;
+    /** One read counts for at most this step (in) when a pod's way is compared, and the last ~5 such steps decide. */
+    private static final double STEP_IN = 0.3, KEEP_IN2 = 0.45;
 
     /** One pod's raw counts. */
     private static class Pod {
         private int last;
-        private double same = 0, size = 0;
+        private double same = 0, size = 0, own = 0;  // of the last steps: do they go the same way as the position?
         private int sign = 0;                       // 0 = not known yet
 
         /** @return inches rolled, or NaN: not known yet or impossible */
@@ -35,10 +39,14 @@ public class PodCount {
             double in = ((long) raw - last) / ODO_TICKS_PER_MM / 25.4;
             last = raw;
             if (Math.abs(in) > limit) return Double.NaN;         // the counter restarted
-            if (sign == 0 && learn) {
-                same += in * expected;
-                size += expected * expected;
-                if (size > 0.04) sign = same < 0 ? -1 : 1;
+            if (learn) {                                          // no single read may count for more than a normal step
+                double a = Math.max(-STEP_IN, Math.min(STEP_IN, in)), b = Math.max(-STEP_IN, Math.min(STEP_IN, expected));
+                same += a * b;
+                size += b * b;
+                own += a * a;
+                // Known already: changed only if the other way round fits the position exactly (a leap can turn its frame)
+                if (size > 0.04 && (sign == 0 || own + 2 * sign * same + size < 0.1 * size)) sign = same < 0 ? -1 : 1;
+                if (size > KEEP_IN2) { same *= 0.5; size *= 0.5; own *= 0.5; }     // the old ones fade: a wrong start is put right soon
             }
             return sign == 0 ? Double.NaN : sign * in;
         }

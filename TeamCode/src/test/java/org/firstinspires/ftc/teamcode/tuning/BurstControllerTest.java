@@ -35,6 +35,29 @@ public class BurstControllerTest {
     /** Pollen 1 touches after this much travel of the line (s at full speed), and the supply's start pulls the flywheel down at dipT. */
     private double first = POLLEN_TRAVEL_S[0], dipT = 99;
     private int tooEarly;                                // supply stops before pollen 1 was there
+    private double dip = 80;                             // rpm
+    private int countedMore;                             // pollen the controller counted before they touched
+
+    /** 23 Dec 2026, burst 6: the supply's start looked like pollen 1 after 26 ms, and all the others were counted one too far. */
+    @Test
+    public void theSupplysOwnStartIsNotAPollen() {
+        dip = 260;
+        dipT = 0;
+        for (double loop : new double[]{0.008, 0.016, 0.025}) {
+            shoot(4, loop, 3);
+            assertEquals("loop " + loop, 0, countedMore);
+            assertEquals(4, touched);
+        }
+        double was = POLLEN_FIRST_SEEN_S;
+        POLLEN_FIRST_SEEN_S = 0;                         // as before
+        int before = 0;
+        for (double loop : new double[]{0.008, 0.016, 0.025}) {
+            shoot(4, loop, 3);
+            before += countedMore;
+        }
+        POLLEN_FIRST_SEEN_S = was;
+        assertTrue("before: counted too far", before > 0);
+    }
 
     @Test
     public void theSupplyRunsUntilTheFirstPollenCanBeThere() {
@@ -64,13 +87,13 @@ public class BurstControllerTest {
         double rpm = 4400, u = 0.9, next = 0, touchT = -1, atTouch = 0;
         FeedMotor line = new FeedMotor();                // the real supply: slow to start, and it follows the battery
         boolean runs = false;
-        touched = stops = tooEarly = 0;
+        touched = stops = tooEarly = countedMore = 0;
         lastStop = -1;
         for (double t = 0; t < seconds; t += STEP) {
             rpm = MODEL.predict(rpm, u, STEP, VOLTS);
             if (t - touchT < 0.03 && touched > 0) rpm -= takes * STEP / 0.03;
             line.update(t, runs ? 1 : 0, VOLTS);
-            if (t > dipT && t <= dipT + 0.02) rpm -= 80 * STEP / 0.02;
+            if (t > dipT && t <= dipT + 0.02) rpm -= dip * STEP / 0.02;
             if (touched < pollen && line.getMoved() - atTouch >= (touched == 0 ? first : POLLEN_TRAVEL_S[touched])) {
                 left[touched++] = rpm;
                 touchT = t;
@@ -86,6 +109,7 @@ public class BurstControllerTest {
             boolean feeding = t >= wait;
             double p = burst.update(t, true, target, read, u, VOLTS, MODEL, feeding, true);
             u = Double.isNaN(p) ? 0.9 : p;
+            countedMore = Math.max(countedMore, burst.getNextBall() - touched);
             boolean run = feeding && !burst.holdSupply();
             if (runs && !run) {
                 stops++;

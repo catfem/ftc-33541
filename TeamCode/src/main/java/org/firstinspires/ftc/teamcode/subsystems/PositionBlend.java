@@ -22,7 +22,9 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *    gyro shook (they do whenever our robot moves, and are dead still when it stands: real logs). A sign counts
  *    half if the robot didn't come from there (something may be in the way). Then the prediction counts 100 % that
  *    way, and what was missed before it was noticed is put back too. Once it counts that way: trusted
- *    again (after TRUST_AGAIN_IN in one go; before that one sign is enough).
+ *    again (after TRUST_AGAIN_IN in one go; before that one sign is enough). A pod that has rolled TRUST_AGAIN_IN that
+ *    way in this run needs PROVEN_SIGNS: pushing and sliding along another robot gives the same signs (23 Dec log: 17 in
+ *    were put back that the robot never drove).
  *
  * Its strength follows the robot: while a pod rolls well, prediction and pod are compared, and the free speed is
  * corrected slowly (wood or aluminium, full or empty, any battery). Per run only, nothing is saved.
@@ -41,6 +43,8 @@ public class PositionBlend {
 
     /** A pod that was blind and counts that way now and then: one sign is enough, until it rolled this far in one go (in). */
     private static final double TRUST_AGAIN_IN = 24;
+    /** Signs that make a pod blind: normally, and one that rolled TRUST_AGAIN_IN that way in one go before. */
+    private static final double BLIND_SIGNS = 2, PROVEN_SIGNS = 5;
 
     /** One direction: forward or left. */
     private static class Axis {
@@ -55,7 +59,7 @@ public class PositionBlend {
         private final double[] counted = {0, 0};
         private double ifBlind = 0;                          // the speed it would have then
         private final double[] push = {0, 0}, signs = {0, 0}, signH = {0, 0}, room = {0, 0};
-        private final boolean[] wasBlind = {false, false};
+        private final boolean[] wasBlind = {false, false}, proven = {false, false};
         private double okS = 0, okPod = 0, okGuess = 0, guess = 0;
 
         Axis(double free, double lag, double friction) {
@@ -106,6 +110,7 @@ public class PositionBlend {
                     missX[e] = missY[e] = push[e] = 0;
                     signs[e] = signs[e] >= 1 && wasBlind[e] && counted[e] < TRUST_AGAIN_IN ? 1 : 0;
                     if (signs[e] == 0) wasBlind[e] = false;
+                    if (counted[e] >= TRUST_AGAIN_IN) proven[e] = true;
                 }
             }
             if (v * b > 0 && Math.abs(v) > 0.15 * Math.abs(b) || Math.abs(v) > 8 || !moves || Math.abs(b) < 1) {
@@ -177,7 +182,7 @@ public class PositionBlend {
         }
 
         /** It counts nothing that way: 0 = forward / left, 1 = backward / right. */
-        boolean isBlind(int d) { return signs[d] >= 2; }
+        boolean isBlind(int d) { return signs[d] >= (proven[d] ? PROVEN_SIGNS : BLIND_SIGNS); }
 
         /** Up to this many inches in this direction (odometry frame) were found another way. @return how many of them were waiting here */
         double found(int d, double ux, double uy, double in) {

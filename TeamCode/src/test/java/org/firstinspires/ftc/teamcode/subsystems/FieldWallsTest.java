@@ -58,6 +58,51 @@ public class FieldWallsTest {
         assertEquals(0, walls.getAddX(), 0);
     }
 
+    /** Drives straight there and back between the two x walls; the pods count this many times too far. */
+    private double cross(FieldWalls w, double times, int ways) {
+        double length = RobotConstants.FIELD_SIZE_IN - RobotConstants.ROBOT_BACK_IN - RobotConstants.ROBOT_FRONT_IN, real = 0, pod = 0;
+        for (int i = 0; i < ways; i++) {
+            for (double in = 0; in < length; in += 1) {
+                double step = (i % 2 == 0 ? 1 : -1) * Math.min(1, length - in);
+                real += step;
+                pod += step * times;
+                w.update(DT, pod, 0, 0, step * times, 0, 0, 0, Math.signum(step) * 0.5, 0, pods, false, true, false);
+            }
+        }
+        return pod + w.getAddX() - real;
+    }
+
+    @Test
+    public void theFieldSaysHowMuchTooFarThePodsCount() {
+        cross(walls, 1.04, 8);
+        assertEquals(1.03, walls.getStretch(), 0.01);
+        double before = walls.getAddX();                             // half the way into the field, no wall there: 2.4 in too far without it
+        double at = 0;
+        for (int i = 0; i < 60; i++) walls.update(DT, at += 1.04, 0, 0, 1.04, 0, 0, 0, 0.5, 0, pods, false, true, false);
+        assertEquals(60, at + walls.getAddX() - before, 1.2);
+        assertTrue(walls.describe().contains("too far"));
+    }
+
+    @Test
+    public void rightPodsAreLeftAlone() {
+        assertEquals(0, cross(walls, 1, 8), 0.01);
+        assertEquals(1, walls.getStretch(), 0.002);
+        FieldWalls w = new FieldWalls(64.05, -12.75, Math.PI);       // crossings that end before the wall say nothing either
+        for (int i = 0; i < 6; i++) for (int k = 0; k < 110; k++) w.update(DT, i % 2 == 0 ? k : 110 - k, 0, 0, i % 2 == 0 ? 1 : -1, 0, 0, 0, 0.5, 0, pods, false, true, false);
+        assertEquals(1, w.getStretch(), 0);
+    }
+
+    @Test
+    public void aFlowerInBetweenIsNotTheWall() {
+        // its back on the flower at (-69.25, -24): 4 in away from the wall (field heading 0)
+        FieldWalls w = new FieldWalls(-57.5, -20, 0);
+        for (int i = 0; i < 40; i++) w.update(DT, 0, 0, 0, i == 0 ? 100 : 0, 0, 0, 0, -0.5, 0, pods, true, true, false);
+        assertEquals(0, w.getAddX(), 0);
+        w = new FieldWalls(-60, 20, 0);                              // no flower there: 4 in off after a long way is the wall
+        for (int i = 0; i < 40; i++) w.update(DT, 0, 0, 0, i == 0 ? 100 : 0, 0, 0, 0, -0.5, 0, pods, true, true, false);
+        assertEquals(-4, w.getAddX(), 0.4);
+    }
+
     @Test
     public void theDriverSaysSo() {
         assertTrue(stand(30, 5, 0.02, -0.4, 0, 0.1, true));          // thought to be 30 in away

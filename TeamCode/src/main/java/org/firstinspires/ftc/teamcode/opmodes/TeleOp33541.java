@@ -51,10 +51,10 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *                     the flywheel is at ITS aim (see BurstController), until released.
  *                     B in a burst stops the feed too; loading starts with the next press
  *   left trigger      hold: intake + supply reverse (spit out / unjam)
- *   right bumper      auto aim ON / OFF: the robot turns to the hive cell picked on gamepad 2 and stays on
+ *   right bumper      auto aim ON / OFF: the robot turns to the hive cell of the half it is in and stays on
  *                     it, also while the left stick drives. The right stick turns it off.
  *   START (alone)     speed by distance ON / OFF. ON: the A speed follows how far (and at what angle)
- *                     the robot is from the cell picked on gamepad 2; with the back against the
+ *                     the robot is from the cell of the half it is in; with the back against the
  *                     wall it is the tuned speed. OFF, no position, or Y: it doesn't.
  *   right stick click the Driver Station screen: short / with all details
  *   X                 flowers (flower1 and flower2, opposite ways) UP (at START, not held) / DOWN (held)
@@ -66,7 +66,8 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * GAMEPAD 2 - after each burst (it rumbles), report how pollen 1-4 landed (see BallReport):
  *   A / X / Y / B = IN / LOW / HIGH / MISS, right bumper = submit, share / back = undo,
  *   dpad left / right = pollen, dpad up / down = that pollen's trim (per-pollen control).
- *   Left stick click = the hive cell to shoot at: start side (default) / far side (up after the hive tips).
+ *   The hive cell to shoot at follows the robot: the one that opens to the half of the field it is in.
+ *   Left stick click = the other cell, until the robot drives over the middle.
  *   Right stick click = the hive: red (default) / blue.
  *   Both triggers together = model control ON (every START) / OFF (plain PIDF with the saved gains).
  *   This is the ONLY thing the robot learns from: a burst shot at the wall teaches the scoring
@@ -170,6 +171,7 @@ public class TeleOp33541 extends LinearOpMode {
             if (gamepad1.dpad_left && !prev.dpad_left) FIELD_CENTRIC = !FIELD_CENTRIC;
             if (gamepad1.dpad_right && !prev.dpad_right) POSITION_HOLD = !POSITION_HOLD;
             // Auto aim: right bumper on / off, the right stick takes the turn back (off).
+            robot.shotLight.followRobot(robot.localizer);
             double turn = deadband(gamepad1.right_stick_x);
             if (gamepad1.right_bumper && !prev.right_bumper) autoAim = !autoAim;
             if (turn != 0) autoAim = false;

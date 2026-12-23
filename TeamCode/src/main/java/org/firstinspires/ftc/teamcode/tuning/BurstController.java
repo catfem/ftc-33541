@@ -143,6 +143,9 @@ public class BurstController {
     // ---- the burst in progress
     private boolean burstActive = false, wasFeeding = false;
     private double feedStart, lastHit = -100, lastFeedTime = -100;
+    /** The supply stood before this burst; within AGAIN_S of the last time it ran it is the same try. */
+    private boolean fromRest = true;
+    private static final double AGAIN_S = 0.5;
     private int hits = 0, liveBurstNo = 0;
     private final double[] exits = nan(), gapMs = nan(), aims = nan();
     private double lastExitRpm = Double.NaN, lastHitGapMs = Double.NaN, currentAim = Double.NaN;
@@ -468,6 +471,7 @@ public class BurstController {
     private double plan(double now, boolean shooterOn, double target, double rpm, double power,
                         double voltage, FlywheelModel saved, boolean feeding, boolean held) {
         FlywheelModel model = adjust.real(saved);
+        double fedBefore = now - lastFeedTime;                 // the supply stood this long before now
         if (feeding) lastFeedTime = now;
         rpmNow = rpm;
         // Battery for the start speed: smoothed (~1 s) and only between bursts, so a burst's sag
@@ -494,7 +498,9 @@ public class BurstController {
         if (feeding && !wasFeeding && !burstActive) {
             burstActive = true;
             feedStart = now;
-            movedAtTouch = line.getMoved();                  // pollen 1: counted from the supply's start
+            fromRest = fedBefore > AGAIN_S;
+            // Pollen 1: counted from the supply's start. The trigger let go and pulled again before it came: it is on its way already.
+            if (fromRest || lastBurstHits > 0) movedAtTouch = line.getMoved();
             ranS = 0;
             lastBurstS = Double.NaN;
             lastBurstHits = 0;
@@ -530,6 +536,11 @@ public class BurstController {
                 || movedOn() > 0.5 * POLLEN_TRAVEL_S[hits]);
         boolean newHit = detector.update(now, rpm, power, voltage, model,
                 now - lastFeedTime < SHOT_FEED_WINDOW) > 0;
+        // The supply's own start pulls the flywheel down a little too: a pollen can't be SEEN this soon, even if it lay at the roller.
+        if (newHit && burstActive && hits == 0 && fromRest && now - feedStart < POLLEN_FIRST_SEEN_S) {
+            newHit = false;
+            detector.notAPollen();
+        }
         if (burstActive && newHit) learnTook = true;          // only pollen of a burst: slowing down can look like a hit
         if (!Double.isNaN(detector.getTook())) {
             if (learnTook) adjust.pollenTook(detector.getTook());

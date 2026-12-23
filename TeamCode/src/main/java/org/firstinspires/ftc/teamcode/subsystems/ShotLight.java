@@ -18,7 +18,10 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * the speed following the distance (BurstController.followsDistance) green is every spot some speed scores from, not one
  * speed's area; red too where the battery can't give that speed.
  *
- * Gamepad 2 picks the cell: left stick click = start side / far side, right stick click = red / blue. The robot's place comes
+ * The cell follows the robot: the one that opens to the half of the field it stands in, the only one it can score in from
+ * there (23 Dec 2026: 10 of 23 bursts were shot from the other half with the start-side cell still picked, so the light, the
+ * speed for the distance and auto aim were for the wrong cell). Gamepad 2 left stick click = the other cell, until the robot
+ * drives over the middle; right stick click = red / blue. The robot's place comes
  * from a Limelight field fix, then a web-placed INIT, then the sim's hive-aligned INIT. (Until 23 Dec 2026 spots could be
  * marked by hand too; the calculated area replaced them.)
  */
@@ -30,8 +33,12 @@ public class ShotLight {
     private boolean farSide;
     private boolean blueAlliance;
     private ShotZone zone;
+    /** The half of the field (+1 / -1 = x) the cell was picked for, 0 = not yet. */
+    private int half = 0;
+    /** This far (in) over the middle the robot is in the other half. */
+    private static final double OVER_MIDDLE_IN = 6;
 
-    public void toggleAlliance() { blueAlliance = !blueAlliance; }
+    public void toggleAlliance() { blueAlliance = !blueAlliance; half = 0; }
     public void setBlueAlliance(boolean blue) { blueAlliance = blue; }
     public boolean isBlueAlliance() { return blueAlliance; }
 
@@ -41,8 +48,24 @@ public class ShotLight {
         farSide = far;
     }
 
-    /** Gamepad 2 left stick click: the other cell of the hive. */
+    /** TeleOp, every loop before aim() and spot(): the cell that opens to the half the robot is in now. */
+    public void followRobot(Localizer loc) {
+        if (!loc.hasPose()) return;
+        boolean fixed = loc.isOnField();
+        followRobot(fieldPose(fixed ? loc.getX() : loc.getOdomX(), fixed ? loc.getY() : loc.getOdomY(),
+                fixed ? loc.getHeading() : loc.getOdomHeading(), fixed, FieldView.getStart())[0]);
+    }
+
+    void followRobot(double fieldX) {
+        int now = fieldX > OVER_MIDDLE_IN ? 1 : fieldX < -OVER_MIDDLE_IN ? -1 : half;
+        if (now == half) return;                             // the driver's own pick stays while the robot is in this half
+        half = now;
+        farSide = ShotZone.isFarCell(blueAlliance, now);
+    }
+
+    /** Gamepad 2 left stick click: the other cell of the hive, until the robot drives into the other half. */
     public void nextCell() { farSide = !farSide; }
+    boolean isFarSide() { return farSide; }
 
     public boolean isGreen() { return green; }
     public StatusLight.Sign getSign() {

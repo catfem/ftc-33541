@@ -30,6 +30,23 @@ public class PodCountTest {
         assertEquals(39, count.getX(), 1.1);
     }
 
+    /** 23 Dec 2026, auto: one odd read before the first drive said "backwards", and the speed had the wrong sign for the whole run. */
+    @Test
+    public void aWrongFirstReadIsPutRight() {
+        count.update(DT, 0, 0, 0, 0, 0, 0, 1, 1);
+        count.update(DT, (int) Math.round(-0.25 * 25.4 * RobotConstants.ODO_TICKS_PER_MM), 0, 0.25, 0, 0, 0, 1, 1);
+        double x = 0.25, raw = -0.25;
+        int wrong = 0;
+        for (int i = 0; i < 40; i++) {
+            x += 40 * DT;
+            raw += 40 * DT;
+            count.update(DT, (int) Math.round(raw * 25.4 * RobotConstants.ODO_TICKS_PER_MM), 0, x, 0, 0, 0, 1, 1);
+            if (count.getDx() < 0) wrong++;
+        }
+        assertTrue("wrong for " + wrong + " reads", wrong <= 12);
+        assertEquals(1, count.getDx(), 0.01);
+    }
+
     @Test
     public void anOldAnswerRepeatedAndThenALeapIsRealWay() {
         double x = drive(0, 1);

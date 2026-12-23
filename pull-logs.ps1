@@ -44,8 +44,9 @@ function Get-HubLogs {
     return $logs
 }
 function Get-HubFree {
-    $c = ("$(& $Adb shell "df -h $hubDir | tail -1" 2>$null)").Trim() -split '\s+'      # filesystem, size, used, free, ...
-    if ($c.Count -ge 5) { $c[3] } else { '?' }
+    # last line: filesystem, size, used, free, ... (the hub's own storage; the header alone comes for /sdcard)
+    $c = ("$(@(& $Adb shell "df -h /data" 2>$null) | Where-Object { $_.Trim() } | Select-Object -Last 1)").Trim() -split '\s+'
+    if ($c.Count -ge 4 -and $c[3] -match '^\d') { $c[3] } else { '?' }
 }
 function Get-Md5($file) { (Get-FileHash $file -Algorithm MD5).Hash.ToLower() }
 
@@ -61,14 +62,28 @@ if ($logs.Count -eq 0) { Say "No logs on the hub. Free space there: $(Get-HubFre
 $mb = ($logs.Values | Measure-Object -Sum).Sum / 1MB
 Say ('{0} logs on the hub, {1:n1} MB. Free space there: {2}' -f $logs.Count, $mb, (Get-HubFree))
 
-# --- copy, check, delete: one log at a time, so a pulled cable costs nothing
-$copied = 0; $deleted = 0; $freed = 0; $failed = @()
+# --- copy and check; a log is deleted only after its own copy was checked, so a pulled cable costs nothing
+$md5 = @{}
+foreach ($line in @(& $Adb shell "cd $hubDir && md5sum 33541_*.csv" 2>$null)) {
+    if ($line.Trim() -match '^([0-9a-f]{32})\s+\*?(33541_[A-Za-z0-9_-]+\.csv)$') { $md5[$Matches[2]] = $Matches[1] }
+}
+$copied = 0; $deleted = 0; $freed = 0; $failed = @(); $ready = @()
+# Deletes the checked ones on the hub, 40 at a time.
+function Remove-Ready {
+    $names = $script:ready; $script:ready = @()
+    if ($names.Count -eq 0) { return }
+    $out = @(& $Adb shell "cd $hubDir && for f in $($names -join ' '); do rm `$f && echo GONE `$f; done" 2>$null) | ForEach-Object { $_.Trim() }
+    foreach ($name in $names) {
+        if ($out -contains "GONE $name") { $script:deleted++; $script:freed += $logs[$name] }
+        else { $script:failed += $name; Say "$name : copied, but the hub couldn't delete it" }
+    }
+}
 foreach ($name in ($logs.Keys | Sort-Object)) {
+    $there = $md5[$name]
+    if (-not $there) { $failed += $name; Say "$name : the hub didn't answer, kept there"; continue }
     $day = if ($name -match '_(\d{4})(\d\d)(\d\d)_\d{6}\.csv$') { "$($Matches[1])-$($Matches[2])-$($Matches[3])" } else { 'other' }
     $dir = Join-Path $To $day
     New-Item -ItemType Directory -Force $dir | Out-Null
-    $there = ((& $Adb shell "md5sum $hubDir/$name" 2>$null | Out-String).Trim() -split '\s+')[0]
-    if ($there -notmatch '^[0-9a-f]{32}$') { $failed += $name; Say "$name : the hub didn't answer, kept there"; continue }
 
     # Already here from an earlier run? Another log with the same name (the hub's clock was wrong) gets a number.
     $file = Join-Path $dir $name; $n = 2
@@ -86,11 +101,10 @@ foreach ($name in ($logs.Keys | Sort-Object)) {
         $copied++
     }
     if ($CopyOnly) { continue }
-
-    $gone = (& $Adb shell "rm $hubDir/$name && echo GONE" 2>$null | Out-String).Trim()
-    if ($gone -eq 'GONE') { $deleted++; $freed += $logs[$name] }
-    else { $failed += $name; Say "$name : copied, but the hub couldn't delete it" }
+    $ready += $name
+    if ($ready.Count -ge 40) { Remove-Ready }
 }
+Remove-Ready
 
 Say "$copied new logs copied to $To"
 if ($CopyOnly) { Say 'Nothing deleted on the hub (-CopyOnly).' }

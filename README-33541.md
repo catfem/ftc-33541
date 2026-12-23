@@ -127,7 +127,7 @@ power, up to full. **Shooting is unchanged: a burst feeds at full power.**
 | Left bumper | Clear |
 | Both triggers together | Model control on/off (on at every start; off = plain PIDF) |
 | share / back | Undo |
-| Left stick click | The hive cell to shoot at: start side / far side (the light, the speed and auto aim use it) |
+| Left stick click | The other hive cell. Normally not needed: the cell follows the robot (the one that opens to the half it is in); the click counts until it drives over the middle |
 | Right stick click | The hive: red / blue |
 
 START does nothing here by itself: START + A / B is how the Driver Station assigns a gamepad, so A and B are ignored while it is held
@@ -524,6 +524,37 @@ burst is ~0.08 s slower. Whole autos take the same time as before.
 
 Simulate: `-Dline=0.072,0.072,0.068,0.072 -Dg19s=0.018 -Dsamps=0.7 -Disag=0.7 -Dvread=0.055`; away from the wall `-Drange= -Dbearing= -Dspotlo= -Dspothi=`.
 
+### The evening log of 23 Dec (23 bursts in TeleOp, 2 in auto)
+
+| | Before (`c3c0402`, 15:46-16:04) | This build, 19:39-20:10 |
+|---|---|---|
+| Time between hits, middle (feed start → 1 → 2 → 3 → 4) | 190 / 363 / 496 / 434 ms | 174 / 366 / 312 / 258 ms |
+| Flywheel speed at the hit against the aim | 13-59 rpm too slow | 7-18 rpm above |
+| Trigger → pollen 4, middle | | 1.14 s (0.70-1.53) |
+
+What went wrong, and what the code does now:
+
+- **10 of 23 bursts were shot with the wrong hive cell picked.** The robot stood in the other half; the light, the speed by distance and auto aim were still for the
+  start-side cell. Now the cell follows the robot (6 in over the middle). With auto aim on, driving over the middle turns the robot to the other cell.
+- **In auto the robot was pushed ~60 in away while it shot.** The sideways speed had the wrong sign for the whole run: which way a pod counts was decided once, in the first few mm.
+  Now it is checked all the time (`PodCount`).
+- **One burst counted a pollen that wasn't there**, 26 ms after the supply started: the battery dip of its own start. Of 279 first hits since 21 Dec the earliest real one came after 68 ms,
+  so a hit in the first 55 ms (`POLLEN_FIRST_SEEN_S`) is none.
+- **Letting the trigger go and pulling it again before pollen 1 came** now goes on counting where the line stopped.
+
+**No setting makes the burst faster without losing pollen.** Pollen 2 needs more travel than thought (0.088 s, the others ~0.06), so the supply often stops once just before it. In the
+simulator with these numbers (12.2 V, 900 bursts per row):
+
+| | 4 of 4 | Trigger → pollen 4 |
+|---|---|---|
+| as it is | 82% | 1.13 s |
+| travel per pollen as measured | 79% | 1.12 s |
+| stops later (`POLLEN_STOP_MARGIN_S` 0.05) | 73% | 1.09 s |
+| never stops ahead | 61% | 1.05 s |
+| `BURST_TIME_WEIGHT` 0.5 | 76% | 1.09 s |
+
+So those numbers stay. Two bursts waited 0.5-0.75 s for a pollen that hung in the supply: that is the mech.
+
 ### Where the burst time goes (19 Dec evening, old cross-bar, 4/4 tune)
 
 From the 17:50 log (14 bursts with all 4 seen): pollen 1 → pollen 4 seen takes **~800 ms**
@@ -904,13 +935,18 @@ exceptionally off". Two corrections are added to what the pods count. Not tried 
   should be going. The weight isn't a fixed number: a pod that rolls is far more exact than any prediction, so it counts 100 %. The prediction
   takes over where a pod can't be right:
   - **A bump:** the pod stops and starts again faster than a robot can. It was off the floor, and the way it missed is put back.
-  - **A blind pod:** it counts nothing one way (ours, backward) although the motors push and the robot shakes. After two such signs the
+  - **A blind pod:** it counts nothing one way (ours, backward) although the motors push and the robot shakes. After two such signs (five
+    if it has rolled 24 in that way in this run: on 23 Dec two pushes against something put 17 in back that the robot never drove) the
     prediction counts 100 % that way, with what was missed before. The Driver Station line "Predicted" names the way.
 - **What was wrong with the first try** (22 Dec 10:55, commit `07906c6`, taken out as too inaccurate): it took the motor's data sheet, 93 in/s
   without friction, and went 35-92 % too far. The new numbers are fitted to our real drives: 71 in/s forward, 66 sideways, with lag and friction
   (`ODO_PREDICT_*`). Off by 6-7 % over 0.2 s, 9-10 % over 0.4 s, 14-22 % over 1 s. So good for a bump, only rough for a blind pod.
 - **Walls (`subsystems/FieldWalls`).** The pods only add up, so every small error stays. A wall is where it is:
-  - Push square against a wall for 0.3 s: the distance to that wall is corrected.
+  - Push square against a wall for 0.3 s: the distance to that wall is corrected, if the position is off by no more than 2 in + 3 % of the way since the
+    last wall (1 % before 23 Dec: pushes 4-5 in off were not used).
+  - Not where a flower may be in between: it stands 4 in into the field, right beside the far shooting place, and was taken for the wall.
+  - **From wall to wall the pods count 144-149 in, not 141** (all 12 long logs of 22-23 Dec), so every crossing ended 4-6 in beyond the wall. Now the robot learns that in
+    every run from its own crossings (at most 8 %, two crossings at least) and takes it off. The line "Walls" shows it.
   - A position beyond a wall is moved back onto it. If the robot drives on "through" it, there is no field here (or it didn't start with its back on
     the wall): the walls are off for that run, and the line "Walls" says so.
   - **Gamepad 1 left stick held down 0.5 s, standing flat against a wall:** "I'm at the wall", for big errors. It rumbles when used.
@@ -918,6 +954,18 @@ exceptionally off". Two corrections are added to what the pods count. Not tried 
     (`ROBOT_*_IN`). Until then those three sides may be 2 in wrong (`ROBOT_SIZE_UNSURE_IN`), and an error smaller than that is left alone. Then set it to 0.
 - The heading is never changed, the counter hit still measures with the pods' own count, and nothing is saved.
   `ODO_PREDICT` / `WALL_FIX` = false: off.
+
+Walls before and after 23 Dec, simulated: the real drives of 5 logs once more on a field with walls, with pods that count wrong (the true way of those drives is not known, it is
+rebuilt from the logs). Position error in the later part of the run, in 90 % of the time smaller than (in):
+
+| Pods | Before | Now |
+|---|---|---|
+| 4.5 % too far, shaky 2 % | 7.8 | 6.4 |
+| 4.5 % too far, shaky 1 % | 5.4 | 3.8 |
+| right, shaky 2 % | 8.0 | 7.3 |
+| right, shaky 1 % | 5.4 | 4.4 |
+
+The middle error hardly changes (2-4 in). Better only with a fixed point in the field: the Limelight on the hive's tags, or "I'm at the wall" now and then.
 
 Real drives of 22 Dec (forward pod blind backward). Nobody measured where the robot really was, but it can't leave the field: its turning point
 stays within ~128 x 128 in. Smallest square that holds the whole way (in, walls not used):
