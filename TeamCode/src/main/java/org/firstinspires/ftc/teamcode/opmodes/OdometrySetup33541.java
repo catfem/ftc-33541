@@ -9,6 +9,7 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.UnnormalizedAngleUnit;
+import org.firstinspires.ftc.teamcode.calib.CalibrationStore;
 import org.firstinspires.ftc.teamcode.subsystems.Drivetrain;
 import org.firstinspires.ftc.teamcode.subsystems.Localizer;
 import org.firstinspires.ftc.teamcode.tuning.OdometryCalibration;
@@ -55,6 +56,8 @@ public class OdometrySetup33541 extends LinearOpMode {
 
     @Override
     public void runOpMode() {
+        CalibrationStore.load();
+        OdometryStore.load();                              // keeps a measured scale when this one saves
         Drivetrain drive = new Drivetrain(hardwareMap);
         pp = Localizer.findPinpoint(hardwareMap);
         telemetry.setDisplayFormat(Telemetry.DisplayFormat.MONOSPACE);

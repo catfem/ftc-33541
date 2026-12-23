@@ -198,7 +198,8 @@ public class Localizer {
 
     /** Pods: goBILDA 4-bar; X port = forward pod, Y port = sideways pod. Offsets in mm (left +, ahead +). */
     public static void configure(GoBildaPinpointDriver pp, double fwdSign, double sideSign, double leftMm, double aheadMm) {
-        pp.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
+        pp.setEncoderResolution(ODO_TICKS_PER_MM, DistanceUnit.MM);
+        if (!Double.isNaN(ODO_YAW_SCALAR)) pp.setYawScalar(ODO_YAW_SCALAR);
         pp.setEncoderDirections(
                 fwdSign >= 0 ? GoBildaPinpointDriver.EncoderDirection.FORWARD : GoBildaPinpointDriver.EncoderDirection.REVERSED,
                 sideSign >= 0 ? GoBildaPinpointDriver.EncoderDirection.FORWARD : GoBildaPinpointDriver.EncoderDirection.REVERSED);

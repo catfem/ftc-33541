@@ -6,6 +6,7 @@ import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
+import org.firstinspires.ftc.teamcode.calib.CalibrationStore;
 import org.firstinspires.ftc.teamcode.control.FeedMotor;
 import org.firstinspires.ftc.teamcode.subsystems.BallCounter;
 import org.firstinspires.ftc.teamcode.subsystems.BallGate;
@@ -60,6 +61,7 @@ public class Robot {
     private int voltReads = 0;
 
     public Robot(HardwareMap hw) {
+        CalibrationStore.load();              // first: the parts below use its numbers
         hubs = hw.getAll(LynxModule.class);
         for (LynxModule hub : hubs) {
             // One bulk read per loop instead of one read per sensor call -> faster loops, better PIDF.

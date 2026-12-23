@@ -18,6 +18,7 @@ the shooter is on (A / Y), so a burst never waits for it.
 | **33541 Auto** | The autonomous: drives, loads, waits and shoots one of the ready-made autos or your own from the field web page. Choose it, the alliance and a start delay with a gamepad after INIT (see [Auto](#auto-23-dec-2026)) |
 | **33541 Odometry Setup** | Once, all on gamepad 1: the robot drives itself while A is held (turns 3 times left and right, then ~20 in forward and left), you say if it went the right way, Y saves. Measures the 2 odometry pods, checks their plugs and the gyro (see "Drive, position and battery" below) |
 | **33541: Pit Check** | Before every match: every part once, PASS or FAIL with what was measured (see [Pit Check](#pit-check-24-dec-2026)) |
+| **33541: Auto Calibrate** | The robot measures odometry, gyro, its size, flywheel and supply timing by itself, and guides you through the rest (see [Auto Calibrate](#auto-calibrate-24-dec-2026)) |
 | **33541: Hardware Check, RGB Test, Color Sensor Test, Motor Test** | One part at a time |
 
 "33541: Shooter Bot", the older simple TeleOp, is hidden since 23 Dec (`@Disabled`): at START it would drive the ball gate's new arm
@@ -945,7 +946,7 @@ robot app cleared it. Now the Pinpoint is checked once at init (device version).
 silent it is reported with its hub and bus, then left alone for the rest of the run. The setup's loops are paced, and TeleOp drops to one read a second if the Pinpoint
 stops answering.
 
-**Before the first use, run "33541 Odometry Setup":**
+**Before the first use, run "33541 Odometry Setup"** (or [Auto Calibrate](#auto-calibrate-24-dec-2026), which needs a wall and measures more)**:**
 The drive motors do the moving and the gyro counts the turns; nobody turns or pushes the robot by hand
 (since 22 Dec: by hand its middle wanders). Put it on the tiles with ~3 ft free all round, keep it still at
 INIT, press START. Gamepad 1:
@@ -1824,6 +1825,7 @@ The settings are saved on the hub in `/sdcard/FIRST/settings/`:
 - `33541_shooter_window_dec19b.txt`: the reports made with the new cross-bar (`SHOT_WINDOW_BUILD = "dec19b"`)
 - `33541_shot_places.txt`: the reports from away from the wall, with the place and the speed (the old `33541_shot_distance.txt` is no longer read)
 - `33541_odometry.txt`: the odometry setup
+- `33541_calibration.txt`, `33541_before_calibration.txt`: Auto Calibrate, and the numbers from before it
 
 The learned state from 17 Dec is backed up in `backups/v17dec-learned/`.
 
@@ -1867,6 +1869,87 @@ and battery come from the logs of 22 and 23 Dec. For the wheels' and the intake'
 
 Code: `pit/PitCheck` (the buttons and the rules), `pit/PitSteps` (each part), `opmodes/PitCheck33541` (the hardware). Tests: `PitCheckTest`.
 
+## Auto Calibrate (24 Dec 2026)
+
+**33541: Auto Calibrate** measures by itself what was set by hand before. **Not tried on the robot yet, only on the computer.**
+
+**1. Place it:** its **back flat on a field wall**, 6 ft free in front, 3 ft to each side. No balls in it, flower arms up, a full battery, nobody near.
+**It drives and turns by itself, and the flywheel runs at full power.**
+**2. INIT, START, then hold gamepad 1's right trigger.** Let go = everything stops at once. Hold again = it goes on where it was.
+
+| Button (gamepad 1) | |
+|---|---|
+| **Right trigger, held** | Goes on. Nothing moves without it |
+| **X** | Leave this part out. In the result: leave this line out / take it again |
+| **dpad** | Dial a number in (up / down big steps, right / left small ones). In the result: up / down = choose a line |
+| **A** | "That's it", go on |
+| **Y** | In the result: **SAVE** the lines with an X |
+| **LB + B** | Put back the numbers from before the last SAVE, also days later. Again = the calibration's numbers |
+
+The wall takes the place of the driver's eyes: the robot drives away from it and comes back to it, so it knows by itself which way is forward, which way
+each pod counts and when it has turned a whole turn. **One question is left at the end: did it turn LEFT first?** If the motors and the Pinpoint were both
+mirrored, everything would look right to the robot.
+
+**Nothing changes before Y.** The result shows every number "before -> now". The old numbers are kept in `33541_before_calibration.txt`.
+
+### What it measures
+
+| Number | How | Who |
+|---|---|---|
+| Pod directions and places (`ODO_FORWARD_SIGN`, `ODO_SIDEWAYS_SIGN`, `ODO_FORWARD_LEFT_MM`, `ODO_SIDEWAYS_AHEAD_MM`) | out from the wall, 4 turns left, 4 right | robot |
+| Gyro scale (`ODO_YAW_SCALAR`) and drift | whole turns between two times flat on the wall; 8 s standing | robot |
+| Robot size (`ROBOT_FRONT_IN`, `_LEFT_IN`, `_RIGHT_IN`) | touches the wall with each side | robot, and its width from you |
+| Flywheel model (`MODEL_A/B/C`), how it slows down (`SHOOTER_COAST_*`) | 8 power steps, ~20 s, as in the Shooter Test | robot |
+| Supply timing (`POLLEN_TRAVEL_S`) | the last full bursts in the logs on the hub, 12 or more; changed only if off by more than 15 ms | robot |
+| Pod counts per mm (`ODO_TICKS_PER_MM`) | drives 48 in out, **you measure with a tape** | both |
+| Color sensor (`COLOR_BALL_IN`) | nothing in front, then a pollen | both |
+| Gate and flower arms (`BALLIN_BRAKE`, `BALLIN_OPEN`, `FLOWER_*_DOWN`) | you move the servo in steps of 0.01 and look. Gate never above 0.25, arms never further down than on 22 Dec | you |
+| Camera mount | nothing to do: every INIT with the back on the wall already corrects it (see "Limelight: the hive's tags") | robot |
+
+### What stays by hand, and why
+
+- **Speed for each distance, aim:** no sensor sees where the pollen lands. Gamepad 2 reports teach it.
+- **Hold and turn gains:** tuned in the simulator (12 kg robot).
+- **`DRIVE_YAW_FF`:** it only shows at full speed. Measured slowly it came out as 0.02 to 0.05 where 0.07 is right.
+- **Motor directions:** Pit Check, with your eyes. Wrong ones stop this calibration.
+- **`FIELD_SIZE_IN`:** tape, wall to wall.
+
+### What it finds wrong
+
+The odometry part stops, says what it is, and offers no numbers (the other parts go on): motors backwards, left / right or front / back motors swapped, a motor without
+power, pod plugs swapped, Pinpoint upside down or silent, a pod that counts at least 10 % less one way, not at the wall, something in the way. **Our forward pod may be one
+of those** (backward, since 22 Dec): then fix the pod first, this can't measure around it.
+
+### In the simulator
+
+`DriveCalibrationTest`, 16 made-up robots with wheels that slip, a battery that sags and delays:
+
+| | 6 aluminium robots | 10 wooden ones |
+|---|---|---|
+| Whole driving part | 77-79 s | 77-82 s |
+| Pods, off by at most | 11 mm (LB pulls less there, so it turns about a point beside the middle: right for the odometry) | 0.7 mm |
+| Gyro scale (made 0.4 % too big or 0.3 % too small) | found to 0.02 % | found to 0.02 % |
+| Farthest from the wall (its middle) / sideways / fastest | 35 in / 5 in / 26 in/s | 35 in / 3 in / 26 in/s |
+
+The whole OpMode also ran on the PC with simulated motors, servos and Pinpoint, from INIT to SAVE and undo (about 2.5 minutes with every part).
+
+Letting go at random moments and being pushed meanwhile still gives the right numbers. All 16 faults tried (4 robots each) stop it, with the right reason.
+
+**The real field is not in it:** gaps between tiles, wheels that slip differently on each tile. So the first time: a finger ready to let go, and compare the numbers with
+the old ones before Y.
+
+**Which one now, this or the Odometry Setup?** Either saves the same pod numbers. This one needs a wall and measures the gyro and the size too; the Odometry Setup needs no wall.
+
+A number changed later in `RobotConstants.java` wins over the calibrated one (the start screen then says "changed in the code since"). That is not so for the odometry and the
+flywheel model: they have always been in their own files.
+
+**Undo** puts back only the numbers that calibration changed. What gamepad 2 reports taught the shooter since then stays. Two things to know: after undoing the gyro's scale
+switch the robot off and on once (the Pinpoint keeps it until then; the screen says so), and AutoAdjust starts again with the flywheel's push at 100 %.
+
+Files: `33541_calibration.txt` and `33541_before_calibration.txt` in `FIRST/settings`; each run's result in `33541_calibration_<time>.csv`, `pull-logs.ps1` copies it.
+Code: `calib/Calibration` (the order, the result), `calib/DriveCalibration`, `FlywheelCalibration`, `SupplyTiming`, `HandParts` (the parts), `calib/CalibrationStore` (save, undo),
+`opmodes/AutoCalibrate33541` (the hardware). Tests: `calib/*Test`, the simulated robot is `control/CalibSim`.
+
 ## Replay a match (24 Dec 2026)
 
 Open [`tools/replay/replay33541.html`](tools/replay/replay33541.html) in a browser (double-click), then **Open folder**: `robot-logs\<day>`.
@@ -1896,6 +1979,7 @@ Test: `node tools/replay/test_replay.cjs robot-logs\2026-12-23`.
 | `control/` | `FlywheelModel` (motor + flywheel physics), `PIDFController`, `DriveAssist` (field-centric, heading hold, counter hit), `Auto` (one auto, and the ready-made ones), `PathPlan` (its way: places, headings, speeds, times, points, what is in the way), `PathFollower` (drives it), `PathEvents` (loads, waits, shoots on it), `IntakePush` (the last pollen of a burst) |
 | `tuning/` | `BurstController` (one burst: per-pollen aims, supply hold, spin-up, flywheel power, counting, reports, counters), `PollenDetector`, `AutoAdjust` (corrects itself while shooting), `ShotWindow`, `BallReport`, `ShooterCalibrator`, `ShooterGainStore`, `ShooterLog`, `PollenLog`, `PathLog`, `AutoStore` (the saved autos and the choice, `/sdcard/FIRST/settings/33541_autos.txt`) |
 | `pit/` | `PitCheck` (steps, buttons, result), `PitSteps` (what is good for each part): no hardware in it, so it is tested on the computer |
+| `calib/` | Auto Calibrate: `Calibration` (order, result), `DriveCalibration`, `FlywheelCalibration`, `SupplyTiming`, `HandParts` (what needs a person), `Item` (every number it can change, with its limits), `CalibrationStore` (save, undo) |
 | `opmodes/` | The OpModes above; `FeedControl` = the trigger logic shared by TeleOp, the test and Auto |
 | `web/` | `FieldView` (live pose, trail, the Driver Station map, the page's data), `FieldViewWeb` (the page on the Control Hub's web server; the page itself is `TeamCode/src/main/assets/fieldview33541.html`) |
 

@@ -237,6 +237,9 @@ public class BallCounter {
         return near <= EMPTY ? 6 : Math.min(6, Math.pow((near - 26.98) / 325.961, -0.75934));
     }
 
+    /** ... and back. */
+    public static double reflection(double inches) { return rawAt(inches); }
+
     static double rawAt(double inches) { return 26.98 + 325.961 * Math.pow(inches, -1 / 0.75934); }
 
     @Override

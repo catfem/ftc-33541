@@ -7,6 +7,12 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 
 ## In one minute
 
+- **New on branch `team33541-auto-calibration` (it contains the Pit Check branch), NOT on the robot:** 33541: Auto Calibrate (README "Auto Calibrate"). The robot measures odometry, gyro,
+  its size, flywheel and supply timing by itself and guides a person through the rest. Tested on the PC only: 263 tests, and the whole OpMode once with simulated hardware.
+  - **The forward pod must count backward again first** (step 2 below). As it is now the odometry part most likely stops with "forward pod ...": that is right, not a bug.
+  - **Try it first:** back flat on a wall, 6 ft free in front, 3 ft to each side, no balls, one person with a finger ready to let the trigger go. It turns LEFT first. Compare before -> now
+    before pressing Y. LB + B puts the old numbers back.
+  - Without a saved calibration everything runs with the same numbers as before; INIT only reads one more small file.
 - **New on branch `team33541-pit-check-and-replay`, NOT on the robot:** 33541: Pit Check and the match replay (README "Pit Check", "Replay a match"). Tested on the PC only: 241 tests, and
   the replay with all 441 real logs. The drive, the shooter and the auto are as in `39b9ae5`; TeleOp and Auto only write 7 more values in their log.
   - **Try it first:** robot on a cart, no balls in it, run Pit Check once all the way. Is every step's text right, does each wheel turn forward first? Write down the amps of the 4 wheels:
@@ -110,7 +116,7 @@ Since 23 Dec it shows the **proposed new shooter** ("New shooter in the 3D model
    its motor cable with RB's: if the robot now turns the other way, it is the motor or the cable. Fixed: ~9% faster sideways, and `DRIVE_YAW_FF = 0`.
 2. **Repair the forward odometry pod: it doesn't count backward** (since 22 Dec; rolled by hand it does, so it is
    mechanical: spring, arms, height, something that rubs). **Until then keep the counter hit off (gamepad 1 dpad right), and drive no auto
-   that goes backward.** Then run **33541 Odometry Setup** again.
+   that goes backward.** Then run **33541 Odometry Setup** again, or **33541: Auto Calibrate** once it is installed.
 3. **Install the new build** and try it in this order:
    1. TeleOp, no balls: does it drive as always? Read the loop time on the Driver Station (12-18 ms expected).
    2. **33541: RGB Test:** are the colors the right ones?
@@ -123,7 +129,7 @@ Since 23 Dec it shows the **proposed new shooter** ("New shooter in the 3D model
    `BALLIN_OPEN` to 0.20 (54 deg: just free of the plate, ~6 mm beside a pollen in the middle). **Do not go above 0.25.** Not changed: the team decides.
    **The closed gate** (it holds with power again): shooter off, load 4 and keep the trigger held at purple. It must stay closed.
 5. **Measure with a tape:** the field wall to wall (**141 or ~147 in? The pods say 147**); the robot from its turning point to its front, back, left and right
-   (`FIELD_SIZE_IN`, `ROBOT_*_IN`, then `ROBOT_SIZE_UNSURE_IN = 0`).
+   (`FIELD_SIZE_IN`, `ROBOT_*_IN`, then `ROBOT_SIZE_UNSURE_IN = 0`). Auto Calibrate measures the robot by itself, it only needs its width.
 6. **Battery and wiring:** 0.166 ohm, a good one has ~0.08. Plugs, fuse, main switch, an older battery. That is ~0.4 V more
    when driving and ~0.6 V more when shooting, worth more than any code.
 
@@ -158,6 +164,7 @@ Since 23 Dec it shows the **proposed new shooter** ("New shooter in the 3D model
 | **33541 Odometry Setup** | Hold A: the robot drives itself to measure the pods. Again after every change to the pods or the drive motors' plugs |
 | **33541 Shooter Test + Log** / **33541 Calibrate from latest log** | Step test, then the flywheel model from its log (START applies, STOP cancels) |
 | **33541: Pit Check** | Before every match: every part once, PASS / FAIL (on its branch, not installed yet) |
+| **33541: Auto Calibrate** | After every change to the mech, the pods or the motors: back flat on a wall, hold the right trigger, Y saves (on its branch, not installed yet) |
 | **33541: Hardware Check** | One wheel at a time, shooter encoder |
 | **33541: RGB Test** / **33541: Color Sensor Test** / **Motor Test** | One part at a time |
 | ~~33541: Shooter Bot~~ | Hidden since 23 Dec (`@Disabled`). At START it sends `ballin` to the far end of its travel; today's gate arm only has room from 0 to ~0.2-0.25. TeleOp does everything it did. **The team decides if it is deleted** (with `BotShooter`, `BallServos`, `Feeder`; Hardware Check needs `BotShooter`) |

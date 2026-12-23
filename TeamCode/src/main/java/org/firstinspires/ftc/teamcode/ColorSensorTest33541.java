@@ -5,6 +5,7 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 
 import org.firstinspires.ftc.robotcore.internal.system.AppUtil;
+import org.firstinspires.ftc.teamcode.calib.CalibrationStore;
 import org.firstinspires.ftc.teamcode.subsystems.BallCounter;
 import org.firstinspires.ftc.teamcode.subsystems.BallSensor;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
@@ -27,6 +28,7 @@ public class ColorSensorTest33541 extends LinearOpMode {
 
     @Override
     public void runOpMode() {
+        CalibrationStore.load();
         BallSensor balls = new BallSensor(hardwareMap);
         Intake intake = new Intake(hardwareMap);
         Supply supply = new Supply(hardwareMap);

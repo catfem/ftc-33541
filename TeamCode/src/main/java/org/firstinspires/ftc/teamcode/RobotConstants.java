@@ -104,6 +104,8 @@ public class RobotConstants {
     public static int LIMELIGHT_PIPELINE = 0;
     /** goBILDA 4-bar pod: 2000 counts per rev of a 32 mm wheel (the Pinpoint's 19.894 ticks/mm). */
     public static double ODO_TICKS_PER_MM = 2000.0 / (32.0 * Math.PI);
+    /** The Pinpoint's gyro scale. NaN: the one it has from goBILDA. "33541: Auto Calibrate" measures it against the field's wall. */
+    public static double ODO_YAW_SCALAR = Double.NaN;
     /** +1 / -1 so that the X (forward) pod counts + going forward, the Y pod + going LEFT. Saved by the setup. */
     public static double ODO_FORWARD_SIGN = 1, ODO_SIDEWAYS_SIGN = 1;
     /**
@@ -793,6 +795,19 @@ public class RobotConstants {
     public static double PIT_GYRO_DEG = 0.3, PIT_GYRO_S = 3, PIT_POD_IN = 4;
     /** The camera: its chip at most (C), pictures per second at least, and how long it may take to answer (s). */
     public static double PIT_CAMERA_C = 75, PIT_CAMERA_FPS = 10, PIT_CAMERA_S = 8;
+
+    // ---------------------------------------------------------------- Auto Calibrate ("33541: Auto Calibrate", calib/)
+    /**
+     * It drives at most CAL_IPS (in/s), near a wall CAL_WALL_IPS, with at most CAL_POWER, and presses against the wall with CAL_PRESS for
+     * CAL_PRESS_S (s) so that it stands flat on it. CAL_OUT_IN: how far it goes away from the wall. CAL_TURNS: whole turns each way.
+     */
+    public static double CAL_IPS = 14, CAL_WALL_IPS = 6, CAL_POWER = 0.5, CAL_PRESS = 0.45, CAL_PRESS_S = 0.9, CAL_OUT_IN = 24;
+    public static int CAL_TURNS = 4;
+    /** Standing for CAL_STILL_S (s) the gyro may drift by CAL_DRIFT_DEG_MIN (deg a minute). The way for the tape measure (in). */
+    public static double CAL_STILL_S = 8, CAL_DRIFT_DEG_MIN = 2, CAL_TAPE_IN = 48;
+    /** The supply's timing from the last bursts: at least so many with all 4, and changed only if it is off by more than this (s). */
+    public static int CAL_BURSTS = 12;
+    public static double CAL_TRAVEL_OFF_S = 0.015;
 
     // ---------------------------------------------------------------- autonomous
     /** A burst in Auto ends at the latest this long (s) after the supply started (fewer preloaded, or some not counted). */

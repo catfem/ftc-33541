@@ -20,6 +20,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.UnnormalizedAngleUnit;
 import org.firstinspires.ftc.robotcore.internal.system.AppUtil;
+import org.firstinspires.ftc.teamcode.calib.CalibrationStore;
 import org.firstinspires.ftc.teamcode.pit.PitCheck;
 import org.firstinspires.ftc.teamcode.pit.PitStep;
 import org.firstinspires.ftc.teamcode.pit.PitSteps;
@@ -143,6 +144,7 @@ public class PitCheck33541 extends LinearOpMode {
     }
 
     private void find() {
+        CalibrationStore.load();
         battery = hardwareMap.voltageSensor.iterator().next();
         light = look(Servo.class, SHOT_LIGHT_NAME);
         Servo ballin = look(Servo.class, BALLIN), one = look(Servo.class, FLOWER_1), two = look(Servo.class, FLOWER_2);
