@@ -188,6 +188,12 @@ public class BallCounter {
         return ball == null || asItIs != null && asItIs[1] <= ball[1] ? asItIs : ball;
     }
 
+    /** The ball with this color; NONE = no ball's color, or too dark. */
+    public static Ball kindOf(double red, double green, double blue) {
+        double[] c = closest(red, green, blue);
+        return c == null ? Ball.NONE : KINDS[(int) c[0]];
+    }
+
     private static double[] closest(double r, double g, double b) {
         double sum = r + g + b;
         if (sum < COLOR_MIN_LIGHT) return null;

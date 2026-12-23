@@ -262,6 +262,7 @@ public class TeleOp33541 extends LinearOpMode {
             log.setSpeeds(robot.localizer.getSpeeds());
             log.setFixes(robot.localizer.getFixes());
             log.setCamera(robot.localizer.getCamera());
+            log.setMatch(robot.gate.isOpen(), robot.shotLight.getCell(), robot.shotLight.getFieldPose(robot.localizer), robot.light.getSign().name());
             log.setBalls(robot.balls.isReading() ? robot.balls.getReading() : null, balls);
             log.log(runClock.seconds(), report != null ? report : "TELEOP",
                     robot.shooter.getPower(), robot.getVoltage(),

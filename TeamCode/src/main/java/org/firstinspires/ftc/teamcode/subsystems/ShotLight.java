@@ -95,6 +95,12 @@ public class ShotLight {
         return driving(pose, vx, vy).in >= SHOT_WALK_IN && at[0] < 68 && DistanceSpeed.canScore(at[0], at[1]);
     }
 
+    /** {x, y, heading} on the field as the light and the aim use it, or null (no position). Without the camera: from the INIT spot. */
+    public double[] getFieldPose(Localizer loc) { return loc.hasPose() ? pose(loc) : null; }
+
+    /** The opening of the cell it aims at: x, y on the field (in). */
+    public double[] getCell() { return new double[]{cellX(), cellY()}; }
+
     private double[] pose(Localizer loc) {
         boolean fixed = loc.isOnField();
         return fieldPose(fixed ? loc.getX() : loc.getOdomX(), fixed ? loc.getY() : loc.getOdomY(),

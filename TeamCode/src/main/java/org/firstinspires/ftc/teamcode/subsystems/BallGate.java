@@ -58,6 +58,7 @@ public class BallGate {
     }
 
     public boolean isAvailable() { return servo != null; }
+    public boolean isOpen() { return open; }
 
     /** Driver Station line. */
     public String getStatus() {

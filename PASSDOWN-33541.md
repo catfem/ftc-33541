@@ -1,4 +1,4 @@
-# FTC 33541 passdown, 23 Dec 2026
+# FTC 33541 passdown, 24 Dec 2026
 
 What is on the robot, what is new and waiting, what to try first, what is open. Full detail:
 [README-33541.md](README-33541.md) (controls, every tuning result, the simulators) and
@@ -7,6 +7,11 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 
 ## In one minute
 
+- **New on branch `team33541-pit-check-and-replay`, NOT on the robot:** 33541: Pit Check and the match replay (README "Pit Check", "Replay a match"). Tested on the PC only: 241 tests, and
+  the replay with all 441 real logs. The drive, the shooter and the auto are as in `39b9ae5`; TeleOp and Auto only write 7 more values in their log.
+  - **Try it first:** robot on a cart, no balls in it, run Pit Check once all the way. Is every step's text right, does each wheel turn forward first? Write down the amps of the 4 wheels:
+    there are no numbers for them yet, and LB is the one we doubt.
+  - It checks what we know is weak: the forward pod counting backward, LB, the battery under load, the flywheel's cable (22 Dec 19:09: 9 times full power, 0 rpm).
 - **On the robot now:** commit `39b9ae5` (everything below, camera and its rest included), installed 23 Dec 23:53 (hub and laptop file identical, app runs, Pinpoint found). **Nothing in it
   that is newer than `0168938` was driven yet.** The robot configuration `33541` has no `limelight` yet: without it the camera is not used.
 - **Installed 23 Dec 23:53, not tried with the real camera yet: it rests between OpModes** (README "It rests between OpModes"). Tested with a fake Limelight only. The camera also
@@ -122,7 +127,7 @@ Since 23 Dec it shows the **proposed new shooter** ("New shooter in the 3D model
 6. **Battery and wiring:** 0.166 ohm, a good one has ~0.08. Plugs, fuse, main switch, an older battery. That is ~0.4 V more
    when driving and ~0.6 V more when shooting, worth more than any code.
 
-**Before every match:** flower arms UP at the start. With the arms down the robot is 20.8 in long, the start limit is 18 (R102).
+**Before every match:** 33541: Pit Check (once it is installed), and flower arms UP at the start. With the arms down the robot is 20.8 in long, the start limit is 18 (R102).
 
 ## The robot
 
@@ -152,6 +157,7 @@ Since 23 Dec it shows the **proposed new shooter** ("New shooter in the 3D model
 | **33541 Auto** | The autonomous: which auto, red / blue, start delay and half speed are chosen after INIT with a gamepad |
 | **33541 Odometry Setup** | Hold A: the robot drives itself to measure the pods. Again after every change to the pods or the drive motors' plugs |
 | **33541 Shooter Test + Log** / **33541 Calibrate from latest log** | Step test, then the flywheel model from its log (START applies, STOP cancels) |
+| **33541: Pit Check** | Before every match: every part once, PASS / FAIL (on its branch, not installed yet) |
 | **33541: Hardware Check** | One wheel at a time, shooter encoder |
 | **33541: RGB Test** / **33541: Color Sensor Test** / **Motor Test** | One part at a time |
 | ~~33541: Shooter Bot~~ | Hidden since 23 Dec (`@Disabled`). At START it sends `ballin` to the far end of its travel; today's gate arm only has room from 0 to ~0.2-0.25. TeleOp does everything it did. **The team decides if it is deleted** (with `BotShooter`, `BallServos`, `Feeder`; Hardware Check needs `BotShooter`) |
@@ -277,6 +283,7 @@ noted); the order of the rows still holds:
   - The hub has no clock battery, so file times can be off.
   - **Copy them here and free the hub:** `.\pull-logs.ps1` (to `robot-logs\<day>\`; deletes on the hub only what was copied and
     checked; `-CopyOnly` deletes nothing). Tested with a pretend hub only.
+- **Replay a match:** open `tools/replay/replay33541.html` in a browser, then the day's folder in `robot-logs`.
 - **Read the logs:** `tools/burst_log.py`. Watch live: `tools/live_watch.py`.
 - **Settings on the hub** (`/sdcard/FIRST/settings/`):
   - `33541_shooter_pidf.txt`: model, gains, speeds, trims

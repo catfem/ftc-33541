@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>33541 replay</title>
+<!--
+  FTC 33541: plays the robot's logs after a match. Open this file in a browser (double-click), then "Open folder": robot-logs/<day>
+  (pull-logs.ps1 puts them there), or drop single files on it. It works without internet, and nothing leaves this computer.
+    33541_shooter_*.csv   every loop of TeleOp, and of an Auto with bursts (tuning/ShooterLog)
+    33541_path_*.csv      every Auto (tuning/PathLog): where the path wanted the robot
+    33541_pitcheck_*.csv  the last Pit Check before the run
+  Old logs work too: columns are found by their names, and what a log doesn't have is left out.
+  Test: node tools/replay/test_replay.cjs [folder with logs]
+-->
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #111317; --panel: #1a1d22; --raised: #252931; --line: #2d323b; --text: #e8eaed; --dim: #9aa2ad;
+    --series1: #338ced; --series2: #e76624; --robot: #ff9f38; --good: #0aac23; --warning: #fbb315; --critical: #dc3c3d;
+    --red: #ff7b7b; --blue: #6cb4ff; --pollen: #ffd84d; --flower: #7ea886; --tileA: #20242a; --tileB: #252a31; --seam: #363d48; --wall: #7d8692;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; display: flex; flex-direction: column; }
+  header { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--line); }
+  h1 { font-size: 15px; margin: 0 8px 0 0; font-weight: 600; }
+  button, select { background: var(--raised); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; font: inherit; cursor: pointer; }
+  button:hover:not(:disabled), select:hover { border-color: #56606e; }
+  button:disabled { opacity: .4; cursor: default; }
+  button.on { background: #323844; border-color: #7b8798; }
+  :focus-visible { outline: 2px solid var(--series1); outline-offset: 1px; }
+  #run { max-width: 380px; }
+  #note { color: var(--dim); font-size: 13px; }
+  main { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(300px, 40%) 1fr; gap: 12px; padding: 12px 14px; }
+  #left, #right { min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+  #fieldWrap { flex: 1 1 60%; min-height: 220px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  canvas { display: block; }
+  #now { flex: 1 1 40%; min-height: 120px; overflow-y: auto; }
+  .big { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; }
+  .big span, .tile span { display: block; font-size: 12px; color: var(--dim); }
+  .big b { font: 600 20px/1.25 ui-monospace, Consolas, monospace; }
+  dl { display: grid; grid-template-columns: 78px 1fr; gap: 3px 10px; margin: 0; }
+  dt { color: var(--dim); } dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  dd i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; border: 1px solid var(--line); }
+  details { margin-top: 10px; } summary { cursor: pointer; color: var(--dim); }
+  table { border-collapse: collapse; font-variant-numeric: tabular-nums; margin-top: 4px; }
+  td, th { padding: 2px 14px 2px 0; text-align: left; font-weight: 400; vertical-align: top; } th { color: var(--dim); }
+  #tiles { flex: none; display: flex; flex-wrap: wrap; gap: 6px 22px; }
+  .tile b { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  #clock { font: 600 16px ui-monospace, Consolas, monospace; min-width: 132px; }
+  #seek { flex: 1 1 100%; margin: 0; accent-color: var(--robot); }
+  .seg { display: inline-flex; } .seg button { border-radius: 0; margin-left: -1px; }
+  .seg button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; } .seg button:last-child { border-radius: 0 6px 6px 0; }
+  #charts { flex: 1 1 58%; min-height: 160px; overflow-y: auto; position: relative; background: var(--panel); border-radius: 8px; padding: 8px 10px; }
+  #charts canvas { cursor: crosshair; margin-bottom: 6px; width: 100%; }
+  .ct { display: flex; align-items: baseline; gap: 14px; font-size: 12px; color: var(--dim); }
+  .ct b { color: var(--text); font-weight: 600; }
+  .ct i { display: inline-block; width: 14px; height: 2px; margin-right: 5px; vertical-align: 3px; }
+  #tip { position: fixed; z-index: 5; pointer-events: none; background: var(--raised); border: 1px solid #56606e; border-radius: 6px; padding: 6px 9px; font-size: 12px; max-width: 300px; }
+  #tip div { white-space: nowrap; } #tip b { font-variant-numeric: tabular-nums; } #tip span { color: var(--dim); }
+  #tip i { display: inline-block; width: 12px; height: 2px; margin-right: 6px; vertical-align: 3px; }
+  #events { flex: 1 1 42%; min-height: 100px; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; }
+  #events h2 { font-size: 13px; font-weight: 600; margin: 0; padding: 7px 12px 4px; color: var(--dim); position: sticky; top: 0; background: var(--bg); }
+  #events button { display: grid; grid-template-columns: 62px 1fr; gap: 10px; width: 100%; text-align: left; border: 0; border-radius: 0; background: none; padding: 4px 12px; }
+  #events button:hover { background: var(--raised); } #events button.on { background: var(--raised); box-shadow: inset 3px 0 0 var(--robot); }
+  #events time { font-variant-numeric: tabular-nums; color: var(--dim); }
+  #events small { display: block; color: var(--dim); }
+  .mark { font-weight: 600; margin-right: 6px; }
+  #empty { margin: auto; max-width: 560px; padding: 24px; text-align: center; }
+  #empty p { color: var(--dim); }
+  body.drop { outline: 3px dashed var(--series1); outline-offset: -8px; }
+  @media (max-width: 860px) { body { height: auto; } main { display: flex; flex-direction: column; } #fieldWrap { height: 92vw; flex: none; } #charts, #events, #now { flex: none; max-height: 70vh; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>33541 replay</h1>
+  <button id="bFolder">Open folder</button><button id="bFiles">Open files</button>
+  <input type="file" id="folder" webkitdirectory hidden><input type="file" id="files" multiple accept=".csv" hidden>
+  <select id="run" aria-label="Which run" hidden></select>
+  <label id="startLabel" title="This log doesn't say where on the field the robot was. It is counted from the wall you pick, so it can be far off after a while." hidden>Place is a guess. It started at <select id="start"><option value="red">red's wall</option><option value="blue">blue's wall</option></select></label>
+  <span id="note" role="status"></span>
+</header>
+<div id="empty">
+  <h2>What did the robot do?</h2>
+  <p>Open the folder of one day in robot-logs, or drop the .csv files here. The newest run plays first. Nothing leaves this computer.</p>
+</div>
+<main hidden>
+  <div id="left">
+    <div id="fieldWrap"><canvas id="field" aria-label="The field from above with the robot and the way it drove"></canvas></div>
+    <div id="now">
+      <div class="big"><div><span>x (in)</span><b id="nx">-</b></div><div><span>y (in)</span><b id="ny">-</b></div><div><span>facing</span><b id="nh">-</b></div><div><span>balls</span><b id="nb">-</b></div></div>
+      <dl id="nowList"></dl>
+      <details id="allBox"><summary>Every value at this moment</summary><table id="all"></table></details>
+      <details id="pitBox" hidden><summary id="pitTitle">Pit Check</summary><table id="pit"></table></details>
+    </div>
+  </div>
+  <div id="right">
+    <div id="tiles"></div>
+    <div id="bar">
+      <button id="bPlay" title="Space">Play</button>
+      <span class="seg" id="speeds"></span>
+      <span id="clock">0:00.0</span>
+      <button id="bPrev" title="P">Burst before</button><button id="bNext" title="N">Next burst</button>
+      <span class="seg" id="zooms"></span>
+      <input type="range" id="seek" min="0" max="1" step="0.01" value="0" aria-label="Time in the run">
+    </div>
+    <div id="charts" tabindex="-1"></div>
+    <div id="events"></div>
+  </div>
+</main>
+<div id="tip" hidden></div>
+
+<script id="core">
+"use strict";
+// ================================================================ reading a log (no page in here: test_replay.cjs runs this part)
+const TEXT = new Set(["stage", "drive", "light", "state", "doing"]);
+
+/** {n, bad, text: {name: [..]}, num: {name: Float64Array}}: columns by name. Lines cut short (the log's end) are left out. */
+function parseLog(csv) {
+  const lines = csv.split("\n"), names = lines[0].trim().split(",");
+  const num = {}, text = {}, get = names.map((name, k) => TEXT.has(name) ? (text[name] = []) : (num[name] = new Float64Array(lines.length)));
+  const time = names.indexOf("t"), same = new Map();
+  let n = 0, bad = 0, before = -Infinity;
+  if (time < 0) return { n: 0, bad: 0, num, text, names };
+  for (let i = 1; i < lines.length; i++) {
+    if (!lines[i]) continue;
+    const v = lines[i].replace("\r", "").split(","), t = +v[time];
+    if (v.length !== names.length || !(t >= before)) { bad++; continue; }
+    before = t;
+    for (let k = 0; k < names.length; k++) {
+      if (num[names[k]]) get[k][n] = v[k] === "" ? NaN : +v[k];
+      else { if (!same.has(v[k])) same.set(v[k], v[k]); get[k][n] = same.get(v[k]); }       // the same words once in memory
+    }
+    n++;
+  }
+  for (const name in num) num[name] = num[name].subarray(0, n);
+  return { n, bad, num, text, names };
+}
+
+/** The row at time t: the last one not after it. */
+function rowAt(ts, t) {
+  let lo = 0, hi = ts.length - 1;
+  while (lo < hi) { const mid = lo + hi + 1 >> 1; if (ts[mid] <= t) lo = mid; else hi = mid - 1; }
+  return lo;
+}
+
+const START = { red: { x: 64.05, y: -12.75, h: 180 }, blue: { x: -64.05, y: 12.75, h: 0 } };   // our usual INIT spots (SimShotDatabase)
+
+/** Where the robot was on the field: from the log (an auto knows its start), or for old TeleOp logs counted from the INIT spot. {x, y, h (deg), known} per row. */
+function placeOnField(log, isPath, start) {
+  const { n, num, text } = log, x = new Float32Array(n).fill(NaN), y = new Float32Array(n).fill(NaN), h = new Float32Array(n).fill(NaN);
+  const s = START[start], c = Math.cos(s.h * Math.PI / 180), d = Math.sin(s.h * Math.PI / 180);
+  let guessed = false;
+  if (num.x) for (let i = 0; i < n; i++) {
+    if (num.field_x && num.field_x[i] === num.field_x[i]) { x[i] = num.field_x[i]; y[i] = num.field_y[i]; h[i] = num.field_deg[i]; }
+    else if (isPath || text.stage && text.stage[i] === "AUTO" || num.on_field && num.on_field[i] === 1) { x[i] = num.x[i]; y[i] = num.y[i]; h[i] = num.heading[i]; }
+    else if (num.x[i] === num.x[i]) {
+      guessed = true;
+      x[i] = s.x + num.x[i] * c - num.y[i] * d;
+      y[i] = s.y + num.x[i] * d + num.y[i] * c;
+      h[i] = num.heading[i] + s.h;
+    }
+  }
+  return { x, y, h, guessed };
+}
+
+/** The bursts: when, how many pollen, how fast each left and how fast it should have. */
+function findBursts(log) {
+  const { n, num, text } = log, out = [];
+  if (num.burst) for (let i = 0; i < n; i++) {
+    const no = num.burst[i];
+    if (!(no > 0)) continue;
+    let b = out[out.length - 1];
+    if (!b || b.no !== no || num.t[i] - b.to > 0.3) {                             // let go and pulled again: the number stays, it is another try
+      b = { no, from: num.t[i], first: i, hits: 0, shots: [], fed: NaN, lowest: Infinity, report: null };
+      out.push(b);
+    }
+    b.to = num.t[i];
+    b.last = i;
+    if (Number.isNaN(b.fed) && num.feeding && num.feeding[i] === 1) b.fed = num.t[i];
+    if (num.volts) b.lowest = Math.min(b.lowest, num.volts[i]);
+    if (num.hits[i] > b.hits) {
+      b.hits = num.hits[i];
+      b.shots.push({ t: num.t[i], exit: num.exit ? num.exit[i] : NaN, aim: num.aim && i > 0 ? num.aim[i - 1] : NaN });
+    }
+  }
+  if (text.stage) for (let i = 0; i < n; i++) {
+    if (!text.stage[i].startsWith("REPORT")) continue;
+    const m = /^REPORT_burst(\d+)_(.+)$/.exec(text.stage[i]);
+    const b = m && out.filter(b => b.no === +m[1] && b.from < num.t[i]).pop();
+    if (b) b.report = { t: num.t[i], says: m[2].split("/") };
+  }
+  return out;
+}
+
+/** Stretches of at least `least` seconds where test(i) is true. */
+function stretches(log, least, test) {
+  const { n, num: { t } } = log, out = [];
+  let from = -1;
+  for (let i = 0; i <= n; i++) {
+    const on = i < n && test(i);
+    if (on && from < 0) from = i;
+    if (!on && from >= 0) {
+      if (t[i - 1] - t[from] >= least) out.push({ first: from, last: i - 1, t: t[from], s: t[i - 1] - t[from] });
+      from = -1;
+    }
+  }
+  return out;
+}
+
+const LEVELS = { critical: "Fault", warning: "Look" };
+
+/** What looks wrong, by the numbers alone. */
+function findProblems(log) {
+  const { n, num } = log, out = [], add = (at, level, what) => out.push({ t: at.t, s: at.s, level, what });
+  if (num.power && num.rpm) for (const s of stretches(log, 0.5, i => num.power[i] >= 0.9 && num.rpm[i] < 60))
+    add(s, "critical", `Flywheel at full power but 0 rpm for ${s.s.toFixed(1)} s: its motor cable, its encoder cable, or it is stuck`);
+  if (num.supply_power && num.supply_rpm) for (const s of stretches(log, 0.5, i => num.supply_power[i] >= 0.95 && Math.abs(num.supply_rpm[i]) < 30
+      && !(num.balls && num.balls[i] >= 4 && num.feeding[i] !== 1)))                          // full, the gate closed: it has to stand
+    add(s, "critical", `Supply at full power but it stood still for ${s.s.toFixed(1)} s: jammed, or its encoder cable`);
+  const volts = num.vread || num.volts;                                       // half of all runs come down to 11 V, one in ten below 9.5
+  if (volts) for (const s of stretches(log, 0, i => volts[i] > 1 && volts[i] < 9.5)) {
+    let low = Infinity;
+    for (let i = s.first; i <= s.last; i++) low = Math.min(low, volts[i]);
+    const last = out[out.length - 1];
+    if (last && last.low && s.t - last.t < 5) { if (low < last.low) { last.low = low; last.what = `Battery down to ${low.toFixed(1)} V`; if (low < 8.5) last.level = "critical"; } continue; }
+    add(s, low < 8.5 ? "critical" : "warning", `Battery down to ${low.toFixed(1)} V`);
+    out[out.length - 1].low = low;
+  }
+  for (let i = 1; i < n; i++) {
+    const dt = num.t[i] - num.t[i - 1];
+    if (dt > 0.15) add({ t: num.t[i - 1], s: dt }, dt > 0.5 ? "critical" : "warning", `The loop stood still for ${dt.toFixed(2)} s`);
+    if (num.x && num.on_field === undefined && dt < 0.2) {
+      const leap = Math.hypot(num.x[i] - num.x[i - 1], num.y[i] - num.y[i - 1]);
+      if (leap > 4 + 150 * dt) add({ t: num.t[i], s: 0 }, "warning", `The position leapt ${leap.toFixed(0)} in`);
+    }
+  }
+  return out.sort((a, b) => a.t - b.t);
+}
+
+/** Speed (in/s), loop time (ms) and the flywheel speed it wants (a burst plans its own for each pollen) from the log's own columns. */
+function addWorkedOut(log) {
+  const { n, num } = log, dt = new Float64Array(n), speed = new Float64Array(n), vx = num.vx || num.v_forward, vy = num.vy || num.v_left;
+  for (let i = 0; i < n; i++) {
+    dt[i] = i ? (num.t[i] - num.t[i - 1]) * 1000 : NaN;
+    speed[i] = vx ? Math.hypot(vx[i], vy[i]) : NaN;
+  }
+  num.loop_ms = dt;
+  if (num.target) num.wanted = num.target.map((v, i) => !(v > 0) ? NaN : num.aim && num.aim[i] > 0 ? num.aim[i] : v);
+  else if (num.aim) num.wanted = num.aim;
+  if (vx) num.speed = speed;
+}
+
+function median(values) {
+  const v = Array.from(values).filter(x => x === x).sort((a, b) => a - b);
+  return v.length ? v[v.length >> 1] : NaN;
+}
+
+function summary(log, bursts) {
+  const { n, num } = log, volts = num.vread || num.volts;
+  let low = Infinity, way = 0, shot = 0, reported = 0, inside = 0, some = 0;
+  for (let i = 0; i < n; i++) {
+    if (volts && volts[i] > 1) low = Math.min(low, volts[i]);
+    if (num.speed && i && num.loop_ms[i] < 200 && num.speed[i] === num.speed[i]) way += num.speed[i] * num.loop_ms[i] / 1000;
+  }
+  for (const b of bursts) {
+    shot += b.hits;
+    if (b.hits) some++;
+    if (b.report) for (const s of b.report.says) if (s !== "---") { reported++; if (s === "IN") inside++; }
+  }
+  return { s: n ? num.t[n - 1] - num.t[0] : 0, bursts: some, shot, reported, inside, low, feet: way / 12, loop: median(num.loop_ms) };
+}
+
+const clock = (t, digits = 1) => { const u = 10 ** digits, all = Math.max(0, Math.round(t * u)), m = Math.floor(all / u / 60); return m + ":" + ((all - m * 60 * u) / u).toFixed(digits).padStart(digits ? digits + 3 : 2, "0"); };
+/** "33541_shooter_20261223_195258.csv" -> {kind, stamp, when: "23 Dec 19:52:58"} */
+function nameOf(file) {
+  const m = /33541_(shooter|path|pitcheck)_((\d{4})(\d\d)(\d\d)_(\d\d)(\d\d)(\d\d))\.csv$/.exec(file);
+  return m && { kind: m[1], stamp: m[2], when: +m[5] + " " + "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[m[4] - 1] + " " + m[6] + ":" + m[7] + ":" + m[8],
+    s: Date.UTC(m[3], m[4] - 1, m[5], m[6], m[7], m[8]) / 1000 };
+}
+</script>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id), rad = d => d * Math.PI / 180;
+const C = {};
+for (const k of ["bg", "panel", "raised", "line", "text", "dim", "series1", "series2", "robot", "good", "warning", "critical", "red", "blue", "pollen", "flower", "tileA", "tileB", "seam", "wall"])
+  C[k] = getComputedStyle(document.documentElement).getPropertyValue("--" + k).trim();
+const fmt = (v, d) => v == null || !isFinite(v) ? "-" : (v < 0 && Math.abs(v) >= 0.5 * 10 ** -d ? "\u2212" : "") + Math.abs(v).toFixed(d);
+function el(tag, text, cls) { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }   // text only: a log is not HTML
+
+// ================================================================ the files
+let runs = [], run = null, T = 0, view = [0, 1], zoom = 0, speed = 1, playing = false, playedAt = 0, hoverT = null;
+
+async function take(files) {
+  const found = new Map(), pits = [];
+  for (const f of files) {
+    const name = nameOf(f.name);
+    if (!name) continue;
+    if (name.kind === "pitcheck") { pits.push({ ...name, file: f }); continue; }
+    const r = found.get(name.stamp) || { ...name };
+    r[name.kind] = f;
+    found.set(name.stamp, r);
+  }
+  let list = [...found.values()].sort((a, b) => a.s - b.s);
+  // an auto writes both logs: their names can be a second apart
+  list = list.filter((r, i) => { const o = list[i + 1]; if (o && o.s - r.s <= 2 && !(r.shooter && o.shooter) && !(r.path && o.path)) { Object.assign(o, { shooter: o.shooter || r.shooter, path: o.path || r.path }); return false; } return true; });
+  if (!list.length) return say(files.length ? "No 33541_shooter_ or 33541_path_ file in there." : "");
+  say("Looking at " + list.length + (list.length === 1 ? " run" : " runs") + " ...");
+  await Promise.all(list.map(async r => {
+    const f = r.shooter || r.path, [head, tail] = await Promise.all([f.slice(0, 4096).text(), f.slice(-4096).text()]);
+    const row = head.split("\n")[1] || "", last = tail.trimEnd().split("\n");
+    r.op = r.path ? "Auto" : /^[^,]*,TELEOP/.test(row) ? "TeleOp" : "Shooter Test";
+    r.s1 = Math.max(...last.slice(-3).map(l => parseFloat(l)).filter(isFinite), 0);
+    r.pit = pits.filter(p => p.s <= r.s).sort((a, b) => b.s - a.s)[0];
+  }));
+  runs = list.filter(r => r.s1 > 0).reverse();
+  if (!runs.length) return say("The logs in there are empty.");
+  $("run").replaceChildren(...runs.map((r, i) => { const o = el("option", `${r.when}   ${r.op}   ${clock(r.s1, 0)}`); o.value = i; return o; }));
+  $("run").hidden = false;
+  $("empty").hidden = true;
+  document.querySelector("main").hidden = false;
+  await open(runs[0]);
+}
+function say(text) { $("note").textContent = text; }
+
+async function open(r) {
+  setPlaying(false);
+  hoverT = null;
+  $("tip").hidden = true;
+  say("Reading ...");
+  await new Promise(done => setTimeout(done));                                    // the words come up first
+  const main = r.shooter || r.path, log = parseLog(await main.text());
+  if (!log.n) return say("This log is empty.");
+  addWorkedOut(log);
+  run = { r, log, isPath: !r.shooter, bursts: findBursts(log), problems: findProblems(log), path: r.shooter && r.path ? parseLog(await r.path.text()) : null };
+  if (run.isPath) run.path = log;
+  run.t0 = log.num.t[0];
+  run.t1 = log.num.t[log.n - 1];
+  place();
+  setZoom(0);
+  buildTiles(); buildCharts(); buildEvents(); await buildPit();
+  $("seek").min = run.t0; $("seek").max = run.t1;
+  say((log.bad ? log.bad + " unreadable line" + (log.bad === 1 ? "" : "s") + " left out. " : ""));
+  setTime(run.t0);
+  fit();
+}
+function place() {
+  run.at = placeOnField(run.log, run.isPath, $("start").value);
+  $("startLabel").hidden = !run.at.guessed;
+}
+
+// ================================================================ time
+function setTime(t) {
+  T = Math.max(run.t0, Math.min(run.t1, t));
+  if (zoom) { const from = Math.max(run.t0, Math.min(run.t1 - zoom, T - zoom / 2)); view = [from, Math.min(run.t1, from + zoom)]; }
+  $("seek").value = T;
+  $("seek").setAttribute("aria-valuetext", clock(T));
+  $("clock").textContent = clock(T) + " / " + clock(run.t1, 0);
+  draw();
+}
+function setZoom(s) {
+  zoom = s && s < run.t1 - run.t0 ? s : 0;
+  if (!zoom) view = [run.t0, Math.max(run.t1, run.t0 + 0.1)];
+  for (const b of $("zooms").children) b.classList.toggle("on", +b.dataset.s === zoom);
+}
+function setPlaying(on) {
+  if (on && run && T >= run.t1 - 0.01) setTime(run.t0);
+  playing = on;
+  playedAt = performance.now();
+  $("bPlay").textContent = on ? "Pause" : "Play";
+  if (on) requestAnimationFrame(step);
+}
+function step(now) {
+  if (!playing) return;
+  const dt = Math.min(1, (now - playedAt) / 1000);
+  playedAt = now;
+  setTime(T + dt * speed);
+  if (T >= run.t1) setPlaying(false); else requestAnimationFrame(step);
+}
+function toBurst(way) {
+  const list = run.bursts, next = way > 0 ? list.find(b => b.from > T + 0.6) : list.filter(b => b.from < T - 0.1).pop();
+  if (next) setTime(next.from - 0.5);
+}
+
+// ================================================================ the field, as on the robot's own page (fieldview33541.html)
+const HALF = 72, TILE = 24, PAD = 26, THINGS = [[0, -24.73, 19.48, 0.75], [0, 24.73, 19.48, 0.75], [-24, 69.25], [69.25, 24], [24, -69.25], [-69.25, -24]], ROBOT = [8.5, 6.5, 7.3, 7.3];
+const cv = $("field"), ctx = cv.getContext("2d");
+let S = 400, K = 1, floor = null;
+const px = x => S / 2 + x * K, py = y => S / 2 - y * K;
+function fit() {
+  if (!run) return;
+  const r = $("fieldWrap").getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  S = Math.max(200, Math.floor(Math.min(r.width, r.height)));
+  K = (S - 2 * PAD) / (2 * HALF);
+  cv.style.width = cv.style.height = S + "px";
+  cv.width = cv.height = Math.round(S * dpr);
+  floor = document.createElement("canvas");
+  floor.width = floor.height = cv.width;
+  const f = floor.getContext("2d");
+  f.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawFloor(f);
+  for (const c of charts) c.size();
+  draw();
+}
+function drawFloor(c) {
+  const box = (x, y, hx, hy) => { c.beginPath(); c.rect(px(x - hx), py(y + hy), 2 * hx * K, 2 * hy * K); };
+  const line = (a, b, d, e) => { c.beginPath(); c.moveTo(px(a), py(b)); c.lineTo(px(d), py(e)); c.stroke(); };
+  c.fillStyle = C.bg; c.fillRect(0, 0, S, S);
+  for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) {
+    c.fillStyle = (i + j) % 2 ? C.tileB : C.tileA;
+    c.fillRect(px(-HALF + i * TILE), py(-HALF + (j + 1) * TILE), TILE * K + 0.5, TILE * K + 0.5);
+  }
+  c.strokeStyle = C.seam; c.lineWidth = 1;
+  for (let v = -HALF + TILE; v < HALF; v += TILE) { line(v, -HALF, v, HALF); line(-HALF, v, HALF, v); }
+  c.strokeStyle = C.wall; c.globalAlpha = 0.6; c.setLineDash([8, 6]); line(-HALF, 0, HALF, 0); c.setLineDash([]); c.globalAlpha = 1;
+  c.fillStyle = "#3b424d";
+  for (const [x, y, hx, hy] of [[0, 71.25, HALF, 0.75], [0, -71.25, HALF, 0.75], [71.25, 0, 0.75, HALF], [-71.25, 0, 0.75, HALF]]) { box(x, y, hx, hy); c.fill(); }
+  c.textAlign = "center"; c.textBaseline = "middle";
+  const small = Math.max(9, Math.min(12, K * 3.2));
+  for (const s of [-1, 1]) {
+    const color = s < 0 ? C.red : C.blue;
+    c.fillStyle = c.strokeStyle = color;
+    c.globalAlpha = 0.12; box(s * 36, s * 66.5, 12, 5.5); c.fill(); c.globalAlpha = 0.7; c.stroke();
+    c.globalAlpha = 1; c.lineWidth = 2; line(-12, s * 12.75, 12, s * 12.75);
+    for (const x of [-15.76, 15.76]) { box(x, s * 12.75, 3.5, 10); c.globalAlpha = 0.16; c.fill(); c.globalAlpha = 1; c.lineWidth = 1.5; c.stroke(); }
+    c.font = "600 " + small + "px system-ui";
+    c.fillText(s < 0 ? "RED" : "BLUE", px(0), py(s * 12.75) - small);
+    c.lineWidth = 1;
+  }
+  THINGS.forEach(([x, y, hx, hy], i) => { c.fillStyle = i < 2 ? C.wall : C.flower; if (i < 2) box(x, y, hx, hy); else { c.beginPath(); c.arc(px(x), py(y), 2.75 * K, 0, 7); } c.fill(); });
+  c.fillStyle = C.dim; c.font = "600 11px system-ui";
+  c.fillText("blue drivers", S / 2, 12); c.fillText("red drivers", S / 2, S - 12);
+  c.save(); c.translate(S - 11, S / 2); c.rotate(Math.PI / 2); c.fillText("audience", 0, 0); c.restore();
+}
+function outline(x, y, h) {
+  const [f, b, l, r] = ROBOT, c = Math.cos(h), s = Math.sin(h);
+  ctx.beginPath();
+  for (const [a, d] of [[f, l], [-b, l], [-b, -r], [f, -r]]) ctx.lineTo(px(x + a * c - d * s), py(y + a * s + d * c));
+  ctx.closePath();
+}
+function drawField(i) {
+  const { log: { num }, at, bursts, path } = run, dpr = window.devicePixelRatio || 1;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(floor, 0, 0);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // the way of the last 15 s, or of the window that is zoomed to
+  const from = rowAt(num.t, T - (zoom || 15));
+  ctx.strokeStyle = C.series1; ctx.lineWidth = 2; ctx.lineCap = "round";
+  let lx = NaN, ly = NaN, open = false;
+  ctx.beginPath();
+  for (let k = from; k <= i; k++) {
+    const d = Math.hypot(at.x[k] - lx, at.y[k] - ly);
+    if (d < 0.4) continue;
+    if (d < 8) { if (!open) ctx.moveTo(px(lx), py(ly)); ctx.lineTo(px(at.x[k]), py(at.y[k])); open = true; } else open = false;      // a leap is no way
+    lx = at.x[k]; ly = at.y[k];
+  }
+  ctx.stroke();
+  for (const b of bursts) {                                                       // where it shot from
+    if (b.from > T || !isFinite(at.x[b.first])) continue;
+    ctx.beginPath(); ctx.arc(px(at.x[b.first]), py(at.y[b.first]), 5, 0, 7);
+    ctx.fillStyle = C.pollen; ctx.fill(); ctx.strokeStyle = C.bg; ctx.lineWidth = 2; ctx.stroke();
+  }
+  const x = at.x[i], y = at.y[i], h = rad(at.h[i]);
+  if (!isFinite(x)) return;
+  if (num.cell_x && isFinite(num.cell_x[i]) && num.target && num.target[i] > 0) {          // what it aims at
+    ctx.strokeStyle = C.dim; ctx.lineWidth = 1.5; ctx.setLineDash([5, 5]);
+    ctx.beginPath(); ctx.moveTo(px(x), py(y)); ctx.lineTo(px(num.cell_x[i]), py(num.cell_y[i])); ctx.stroke(); ctx.setLineDash([]);
+  }
+  if (path && path.num.target_x && path.n) {
+    const k = rowAt(path.num.t, T);
+    ctx.strokeStyle = C.series2; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(px(path.num.target_x[k]), py(path.num.target_y[k]), 6, 0, 7); ctx.stroke();
+  }
+  outline(x, y, h);
+  ctx.fillStyle = C.robot; ctx.globalAlpha = 0.25; ctx.fill(); ctx.globalAlpha = 1; ctx.strokeStyle = C.robot; ctx.lineWidth = 2; ctx.stroke();
+  ctx.beginPath();
+  for (const [a, d] of [[7, 0], [-1, 3.5], [-1, -3.5]]) ctx.lineTo(px(x + a * Math.cos(h) - d * Math.sin(h)), py(y + a * Math.sin(h) + d * Math.cos(h)));
+  ctx.closePath(); ctx.fillStyle = C.robot; ctx.fill();
+}
+
+// ================================================================ this moment
+const LIGHTS = { SPIT_OUT: "#ff4d4d", STUCK: "#ff8a3d", COUNTED: "#ffffff", FULL_SHOOT: "#a05cff", FULL: "#a05cff", SPEEDING_UP: "#3d8bff", SHOOT: "#2fe07a", NO_SHOT: "#ff4d4d", UNKNOWN: "#ffe04d", OFF: "#000000" };
+function drawNow(i) {
+  const { log: { num, text }, at, path } = run, v = name => num[name] ? num[name][i] : NaN, has = name => num[name] && isFinite(num[name][i]);
+  $("nx").textContent = fmt(at.x[i], 1); $("ny").textContent = fmt(at.y[i], 1);
+  $("nh").textContent = isFinite(at.h[i]) ? fmt(180 - ((180 - Math.round(at.h[i])) % 360 + 360) % 360, 0) + "\u00b0" : "-";
+  $("nb").textContent = has("balls") ? fmt(v("balls"), 0) : "-";
+  const rows = [], add = (name, text, color) => rows.push([name, text, color]);
+  const light = text.light && text.light[i];
+  if (light) add("Light", light.toLowerCase().replace("_", " "), LIGHTS[light]);
+  const doing = text.drive && text.drive[i] || path && path.text.doing && path.text.doing[rowAt(path.num.t, T)];
+  if (doing) add("Doing", doing);
+  if (num.rpm) add("Flywheel", fmt(v("rpm"), 0) + (v("wanted") > 0 ? " of " + fmt(v("wanted"), 0) : "") + " rpm" + (has("power") ? ", power " + fmt(v("power"), 2) : ""));
+  if (v("burst") > 0) add("Burst", v("burst") + ": " + v("hits") + " shot");
+  if (has("supply_power")) add("Supply", v("supply_power") ? fmt(v("supply_rpm"), 0) + " rpm, power " + fmt(v("supply_power"), 2) : "off");
+  if (has("intake")) add("Intake", v("intake") > 0 ? "in" : v("intake") < 0 ? "out" : "off");
+  if (num.gate) add("Gate", v("gate") ? "open" : "closed");
+  if (has("speed")) add("Speed", fmt(v("speed"), 0) + " in/s");
+  add("Battery", fmt(v("volts"), 1) + " V" + (has("amps") ? ", " + fmt(v("amps"), 0) + " A (worked out)" : ""));
+  if (num.cam_tags) add("Camera", v("cam_tags") ? v("cam_tags") + (v("cam_tags") === 1 ? " tag" : " tags") : "sees no tag");
+  add("Loop", fmt(v("loop_ms"), 0) + " ms");
+  $("nowList").replaceChildren(...rows.flatMap(([a, b, color]) => { const d = el("dd", b); if (color) { const c = el("i"); c.style.background = color; d.prepend(c); } return [el("dt", a), d]; }));
+  if ($("allBox").open) $("all").replaceChildren(...run.log.names.map(name => { const r = el("tr"); r.append(el("th", name), el("td", num[name] ? String(num[name][i]) : text[name][i])); return r; }));
+}
+
+// ================================================================ charts: one measure each, all with the same time
+const DEFS = [
+  { title: "Flywheel", unit: "rpm", d: 0, series: [["rpm", "speed"], ["wanted", "wanted"]], shots: true },
+  { title: "Balls in the robot", unit: "", d: 0, series: [["balls", "balls"]], top: 4, whole: true },
+  { title: "Battery, worked out between its readings", unit: "V", d: 1, series: [["volts", "battery"]], tight: true },
+  { title: "Speed over the ground", unit: "in/s", d: 0, series: [["speed", "speed"]] },
+  { title: "Supply", unit: "rpm", d: 0, series: [["supply_rpm", "supply"]] },
+  { title: "Loop time", unit: "ms", d: 0, series: [["loop_ms", "loop"]], most: 120 }];
+const COLORS = ["series1", "series2"], LEFT = 46, RIGHT = 8;
+let charts = [];
+
+const toX = (t, w) => LEFT + (t - view[0]) / (view[1] - view[0]) * (w - LEFT - RIGHT);
+const toT = (x, w) => view[0] + (x - LEFT) / (w - LEFT - RIGHT) * (view[1] - view[0]);
+/** 1, 2 or 5 times a power of ten, about `count` steps. */
+function niceStep(span, count) { const raw = span / count, p = 10 ** Math.floor(Math.log10(raw)), m = raw / p; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p; }
+
+function buildCharts() {
+  const box = $("charts"), { num } = run.log;
+  box.replaceChildren();
+  charts = [lanes()].filter(c => c.rows.length);
+  for (const def of DEFS) if (def.series.some(([c]) => num[c] && num[c].some(v => v === v && v !== 0))) charts.push(chart(def));
+  for (const c of charts) {
+    const head = el("div", null, "ct"), title = el("b", c.title + (c.unit ? " (" + c.unit + ")" : ""));
+    head.append(title);
+    if (c.series && c.series.length > 1) c.series.forEach(([, name], k) => { const s = el("span", name), key = el("i"); key.style.background = C[COLORS[k]]; s.prepend(key); head.append(s); });
+    if (c.shots) { const s = el("span", "a pollen leaves"), key = el("i"); key.style.cssText = "width:8px;height:8px;border-radius:50%;vertical-align:0;background:" + C.pollen; s.prepend(key); head.append(s); }
+    box.append(head, c.cv);
+    hook(c);
+  }
+}
+function base(h) {
+  const cv = el("canvas"), ctx = cv.getContext("2d"), c = { cv, ctx, w: 100, h };
+  cv.style.height = h + "px";
+  c.size = () => { const d = window.devicePixelRatio || 1; c.w = Math.max(200, $("charts").clientWidth - 20); cv.width = Math.round(c.w * d); cv.height = Math.round(h * d); };
+  c.clear = () => { const d = window.devicePixelRatio || 1; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.setTransform(d, 0, 0, d, 0, 0); ctx.font = "11px system-ui"; };
+  c.cursor = () => {
+    for (const [t, color, width] of [[hoverT, C.dim, 1], [T, C.robot, 2]]) if (t != null && t >= view[0] && t <= view[1]) { ctx.fillStyle = color; ctx.fillRect(toX(t, c.w) - width / 2, 0, width, h); }
+  };
+  return c;
+}
+function chart(def) {
+  const c = Object.assign(base(74), def), { num } = run.log, ts = num.t, H = c.h - 16;
+  c.series = def.series.filter(([name]) => num[name]);
+  c.draw = () => {
+    c.clear();
+    const { ctx, w } = c, a = rowAt(ts, view[0]), b = Math.min(ts.length - 1, rowAt(ts, view[1]) + 1);
+    let lo = Infinity, hi = -Infinity;
+    for (const [name] of c.series) for (let i = a, v = num[name]; i <= b; i++) { if (v[i] < lo) lo = v[i]; if (v[i] > hi) hi = v[i]; }
+    if (!isFinite(lo)) { lo = 0; hi = 1; }
+    if (!c.tight) lo = Math.min(0, lo);
+    hi = Math.max(hi, c.top || 0, lo + (c.tight ? 1 : 0.001));
+    if (c.most) hi = Math.min(hi, c.most);
+    const step = c.whole ? Math.max(1, niceStep(hi - lo, 2)) : niceStep(hi - lo, 2.5), y = v => 5 + (H - 5) * (1 - (Math.min(v, hi) - lo) / (hi - lo));
+    ctx.textBaseline = "middle"; ctx.textAlign = "right";
+    for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + 1e-9; v += step) {
+      ctx.fillStyle = C.line; ctx.fillRect(LEFT, Math.round(y(v)), w - LEFT - RIGHT, 1);
+      ctx.fillStyle = C.dim; ctx.fillText(step < 1 ? v.toFixed(1) : (Math.round(v) || 0).toLocaleString("en-US"), LEFT - 6, y(v));
+    }
+    times(c, H);
+    ctx.save(); ctx.beginPath(); ctx.rect(LEFT, 0, w - LEFT - RIGHT, H + 2); ctx.clip();
+    ctx.lineWidth = 2; ctx.lineJoin = ctx.lineCap = "round";
+    c.series.map((s, k) => [s, k]).reverse().forEach(([[name], k]) => {
+      const v = num[name];
+      ctx.strokeStyle = C[COLORS[k]];
+      ctx.beginPath();
+      let up = true, pixel = -1, min = 0, max = 0, last = 0;
+      const flush = () => { if (pixel < 0) return; ctx.lineTo(pixel, y(min)); if (max !== min) { ctx.lineTo(pixel, y(max)); ctx.lineTo(pixel, y(last)); } };
+      for (let i = a; i <= b; i++) {                                               // many rows on one pixel: its lowest and highest
+        const bad = v[i] !== v[i], x = Math.round(toX(ts[i], w) * 2) / 2;
+        if (bad) { flush(); pixel = -1; up = true; continue; }
+        if (up) { ctx.moveTo(x, y(v[i])); up = false; }
+        if (c.whole && i > a && pixel >= 0 && v[i] !== last) { flush(); ctx.lineTo(x, y(last)); pixel = -1; }          // steps, not slopes
+        if (x !== pixel) { flush(); pixel = x; min = max = v[i]; }
+        if (v[i] < min) min = v[i]; if (v[i] > max) max = v[i];
+        last = v[i];
+      }
+      flush();
+      ctx.stroke();
+    });
+    if (c.shots && view[1] - view[0] < 90) for (const b of run.bursts) for (const s of b.shots) if (isFinite(s.exit) && s.t >= view[0] && s.t <= view[1]) {
+      ctx.beginPath(); ctx.arc(toX(s.t, w), y(s.exit), 4, 0, 7); ctx.fillStyle = C.pollen; ctx.fill(); ctx.strokeStyle = C.panel; ctx.lineWidth = 2; ctx.stroke();
+    }
+    ctx.restore();
+    c.cursor();
+  };
+  c.tell = (t, i) => c.series.map(([name, label], k) => [C[COLORS[k]], isFinite(num[name][i]) ? fmt(num[name][i], c.d) + (c.unit ? " " + c.unit : "") : "-", label]);
+  return c;
+}
+function times(c, y) {
+  const { ctx, w } = c, step = Math.max(0.1, [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 30, 60, 120, 300, 600].find(s => (view[1] - view[0]) / s <= w / 70) || 1200);
+  ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; ctx.fillStyle = C.dim;
+  for (let t = Math.ceil(view[0] / step - 1e-6) * step; t <= view[1]; t += step) if (toX(t, w) < w - 18) ctx.fillText(clock(t, step < 1 ? 1 : 0), toX(t, w), y + 14);
+}
+/** What was on, as bars: bursts, intake, gate, camera. */
+function lanes() {
+  const { log } = run, { num } = log, rows = [];
+  if (run.bursts.length) rows.push({ name: "bursts", bars: run.bursts.map(b => ({ from: b.from, to: b.to, word: String(b.no), tell: "burst " + b.no + ": " + b.hits + " shot" })), color: C.pollen });
+  const on = (name, col, test, color, tell) => { if (num[col]) { const bars = stretches(log, 0, test).map(s => ({ from: s.t, to: s.t + s.s, tell })); if (bars.length) rows.push({ name, bars, color }); } };
+  on("intake", "intake", i => num.intake[i] > 0, C.series1, "intake on");
+  on("gate", "gate", i => num.gate[i] === 1, C.series1, "gate open");
+  on("camera", "cam_tags", i => num.cam_tags[i] > 0, C.series1, "camera sees tags");
+  if (run.problems.length) rows.push({ name: "faults", bars: run.problems.map(p => ({ from: p.t, to: p.t + p.s, tell: p.what })), color: C.critical });
+  const c = Object.assign(base(rows.length * 16 + 4), { title: "What was on", rows });
+  c.draw = () => {
+    c.clear();
+    const { ctx, w } = c;
+    rows.forEach((r, k) => {
+      const y = 2 + k * 16;
+      ctx.textAlign = "right"; ctx.textBaseline = "middle"; ctx.fillStyle = C.dim; ctx.fillText(r.name, LEFT - 6, y + 7);
+      ctx.fillStyle = C.line; ctx.fillRect(LEFT, y + 13, w - LEFT - RIGHT, 1);
+      for (const b of r.bars) {
+        if (b.to < view[0] || b.from > view[1]) continue;
+        const x0 = Math.max(LEFT, toX(b.from, w)), x1 = Math.min(w - RIGHT, Math.max(toX(b.to, w), x0 + 3));
+        ctx.fillStyle = r.color; ctx.beginPath(); ctx.roundRect(x0, y + 1, x1 - x0, 11, 2); ctx.fill();
+        if (b.word && x1 - x0 > ctx.measureText(b.word).width + 6) { ctx.fillStyle = "#191919"; ctx.textAlign = "center"; ctx.fillText(b.word, (x0 + x1) / 2, y + 7); }
+      }
+    });
+    c.cursor();
+  };
+  c.tell = (t, i, y) => { const r = rows[Math.min(rows.length - 1, Math.max(0, Math.floor((y - 2) / 16)))], reach = (view[1] - view[0]) / c.w * 4, b = r.bars.find(b => t >= b.from - reach && t <= b.to + reach); return [[r.color, b ? b.tell : "-", b ? "" : r.name]]; };
+  return c;
+}
+function hook(c) {
+  let down = false;
+  const at = e => { const r = c.cv.getBoundingClientRect(); return [Math.max(view[0], Math.min(view[1], toT(e.clientX - r.left, c.w))), e.clientY - r.top]; };
+  c.cv.onpointerdown = e => { down = true; c.cv.setPointerCapture(e.pointerId); setPlaying(false); seekKeep(at(e)[0]); };
+  c.cv.onpointerup = c.cv.onpointercancel = () => { down = false; };
+  c.cv.onpointermove = e => {
+    const [t, y] = at(e);
+    if (down) seekKeep(t);
+    hoverT = t;
+    const tip = $("tip"), i = rowAt(run.log.num.t, t);
+    tip.replaceChildren(el("div", clock(t, 2)), ...c.tell(t, i, y).map(([color, value, label]) => { const d = el("div"), key = el("i"); key.style.background = color; d.append(key, el("b", value), " ", el("span", label)); return d; }));
+    tip.hidden = false;
+    tip.style.left = Math.min(innerWidth - tip.offsetWidth - 8, e.clientX + 14) + "px";
+    tip.style.top = Math.min(innerHeight - tip.offsetHeight - 8, e.clientY + 14) + "px";
+    if (!playing) drawCharts();
+  };
+  c.cv.onpointerleave = () => { hoverT = null; $("tip").hidden = true; drawCharts(); };
+}
+/** A click in a chart: the time jumps there, but the window stays, so the place under the pointer does too. */
+function seekKeep(t) { const keep = view; setTime(t); if (zoom) { view = keep; drawCharts(); } }
+function drawCharts() { for (const c of charts) c.draw(); }
+
+// ================================================================ the numbers of the run, its bursts and faults
+function buildTiles() {
+  const s = summary(run.log, run.bursts), tiles = [["Length", clock(s.s, 0)], ["Bursts", s.bursts], ["Pollen shot", s.shot]];
+  if (s.reported) tiles.push(["Reported in", s.inside + " of " + s.reported]);
+  if (s.feet > 1) tiles.push(["Driven", Math.round(s.feet) + " ft"]);
+  if (isFinite(s.low)) tiles.push(["Lowest battery reading", s.low.toFixed(1) + " V"]);
+  tiles.push(["Loop, median", fmt(s.loop, 0) + " ms"]);
+  $("tiles").replaceChildren(...tiles.map(([a, b]) => { const d = el("div", null, "tile"); d.append(el("span", a), el("b", b)); return d; }));
+}
+let eventButtons = [];
+function buildEvents() {
+  const box = $("events");
+  box.replaceChildren();
+  eventButtons = [];
+  const add = (from, to, title, detail, mark) => {
+    const b = el("button"), words = el("div");
+    if (mark) { const m = el("span", LEVELS[mark], "mark"); m.style.color = C[mark]; words.append(m); }
+    words.append(title);
+    if (detail) words.append(el("small", detail));
+    b.append(el("time", clock(from)), words);
+    b.onclick = () => { setPlaying(false); setTime(from); };
+    box.append(b);
+    eventButtons.push([from, to, b]);
+  };
+  box.append(el("h2", run.problems.length ? "Looks wrong (" + run.problems.length + ")" : "Nothing looks wrong by the numbers"));
+  for (const p of run.problems.slice(0, 300)) add(p.t, p.t + Math.max(p.s, 0.3), p.what, "", p.level);
+  if (!run.bursts.length) return;
+  box.append(el("h2", "Bursts"));
+  for (const b of run.bursts) {
+    const last = b.shots[b.shots.length - 1], detail = [];
+    if (last && isFinite(b.fed)) detail.push((last.t - b.fed).toFixed(2) + " s from the feed to the last");
+    const exits = b.shots.filter(s => isFinite(s.exit));
+    if (exits.length) detail.push("left at " + exits.map(s => fmt(s.exit, 0) + (isFinite(s.aim) ? " (" + (Math.round(s.exit - s.aim) > 0 ? "+" : "") + fmt(s.exit - s.aim, 0) + ")" : "")).join(", ") + " rpm");
+    if (isFinite(b.lowest)) detail.push("battery " + b.lowest.toFixed(1) + " V");
+    add(b.from, b.to, `Burst ${b.no}: ${b.hits || "none"} shot` + (b.report ? ", reported " + b.report.says.join(" ") : ""), detail.join(" \u00b7 "));
+  }
+}
+async function buildPit() {
+  const p = run.r.pit;
+  $("pitBox").hidden = !p;
+  if (!p) return;
+  const rows = (await p.file.text()).trim().split("\n").slice(1).map(l => l.split(",")), failed = rows.filter(r => r[1] === "FAIL").length;
+  $("pitTitle").textContent = `Pit Check of ${p.when}: ` + (failed ? failed + " failed" : "nothing failed");
+  $("pit").replaceChildren(...rows.map(r => { const tr = el("tr"); tr.append(el("td", r[1]), el("td", r[0]), el("td", r[2] || "")); return tr; }));
+}
+
+// ================================================================ all together
+function draw() {
+  if (!run || !floor) return;
+  const i = rowAt(run.log.num.t, T);
+  drawField(i); drawNow(i); drawCharts();
+  let first = null;
+  for (const [from, to, b] of eventButtons) {
+    const on = T >= from - 0.55 && T <= to;
+    if (on && !b.classList.contains("on")) first = b;
+    b.classList.toggle("on", on);
+  }
+  if (first) first.scrollIntoView({ block: "nearest" });
+}
+for (const s of [0.25, 1, 4, 16]) { const b = el("button", s + "\u00d7", s === 1 ? "on" : ""); b.onclick = () => { speed = s; for (const o of $("speeds").children) o.classList.toggle("on", o === b); }; $("speeds").append(b); }
+for (const [s, name] of [[0, "Whole run"], [60, "60 s"], [15, "15 s"], [3, "3 s"]]) { const b = el("button", name); b.dataset.s = s; b.onclick = () => { setZoom(s); setTime(T); }; $("zooms").append(b); }
+$("bPlay").onclick = () => setPlaying(!playing);
+$("bPrev").onclick = () => toBurst(-1);
+$("bNext").onclick = () => toBurst(1);
+$("seek").oninput = e => { setPlaying(false); setTime(+e.target.value); };
+$("run").onchange = e => open(runs[+e.target.value]);
+$("start").onchange = () => { place(); draw(); };
+$("allBox").ontoggle = () => draw();
+$("bFolder").onclick = () => $("folder").click();
+$("bFiles").onclick = () => $("files").click();
+$("folder").onchange = $("files").onchange = e => { take([...e.target.files]); e.target.value = ""; };
+addEventListener("keydown", e => {
+  if (!run || e.ctrlKey || e.metaKey || e.altKey || /^(SELECT|INPUT)$/.test(e.target.tagName) && e.key !== " ") return;
+  const act = { " ": () => setPlaying(!playing), n: () => toBurst(1), p: () => toBurst(-1), ArrowLeft: () => setTime(T - (e.shiftKey ? 0.05 : 1)), ArrowRight: () => setTime(T + (e.shiftKey ? 0.05 : 1)) }[e.key];
+  if (!act || e.key === " " && /^(BUTTON|SUMMARY)$/.test(e.target.tagName)) return;
+  e.preventDefault();
+  act();
+});
+addEventListener("dragover", e => { e.preventDefault(); document.body.classList.add("drop"); });
+addEventListener("dragleave", e => { if (!e.relatedTarget) document.body.classList.remove("drop"); });
+addEventListener("drop", async e => {
+  e.preventDefault();
+  document.body.classList.remove("drop");
+  const files = [], look = entry => new Promise(done => {
+    if (!entry) return done();
+    if (entry.isFile) return entry.file(f => { files.push(f); done(); }, done);
+    const reader = entry.createReader(), more = () => reader.readEntries(async list => { if (!list.length) return done(); for (const x of list) await look(x); more(); }, done);
+    more();
+  });
+  await Promise.all([...e.dataTransfer.items].map(i => look(i.webkitGetAsEntry())));
+  take(files);
+});
+new ResizeObserver(fit).observe($("fieldWrap"));
+new ResizeObserver(fit).observe($("charts"));
+</script>
+</body>
+</html>

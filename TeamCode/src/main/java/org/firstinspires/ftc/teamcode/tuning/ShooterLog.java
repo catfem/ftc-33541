@@ -33,6 +33,11 @@ import java.util.Locale;
  *   intake   the intake's power: in a burst, the short push for the last pollen
  *   cam_x, cam_y, cam_deg  where the last picture of the hive's tags alone puts the robot (in, deg)   cam_high  how much too high they look (in)
  *   cam_tags how many (0 = none now)   on_field  1 = x, y and heading are the place on the field, 0 = counted from INIT
+ *   gate     1 = ballin is open, 0 = closed   cell_x, cell_y  the hive cell it aims at (in, on the field)
+ *   field_x, field_y, field_deg  where the shot light takes the robot to be on the field, also without the camera (from its INIT spot)
+ *   light    what the RGB light says (StatusLight.Sign)
+ *
+ * tools/replay/replay33541.html plays such a file on a computer.
  */
 public class ShooterLog {
 
@@ -42,7 +47,8 @@ public class ShooterLog {
             + ",vread,amps,x,y,heading,drive,supply_rpm,supply_power,cmd_forward,cmd_right,cmd_turn"
             + ",turn_rate,vx,vy,pp_vx,pp_vy,predict_x,predict_y,wall_x,wall_y"
             + ",color_near,color_red,color_green,color_blue,balls,intake"
-            + ",cam_x,cam_y,cam_deg,cam_high,cam_tags,on_field";
+            + ",cam_x,cam_y,cam_deg,cam_high,cam_tags,on_field"
+            + ",gate,cell_x,cell_y,field_x,field_y,field_deg,light";
 
     // Extra columns (20 Dec 2026), set by setExtra() before log(); NaN / "" when not set:
     // vread = last real battery reading (volts = the corrected estimate), amps = battery current
@@ -74,6 +80,19 @@ public class ShooterLog {
 
     /** Localizer.getCamera() (23 Dec 2026), before log(). */
     public void setCamera(double[] camera) { xCamera = camera; }
+
+    private final CsvLine line = new CsvLine();
+    private int xGate = 0;
+    private double[] xCell = {Double.NaN, Double.NaN}, xField = {Double.NaN, Double.NaN, Double.NaN};
+    private String xLight = "";
+
+    /** The gate, the hive cell it aims at, the place on the field {x, y (in), heading (rad)} (null = not known) and the light (24 Dec 2026), before log(). */
+    public void setMatch(boolean gateOpen, double[] cell, double[] fieldPose, String light) {
+        xGate = gateOpen ? 1 : 0;
+        xCell = cell;
+        xField = fieldPose == null ? new double[]{Double.NaN, Double.NaN, Double.NaN} : fieldPose;
+        xLight = light;
+    }
 
     private int[] xColor = null;
     private int xBalls = 0;
@@ -120,16 +139,16 @@ public class ShooterLog {
                     int supply) {
         if (out == null) return;
         try {
-            out.write(String.format(Locale.US, "%.4f,%s,%.4f,%.3f,%.1f,%.0f,%d,%d,%d,%.1f,%.1f,%d,%.0f,%d"
-                            + ",%.3f,%.2f,%.2f,%.2f,%.1f,%s,%.0f,%.2f,%.2f,%.2f,%.2f,%.3f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f"
-                            + ",%d,%d,%d,%d,%d,%.2f,%.2f,%.2f,%.1f,%.2f,%.0f,%.0f",
-                    t, stage, power, volts, rpm, target, feeding ? 1 : 0, burst, hits,
-                    exit, aim, disturbed ? 1 : 0, gapMs, supply, xVread, xAmps, xX, xY, xH, xDrive,
-                    xSupplyRpm, xSupplyPower, xForward, xRight, xTurn,
-                    xSpeeds[0], xSpeeds[1], xSpeeds[2], xSpeeds[3], xSpeeds[4],
-                    xFixes[0], xFixes[1], xFixes[2], xFixes[3], xColor == null ? 0 : xColor[0], xColor == null ? 0 : xColor[1],
-                    xColor == null ? 0 : xColor[2], xColor == null ? 0 : xColor[3], xBalls, xIntake,
-                    xCamera[0], xCamera[1], xCamera[2], xCamera[3], xCamera[4], xCamera[5]));
+            line.clear().add(t, 4).add(stage).add(power, 4).add(volts, 3).add(rpm, 1).add(target, 0).add(feeding).add(burst).add(hits)
+                    .add(exit, 1).add(aim, 1).add(disturbed).add(gapMs, 0).add(supply)
+                    .add(xVread, 3).add(xAmps, 2).add(xX, 2).add(xY, 2).add(xH, 1).add(xDrive).add(xSupplyRpm, 0).add(xSupplyPower, 2)
+                    .add(xForward, 2).add(xRight, 2).add(xTurn, 2).add(xSpeeds[0], 3);
+            for (int i = 1; i < 5; i++) line.add(xSpeeds[i], 2);
+            for (int i = 0; i < 4; i++) line.add(xFixes[i], 2);
+            for (int i = 0; i < 4; i++) line.add(xColor == null ? 0 : xColor[i]);
+            line.add(xBalls).add(xIntake, 2).add(xCamera[0], 2).add(xCamera[1], 2).add(xCamera[2], 1).add(xCamera[3], 2).add(xCamera[4], 0).add(xCamera[5], 0)
+                    .add(xGate).add(xCell[0], 1).add(xCell[1], 1).add(xField[0], 2).add(xField[1], 2).add(Math.toDegrees(xField[2]), 1).add(xLight);
+            out.write(line.toString());
             out.newLine();
             lines++;
             // Flush twice a second (and at once for a report) so a PC can follow it live over adb.

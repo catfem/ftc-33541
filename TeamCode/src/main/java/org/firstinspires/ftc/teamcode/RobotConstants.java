@@ -779,6 +779,21 @@ public class RobotConstants {
     /** A hit only counts if the supply was feeding within this many seconds. */
     public static double SHOT_FEED_WINDOW  = 0.5;
 
+    // ---------------------------------------------------------------- Pit Check ("33541: Pit Check")
+    /**
+     * Wheels free (on a cart). The powers are low; only the flywheel gets fast. Limits from the logs of 22 and 23 Dec 2026: the flywheel
+     * reaches 3000 rpm in 0.38 s (slowest of 168: 0.68), the battery drops 0.75 to 1.3 V meanwhile (84 starts, the worst 2.1 V). The
+     * supply loses about 400 rpm to rubbing, so it should turn at about 570 at this power.
+     */
+    public static double PIT_DRIVE_POWER = 0.2, PIT_INTAKE_POWER = 0.4, PIT_SUPPLY_POWER = 0.6, PIT_SUPPLY_MIN_RPM = 250;
+    public static double PIT_SHOOTER_RPM = 3000, PIT_SHOOTER_OFF_RPM = 150, PIT_SHOOTER_S = 1.5, PIT_BATTERY_DROP_V = 1.7;
+    /** A motor runs this long each way (s) with a pause between; below PIT_NO_AMPS (A) it is said to get no current. A servo's way (s). */
+    public static double PIT_RUN_S = 1.0, PIT_PAUSE_S = 0.3, PIT_NO_AMPS = 0.05, PIT_SERVO_S = 1.2;
+    /** Standing still the heading may move this much (deg) in PIT_GYRO_S (s); each pod must count this far (in) both ways. */
+    public static double PIT_GYRO_DEG = 0.3, PIT_GYRO_S = 3, PIT_POD_IN = 4;
+    /** The camera: its chip at most (C), pictures per second at least, and how long it may take to answer (s). */
+    public static double PIT_CAMERA_C = 75, PIT_CAMERA_FPS = 10, PIT_CAMERA_S = 8;
+
     // ---------------------------------------------------------------- autonomous
     /** A burst in Auto ends at the latest this long (s) after the supply started (fewer preloaded, or some not counted). */
     public static double AUTO_FEED_TIME = 3.0;

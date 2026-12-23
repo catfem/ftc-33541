@@ -17,6 +17,7 @@ the shooter is on (A / Y), so a burst never waits for it.
 | **33541 Calibrate from latest log** | Calibrates from the newest log on the hub; START applies it, STOP cancels |
 | **33541 Auto** | The autonomous: drives, loads, waits and shoots one of the ready-made autos or your own from the field web page. Choose it, the alliance and a start delay with a gamepad after INIT (see [Auto](#auto-23-dec-2026)) |
 | **33541 Odometry Setup** | Once, all on gamepad 1: the robot drives itself while A is held (turns 3 times left and right, then ~20 in forward and left), you say if it went the right way, Y saves. Measures the 2 odometry pods, checks their plugs and the gyro (see "Drive, position and battery" below) |
+| **33541: Pit Check** | Before every match: every part once, PASS or FAIL with what was measured (see [Pit Check](#pit-check-24-dec-2026)) |
 | **33541: Hardware Check, RGB Test, Color Sensor Test, Motor Test** | One part at a time |
 
 "33541: Shooter Bot", the older simple TeleOp, is hidden since 23 Dec (`@Disabled`): at START it would drive the ball gate's new arm
@@ -1826,6 +1827,66 @@ The settings are saved on the hub in `/sdcard/FIRST/settings/`:
 
 The learned state from 17 Dec is backed up in `backups/v17dec-learned/`.
 
+## Pit Check (24 Dec 2026)
+
+**33541: Pit Check** goes through the robot before a match, all on gamepad 1. Not tried on the robot yet, only on the computer.
+
+**Robot on a cart, wheels free, no balls in it, hands away.** Only the two pods at the end need the floor (or a finger that rolls them).
+
+| Button | |
+|---|---|
+| **Right trigger, held** | Runs the step on the screen. It stops by itself when it is measured, and at once when you let go |
+| **A** | "Yes, it did that", or go on |
+| **B** | "No, that is wrong": FAIL, with the likely reason |
+| **Y** | Again. On the result: back to the first one that didn't pass |
+| **dpad right / left** | Skip / back |
+
+Nothing moves without the trigger, and holding on never starts the next step: let go first. The powers are low (wheels 0.2, intake 0.4, supply
+0.6); **only the flywheel gets fast (3000 rpm).** A PASS goes on by itself after a second, a FAIL waits. A person decides only where the robot can't know.
+
+| Step | Good is |
+|---|---|
+| Battery | 12.4 V or more, at rest |
+| Configuration | all 13 names found (without the camera's) |
+| Light | you see red, green, blue |
+| Color sensor | it sees a pollen held in front of it, and that it is a pollen |
+| Pinpoint | READY, the heading moves at most 0.3 deg in 3 s, the Odometry Setup is saved |
+| Limelight | it answers, 10 pictures/s or more, its chip at most 75 C. Not in the configuration: skipped |
+| Gate, flower arms | you see them move and come back |
+| 4 wheels, intake | you see it turn forward (in), then back. The current is shown, and which wheel takes much more or less than the others |
+| Supply | 250 rpm or more, both ways, and it counts the right way |
+| Shooter | 3000 rpm in 1.5 s or less (normal 0.4 s), and it stays there |
+| Battery under load | it drops 1.7 V or less while the shooter starts (normal 0.75 to 1.3 V) |
+| Forward pod, sideways pod | it counts 4 in there **and back** |
+
+At the end: green light = READY, red = something failed, yellow = not everything was done. The result is also in `33541_pitcheck_<time>.csv`,
+`pull-logs.ps1` copies it.
+
+It says what the numbers fit: no current = motor cable or port; current but 0 rpm = jammed, or the encoder cable. The limits (`PIT_*`) for shooter
+and battery come from the logs of 22 and 23 Dec. For the wheels' and the intake's current there are no logs, so they never fail by themselves.
+
+Code: `pit/PitCheck` (the buttons and the rules), `pit/PitSteps` (each part), `opmodes/PitCheck33541` (the hardware). Tests: `PitCheckTest`.
+
+## Replay a match (24 Dec 2026)
+
+Open [`tools/replay/replay33541.html`](tools/replay/replay33541.html) in a browser (double-click), then **Open folder**: `robot-logs\<day>`.
+It works without internet and nothing leaves the computer.
+
+- The field with the robot, its way, where it shot from and what it aims at; for an Auto also where the path wanted it (orange circle).
+- Below it everything at that moment: light, what it does, flywheel, supply, gate, balls, battery, camera, loop time.
+- Charts with one time: click or drag in them to go there. 0.25x to 16x, the whole run down to 3 s.
+- **Looks wrong:** full power on the flywheel or the supply but it doesn't turn, a battery below 9.5 V, a loop that stood still, a position that leapt.
+- **Bursts:** how many left, how fast each was and how far off its plan, how long it took, what was reported on gamepad 2.
+- Keys: space, N / P next burst / the one before, arrows 1 s (with shift 0.05 s).
+
+It reads the old logs too: all 441 of 16 to 23 Dec open. **TeleOp logs from before this build don't say where on the field the robot was.** For those it is
+counted from the wall you pick, a guess that can end far outside the field after a long drive.
+
+New in the shooter log for it: `gate`, `cell_x`, `cell_y`, `field_x`, `field_y`, `field_deg`, `light`. The line is written without `String.format`
+now (`tuning/CsvLine`): on the PC 1.9 instead of 6.7 us, with 7 values more. Not measured on the robot.
+
+Test: `node tools/replay/test_replay.cjs robot-logs\2026-12-23`.
+
 ## Code map
 
 | Path | Contents |
@@ -1834,6 +1895,7 @@ The learned state from 17 Dec is backed up in `backups/v17dec-learned/`.
 | `subsystems/` | Intake, Supply (full power), Shooter (PIDF + battery compensation), Drivetrain (+ reversal cap), Localizer (Pinpoint pods + gyro, Limelight), PinpointReader (its reads, in a thread), PodDirections (which way each pod counts, blind ones), PositionBlend (pods weighed against the prediction), FieldWalls (walls correct the position), PodCount (the pods' own count for the counter hit), Flowers (the mirrored servos), CarriedPose (from Auto to TeleOp), ShotLight (can a burst score from here), StatusLight (the RGB light) |
 | `control/` | `FlywheelModel` (motor + flywheel physics), `PIDFController`, `DriveAssist` (field-centric, heading hold, counter hit), `Auto` (one auto, and the ready-made ones), `PathPlan` (its way: places, headings, speeds, times, points, what is in the way), `PathFollower` (drives it), `PathEvents` (loads, waits, shoots on it), `IntakePush` (the last pollen of a burst) |
 | `tuning/` | `BurstController` (one burst: per-pollen aims, supply hold, spin-up, flywheel power, counting, reports, counters), `PollenDetector`, `AutoAdjust` (corrects itself while shooting), `ShotWindow`, `BallReport`, `ShooterCalibrator`, `ShooterGainStore`, `ShooterLog`, `PollenLog`, `PathLog`, `AutoStore` (the saved autos and the choice, `/sdcard/FIRST/settings/33541_autos.txt`) |
+| `pit/` | `PitCheck` (steps, buttons, result), `PitSteps` (what is good for each part): no hardware in it, so it is tested on the computer |
 | `opmodes/` | The OpModes above; `FeedControl` = the trigger logic shared by TeleOp, the test and Auto |
 | `web/` | `FieldView` (live pose, trail, the Driver Station map, the page's data), `FieldViewWeb` (the page on the Control Hub's web server; the page itself is `TeamCode/src/main/assets/fieldview33541.html`) |
 

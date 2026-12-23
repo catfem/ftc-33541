@@ -279,6 +279,7 @@ public class Auto33541 extends LinearOpMode {
                 shooterLog.setSpeeds(loc.getSpeeds());
                 shooterLog.setFixes(loc.getFixes());
                 shooterLog.setCamera(loc.getCamera());
+                shooterLog.setMatch(robot.gate.isOpen(), robot.shotLight.getCell(), loc.hasPose() ? pose : null, robot.light.getSign().name());
                 shooterLog.setBalls(robot.balls.isReading() ? robot.balls.getReading() : null, balls);
                 shooterLog.log(t, "AUTO", robot.shooter.getPower(), robot.getVoltage(), robot.shooter.getCurrentRpm(),
                         robot.shooter.isEnabled() ? robot.shooter.getTargetRpm() : 0, feed.feeding, burst.getLogBurst(), burst.getNextBall(), burst.getLastExit(),
