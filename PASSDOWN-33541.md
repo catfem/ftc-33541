@@ -134,8 +134,9 @@ Since 23 Dec it shows the **proposed new shooter** ("New shooter in the 3D model
 
 - There's no `imu` in the config, and the code doesn't need one. The Control Hub's built-in
   BHI260AP answers on I2C bus 0, but nothing uses it.
-- The Limelight is planned and optional. If a Limelight 3A named `limelight` is added, the code
-  already uses it.
+- Limelight 3A, mounted 23 Dec (upside down, lens up and forward over the intake), its page set and checked. The code finds the robot's place
+  on the field with the tags under the hive's raised cell (README "Limelight: the hive's tags"). To do: plug it into the Control Hub's
+  USB, add it as `limelight` in the robot configuration, install, then try it. Not driven with yet.
 - Battery plus wiring: 0.166 Ω, measured from the logs (a healthy one is ~0.08).
 
 ## OpModes

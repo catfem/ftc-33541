@@ -1,0 +1,206 @@
+package org.firstinspires.ftc.teamcode.subsystems;
+
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import org.firstinspires.ftc.teamcode.web.FieldStart;
+import org.junit.Before;
+import org.junit.Test;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** The hive's tags put the robot on the field (HiveTags, FieldFix). */
+public class FieldFixTest {
+
+    private static final double CELL_X = SimShotDatabase.CELL_OFFSET_IN, CELL_Y = SimShotDatabase.RED_INIT_Y;
+
+    @Before
+    public void nothingLearned() { FieldFix.forgetLearned(); }
+
+    /** The real camera, 23 Dec 2026, middle of 40 pictures: {id, ahead, left, up} in metres from the robot's turning point. */
+    private static HiveTags real() {
+        double[][] seen = {{31, 1.356, 0.049, 1.250}, {32, 1.363, -0.094, 1.257}, {30, 1.333, 0.143, 1.230}, {33, 1.358, -0.190, 1.254}};
+        HiveTags tags = new HiveTags();
+        tags.clear();
+        for (double[] s : seen) tags.add((int) s[0], s[1] / 0.0254, s[2] / 0.0254, s[3] / 0.0254);
+        assertEquals(4, tags.solve());
+        return tags;
+    }
+
+    @Test
+    public void theTagsAreWhereTheManualHasThem() {
+        assertArrayEquals(new double[]{13.07, -19.25, 49.85}, HiveTags.place(34, true), 0.02);      // red, audience, left as seen from there
+        assertArrayEquals(new double[]{-13.07, -6.25, 49.85}, HiveTags.place(30, true), 0.02);
+        assertArrayEquals(new double[]{13.07, 19.25, 49.85}, HiveTags.place(41, true), 0.02);
+        assertArrayEquals(new double[]{-11.65, 6.25, 35.59}, HiveTags.place(45, false), 0.02);
+    }
+
+    @Test
+    public void theLimelightMapHasTheSamePlaces() throws Exception {
+        String map = new String(Files.readAllBytes(new File("../tools/limelight/33541_biobuzz.fmap").toPath()), "UTF-8");
+        Matcher m = Pattern.compile("\"id\": (\\d+),\\s+\"size\": 82.55,\\s+\"transform\": \\[([^\\]]+)\\]").matcher(map);
+        int n = 0;
+        while (m.find()) {
+            String[] v = m.group(2).split(",");
+            double[] at = HiveTags.place(Integer.parseInt(m.group(1)), true);
+            for (int k = 0; k < 3; k++) assertEquals(at[k], Double.parseDouble(v[4 * k + 3].trim()) / 0.0254, 0.01);
+            n++;
+        }
+        assertEquals(16, n);
+    }
+
+    @Test
+    public void theRealPicturesAreOfTheRedFarCellUp() {
+        HiveTags tags = real();
+        assertEquals("red far cell UP", tags.describe());
+        assertEquals(-0.7, tags.getHeightOff(), 0.3);
+        double[] p = tags.robotAt(0, 0);                                             // facing the audience
+        assertEquals(-66.4, p[0], 0.3);
+        assertEquals(-11.8, p[1], 0.3);
+        assertEquals(-2.5, Math.toDegrees(tags.getHeading()), 2);
+    }
+
+    @Test
+    public void atTheWallTheDistanceStaysTheTunedOne() {
+        FieldFix fix = new FieldFix();
+        HiveTags tags = real();
+        for (int i = 0; i < 60; i++) fix.picture(tags, 0, 0, 0, true);
+        assertTrue(fix.isOnField());
+        assertEquals(-1, fix.getFacing());
+        assertEquals(48.29, Math.hypot(-CELL_X - fix.toX(0, 0), CELL_Y - fix.toY(0, 0)), 0.1);
+        assertEquals(2.4, FieldFix.getTooFar(), 0.3);
+        assertEquals(0, Math.toDegrees(fix.getRot()), 0.5);
+        assertNull(fix.getElsewhere());
+    }
+
+    @Test
+    public void aTippingHiveIsLeftOut() {
+        HiveTags tags = new HiveTags();
+        for (int deg = -30; deg <= 30; deg++) {
+            double[] at = HiveTags.place(35, Math.toRadians(deg));
+            tags.clear();
+            tags.add(35, 60 - at[0], 0, at[2]);
+            boolean used = tags.solve() > 0;
+            if (Math.abs(deg) < 15) assertFalse(deg + " deg", used);
+            if (Math.abs(deg) >= 25) assertTrue(deg + " deg", used);
+            if (used) assertEquals(deg + " deg", 60, tags.robotAt(Math.PI, 0)[0], 2);      // 12 deg from its end: 1.6 in, for a moment
+            if (used) assertTrue(tags.describe().endsWith(deg > 0 ? "UP" : "down"));
+        }
+    }
+
+    @Test
+    public void whileItTipsThePositionStays() {
+        for (int seed = 0; seed < 20; seed++) {
+            FieldFix.forgetLearned();
+            CameraSim s = new CameraSim(seed);
+            s.tipsAt = new double[]{2, 1e9};
+            for (int i = 0; i < 300; i++) {
+                s.step(0, 0, 0);
+                assertTrue("seed " + seed + ": " + s.wrong(CELL_X, CELL_Y)[0], Math.abs(s.wrong(CELL_X, CELL_Y)[0]) < 1.5);
+            }
+            assertTrue(s.fix.isOnField());
+        }
+    }
+
+    @Test
+    public void aRobotThatIsNotOnItsStartSpotIsFound() {
+        for (int seed = 0; seed < 20; seed++) {
+            FieldFix.forgetLearned();
+            CameraSim s = new CameraSim(seed);
+            s.x = 50;
+            s.y = 5;
+            s.h = Math.atan2(CELL_Y - 5, CELL_X - 50) + 0.1;
+            for (int i = 0; i < 60; i++) s.step(0, 0, 0);
+            double[] e = s.wrong(CELL_X, CELL_Y);
+            assertTrue(s.fix.isOnField());
+            assertNotNull(s.fix.getElsewhere());
+            assertEquals(0, s.fix.getFacing());
+            assertTrue("seed " + seed + ": " + e[0] + " in, " + e[1] + " deg", Math.abs(e[0]) < 4 && Math.abs(e[1]) < 5);
+            assertEquals(50, s.pose()[0], 5);
+            assertEquals(5, s.pose()[1], 5);
+        }
+    }
+
+    @Test
+    public void atTheBlueHiveTheAllianceIsBlue() {
+        CameraSim s = new CameraSim(3);
+        s.x = -64.05;
+        s.y = 12.75;
+        s.h = 0;
+        for (int i = 0; i < 60; i++) s.step(0, 0, 0);
+        assertEquals(1, s.fix.getFacing());
+        assertEquals(-64.05, s.pose()[0], 0.5);
+        assertEquals(12.75, s.pose()[1], 2);
+    }
+
+    @Test
+    public void inAutoTagsThatSaySomethingElseAreNotUsed() {
+        CameraSim s = new CameraSim(4);                                               // it stands at the red start
+        s.fix.setStart(new FieldStart(-64.05, 12.75, 0), true);                       // the auto is the blue one
+        for (int i = 0; i < 200; i++) s.step(0, 0, 0);
+        assertFalse(s.fix.isOnField());
+        assertEquals(64, s.fix.getElsewhere()[0], 5);
+        s.fix.setStart(new FieldStart(64.05, -12.75, Math.PI), true);                 // now the red one is picked
+        for (int i = 0; i < 60; i++) s.step(0, 0, 0);
+        assertTrue(s.fix.isOnField());
+        assertNull(s.fix.getElsewhere());
+        s.slipX = 15;                                                                 // on the way: no leaps either
+        for (int i = 0; i < 200; i++) s.step(0, 0, 0);
+        assertEquals(15, Math.abs(s.wrong(CELL_X, CELL_Y)[0]), 3);
+    }
+
+    @Test
+    public void aRobotThatWasCarriedIsFoundAgain() {
+        CameraSim s = new CameraSim(5);
+        for (int i = 0; i < 60; i++) s.step(0, 0, 0);
+        s.slipX = 14;
+        s.step(0, 0, 0);
+        for (int i = 0; i < 10; i++) s.step(0, 0, 0);
+        assertTrue("not from a few pictures", Math.abs(s.wrong(CELL_X, CELL_Y)[0]) > 10);
+        for (int i = 0; i < 60; i++) s.step(0, 0, 0);
+        assertEquals(0, s.wrong(CELL_X, CELL_Y)[0], 1);
+    }
+
+    @Test
+    public void standingStillItDoesNotShake() {
+        CameraSim s = new CameraSim(6);
+        for (int i = 0; i < 100; i++) s.step(0, 0, 0);
+        double minIn = 99, maxIn = -99, minDeg = 99, maxDeg = -99;
+        for (int i = 0; i < 200; i++) {
+            s.step(0, 0, 0);
+            double[] e = s.wrong(CELL_X, CELL_Y);
+            minIn = Math.min(minIn, e[0]); maxIn = Math.max(maxIn, e[0]);
+            minDeg = Math.min(minDeg, e[1]); maxDeg = Math.max(maxDeg, e[1]);
+        }
+        assertTrue((maxIn - minIn) + " in", maxIn - minIn < 0.4);
+        assertTrue((maxDeg - minDeg) + " deg", maxDeg - minDeg < 0.4);
+    }
+
+    @Test
+    public void inAMatchTheDistanceIsRightWithTheCamera() {
+        double[] without = CameraSim.all(100, false), with = CameraSim.all(100, true);
+        assertTrue(with[1] + " in", with[1] < 1.0);
+        assertTrue(with[2] + " in at worst", with[2] < 2.0);
+        assertTrue(with[4] + " deg", with[4] < 2.5);
+        assertTrue(with[1] < 0.4 * without[1] && with[4] < 0.5 * without[4]);
+    }
+
+    @Test
+    public void theWallsWaitWhileTheCameraSeesTheHive() {
+        FieldWalls walls = new FieldWalls(64.05, -12.75, Math.PI);
+        PodDirections pods = new PodDirections(true);
+        walls.setFrame(67, -12.75, Math.PI, true);                                   // 3 in into the wall, says the camera
+        for (int i = 0; i < 50; i++) walls.update(0.026, 0, 0, 0, 0, 0, 0, 0, 0, 0, pods, true, false, false);
+        assertEquals(0, walls.getAddX(), 1e-9);
+        walls.setFrame(67, -12.75, Math.PI, false);                                  // it doesn't see it any more
+        for (int i = 0; i < 50; i++) walls.update(0.026, 0, 0, 0, 0, 0, 0, 0, 0, 0, pods, true, false, false);
+        assertEquals(2.95, walls.getAddX(), 0.01);
+    }
+}

@@ -2,15 +2,15 @@ package org.firstinspires.ftc.teamcode.subsystems;
 
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.hardware.limelightvision.LLResult;
+import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.hardware.HardwareDevice;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
-import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
-import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
+import org.firstinspires.ftc.robotcore.external.navigation.Position;
 import org.firstinspires.ftc.robotcore.external.navigation.UnnormalizedAngleUnit;
 import org.firstinspires.ftc.teamcode.tuning.OdometryStore;
 import org.firstinspires.ftc.teamcode.web.FieldStart;
@@ -47,15 +47,16 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * Frames:
  *  - odometry frame: (0, 0, 0) = where the robot was at init, facing +x. Smooth, never jumps:
  *    the position hold and the heading hold use it.
- *  - field frame: the odometry frame moved / turned onto the field by Limelight AprilTag fixes
- *    (FTC field coordinates, centre = 0, inches). Without a Limelight it IS the odometry frame.
+ *  - field frame: the odometry frame moved / turned onto the field by the hive's tags (FieldFix;
+ *    FTC field coordinates, centre = 0, inches). Until they were seen it IS the odometry frame.
  *  - driver frame: forward = the way the robot faced at the start or at the last "forward here"
  *    (gamepad 1 back). Field-centric driving uses this one.
  *
- * Limelight (optional): a fix is used only when the robot moves slower than LL_MAX_SPEED_IPS and
- * turns slower than LL_MAX_TURN_RADPS. It is compared with the odometry pose AT THE TIME THE
- * PICTURE WAS TAKEN (pose history), and LL_GAIN_* of the difference is applied, so the Limelight's
- * delay and noise don't shake the pose. The first fix (2+ tags) puts the robot on the field.
+ * Limelight (optional): it sees the AprilTags under the hive's raised cell. The Limelight's own field position is NOT used:
+ * it needs a map with every tag in one place, and these move when the hive tips. HiveTags works out from their height
+ * whether the cell is up, and so where the robot is. A picture is used only when the robot moves slower than
+ * LL_MAX_SPEED_IPS and turns slower than LL_MAX_TURN_RADPS, and is compared with the odometry pose AT THE TIME
+ * IT WAS TAKEN (pose history). While it sees the tags the walls don't correct (FieldWalls), LL_WALLS_AFTER_S later they do.
  */
 public class Localizer {
 
@@ -93,12 +94,13 @@ public class Localizer {
     private double ox = 0, oy = 0;
     private double vx = 0, vy = 0, omega = 0;
 
-    // field frame = rotate(odometry, fieldRot) + (fx, fy)
-    private double fieldRot = 0, fx = 0, fy = 0;
-    private boolean onField = false;
-    private int llFixes = 0;
+    // field frame = the odometry frame as the hive's tags place it
+    private final FieldFix fix = new FieldFix();
+    private final HiveTags tags = new HiveTags();
     private long lastLlStamp = Long.MIN_VALUE;
-    private String llInfo = "no fix yet";
+    private double fixT = -9;
+    private double[] camera = {Double.NaN, Double.NaN, Double.NaN, Double.NaN, 0};
+    private boolean everDriven = false;
 
     // driver frame
     private double driverZero = 0;
@@ -220,7 +222,10 @@ public class Localizer {
     public int getWallsSaid() { return wallsSaid; }
 
     /** The driver's left stick moves the robot now (not a hold): only then the pods' directions are checked. */
-    public void setDriven(boolean driven) { this.driven = driven; }
+    public void setDriven(boolean driven) {
+        this.driven = driven;
+        everDriven |= driven;
+    }
 
     /** Call once per loop, after the bulk cache has been cleared. */
     public void update() {
@@ -253,7 +258,7 @@ public class Localizer {
             vy = 0;
         }
 
-        if (limelight != null) useLimelight(now);
+        if (limelight != null) useCamera(now);
     }
 
     private void useReading(PinpointReader.Reading r) {
@@ -277,7 +282,7 @@ public class Localizer {
             boolean ok = count.isPositionPossible() || count.isCaughtUp();
             double dx = ok ? pods.getDx() : count.getDx(), dy = ok ? pods.getDy() : count.getDy(), before = blend.getPredicted();
             blend.update(dt, dx, dy, h, h - ppH, powerForward, powerLeft, volts, driven);
-            if (!onField) useWalls(dt, x + blend.getAddX(), y + blend.getAddY(), h, blend.getPredicted() - before);
+            useWalls(dt, x + blend.getAddX(), y + blend.getAddY(), h, blend.getPredicted() - before);
         }
         x += blend.getAddX() + (walls != null ? walls.getAddX() : 0);
         y += blend.getAddY() + (walls != null ? walls.getAddY() : 0);
@@ -300,10 +305,11 @@ public class Localizer {
                 return;
             }
             FieldStart start = FieldView.getStart();             // set on the web page, else back on the wall, facing our hive
-            walls = start != null ? new FieldWalls(start.x, start.y, start.heading)
+            walls = fix.isOnField() ? new FieldWalls(fix.getX(), fix.getY(), fix.getRot()) : start != null ? new FieldWalls(start.x, start.y, start.heading)
                     : new FieldWalls(SimShotDatabase.RED_INIT_X, SimShotDatabase.RED_INIT_Y, Math.PI);
         }
         walls.setFrontBusy(armsDown);
+        if (fix.isOnField()) walls.setFrame(fix.getX(), fix.getY(), fix.getRot(), ppReadT - fixT < LL_WALLS_AFTER_S);
         double wasX = walls.getAddX(), wasY = walls.getAddY();
         if (walls.update(dt, x, y, h, blend.getStepX(), blend.getStepY(), predicted, blend.getDoubt(), powerForward, powerLeft,
                 pods, blend.getStillS() >= 0.3, driven, sayWall)) wallsSaid++;
@@ -328,8 +334,8 @@ public class Localizer {
         return best;
     }
 
-    private void useLimelight(double now) {
-        if (onField) limelight.updateRobotOrientation(Math.toDegrees(getHeading()));
+    /** The newest picture, if it shows a hive's tags. */
+    private void useCamera(double now) {
         LLResult r;
         try {
             r = limelight.getLatestResult();
@@ -340,57 +346,47 @@ public class Localizer {
         long stamp = r.getControlHubTimeStampNanos();
         if (stamp == lastLlStamp) return;
         lastLlStamp = stamp;
-        int tags = r.getBotposeTagCount();
-        if (tags < 1 || !hasOdometry()) return;
+        tags.clear();
+        for (LLResultTypes.FiducialResult f : r.getFiducialResults()) {
+            if (!HiveTags.isHive(f.getFiducialId())) continue;
+            Position p = f.getTargetPoseRobotSpace().getPosition().toUnit(DistanceUnit.INCH);     // x right, y down, z ahead
+            tags.add(f.getFiducialId(), p.z, -p.x, -p.y);
+        }
+        if (tags.solve() == 0 || !hasOdometry()) return;
         if (Math.hypot(vx, vy) > LL_MAX_SPEED_IPS || Math.abs(omega) > LL_MAX_TURN_RADPS) return;
-
-        Pose3D mt1 = r.getBotpose();
-        Pose3D p = onField ? r.getBotpose_MT2() : mt1;
-        if (p == null || mt1 == null) return;
-        double px = p.getPosition().toUnit(DistanceUnit.INCH).x;
-        double py = p.getPosition().toUnit(DistanceUnit.INCH).y;
-        double pyaw = mt1.getOrientation().getYaw(AngleUnit.RADIANS);
-        if (Double.isNaN(px) || Double.isNaN(py) || (px == 0 && py == 0)) return;
-
         double ageS = (r.getStaleness() + r.getCaptureLatency() + r.getTargetingLatency()) / 1000.0;
         int k = historyIndex(now - ageS);
-        double hx = hX[k], hy = hY[k], hh = hH[k];
-
-        if (!onField) {
-            if (tags < 2) return;                       // first fix: 2+ tags (a one-tag yaw is weak)
-            setFieldRotation(pyaw - hh);
-            double c = Math.cos(fieldRot), s = Math.sin(fieldRot);
-            fx = px - (hx * c - hy * s);
-            fy = py - (hx * s + hy * c);
-            onField = true;
-        } else {
-            double c = Math.cos(fieldRot), s = Math.sin(fieldRot);
-            double ex = px - (hx * c - hy * s + fx), ey = py - (hx * s + hy * c + fy);
-            double g = tags >= 2 ? LL_GAIN_MULTI_TAG : LL_GAIN_ONE_TAG;
-            fx += g * ex;
-            fy += g * ey;
-            if (tags >= 2) setFieldRotation(fieldRot + LL_HEADING_GAIN * wrap(pyaw - (hh + fieldRot)));
-        }
-        llFixes++;
-        llInfo = String.format(Locale.US, "%d tag%s, %.0f ms old, fix %d", tags, tags == 1 ? "" : "s",
-                ageS * 1000, llFixes);
+        boolean atInit = !everDriven && Math.hypot(ox, oy) < 1 && Math.abs(heading) < Math.toRadians(3);
+        if (!fix.picture(tags, hX[k], hY[k], hH[k], atInit)) return;
+        fixT = now;
+        if (fix.getOff() > 0.5) impossibleT = now;             // still moving to where the tags say: not something the hold may follow
+        double h = hH[k] + fix.getRot(), p[] = tags.robotAt(h, 0);
+        camera = new double[]{p[0], p[1], Math.toDegrees(wrap(tags.getHeading())), tags.getHeightOff(), tags.getUsed()};
     }
 
-    /** Turn the field frame without moving the robot's current field position. */
-    private void setFieldRotation(double rot) {
-        double c0 = Math.cos(fieldRot), s0 = Math.sin(fieldRot);
-        double nowX = ox * c0 - oy * s0 + fx, nowY = ox * s0 + oy * c0 + fy;
-        fieldRot = rot;
-        double c = Math.cos(fieldRot), s = Math.sin(fieldRot);
-        fx = nowX - (ox * c - oy * s);
-        fy = nowY - (ox * s + oy * c);
+    /**
+     * Where the robot stands at INIT (null: back on the wall, facing a hive). onlyNear: if the hive's tags say something
+     * else, they are not used (Auto). Before START, every loop.
+     */
+    public void setStart(FieldStart start, boolean onlyNear) { fix.setStart(start, onlyNear); }
+
+    /** The hive the robot faces from its INIT spot at the wall, as the camera sees it: -1 red, +1 blue, 0 not known. */
+    public int getFacing() { return fix.getFacing(); }
+    /** The camera sees the robot somewhere else than its start spot: {x, y, heading}, or null. */
+    public double[] getElsewhere() { return fix.getElsewhere(); }
+    public boolean hasCamera() { return limelight != null; }
+
+    /** For the log: {x, y, heading (deg) of the robot from the last picture alone, how much too high its tags look (in), how many, 1 = on the field}. */
+    public double[] getCamera() {
+        boolean fresh = clock.seconds() - fixT < 0.1;
+        return new double[]{camera[0], camera[1], camera[2], camera[3], fresh ? camera[4] : 0, fix.isOnField() ? 1 : 0};
     }
 
     // ------------------------------------------------------------------ from Auto to TeleOp
 
-    /** Where the robot is on the field as counted from this INIT spot (or by the Limelight): {x, y, heading}. */
+    /** Where the robot is on the field as counted from this INIT spot, or by the hive's tags: {x, y, heading}. */
     public double[] fromStart(FieldStart start) {
-        if (onField) return getFieldPose();
+        if (fix.isOnField()) return getFieldPose();
         return new double[]{start.fieldX(ox, oy), start.fieldY(ox, oy), start.heading + heading};
     }
 
@@ -429,13 +425,13 @@ public class Localizer {
                 count.getHeading() + ppW * age};
     }
 
-    /** The position on the field: {x, y, heading}, with the Limelight's fixes. */
+    /** The position on the field: {x, y, heading}, with the camera's fixes. */
     public double[] getFieldPose() { return new double[]{getX(), getY(), getHeading()}; }
 
-    /** ... and it can be true: it didn't leap just now, and it is inside the field (no fix yet: within its length from the start). */
+    /** ... and it can be true: it didn't leap just now, the hive's tags don't move it now, and it is inside the field (no fix yet: within its length from the start). */
     public boolean isFieldPosePossible() {
         if (clock.seconds() - impossibleT < 0.3) return false;
-        return onField ? Math.abs(getX()) <= 72 && Math.abs(getY()) <= 72 : Math.hypot(ox, oy) <= 204;
+        return fix.isOnField() ? Math.abs(getX()) <= 72 && Math.abs(getY()) <= 72 : Math.hypot(ox, oy) <= 204;
     }
 
     /** The pods count the way this power pushes (robot frame). */
@@ -447,17 +443,17 @@ public class Localizer {
     public boolean hasPose()      { return hasOdometry() && hasHeading(); }
     /** The counter hit may drive on the position: the pods count the way the motors drive (PodDirections). */
     public boolean isDirectionOk() { return pods.isDirectionOk(); }
-    public boolean isOnField()    { return onField; }
+    public boolean isOnField()    { return fix.isOnField(); }
     public boolean isSetUp()      { return setUp; }
 
     /** Odometry frame (smooth): x, y in inches, heading in radians (counter-clockwise +). */
     public double getOdomX()       { return ox; }
     public double getOdomY()       { return oy; }
     public double getOdomHeading() { return heading; }
-    /** Field frame (Limelight-corrected when it has seen tags). */
-    public double getX()       { return ox * Math.cos(fieldRot) - oy * Math.sin(fieldRot) + fx; }
-    public double getY()       { return ox * Math.sin(fieldRot) + oy * Math.cos(fieldRot) + fy; }
-    public double getHeading() { return wrap(heading + fieldRot); }
+    /** Field frame (once the hive's tags were seen; until then the odometry frame). */
+    public double getX()       { return fix.toX(ox, oy); }
+    public double getY()       { return fix.toY(ox, oy); }
+    public double getHeading() { return wrap(heading + fix.getRot()); }
     /** Heading from the driver's "forward" (field-centric driving). */
     public double getDriverHeading() { return wrap(heading - driverZero); }
     /** Robot-frame speeds of the turning centre: forward and left in in/s, turn rate rad/s (CCW +). */
@@ -488,10 +484,18 @@ public class Localizer {
         return odo + ll;
     }
 
+    /** What the camera sees and says, for the Driver Station. */
+    public String describeCamera() {
+        if (limelight == null) return "none";
+        String sees = clock.seconds() - fixT < 0.5 || !fix.isOnField() && tags.getUsed() > 0 ? tags.getUsed() + " tags: " + tags.describe() : "no hive tags";
+        return sees + " | " + fix.describe() + (Math.abs(tags.getHeightOff()) > 1.5 && tags.getUsed() > 0
+                ? String.format(Locale.US, " | !! the tags look %+.1f in too high: check LL Pitch and LL Up", tags.getHeightOff()) : "");
+    }
+
     public void addTelemetry(Telemetry t) {
         t.addData("Pose", hasOdometry()
                 ? String.format(Locale.US, "x %.1f  y %.1f in  heading %.1f deg  %s", getX(), getY(),
-                        Math.toDegrees(getHeading()), onField ? "(FIELD)" : "(from start)")
+                        Math.toDegrees(getHeading()), fix.isOnField() ? "(FIELD)" : "(from start)")
                 : String.format(Locale.US, "heading %.1f deg (no position)", Math.toDegrees(getHeading())));
         if (hasOdometry() && !pods.describe().isEmpty()) t.addData("Pods", pods.describe());
         if (hasOdometry() && blend.getPredicted() > 0.5) t.addData("Predicted", "%.0f in the pods didn't count%s", blend.getPredicted(),
@@ -499,7 +503,7 @@ public class Localizer {
         if (walls != null && !walls.describe().isEmpty()) t.addData("Walls", walls.describe());
         if (pinpoint != null && !ppReady) t.addData("Pinpoint", "%s%s", ppStatus,
                 setUp ? "" : " (setup not run)");
-        if (limelight != null) t.addData("Limelight", llInfo);
+        if (limelight != null) t.addData("Camera", describeCamera());
         if (pinpoint != null && pinpoint.getAllMisses() > 0) t.addData("Pinpoint", "%d failed reads", pinpoint.getAllMisses());
     }
 
@@ -508,18 +512,18 @@ public class Localizer {
      * Station map). Call once per loop after update(); costs a few microseconds.
      */
     public void publishView(String state) {
-        FieldView.publish(hasOdometry(), hasHeading(), setUp, onField, getX(), getY(), getHeading(),
+        FieldView.publish(hasOdometry(), hasHeading(), setUp, fix.isOnField(), getX(), getY(), getHeading(),
                 getSpeed(), omega, state);
     }
 
     /** An odometry-frame point / heading in the field frame (what getX / getY / getHeading use). */
     public double toFieldX(double odomX, double odomY) {
-        return odomX * Math.cos(fieldRot) - odomY * Math.sin(fieldRot) + fx;
+        return fix.toX(odomX, odomY);
     }
     public double toFieldY(double odomX, double odomY) {
-        return odomX * Math.sin(fieldRot) + odomY * Math.cos(fieldRot) + fy;
+        return fix.toY(odomX, odomY);
     }
-    public double toFieldHeading(double odomHeading) { return wrap(odomHeading + fieldRot); }
+    public double toFieldHeading(double odomHeading) { return wrap(odomHeading + fix.getRot()); }
 
     public static double wrap(double a) {
         while (a > Math.PI) a -= 2 * Math.PI;

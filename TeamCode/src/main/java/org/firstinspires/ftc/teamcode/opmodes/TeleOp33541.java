@@ -85,6 +85,10 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * (PURPLE / GREEN: and a burst scores from here), BLUE = wait for the flywheel, GREEN = a burst from here can go in,
  * RED = it can't, YELLOW = no position. After INIT all its colors in turn until START.
  *
+ * With the Limelight ("limelight" in the configuration) the tags under the hive's raised cell say where the robot stands, already before START and
+ * whenever it sees them: position, distance, aim and shot light follow them, and a robot that wasn't put on its INIT spot is found. At INIT in front of
+ * a hive that hive is the alliance's (gamepad 2 right stick click: the other).
+ *
  * After "33541 Auto" (within a minute, the robot not carried away) it knows where the robot stands: position, shot light, auto aim
  * and speed by distance work without a new INIT spot, the alliance is Auto's, and field-centric "forward" is away from that
  * alliance's drivers. Gamepad 1 B before START: forget that, start as always.
@@ -137,6 +141,9 @@ public class TeleOp33541 extends LinearOpMode {
             robot.look();
             robot.gate.update(false, false);
             if (gamepad1.b && !gamepad1.start) fromAuto[0] = null;
+            robot.localizer.setStart(fromAuto[0] != null ? fromAuto[0] : FieldView.getStart(), false);
+            int facing = robot.localizer.getFacing();                    // the camera sees which hive is in front of the INIT spot: ours
+            if (facing != 0 && fromAuto[0] == null) robot.shotLight.setBlueAlliance(facing > 0);
             if (sinceTold.seconds() < 0.25) return;
             sinceTold.reset();
             ready(robot, burst, fromAuto[0], blueAuto);
@@ -254,6 +261,7 @@ public class TeleOp33541 extends LinearOpMode {
             log.setDrive(robot.drive.getPowerForward(), -robot.drive.getPowerLeft(), robot.drive.getPowerTurn());
             log.setSpeeds(robot.localizer.getSpeeds());
             log.setFixes(robot.localizer.getFixes());
+            log.setCamera(robot.localizer.getCamera());
             log.setBalls(robot.balls.isReading() ? robot.balls.getReading() : null, balls);
             log.log(runClock.seconds(), report != null ? report : "TELEOP",
                     robot.shooter.getPower(), robot.getVoltage(),
@@ -338,6 +346,11 @@ public class TeleOp33541 extends LinearOpMode {
         telemetry.addLine();
         if (!robot.drive.isAvailable()) telemetry.addLine("!! NO DRIVING: " + robot.drive.getMissing() + " not in the robot configuration");
         telemetry.addLine((robot.localizer.hasPose() ? "OK  " : "!! ") + robot.localizer.describe());
+        if (robot.localizer.hasCamera()) {
+            telemetry.addLine((robot.localizer.isOnField() ? "OK  " : "    ") + "Camera: " + robot.localizer.describeCamera());
+            if (robot.localizer.isOnField()) telemetry.addLine(String.format(Locale.US, "    It stands at x %.0f, y %.0f, %.0f deg%s", robot.localizer.getX(), robot.localizer.getY(),
+                    Math.toDegrees(robot.localizer.getHeading()), robot.localizer.getFacing() == 0 ? "" : ": " + (robot.shotLight.isBlueAlliance() ? "BLUE" : "RED") + " alliance (GP2 right stick: the other)"));
+        }
         telemetry.addLine(String.format(Locale.US, "%s battery %.1f V", robot.getVoltage() < AUTO_BATTERY_V ? "!!" : "OK ", robot.getVoltage()));
         telemetry.addLine("    " + robot.balls.getStatus());
         telemetry.addLine();
@@ -366,6 +379,7 @@ public class TeleOp33541 extends LinearOpMode {
         telemetry.addData("Aim", !autoAim && !walk.isOn() ? "by hand" : aim == null ? "CAN'T AIM: no position"
                 : String.format(Locale.US, "%s %+.1f deg%s", assist.isAimed() ? "AIMED" : "turning", Math.toDegrees(aim[0]),
                         walk.waitsFor().isEmpty() ? walk.isOn() ? " | shooting while driving" : "" : " | WAITS: " + walk.waitsFor()));
+        if (robot.localizer.hasCamera()) telemetry.addData("Camera", robot.localizer.describeCamera());
         telemetry.addData("Balls", robot.balls.getStatus());
         telemetry.addData("Drive", "%s%s", gamepad1.left_bumper ? "SLOW, " : "", assist.getState());
         telemetry.addData("Flowers", robot.flowers.isDown() ? "DOWN" : "up");

@@ -74,6 +74,7 @@ public class Auto33541 extends LinearOpMode {
         robot.light.breatheUntilStart(this, () -> {
             robot.look();
             robot.gate.update(false, false);
+            robot.localizer.setStart(chosen().start, true);
             if (AutoStore.getRevision() != revision[0]) {                  // changed on the page
                 revision[0] = AutoStore.getRevision();
                 name = AutoStore.getChosen().name;
@@ -166,11 +167,13 @@ public class Auto33541 extends LinearOpMode {
         else if (!robot.localizer.hasPose()) fine = warn("No position yet: Pinpoint " + robot.localizer.describe());
         else if (Math.hypot(robot.localizer.getOdomX(), robot.localizer.getOdomY()) > 2 || Math.abs(robot.localizer.getOdomHeading()) > Math.toRadians(4))
             fine = warn("MOVED since INIT. If it stands on its spot only now: STOP, then INIT again");
+        double[] sees = robot.localizer.getElsewhere();
+        if (sees != null) fine = warn(String.format(Locale.US, "THE CAMERA sees it at x %.0f, y %.0f, %.0f deg, not where this auto starts: right spot? right alliance?", sees[0], sees[1], Math.toDegrees(sees[2])));
         if (robot.getVoltage() < AUTO_BATTERY_V) fine = warn(String.format(Locale.US, "BATTERY %.1f V: put in a full one", robot.getVoltage()));
         if (!plan.warning.isEmpty()) fine = warn("This auto " + plan.warning);
         if (!plan.startNote.isEmpty()) fine = warn("Not allowed in a match: " + plan.startNote + " (G304)");
         if (delay + plan.seconds > PathPlan.AUTO_S && plan.seconds <= PathPlan.AUTO_S) fine = warn("The start delay is too long: it won't finish");
-        if (fine) telemetry.addLine(String.format(Locale.US, "OK  position, path, battery %.1f V", robot.getVoltage()));
+        if (fine) telemetry.addLine(String.format(Locale.US, "OK  position%s, path, battery %.1f V", robot.localizer.isOnField() ? " (camera agrees)" : "", robot.getVoltage()));
         telemetry.addLine();
         telemetry.addLine("dpad up/down: auto   left/right: delay");
         telemetry.addLine("X: blue   B: red   Y: half speed");
@@ -275,6 +278,7 @@ public class Auto33541 extends LinearOpMode {
                 shooterLog.setDrive(robot.drive.getPowerForward(), -robot.drive.getPowerLeft(), robot.drive.getPowerTurn());
                 shooterLog.setSpeeds(loc.getSpeeds());
                 shooterLog.setFixes(loc.getFixes());
+                shooterLog.setCamera(loc.getCamera());
                 shooterLog.setBalls(robot.balls.isReading() ? robot.balls.getReading() : null, balls);
                 shooterLog.log(t, "AUTO", robot.shooter.getPower(), robot.getVoltage(), robot.shooter.getCurrentRpm(),
                         robot.shooter.isEnabled() ? robot.shooter.getTargetRpm() : 0, feed.feeding, burst.getLogBurst(), burst.getNextBall(), burst.getLastExit(),

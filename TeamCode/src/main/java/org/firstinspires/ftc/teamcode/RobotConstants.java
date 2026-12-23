@@ -95,9 +95,12 @@ public class RobotConstants {
     // (tuning/OdometryStore). Until then: no position, no counter hit (field-centric and the
     // heading hold need only the Pinpoint's gyro and work anyway).
     // Each physical I2C port is its own bus: the configuration's bus must match the port used.
-    /** Optional Limelight 3A. Missing from the configuration = odometry only. */
+    /** Optional Limelight 3A, for the AprilTags under the hive cells. Missing from the configuration = odometry only. */
     public static final String LIMELIGHT_NAME = "limelight";
-    /** Limelight pipeline with the AprilTag field map (MegaTag). */
+    /**
+     * Its pipeline: AprilTags 36h11, tag size 82.55 mm, 3D on, Stream Orientation Normal, and the camera's place on the robot from the turning point on
+     * the floor: LL Forward 0.096, Right 0, Up 0.212 m, Roll 180, Pitch 57, Yaw 0 (set and checked 23 Dec 2026). No field map needed.
+     */
     public static int LIMELIGHT_PIPELINE = 0;
     /** goBILDA 4-bar pod: 2000 counts per rev of a 32 mm wheel (the Pinpoint's 19.894 ticks/mm). */
     public static double ODO_TICKS_PER_MM = 2000.0 / (32.0 * Math.PI);
@@ -154,10 +157,20 @@ public class RobotConstants {
     public static boolean ODO_GYRO_RATE = true;
     /** Limelight fix accepted only below this speed (in/s) and turn rate (rad/s): blur. */
     public static double LL_MAX_SPEED_IPS = 30, LL_MAX_TURN_RADPS = 1.0;
-    /** Share of the Limelight-vs-odometry difference taken per frame (1 tag / 2+ tags). */
-    public static double LL_GAIN_ONE_TAG = 0.10, LL_GAIN_MULTI_TAG = 0.30;
-    /** Share of the heading difference taken per frame (2+ tags only; MegaTag1 yaw). */
-    public static double LL_HEADING_GAIN = 0.05;
+    /** THE HIVE'S TAGS (subsystems/HiveTags, FieldFix). Share of the difference to the odometry taken per picture (~48 a second): place, and heading (3+ tags). */
+    public static double LL_GAIN = 0.10, LL_HEADING_GAIN = 0.01;
+    /** The first pictures are averaged. If they agree with the start spot within this (in, deg), the start's heading is kept. */
+    public static int LL_FIRST = 15;
+    public static double LL_START_IN = 5, LL_START_DEG = 8;
+    /** Off by more than this (in): not believed, until so many pictures in a row say so. */
+    public static double LL_JUMP_IN = 8;
+    public static int LL_AGAIN = 25;
+    /** Tags further than this (in) from the height they have with the cell up or down: the hive is tipping, or the camera moved. */
+    public static double LL_HEIGHT_IN = 3;
+    /** At INIT with the back on the wall the camera's distance is set to the wall's, by at most this much (in). */
+    public static double LL_TOO_FAR_IN = 4;
+    /** The walls correct the position again this long (s) after the last picture with tags. */
+    public static double LL_WALLS_AFTER_S = 1;
 
     // ---------------------------------------------------------------- live field view (20 Dec 2026)
     /**

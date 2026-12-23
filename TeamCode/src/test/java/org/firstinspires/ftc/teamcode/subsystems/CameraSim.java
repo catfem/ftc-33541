@@ -1,0 +1,179 @@
+package org.firstinspires.ftc.teamcode.subsystems;
+
+import org.firstinspires.ftc.teamcode.RobotConstants;
+
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.Random;
+
+/**
+ * The robot drives about the field, its pods count a little wrong, and the camera sees the hive's tags now and then: does HiveTags +
+ * FieldFix know the distance and the direction to the hive? Noise as measured with the real camera on 23 Dec 2026 (187 pictures, standing):
+ * each tag's distance +-0.29 in, so the place +-0.1 in and the heading +-1.7 deg. The rest is assumed: the camera's pitch
+ * off by about 1 deg, its distances by 1 %, turned by 1 deg, the pods 2 % too far, 1 in a slip, the gyro 1 deg a minute.
+ *
+ * main() prints the table the gains in RobotConstants were picked from.
+ */
+class CameraSim {
+
+    /** Where the camera sits (in) and its view (deg), up from level. */
+    private static final double LENS_AHEAD = 3.78, LENS_UP = 8.35, PITCH = 57, HALF_V = 21, HALF_H = 27.2;
+    private static final double DT = 0.021, DELAY_ERROR_S = 0.006;
+
+    /** What is wrong with this robot and this field. */
+    double pitchOff, scale, yawOff, podStretch, gyroDrift, slipX, slipY;
+    /** The robot at INIT, and where the code is told that it is (null = at the wall). */
+    double x = 64.05, y = -12.75, h = Math.PI;
+    boolean camera = true;
+    /** When each hive tips (s), 1.5 s long: red, blue. */
+    double[] tipsAt = {1e9, 1e9};
+
+    final HiveTags tags = new HiveTags();
+    final FieldFix fix = new FieldFix();
+    private final Random random;
+    private double ox = 0, oy = 0, oh = 0, t = 0, vx = 0, vy = 0, w = 0;
+    int seen = 0;
+    boolean driven = false;
+
+    CameraSim(long seed) {
+        random = new Random(seed);
+        pitchOff = random.nextGaussian();
+        scale = 1 + 0.01 * random.nextGaussian();
+        yawOff = random.nextGaussian();
+        podStretch = 1.02 + 0.01 * random.nextGaussian();
+        gyroDrift = Math.toRadians(random.nextGaussian()) / 60;
+    }
+
+    private double tilt(int id) {
+        boolean red = id < 38;
+        double done = Math.max(0, Math.min(1, (t - tipsAt[red ? 0 : 1]) / 1.5)), at = HiveTags.TILT * (1 - 2 * done);
+        return HiveTags.isAudience(id) == red ? at : -at;                     // at the start red's audience cell and blue's far one are up
+    }
+
+    /** One loop: the robot goes on with these speeds (field, in/s and rad/s). */
+    void step(double vx, double vy, double w) {
+        driven |= vx != 0 || vy != 0 || w != 0;
+        this.vx = vx; this.vy = vy; this.w = w;
+        double c = Math.cos(h), s = Math.sin(h), f = (vx * c + vy * s) * DT * podStretch, l = (-vx * s + vy * c) * DT * podStretch;
+        double co = Math.cos(oh), so = Math.sin(oh);
+        ox += f * co - l * so + slipX * co - slipY * so;
+        oy += f * so + l * co + slipX * so + slipY * co;
+        slipX = slipY = 0;
+        x += vx * DT;
+        y += vy * DT;
+        h += w * DT;
+        oh += (w + gyroDrift) * DT;
+        t += DT;
+        if (camera) look();
+    }
+
+    private void look() {
+        if (Math.hypot(vx, vy) > RobotConstants.LL_MAX_SPEED_IPS || Math.abs(w) > RobotConstants.LL_MAX_TURN_RADPS) return;
+        tags.clear();
+        double late = DELAY_ERROR_S * random.nextGaussian(), rx = x - vx * late, ry = y - vy * late, rh = h - w * late;
+        double c = Math.cos(rh), s = Math.sin(rh), p = Math.toRadians(PITCH + pitchOff), a = Math.toRadians(PITCH), yaw = Math.toRadians(yawOff);
+        for (int id = HiveTags.FIRST; id <= HiveTags.LAST; id++) {
+            double tilt = tilt(id), side = HiveTags.isAudience(id) ? 1 : -1, at[] = HiveTags.place(id, tilt);
+            double f = (at[0] - rx) * c + (at[1] - ry) * s - LENS_AHEAD, l = -(at[0] - rx) * s + (at[1] - ry) * c, u = at[2] - LENS_UP;
+            // does the tag's face look at the lens?
+            double far = Math.sqrt(f * f + l * l + u * u), nx = side * Math.sin(tilt), nz = -Math.cos(tilt);
+            double towards = -(nx * (f * c - l * s) + nz * u) / far;
+            if (towards < 0.4 || far > 110) continue;
+            // in the camera: ahead along the lens, left, up in the picture
+            double fy = f * Math.cos(yaw) + l * Math.sin(yaw), ly = -f * Math.sin(yaw) + l * Math.cos(yaw);
+            double z = fy * Math.cos(p) + u * Math.sin(p), v = -fy * Math.sin(p) + u * Math.cos(p);
+            if (z < 5 || Math.toDegrees(Math.atan2(Math.abs(v), z)) > HALF_V || Math.toDegrees(Math.atan2(Math.abs(ly), z)) > HALF_H) continue;
+            double k = scale * (1 + 0.29 * Math.pow(far / 64, 2) * random.nextGaussian() / far);
+            z *= k; v *= k; ly *= k;
+            // and what its page's numbers make of it
+            tags.add(id, z * Math.cos(a) - v * Math.sin(a) + LENS_AHEAD, ly, z * Math.sin(a) + v * Math.cos(a) + LENS_UP);
+        }
+        if (tags.solve() == 0) return;
+        seen++;
+        fix.picture(tags, ox, oy, oh, !driven);
+    }
+
+    /** To this place (field), as a driver does it; stands there for so long (s). */
+    void drive(double tx, double ty, double th, double ips, double stand) {
+        for (int i = 0; i < 2000; i++) {
+            double dx = tx - x, dy = ty - y, d = Math.hypot(dx, dy), dh = Math.IEEEremainder(th - h, 2 * Math.PI);
+            if (d < 0.3 && Math.abs(dh) < 0.01) break;
+            double v = Math.min(ips, 4 * d), turn = Math.max(-3, Math.min(3, 4 * dh));
+            step(d < 1e-6 ? 0 : v * dx / d, d < 1e-6 ? 0 : v * dy / d, turn);
+        }
+        for (double e = t + stand; t < e; ) step(0, 0, 0);
+    }
+
+    /** The robot as the code sees it: {x, y, heading} on the field (start = {x, y, heading} it is told). */
+    double[] pose() {
+        if (fix.isOnField()) return new double[]{fix.toX(ox, oy), fix.toY(ox, oy), oh + fix.getRot()};
+        double c = Math.cos(Math.PI), s = Math.sin(Math.PI);
+        return new double[]{64.05 + ox * c - oy * s, -12.75 + ox * s + oy * c, oh + Math.PI};
+    }
+
+    /** How wrong are the distance to a cell's opening (in) and the direction to it (deg). */
+    double[] wrong(double cellX, double cellY) {
+        double[] p = pose();
+        double d = Math.hypot(cellX - p[0], cellY - p[1]) - Math.hypot(cellX - x, cellY - y);
+        double a = Math.atan2(cellY - p[1], cellX - p[0]) - p[2] - Math.atan2(cellY - y, cellX - x) + h;
+        return new double[]{d, Math.toDegrees(Math.IEEEremainder(a, 2 * Math.PI))};
+    }
+
+    /** A match: six trips to load and back to a shooting place. @return the errors at every shot {in, deg} */
+    static double[][] match(long seed, boolean camera) {
+        FieldFix.forgetLearned();
+        CameraSim s = new CameraSim(seed);
+        s.camera = camera;
+        Random r = new Random(seed * 31 + 7);
+        s.x += 0.4 * r.nextGaussian();
+        s.y += 0.8 * r.nextGaussian();
+        s.h += Math.toRadians(0.7 * r.nextGaussian());
+        double cellX = SimShotDatabase.CELL_OFFSET_IN, cellY = SimShotDatabase.RED_INIT_Y;
+        for (int i = 0; i < 40; i++) s.step(0, 0, 0);
+        double[][] e = new double[6][];
+        for (int k = 0; k < e.length; k++) {
+            s.drive(20 + 40 * r.nextDouble(), -60 + 25 * r.nextDouble(), 6 * r.nextDouble(), 45, 0.6);
+            s.slipX = r.nextGaussian();
+            s.slipY = r.nextGaussian();
+            double far = 32 + 20 * r.nextDouble(), side = Math.toRadians(-30 + 60 * r.nextDouble());
+            double tx = cellX + far * Math.cos(side), ty = cellY + far * Math.sin(side);
+            s.drive(Math.min(64, tx), ty, Math.atan2(cellY - ty, cellX - tx) + Math.toRadians(2 * r.nextGaussian()), 45, 0.3);
+            e[k] = s.wrong(cellX, cellY);
+        }
+        return e;
+    }
+
+    /** {middle, 95 % and worst} of the distance's error, then of the direction's, over so many matches. */
+    static double[] all(int matches, boolean camera) {
+        double[] in = new double[6 * matches], deg = new double[6 * matches];
+        for (int m = 0; m < matches; m++) {
+            double[][] e = match(m, camera);
+            for (int k = 0; k < 6; k++) { in[6 * m + k] = Math.abs(e[k][0]); deg[6 * m + k] = Math.abs(e[k][1]); }
+        }
+        Arrays.sort(in);
+        Arrays.sort(deg);
+        int n = in.length;
+        return new double[]{in[n / 2], in[n * 95 / 100], in[n - 1], deg[n / 2], deg[n * 95 / 100], deg[n - 1]};
+    }
+
+    public static void main(String[] args) {
+        int n = args.length > 0 ? Integer.parseInt(args[0]) : 300;
+        System.out.println("                           distance: middle  95%   worst (in) | direction: middle  95%  worst (deg)");
+        print("without the camera", all(n, false));
+        double g0 = RobotConstants.LL_GAIN, h0 = RobotConstants.LL_HEADING_GAIN;
+        for (double g : new double[]{0.02, 0.05, 0.1, 0.2, 0.4}) {
+            RobotConstants.LL_GAIN = g;
+            print("LL_GAIN " + g, all(n, true));
+        }
+        RobotConstants.LL_GAIN = g0;
+        for (double g : new double[]{0, 0.003, 0.01, 0.03, 0.1}) {
+            RobotConstants.LL_HEADING_GAIN = g;
+            print("LL_HEADING_GAIN " + g, all(n, true));
+        }
+        RobotConstants.LL_HEADING_GAIN = h0;
+    }
+
+    private static void print(String what, double[] e) {
+        System.out.println(String.format(Locale.US, "%-32s %8.2f %7.2f %7.2f        | %10.2f %7.2f %6.2f", what, e[0], e[1], e[2], e[3], e[4], e[5]));
+    }
+}

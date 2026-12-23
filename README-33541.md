@@ -1166,12 +1166,31 @@ the run; telemetry says so and the hub log gets a line. Simulated (`tools/physim
 upside-down Pinpoint is caught after 91–131° the wrong way (after a let-go full-speed turn,
 175–196°). It was 75–111° before the 21 Dec heading gains, which turn less hard.
 
-**Limelight (optional).** If a Limelight 3A named `limelight` is in the configuration, its AprilTag
-pose (MegaTag 1 for the first fix with 2+ tags, then MegaTag 2) corrects the position. Only fixes
-taken below 30 in/s and 1 rad/s are used. Each one is compared with the odometry at the moment the
-picture was taken, and 10% (1 tag) / 30% (2+ tags) of the difference is applied. Then the
-field views show the robot on the real field. Without it, the maps start at (0, 0) where the
-robot started (the web page can place that spot). Untested on a robot: there is no Limelight yet.
+**Limelight: the hive's tags (23 Dec, optional).** With a Limelight 3A named `limelight` in the configuration the robot knows where it
+stands on the field from the AprilTags under the hive's raised cell (`subsystems/HiveTags`, `FieldFix`): position, shot distance, aim, shot
+light, maps and Auto all use it. Simulated and checked against 187 real pictures of our camera; **not driven with yet**.
+- **The tags move when the hive tips**, so FIRST calls them unsuitable for the field position, and a field map is wrong after a tip.
+  But a cell only has two places. The code tells from the tags' height whether the cell is up (49.9 in) or down (35.6 in) and so knows where
+  each tag is; more than 3 in from both (`LL_HEIGHT_IN`) = tipping, not used. It doesn't use the Limelight's own field position or map.
+- **At INIT** it needs 15 pictures (0.3 s). With the back on the wall, facing a hive, the start's heading is kept (straighter than the tags can
+  tell), that hive is the alliance's (gamepad 2 right stick click: the other), and the camera's distance is set to the wall's: the tuned
+  speed at the wall stays as it is. Anywhere else the tags say where the robot is, no INIT spot needed.
+- **While driving** each picture (~48 a second, below 30 in/s and 1 rad/s) takes 10 % of the difference (`LL_GAIN`). The heading stays the gyro's
+  (1 %): one picture's heading is only good to 1.7 deg, its place to 0.1 in. More than 8 in off is believed after 25 pictures in a row.
+- **Auto** only uses it if it agrees with the auto's start spot (5 in, 8 deg). If not, the screen says so: wrong spot or wrong alliance.
+- **Walls** correct again 1 s after the last picture with tags.
+- **It sees** the raised cell from about 30 to 54 in, facing it. From the low end of a hive no tags can be seen; then the pods go on alone.
+- Simulated matches (`CameraSim`, 6 shots each, assumed pod, gyro and camera errors), 95 % of the shots better than:
+
+  | | distance | direction |
+  |---|---|---|
+  | pods alone | 4.1 in | 6.4 deg |
+  | with the camera | 0.7 in | 1.7 deg (mostly the camera sitting 1 deg turned, assumed) |
+- **Its page** (`http://limelight.local:5801`), pipeline 0: AprilTags 36h11, tag size 82.55 mm, 3D on, Stream Orientation Normal; LL Forward 0.096,
+  Right 0, Up 0.212, Roll 180, Pitch 57, Yaw 0. If every aimed shot goes to one side, LL Yaw is the number to turn.
+- **`tools/limelight/33541_biobuzz.fmap`** is a map for the Limelight's own page (there is no official one), made by `make_fmap.py`, with all four cells
+  up. The robot doesn't need it. Another team's map has the same places for its one cell (1.3 mm).
+- Log: `cam_x`, `cam_y`, `cam_deg`, `cam_high`, `cam_tags`, `on_field`. With `on_field` 1, x and y are the place on the field, not from INIT.
 
 **Driving (control/DriveAssist).**
 - **Field-centric.** A full stick is still full speed. At 45° to its own axes a mecanum can only do
@@ -1628,7 +1647,7 @@ gives the point's X, Y and heading.
 **Simulated shooting zones.** Presets use Pinpoint and a saved Odometry Setup. TeleOp chooses
 the first available reference and shows its name on the Driver Station.
 
-1. **Limelight.** After the first accepted field fix (two or more tags), the light uses the
+1. **Limelight.** Once the camera has placed the robot by the hive's tags, the light uses the
    localizer's corrected field position and heading. Pinpoint carries that pose between sightings.
 2. **Web INIT.** On the field-view page, place the robot centre where it stood at INIT and set
    its heading. The hub uses that placement to rotate and translate the odometry onto the field.

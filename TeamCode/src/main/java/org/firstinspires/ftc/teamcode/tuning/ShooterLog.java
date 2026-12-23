@@ -30,7 +30,9 @@ import java.util.Locale;
  *   dist     1 = pollen touching the flywheel (not motor data)
  *   gap      ms between the last detected pollen and the one before
  *   supply   what the supply motor does: 1 = forward, 0 = stopped, -1 = reverse (2 = forward slow: old logs only)
- *   intake   the intake's power (last column): in a burst, the short push for the last pollen
+ *   intake   the intake's power: in a burst, the short push for the last pollen
+ *   cam_x, cam_y, cam_deg  where the last picture of the hive's tags alone puts the robot (in, deg)   cam_high  how much too high they look (in)
+ *   cam_tags how many (0 = none now)   on_field  1 = x, y and heading are the place on the field, 0 = counted from INIT
  */
 public class ShooterLog {
 
@@ -39,7 +41,8 @@ public class ShooterLog {
     public static final String HEADER = "t,stage,power,volts,rpm,target,feeding,burst,hits,exit,aim,dist,gap,supply"
             + ",vread,amps,x,y,heading,drive,supply_rpm,supply_power,cmd_forward,cmd_right,cmd_turn"
             + ",turn_rate,vx,vy,pp_vx,pp_vy,predict_x,predict_y,wall_x,wall_y"
-            + ",color_near,color_red,color_green,color_blue,balls,intake";
+            + ",color_near,color_red,color_green,color_blue,balls,intake"
+            + ",cam_x,cam_y,cam_deg,cam_high,cam_tags,on_field";
 
     // Extra columns (20 Dec 2026), set by setExtra() before log(); NaN / "" when not set:
     // vread = last real battery reading (volts = the corrected estimate), amps = battery current
@@ -64,8 +67,13 @@ public class ShooterLog {
 
     private double[] xFixes = {Double.NaN, Double.NaN, Double.NaN, Double.NaN};
 
-    /** Localizer.getFixes() (22 Dec 2026), before log(): how much of x and y the pods didn't count (in; before any Limelight turn). */
+    /** Localizer.getFixes() (22 Dec 2026), before log(): how much of x and y the pods didn't count (in, odometry frame). */
     public void setFixes(double[] fixes) { xFixes = fixes; }
+
+    private double[] xCamera = {Double.NaN, Double.NaN, Double.NaN, Double.NaN, 0, 0};
+
+    /** Localizer.getCamera() (23 Dec 2026), before log(). */
+    public void setCamera(double[] camera) { xCamera = camera; }
 
     private int[] xColor = null;
     private int xBalls = 0;
@@ -114,13 +122,14 @@ public class ShooterLog {
         try {
             out.write(String.format(Locale.US, "%.4f,%s,%.4f,%.3f,%.1f,%.0f,%d,%d,%d,%.1f,%.1f,%d,%.0f,%d"
                             + ",%.3f,%.2f,%.2f,%.2f,%.1f,%s,%.0f,%.2f,%.2f,%.2f,%.2f,%.3f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f"
-                            + ",%d,%d,%d,%d,%d,%.2f",
+                            + ",%d,%d,%d,%d,%d,%.2f,%.2f,%.2f,%.1f,%.2f,%.0f,%.0f",
                     t, stage, power, volts, rpm, target, feeding ? 1 : 0, burst, hits,
                     exit, aim, disturbed ? 1 : 0, gapMs, supply, xVread, xAmps, xX, xY, xH, xDrive,
                     xSupplyRpm, xSupplyPower, xForward, xRight, xTurn,
                     xSpeeds[0], xSpeeds[1], xSpeeds[2], xSpeeds[3], xSpeeds[4],
                     xFixes[0], xFixes[1], xFixes[2], xFixes[3], xColor == null ? 0 : xColor[0], xColor == null ? 0 : xColor[1],
-                    xColor == null ? 0 : xColor[2], xColor == null ? 0 : xColor[3], xBalls, xIntake));
+                    xColor == null ? 0 : xColor[2], xColor == null ? 0 : xColor[3], xBalls, xIntake,
+                    xCamera[0], xCamera[1], xCamera[2], xCamera[3], xCamera[4], xCamera[5]));
             out.newLine();
             lines++;
             // Flush twice a second (and at once for a report) so a PC can follow it live over adb.

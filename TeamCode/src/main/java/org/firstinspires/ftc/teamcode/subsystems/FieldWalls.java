@@ -21,7 +21,8 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *    walls and the hive are where the position needs them either way. So the crossings of this run say how much too far the
  *    pods count (at most STRETCH_MAX; never too little: a robot that turned back before the wall looks like that).
  *
- * Only the coordinate towards the wall changes, never the heading. Not used with a Limelight fix (that is better).
+ * Only the coordinate towards the wall changes, never the heading. While the camera sees the hive's tags they place the robot and the
+ * walls only count along (setFrame): the shots go to the hive, not to the wall.
  *
  * Frames: "field" = FTC coordinates, middle 0; the robot starts with its back on the wall, WALL start in Localizer.
  * No hardware in here: the PC tests run it. Inches, seconds, radians.
@@ -44,7 +45,9 @@ public class FieldWalls {
     /** From wall to wall: seen from this share of the field on; crossings this close together (in) belong together; two are needed. */
     private static final double CROSSED = 0.75, SAME_IN = 2.5, STRETCH_MAX = 1.08, STRETCH_DOUBT = 4;
 
-    private final double startX, startY, startH;             // field pose of the odometry frame's origin
+    private double startX, startY, startH;                   // field pose of the odometry frame's origin
+    private double countX, countY, countH;                   // ... that the crossings are counted in: the camera's corrections are not the pods'
+    private boolean cameraSees = false;
     private boolean off = false;
     private double addX = 0, addY = 0;                       // odometry frame
     private final double[] pushS = new double[4], through = new double[4], unsure = {0, 0}, gone = {0, 0};     // last two: field x, y
@@ -115,9 +118,30 @@ public class FieldWalls {
     }
 
     public FieldWalls(double startX, double startY, double startH) {
-        this.startX = startX;
-        this.startY = startY;
-        this.startH = startH;
+        this.startX = countX = startX;
+        this.startY = countY = startY;
+        this.startH = countH = startH;
+    }
+
+    /** The hive's tags say the odometry frame lies there on the field; sees = the camera sees them now. */
+    public void setFrame(double x, double y, double h, boolean sees) {
+        if (Math.hypot(x - startX, y - startY) > 8 || Math.abs(Math.IEEEremainder(h - startH, 2 * Math.PI)) > 0.14) {
+            for (int k = 0; k < 2; k++) {                    // it is somewhere else than it thought: all it knew of the walls was wrong
+                crossings[k] = new Crossings();
+                unsure[k] = gone[k] = 0;
+            }
+            for (int i = 0; i < 4; i++) through[i] = pushS[i] = 0;
+            stretch = 1;
+            off = false;
+            info = "";
+            countX = x;
+            countY = y;
+            countH = h;
+        }
+        startX = x;
+        startY = y;
+        startH = h;
+        cameraSees = sees;
     }
 
     /** The flower arms are down: what the front touches then is a flower or the arms' tips, not the front on a wall. */
@@ -159,12 +183,18 @@ public class FieldWalls {
             unsure[k] = Math.min(UNSURE_MAX_IN, unsure[k] + more);
             gone[k] = Math.min(GONE_MORE_IN, gone[k] + 2 * more);
         }
-        double ux = startX + x * c - y * s, uy = startY + x * s + y * c;                        // the pods alone, on the field
-        boolean grew = crossings[0].reaches(ux - reach(Math.PI - fh), ux + reach(-fh));
-        grew |= crossings[1].reaches(uy - reach(-Math.PI / 2 - fh), uy + reach(Math.PI / 2 - fh));
+        double cc = Math.cos(countH), cs = Math.sin(countH), ch = h + countH;
+        double ux = countX + x * cc - y * cs, uy = countY + x * cs + y * cc;                    // the pods alone, on the field
+        boolean grew = crossings[0].reaches(ux - reach(Math.PI - ch), ux + reach(-ch));
+        grew |= crossings[1].reaches(uy - reach(-Math.PI / 2 - ch), uy + reach(Math.PI / 2 - ch));
         if (grew) stretch = stretch();
         addX += (1 / stretch - 1) * stepX;
         addY += (1 / stretch - 1) * stepY;
+        if (cameraSees) {
+            for (int k = 0; k < 2; k++) unsure[k] = gone[k] = 0;
+            if (said) info = "the camera sees the hive: that places the robot, not the wall";
+            return false;
+        }
         double vx = (stepX * c - stepY * s) / dt, vy = (stepX * s + stepY * c) / dt;            // field
         double cp = Math.cos(fh), sp = Math.sin(fh);
         double px = powerForward * cp - powerLeft * sp, py = powerForward * sp + powerLeft * cp;
