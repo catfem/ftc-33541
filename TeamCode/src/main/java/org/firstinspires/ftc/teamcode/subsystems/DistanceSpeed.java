@@ -16,7 +16,7 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * against the wall, straight at the hive. The scoring window (ShotWindow) was learned there, so at
  * the wall this is 0 and the burst is the tuned one.
  *
- *   rpm(range, bearing) = the simulated table (SimShotDatabase.SPEED) + what the reports taught
+ *   rpm(range, bearing) = the simulated table (SimShotDatabase.LOWEST, HIGHEST) + what the reports taught
  *
  * The table is sure to ~100 rpm from 32 in out to the wall, but only to ~350 rpm closer than 30 in (the
  * launch angle is not measured). So a gamepad 2 report of a burst shot AWAY from the wall teaches the
@@ -41,14 +41,31 @@ public class DistanceSpeed {
         return Math.abs(range - SimShotDatabase.WALL_RANGE_IN) <= 4 && Math.abs(bearing) <= 20;
     }
 
-    /** Rpm to add to the wall's speeds here. 0 beside or behind the cell: no shot goes in there. */
+    /**
+     * Rpm to add to the wall's speeds here: how far the middle of the window that scores has moved, plus what the reports
+     * taught. It fades out to 0 where nothing goes in: beside or behind the cell (70 to 80 deg), under it (26 to 18 in) and far
+     * away (66 to 74 in). The flywheel then doesn't race while driving there, and when the robot thinks it shoots from there,
+     * its position is wrong (23 Dec: INIT in the middle of the field) and the wall's speeds are the better guess.
+     */
     public double rpm(double range, double bearing) {
-        if (Double.isNaN(range + bearing) || Math.abs(bearing) > 90) return 0;
-        return table(range, bearing) + learned(range);
+        double f = inFront(range, bearing);
+        return f <= 0 ? 0 : f * ((table(SimShotDatabase.LOWEST, range, bearing) + table(SimShotDatabase.HIGHEST, range, bearing)) / 2 + learned(range));
     }
 
-    static double table(double range, double bearing) {
-        short[][] t = SimShotDatabase.SPEED;
+    /**
+     * How much farther in than at the wall each edge of that window is (rpm; less than 0: it is wider). The opening is a house
+     * with a sloped roof: from the side it looks narrower and its roof comes down.
+     */
+    public double narrower(double range, double bearing) {
+        double f = inFront(range, bearing);
+        return f <= 0 ? 0 : f * (table(SimShotDatabase.LOWEST, range, bearing) - table(SimShotDatabase.HIGHEST, range, bearing)) / 2;
+    }
+
+    private static double inFront(double range, double bearing) {
+        return Double.isNaN(range + bearing) ? 0 : clamp((80 - Math.abs(bearing)) / 10, 1) * clamp((range - 18) / 8, 1) * clamp((74 - range) / 8, 1);
+    }
+
+    private static double table(short[][] t, double range, double bearing) {
         double r = clamp((range - SimShotDatabase.SPEED_R0) / SimShotDatabase.SPEED_R_STEP, t.length - 1);
         double b = clamp((bearing - SimShotDatabase.SPEED_B0) / SimShotDatabase.SPEED_B_STEP, t[0].length - 1);
         int i = Math.min((int) r, t.length - 2), j = Math.min((int) b, t[0].length - 2);

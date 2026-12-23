@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.tuning;
 
+import org.firstinspires.ftc.teamcode.control.FeedMotor;
 import org.firstinspires.ftc.teamcode.control.FlywheelModel;
 import org.junit.After;
 import org.junit.Before;
@@ -31,13 +32,13 @@ public class BurstControllerTest {
     private double lastStop;
     private final double[] left = new double[4], aim = new double[4];
 
-    /** Pollen 1 touches after this much supply running (s), and the supply's start pulls the flywheel down at dipT. */
-    private double first = POLLEN_TRAVEL_RUN_S[0], dipT = 99;
+    /** Pollen 1 touches after this much travel of the line (s at full speed), and the supply's start pulls the flywheel down at dipT. */
+    private double first = POLLEN_TRAVEL_S[0], dipT = 99;
     private int tooEarly;                                // supply stops before pollen 1 was there
 
     @Test
     public void theSupplyRunsUntilTheFirstPollenCanBeThere() {
-        first = 0.12;
+        first = 0.077;                                   // a little late (much later: the stop ahead comes first, once)
         for (double loop : new double[]{0.008, 0.016, 0.025}) {
             for (dipT = 0; dipT < 0.045; dipT += 0.01) {
                 shoot(4, loop, 3);
@@ -45,11 +46,11 @@ public class BurstControllerTest {
                 assertEquals(4, touched);
             }
         }
-        double was = POLLEN_TRAVEL_RUN_S[0];
-        POLLEN_TRAVEL_RUN_S[0] = 0.03;                   // as before 23 Dec
+        double was = POLLEN_TRAVEL_S[0];
+        POLLEN_TRAVEL_S[0] = 0.01;                       // as before 23 Dec
         dipT = 0.02;
         shoot(4, 0.016, 3);
-        POLLEN_TRAVEL_RUN_S[0] = was;
+        POLLEN_TRAVEL_S[0] = was;
         assertTrue("before: a useless stop", tooEarly > 0);
     }
 
@@ -60,22 +61,20 @@ public class BurstControllerTest {
         BurstController burst = new BurstController();
         burst.setPreset(false);
         ArrayDeque<double[]> last = new ArrayDeque<>();
-        double rpm = 4400, u = 0.9, next = 0, travelled = 0, standing = 0, touchT = -1;
-        boolean runs = false, stoppedBefore = false;
+        double rpm = 4400, u = 0.9, next = 0, touchT = -1, atTouch = 0;
+        FeedMotor line = new FeedMotor();                // the real supply: slow to start, and it follows the battery
+        boolean runs = false;
         touched = stops = tooEarly = 0;
         lastStop = -1;
         for (double t = 0; t < seconds; t += STEP) {
             rpm = MODEL.predict(rpm, u, STEP, VOLTS);
             if (t - touchT < 0.03 && touched > 0) rpm -= takes * STEP / 0.03;
-            standing = runs ? standing + STEP : 0;
-            if (standing > SUPPLY_RESTART_S || runs && touched == 0) travelled += STEP;
+            line.update(t, runs ? 1 : 0, VOLTS);
             if (t > dipT && t <= dipT + 0.02) rpm -= 80 * STEP / 0.02;
-            double travel = touched == 0 ? first : (stoppedBefore ? POLLEN_TRAVEL_S : POLLEN_TRAVEL_RUN_S)[Math.min(touched, 3)];
-            if (touched < pollen && travelled >= travel) {
+            if (touched < pollen && line.getMoved() - atTouch >= (touched == 0 ? first : POLLEN_TRAVEL_S[touched])) {
                 left[touched++] = rpm;
                 touchT = t;
-                travelled = 0;
-                stoppedBefore = false;
+                atTouch = line.getMoved();
             }
             last.addLast(new double[]{t, rpm});
             while (last.peekFirst()[0] < t - 0.05) last.removeFirst();
@@ -91,7 +90,6 @@ public class BurstControllerTest {
                 stops++;
                 if (touched == 0) tooEarly++;
                 lastStop = t;
-                stoppedBefore = true;
             }
             runs = run;
             for (int k = 0; k < 4; k++) aim[k] = burst.getAims()[k];

@@ -9,7 +9,14 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 
 - **On the robot now:** commit `c3c0402`, everything of 23 Dec below, installed 23 Dec 15:45 (hub and laptop file identical; Pinpoint and color
   sensor found at the start). New in it and **only simulated so far:** the wobble cures, auto adjust, the intake push and pollen 1's timing.
+  It has run since (19 bursts, 15:46-16:04, log read): **the intake push works, 17 of 18 full bursts had all 4 out.** But the bursts got slow and their timing wrong, see the next line.
   Before it: `9354d5e` (13:56), `139cc8e` (13:49), `94754af` (13:37), the team's own build of 23 Dec 13:06, and `d4e08f2` of 22 Dec 22:03.
+- **Built, NOT installed yet: the whole opening counts, and the burst waits less.** The push pulls the battery down ~0.4 V more, so the supply started slower than
+  the code thought: a useless stop in nearly every burst. Now the feed counts travel instead of time, every pollen has a speed window, the window knows the hive's real shape
+  and the bounces, and pollen 4 is not aimed higher for nothing. Simulated: 4 of 4 +6 to +17 points at every battery level, 0.1 s shorter around 12 V, the same time on a full one. README "The whole opening counts".
+  **Try it first:** 10 bursts of 4 at the wall, reported on gamepad 2 (the last reports are from 21 Dec, before the new grip layer), then pull the log.
+- **INIT at the robot's start spot (back to the wall, straight at the hive), or press gamepad 1 START.** In 9 of those 19 bursts the robot thought it stood somewhere else and
+  changed the speed by up to 294 rpm. The new build ignores places from where nothing goes in, but not every wrong spot.
 - **New, try it:** two cures for the wobble at a standstill. The slow one (push, jerk, push): the turn motors rest once it stands.
   The fast one (5 swings a second, fresh battery): `TURN_KP` 0.18 -> 0.10. README "Resting" and "Fast swing".
 - **New, try it: auto adjust.** The shooter measures how much speed a pollen takes, how strong the flywheel is and which
@@ -22,7 +29,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
   every time, and do pollen 2 and 3 still land? If they come too close together, lower `INTAKE_PUSH_POWER`.
   If the 4th comes up every time, try `INTAKE_PUSH_POWER = 0.5`: simulated 1-4 points better.
 - **New, try it: no useless supply stop before the first shot.** The robot expected pollen 1 after 0.03 s, since the gate moved it takes ~0.11 s or more.
-  Simulated bursts ~0.1 s shorter, 4 of 4 the same. README "When pollen 1 comes". If the gate moves again, measure `POLLEN_TRAVEL_RUN_S[0]` again.
+  Simulated bursts ~0.1 s shorter, 4 of 4 the same. README "When pollen 1 comes". If the gate moves again, measure `POLLEN_TRAVEL_S[0]` again.
 - **New grip layer on the flywheel (team, 23 Dec):** nothing changed in the code, the team says it shoots well after a few bursts. The robot did not
   learn that by itself (it only learns from gamepad 2 reports, there were none). Logs: at 13:53 the battery was at 11.5-10.9 V, so it aimed at
   4060-4250 rpm, ~590 ms between pollen; at 14:03 with a fresh battery 4310-4330 rpm, ~210 ms. The team: it got good a few
@@ -31,7 +38,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 - **New in it, not tried on the robot yet:** the closed gate holds with power again, and one ball with a dip in it is not counted twice (3 balls, 4 shown).
 - **The color sensor was turned another way** (team, 23 Dec ~13:46). Checked with a log of 4 loads: the limits stay. That log showed one more
   mistake, fixed and installed 13:56, not tried yet: the 4th ball spat out was sometimes not counted, so the next 3 showed 4.
-- **Tested on the PC only** (165 unit tests, all simulators) except where a line says otherwise. The team has run OpModes with builds of
+- **Tested on the PC only** (174 unit tests, all simulators) except where a line says otherwise. The team has run OpModes with builds of
   23 Dec (hub logs of 12:31 to 14:09, read: the wobble, the balls, the bursts).
 - **Backup from before it:** git tag `robot-before-goal-22dec`, and the folder
   `StudioProjects/ftc33541-backups/20261222_before_goal_auto_ui`.
@@ -121,7 +128,7 @@ Controls: README "Controls (TeleOp)". Gamepad 1 drives and shoots, gamepad 2 rep
 - **Settings:** A 5000 / Y 4200 rpm; per-pollen burst; scoring window `dec19b`; trims 0. A follows the distance to the hive cell (gamepad 1 START = off).
 - **Real robot, 19 Dec: 2.94 of 4 in per burst.** Then the shooter's screws were tightened (only 2 had been tight) and random landings
   stopped. The new burst has only been simulated.
-- **Fastest gains now, no code:** a full battery (13.2 instead of 12.4 V: 0.3 s per burst), and a few reported bursts with
+- **Fastest gains now, no code:** a full battery (12.6 instead of 11.8 V: 0.5 s per burst; on 23 Dec afternoon it was at 11.5-12.2 V), and a few reported bursts with
   pollen 1's trim 25-75 rpm higher: if they go in, the robot learns that pollen 1 may leave faster.
 - **2 and 2 doesn't work** (2.1-2.6 in per burst against 3.2). Nothing in the code does it.
 - **No code gets to 100%.** What is left is how much two equal shots differ, and pollen that slip past the standing supply: that is the mech plan.

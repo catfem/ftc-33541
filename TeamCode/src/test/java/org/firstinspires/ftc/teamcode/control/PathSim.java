@@ -21,8 +21,8 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * A simulated robot that drives a path with the real code (PathPlan, PathFollower, TurnLoop, the reversal cap). The physics and
  * the robots are those of tools/physim/drivesim2d.py: mecanum wheels that slip on tiles, motors, battery, the Pinpoint read
  * every 20 ms, loop times like the robot's. ALU = the robot now (fitted to the drives of 22 Dec), WOOD = the prototype.
- * The bursts: the real PathEvents and BurstController, on the flywheel of the Shooter Test of 19 Dec 18:22 and the feed of PhySim2,
- * with one battery for everything. (FeedControl and DriveAssist need hardware: their few lines are repeated here.)
+ * The bursts: the real PathEvents and BurstController, on the flywheel of the Shooter Test of 19 Dec 18:22 and the feed measured
+ * on 23 Dec (FeedMotor: every pollen needs the same travel of a supply that takes time to start), with one battery for everything. (FeedControl and DriveAssist need hardware: their few lines are repeated here.)
  */
 public final class PathSim {
 
@@ -84,7 +84,7 @@ public final class PathSim {
         double seconds, worst, mean, end, endDeg, worstDeg, minVolts = 99, back;
         PathFollower.State state;
         Trouble trouble;
-        /** One per burst: {got there, trigger, supply starts, over (s), pollen counted, degrees off the hive at the trigger, inches off the point, rpm short at the supply's start, pollen left in the robot}. */
+        /** One per burst: {got there, trigger, supply starts, over (s), pollen counted, degrees off the hive at the trigger, inches off the point, slowest pollen (rpm it left with, as at the wall), pollen left in the robot}. */
         final List<double[]> bursts = new ArrayList<>();
         /** Seconds the intake ran, and the flower arms were down. */
         double loadS, armsS;
@@ -109,6 +109,10 @@ public final class PathSim {
         ShotWindow.simLoadFile = null;
         BurstController.simClock = null;
         if (!on) return;
+        if (System.getProperty("window") != null) {                          // -Dwindow=the robot's own reports
+            ShotWindow.simLoadFile = new File(System.getProperty("window"));
+            return;
+        }
         try {
             File file = File.createTempFile("window", ".txt");
             file.deleteOnExit();
@@ -126,10 +130,11 @@ public final class PathSim {
         final FlywheelModel model = new FlywheelModel(13272.8, 2781.9, 104.6);
         final BurstController burst = new BurstController();
         final ArrayDeque<double[]> hist = new ArrayDeque<>();
-        double rpm, power, contact, ran, triggerT;
+        double rpm, power, contact, touchedAt, triggerT, slow = 9999;
         int balls;
         boolean on, supply, loading, triggered, started, feeding, pushing;
         final IntakePush push = new IntakePush();
+        final FeedMotor line = new FeedMotor(), intake = new FeedMotor();
         double clock;
 
         Shooter(int balls) {
@@ -152,7 +157,7 @@ public final class PathSim {
             boolean shooting = events.isFiring() && on;
             if (shooting && !triggered) triggerT = t;
             triggered = shooting;
-            if (!shooting) { started = false; push.reset(); }
+            if (!shooting) { started = false; push.reset(); slow = 9999; }
             if (shooting && !started && burst.startReady(t - triggerT, SHOOTER_NEAR_RPM)) started = true;
             feeding = shooting && started;
             supply = feeding && !burst.holdSupply();
@@ -165,10 +170,15 @@ public final class PathSim {
         void step(double t, double volts) {
             double full = 13272.8 * power * volts / 12 - 2781.9 * rpm / 1000 - 104.6;
             rpm += (power <= 0.02 ? rpm > 500 ? -(rpm - 500) / 1.65 : 0 : full) * DT;
-            double[] need = {0.11, 0.097, 0.072, 0.067};
-            if (supply && balls > 0) {
-                ran += DT * volts / 12;
-                if (ran >= need[Math.min(3, burst.getNextBall())]) { ran = 0; balls--; contact = 338; }
+            line.update(t, supply ? 1 : 0, volts);
+            intake.update(t, loading ? 1 : pushing ? INTAKE_PUSH_POWER : 0, volts);
+            double[] need = {0.072, 0.072, 0.068, 0.072};
+            if (balls <= 0 || loading) touchedAt = line.getMoved();   // pollen 1 counts from the supply's start
+            if (balls > 0 && line.getMoved() - touchedAt >= need[Math.min(3, burst.getNextBall())]) {
+                touchedAt = line.getMoved();
+                balls--;
+                slow = Math.min(slow, rpm - burst.getDistanceRpm());
+                contact = 338;
             }
             if (contact > 0) { double d = Math.min(contact, 338 / 0.025 * DT); rpm -= d; contact -= d; }
             if (hist.isEmpty() || t - hist.peekLast()[0] >= 0.002) hist.addLast(new double[]{t, rpm});
@@ -176,7 +186,7 @@ public final class PathSim {
         }
 
         /** From the battery: flywheel motor (goBILDA 5203), supply and intake (a loaded 1620 rpm motor each). */
-        double amps(double volts) { return power * (power * volts - (12 - 0.25 * R_M) / 6000 * rpm) / R_M + (supply ? 3 : 0) + (loading ? 5 : 0) + (pushing ? 3 : 0); }
+        double amps(double volts) { return power * (power * volts - (12 - 0.25 * R_M) / 6000 * rpm) / R_M + line.amps() + intake.amps(); }
     }
 
     static Result drive(PathPlan plan, Robot r, Trouble trouble) { return drive(plan, r, trouble, 4); }
@@ -269,7 +279,8 @@ public final class PathSim {
                         spot = new double[]{zone.distance, Math.toDegrees(zone.approach)};
                     }
                     shooter.loop(t, volts, events, spot);
-                    if (shooter.feeding && now != null && now[2] == 0) { now[2] = t; now[7] = shooter.burst.getCurrentAim() - shooter.rpm; }
+                    if (shooter.feeding && now != null && now[2] == 0) now[2] = t;
+                    if (now != null && shooter.slow < 9999) now[7] = shooter.slow;
                 }
                 // Drivetrain.driveRobotCentric
                 p[2] -= DRIVE_YAW_FF * p[1] / Math.max(1, Math.abs(p[0]) + Math.abs(p[1]) + Math.abs(p[2]));
@@ -545,7 +556,7 @@ public final class PathSim {
             for (Robot r : ALU) {
                 Result q = drive(plan, r, new Trouble());
                 System.out.print("   " + q + String.format(java.util.Locale.US, " | intake %.1f s", q.loadS));
-                for (double[] b : q.bursts) System.out.printf(java.util.Locale.US, " | there %.2f, trigger +%.2f, feeds +%.2f, over +%.2f: %.0f pollen, %.1f deg, %.1f in off, %.0f rpm short", b[0], b[1] - b[0], b[2] - b[1], b[3] - b[2], b[4], b[5], b[6], b[7]);
+                for (double[] b : q.bursts) System.out.printf(java.util.Locale.US, " | there %.2f, trigger +%.2f, feeds +%.2f, over +%.2f: %.0f pollen, %.1f deg, %.1f in off, slowest %.0f rpm", b[0], b[1] - b[0], b[2] - b[1], b[3] - b[2], b[4], b[5], b[6], b[7]);
                 System.out.println();
             }
         }

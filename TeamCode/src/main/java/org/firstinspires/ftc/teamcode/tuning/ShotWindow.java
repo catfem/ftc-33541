@@ -4,6 +4,7 @@ import com.qualcomm.robotcore.util.ReadWriteFile;
 
 import org.firstinspires.ftc.robotcore.internal.system.AppUtil;
 import org.firstinspires.ftc.teamcode.RobotConstants;
+import org.firstinspires.ftc.teamcode.subsystems.SimShotDatabase;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -42,13 +43,18 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * always pollen 1 HIGH, pollen 4 LOW). Now each pollen k is judged at  speed + shift[k]
  * (pollen 2 = reference, 0), all fitted together; a shift only moves away from 0 when the
  * reports of that pollen clearly say so.
+ *
+ * SHORT SHARE (23 Dec 2026): the 28 reports of pollen 4 since the screws are LOW 9 times, just as often at 4414 as at 4329
+ * rpm: more speed does not help those. "This share of pollen k falls short whatever its speed" explains the reports ~70
+ * times better than "pollen k needs more speed", so both are fitted (short[k], shift[k]) and pollen 4 no longer waits for a
+ * speed that brings nothing.
  */
 public class ShotWindow {
 
     public static final int LOW = -1, IN = 0, HIGH = 1;
     private static final int MAX_OBS = 120;             // per preset: recent ones only (~30 bursts)
     private static final double PLAN_STEP = 10;          // rpm, planPerPollen
-    private static final double UNKNOWN_EDGE = 100;      // edge never seen: assume this past the INs
+    private static final double START_AS_GOOD = 0.99;
 
     private static final class Obs {
         final String tag;
@@ -83,26 +89,37 @@ public class ShotWindow {
         public final double expectedIn;
         public final double[] speeds = new double[4];
         public final double[] chance = new double[4];
+        /** Any speed from speeds[k] up to most[k] scores at least as well. */
+        public final double[] most = new double[4];
+        /** Pollen 1 may already start from this speed: it scores nearly as well (START_AS_GOOD) as at speeds[0]. */
+        public final double least;
         /** speeds[k] = each pollen's planned speed (speeds[0] = the start speed). */
-        Plan(double[] speeds, double lo, double hi, ShotWindow w, String tag) {
+        Plan(double[] speeds, double lo, double hi, ShotWindow w, String tag, double narrower) {
             this.start = speeds[0]; this.lo = lo; this.hi = hi;
             double sum = 0;
             for (int k = 0; k < 4; k++) {
-                this.speeds[k] = speeds[k];
-                chance[k] = w.chanceIn(tag, speeds[k], k);
+                this.speeds[k] = most[k] = speeds[k];
+                chance[k] = w.chanceIn(tag, speeds[k], k, narrower);
+                while (most[k] < hi && w.chanceIn(tag, most[k] + PLAN_STEP, k, narrower) >= chance[k]) most[k] += PLAN_STEP;
                 sum += chance[k];
             }
+            double v = speeds[0];
+            while (v - PLAN_STEP > lo && w.chanceIn(tag, v - PLAN_STEP, 0, narrower) >= START_AS_GOOD * chance[0]) v -= PLAN_STEP;
+            least = v;
             expectedIn = sum;
         }
     }
 
     // Fitted chance curves, per preset (recomputed only when the reports change).
     private String fitTag = null;
-    private double fitLo, fitLoS, fitHi, fitHiS;
+    private double fitLo, fitHi;
     /** Per-pollen shift (rpm added to a pollen's speed before judging it), pollen 2 = 0. */
     private final double[] fitShift = new double[4];
-    private static final double SHIFT_PRIOR = 250;       // rpm: how far a shift may go on thin data
-    private static final double SHIFT_MAX = 600;
+    private static final double SHIFT_PRIOR = 100;       // rpm: how far a shift may go on thin data
+    /** Share of pollen k that falls short whatever its speed. */
+    private final double[] fitShort = new double[4];
+    private static final double[] SHORT = {0, 0.1, 0.2, 0.3, 0.4};
+    private static final double SHORT_PRIOR = 0.3;       // on thin data a small share is the better guess
 
     public ShotWindow() {
         seed();
@@ -235,102 +252,140 @@ public class ShotWindow {
      * Near an edge the same speed was seen to land both ways (16 Dec: 5186 IN but 5100 HIGH,
      * 4329 IN but 4414 LOW), so a sharp edge would make the plan jump; chances average it out.
      */
-    public double chanceIn(String tag, double rpm, int pos) {
+    public double chanceIn(String tag, double rpm, int pos) { return chanceIn(tag, rpm, pos, 0); }
+
+    /** The same where the window's edges are this much (rpm) farther in than at the wall (DistanceSpeed.narrower). */
+    private double chanceIn(String tag, double rpm, int pos, double narrower) {
         fit(tag);
         if (Double.isNaN(fitLo)) return 0;
-        double v = rpm + shiftOf(pos);
-        return sig((v - fitLo) / fitLoS) * sig((fitHi - v) / fitHiS);
+        int k = pos >= 0 && pos < 4 ? pos : 1;
+        return (1 - fitShort[k]) * seen(at(over[k], rpm - narrower) * (1 - at(past[k], rpm + narrower)), STRAY_IN);
     }
+
+    /** What the reports see of a chance: SHOT_STRAY of the pollen land anywhere, this share of those the same way. */
+    private static double seen(double p, double stray) { return (1 - SHOT_STRAY) * p + SHOT_STRAY * stray; }
+    private static final double STRAY_IN = 0.3, STRAY_OUT = 0.35;
 
     /** rpm added to pollen k's speed before it is judged against the window (pollen 2 = 0). */
     public double shift(String tag, int k) { fit(tag); return shiftOf(k); }
 
     private double shiftOf(int pos) { return pos >= 0 && pos < 4 ? fitShift[pos] : 0; }
 
-    private static double sig(double x) {
-        if (x > 30) return 1;
-        if (x < -30) return 0;
-        return 1 / (1 + Math.exp(-x));
+    private static double sig(double x) { return 1 / (1 + Math.exp(-x)); }
+
+    /** Share of pollen k that falls short whatever its speed. */
+    public double shortShare(String tag, int k) { fit(tag); return fitShort[k]; }
+
+    /** Chance that pollen k at speed fitFrom + i x U is over the low edge / past the high edge, averaged over the fits. */
+    private final double[][] over = new double[4][], past = new double[4][];
+    private static final int U = 10;                     // rpm: step of the fit's tables
+    private int fitFrom = 0;
+    private static final int[] SOFT = {30, 45, 60, 85, 120};
+
+    private double at(double[] t, double rpm) {
+        double x = Math.max(0, Math.min(t.length - 1.001, (rpm - fitFrom) / U));
+        int i = (int) x;
+        return t[i] + (x - i) * (t[i + 1] - t[i]);
     }
 
+    /**
+     * The window from the reports: not the one that fits best (two dozen reports more or less move its edges by 100 rpm), but
+     * the average of all that could be true, each as likely as it makes the reports (Bayes). A window has a low edge, a width
+     * (about the hive's: SimShotDatabase.WALL_WINDOW_RPM), a softness (how much the pollen scatter), and per pollen a shift
+     * (Normal, SHIFT_PRIOR) and a short share. So where the reports leave an edge open, the chance falls off gently there.
+     */
     private void fit(String tag) {
-        if (tag == null) return;
-        if (tag.equals(fitTag)) return;
+        if (tag == null || tag.equals(fitTag)) return;
         fitTag = tag;
+        fitLo = fitHi = Double.NaN;
         java.util.Arrays.fill(fitShift, 0);
-        // Edges and shifts together: edges for the shifts, shifts for the edges, a few rounds.
-        for (int round = 0; round < 4; round++) {
-            double[] lo = fitSide(tag, LOW), hi = fitSide(tag, HIGH);
-            fitLo = lo[0]; fitLoS = lo[1];
-            fitHi = hi[0]; fitHiS = hi[1];
-            if (Double.isNaN(fitLo) || round == 3) break;
-            for (int k = 0; k < 4; k++) if (k != 1) fitShift[k] = fitPollenShift(tag, k);
-        }
-    }
-
-    /**
-     * Most likely shift for pollen k given the edges, pulled toward 0 (a Normal prior of
-     * SHIFT_PRIOR rpm) so a few reports can't move it far. 0 when this pollen has no reports.
-     */
-    private double fitPollenShift(String tag, int k) {
-        List<Obs> mine = new ArrayList<>();
-        for (Obs o : all()) if (o.tag.equals(tag) && o.pos == k) mine.add(o);
-        if (mine.isEmpty()) return 0;
-        double best = -Double.MAX_VALUE, bestS = 0;
-        for (double s = -SHIFT_MAX; s <= SHIFT_MAX + 1e-6; s += 10) {
-            double ll = -s * s / (2 * SHIFT_PRIOR * SHIFT_PRIOR);
-            for (Obs o : mine) {
-                double v = o.rpm + s;
-                double p = o.status == LOW ? sig((fitLo - v) / fitLoS)
-                         : o.status == HIGH ? sig((v - fitHi) / fitHiS)
-                         : sig((v - fitLo) / fitLoS) * sig((fitHi - v) / fitHiS);
-                ll += Math.log(Math.max(1e-9, p));
-            }
-            if (ll > best + 1e-9) { best = ll; bestS = s; }
-        }
-        return bestS;
-    }
-
-    private static final double[] SOFT = {40, 60, 90, 130, 180, 250};
-
-    /**
-     * Maximum-likelihood logistic edge between IN and LOW (side = LOW) or IN and HIGH, by grid
-     * search: edge every 5 rpm, softness from SOFT (40 rpm floor = about one sensor step).
-     * Returns {edge, softness}; edge NaN when there is no IN yet.
-     */
-    private double[] fitSide(String tag, int side) {
-        List<Double> ins = new ArrayList<>(), out = new ArrayList<>();
+        java.util.Arrays.fill(fitShort, 0);
+        int minIn = Integer.MAX_VALUE, maxIn = 0;
+        List<List<int[]>> mine = new ArrayList<>();      // per pollen {speed in U, status, how many of those}
+        for (int k = 0; k < 4; k++) mine.add(new ArrayList<>());
         for (Obs o : all()) {
             if (!o.tag.equals(tag)) continue;
-            double v = o.rpm + shiftOf(o.pos);
-            if (o.status == IN) ins.add(v);
-            else if (o.status == side) out.add(v);
+            int v = (int) Math.round(o.rpm / U);
+            List<int[]> of = mine.get(o.pos >= 0 && o.pos < 4 ? o.pos : 1);
+            int[] same = null;
+            for (int[] x : of) if (x[0] == v && x[1] == o.status) same = x;
+            if (same == null) of.add(new int[]{v, o.status, 1}); else same[2]++;
+            if (o.status == IN) { minIn = Math.min(minIn, v); maxIn = Math.max(maxIn, v); }
         }
-        if (ins.isEmpty()) return new double[]{Double.NaN, 60};
-        double minIn = Double.MAX_VALUE, maxIn = -Double.MAX_VALUE;
-        for (double v : ins) { minIn = Math.min(minIn, v); maxIn = Math.max(maxIn, v); }
-        if (out.isEmpty()) return new double[]{side == LOW ? minIn - UNKNOWN_EDGE : maxIn + UNKNOWN_EDGE, 60};
-        double lo = Math.min(minIn, Double.MAX_VALUE), hi = maxIn;
-        for (double v : out) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
-        double bestLL = -Double.MAX_VALUE, bestE = (minIn + maxIn) / 2, bestS = 60;
-        for (double s : SOFT) {
-            for (double e = lo - 100; e <= hi + 100; e += 5) {
-                double ll = 0;
-                for (double v : ins) ll += Math.log(Math.max(1e-9, side == LOW ? sig((v - e) / s) : sig((e - v) / s)));
-                for (double v : out) ll += Math.log(Math.max(1e-9, side == LOW ? sig((e - v) / s) : sig((v - e) / s)));
-                if (ll > bestLL + 1e-9) { bestLL = ll; bestE = e; bestS = s; }
+        if (maxIn == 0) return;
+
+        int width = (int) Math.round(SimShotDatabase.WALL_WINDOW_RPM / U), widthStep = (int) Math.max(1, Math.round(0.8 * SHOT_WIDTH_SURE_RPM / U));
+        int shiftStep = 3, shifts = (int) (2.5 * SHIFT_PRIOR / U / shiftStep);
+        int first = minIn - width - 3 * widthStep, last = maxIn + 3 * widthStep;
+        int from = first - shifts * shiftStep, n = last + width + 3 * widthStep + shifts * shiftStep - from + 1;
+        double[][][] low = new double[4][SOFT.length][n], high = new double[4][SOFT.length][n];
+        double[][] step = new double[SOFT.length][2001];
+        double all = 0, lo = 0, hi = 0;
+        for (int s = 0; s < SOFT.length; s++) {
+            for (int i = 0; i < 2001; i++) step[s][i] = sig((i - 1000) * U / (double) SOFT[s]);
+            for (int dw = -3; dw <= 3; dw++) {
+                // How likely this window makes pollen k's reports (over all short shares), with the low edge at e for it: a
+                // shift only moves that edge, so every value is needed for many windows.
+                int wide = width + dw * widthStep;
+                double[][] likely = new double[4][n], shorts = new double[4][n];
+                for (int k = 0; k < 4; k++) for (int e = first - shifts * shiftStep; e <= last + shifts * shiftStep; e++) for (double q : SHORT) {
+                    double p = Math.exp(-q / SHORT_PRIOR);
+                    for (int[] o : mine.get(k)) {
+                        double in = step[s][clip(o[0] - e)], out = step[s][clip(o[0] - e - wide)];
+                        double x = 2 * ((1 - q) * (o[1] == LOW ? seen(1 - in, STRAY_OUT) : o[1] == HIGH ? seen(out, STRAY_OUT)
+                                : seen(in * (1 - out), STRAY_IN)) + (o[1] == LOW ? q : 0));
+                        for (int i = 0; i < o[2]; i++) p *= x;
+                    }
+                    likely[k][e - from] += p;
+                    shorts[k][e - from] += p * q;
+                }
+                double off = dw * widthStep * U / SHOT_WIDTH_SURE_RPM, prior = Math.exp(-off * off / 2);
+                for (int l = first; l <= last; l += 2) {
+                    double w = prior;
+                    double[] mass = new double[4];
+                    for (int k = 0; k < 4; k++) {
+                        for (int j = k == 1 ? 0 : -shifts; j <= (k == 1 ? 0 : shifts); j++) mass[k] += far(j * shiftStep) * likely[k][l - j * shiftStep - from];
+                        w *= mass[k];
+                    }
+                    if (!(w > 0)) continue;
+                    all += w;
+                    lo += w * l;
+                    hi += w * (l + wide);
+                    for (int k = 0; k < 4; k++) for (int j = k == 1 ? 0 : -shifts; j <= (k == 1 ? 0 : shifts); j++) {
+                        int e = l - j * shiftStep - from;
+                        double p = w / mass[k] * far(j * shiftStep);
+                        fitShort[k] += p * shorts[k][e];
+                        p *= likely[k][e];
+                        fitShift[k] += p * j * shiftStep * U;
+                        low[k][s][e] += p;
+                        high[k][s][e + wide] += p;
+                    }
+                }
             }
         }
-        // Separable data: every edge in the gap fits equally well at 40 -> take the gap middle.
-        if (bestS == SOFT[0]) {
-            double gapLo = side == LOW ? -Double.MAX_VALUE : maxIn, gapHi = side == LOW ? minIn : Double.MAX_VALUE;
-            for (double v : out) {
-                if (side == LOW) gapLo = Math.max(gapLo, v); else gapHi = Math.min(gapHi, v);
+        fitLo = lo / all * U;
+        fitHi = hi / all * U;
+        fitFrom = from * U;
+        for (int k = 0; k < 4; k++) {
+            fitShort[k] /= all;
+            fitShift[k] /= all;
+            over[k] = new double[n];
+            past[k] = new double[n];
+            for (int s = 0; s < SOFT.length; s++) for (int e = 0; e < n; e++) {
+                double a = low[k][s][e] / all, b = high[k][s][e] / all;
+                if (a + b > 1e-9) for (int i = 0; i < n; i++) {
+                    double p = step[s][clip(i - e)];
+                    over[k][i] += a * p;
+                    past[k][i] += b * p;
+                }
             }
-            if (gapLo < gapHi) bestE = (gapLo + gapHi) / 2;
         }
-        return new double[]{bestE, bestS};
     }
+
+    /** Prior of a shift (in U): pollen 2, the reference, has none. */
+    private static double far(int shift) { double z = shift * U / SHIFT_PRIOR; return Math.exp(-z * z / 2); }
+
+    private static int clip(int i) { return Math.max(0, Math.min(2000, i + 1000)); }
 
     /**
      * Start speed for pollen 1 with the MOST POLLEN EXPECTED IN (sum of each pollen's chance,
@@ -348,7 +403,7 @@ public class ShotWindow {
         }
         double[] sp = new double[4];
         for (int k = 0; k < 4; k++) sp[k] = bestS - offsets[k];
-        return new Plan(sp, lo, hi, this, tag);
+        return new Plan(sp, lo, hi, this, tag, 0);
     }
 
     /**
@@ -359,30 +414,36 @@ public class ShotWindow {
      * flywheel must win back what the last one took (POLLEN_TAKES_RPM), plus how much faster the next one has to leave. So
      * pollen 1 leaves near the top of its window and the later ones lower in theirs. The best 4 speeds together have the
      * highest   ln(chance that all 4 go in) - BURST_TIME_WEIGHT x seconds.
-     * @param topRpm  the flywheel's speed at full power now      @param tau  its time constant (s)
+     * @param topRpm    the flywheel's speed at full power now      @param tau  its time constant (s)
+     * @param feedTop   the same while the supply starts and pulls the battery down, for feedS seconds before each touch: the
+     *                  flywheel gains next to nothing then, or even loses speed, so it must be there before
+     * @param narrower  the window's edges are this much (rpm) farther in than at the wall (from the side the hive looks narrower)
      */
-    public Plan planPerPollen(String tag, double maxStart, double maxRest, double topRpm, double tau) {
+    public Plan planPerPollen(String tag, double maxStart, double maxRest, double topRpm, double tau,
+                              double feedTop, double feedS, double narrower) {
         if (!known(tag)) return null;
         double[] sp = new double[4];
         if (BURST_TIME_WEIGHT <= 0) {
             for (int k = 0; k < 4; k++) sp[k] = bestSpeed(tag, k, k == 0 ? maxStart : maxRest);
-            return new Plan(sp, lo(tag), hi(tag), this, tag);
+            return new Plan(sp, lo(tag), hi(tag), this, tag, narrower);
         }
         int n = (int) ((hi(tag) - lo(tag) + 200) / PLAN_STEP) + 1;
         double[][] speed = new double[4][n], score = new double[4][n];
         int[][] from = new int[4][n];
         double[] start = new double[n];
+        double lost = Math.exp(feedS / tau) - 1;
         for (int k = 0; k < 4; k++) {
             double max = Math.min(k == 0 ? maxStart : maxRest, topRpm - 50), low = Math.min(lo(tag) - shiftOf(k) - 100, max);
             for (int i = 0; i < n; i++) {
                 speed[k][i] = Math.min(low + i * PLAN_STEP, max);
-                double ln = Math.log(Math.max(1e-9, chanceIn(tag, speed[k][i], k)));
+                double ln = Math.log(Math.max(1e-9, chanceIn(tag, speed[k][i], k, narrower)));
                 if (k == 0) { score[0][i] = ln; continue; }
-                // full power from speed a to b takes tau x ln((top - a) / (top - b))
-                double end = Math.log(topRpm - speed[k][i]);
+                // the supply may start when the flywheel is here; full power from a to b takes tau x ln((top - a) / (top - b))
+                double there = speed[k][i] + (speed[k][i] - feedTop) * lost;
+                double end = Math.log(Math.max(20, topRpm - there));
                 double best = -Double.MAX_VALUE;
                 for (int j = 0; j < n; j++) {
-                    double s = score[k - 1][j] - BURST_TIME_WEIGHT * Math.max(BURST_LEAST_GAP_S, tau * (start[j] - end));
+                    double s = score[k - 1][j] - BURST_TIME_WEIGHT * Math.max(0, tau * (start[j] - end));
                     if (s > best) { best = s; from[k][i] = j; }
                 }
                 score[k][i] = best + ln;
@@ -395,7 +456,7 @@ public class ShotWindow {
             sp[k] = speed[k][i];
             i = from[k][i];
         }
-        return new Plan(sp, lo(tag), hi(tag), this, tag);
+        return new Plan(sp, lo(tag), hi(tag), this, tag, narrower);
     }
 
     /** Pollen k's best speed: the middle of the plateau of its highest chance IN, at most maxRpm. */

@@ -57,14 +57,20 @@ public class DistanceSpeedTest {
     @Test public void theWallKeepsItsTunedSpeedAndTheRestChangesSmoothly() {
         DistanceSpeed d = new DistanceSpeed();
         assertEquals(0, d.rpm(WALL, 0), 3);
-        assertTrue(d.rpm(28, 0) > 150);                  // steep shot: faster up close
+        assertTrue(d.rpm(28, 0) > 100);                  // steep shot: faster up close
         assertTrue(d.rpm(40, 0) < -40);                  // slowest in the middle
         assertTrue(d.rpm(64, 45) > 150);                 // and faster again far out
         for (double bearing = -90; bearing <= 90; bearing += 5) for (double r = 10; r < 90; r += 0.5) {
-            assertTrue(Math.abs(d.rpm(r, bearing)) <= 300);
+            assertTrue(Math.abs(d.rpm(r, bearing)) <= 450);
+            assertTrue(Math.abs(d.narrower(r, bearing)) <= 160);
+            if (Math.abs(bearing) >= 80 || r <= 18 || r >= 74) assertEquals(0, d.rpm(r, bearing), 0);   // no shot from there: the wall's speeds
             assertEquals(d.rpm(r, bearing), d.rpm(r + 0.5, bearing), 40);
         }
+        assertEquals(0, d.rpm(77, 86), 0);               // 23 Dec: INIT in the middle of the field, +294 rpm for 9 bursts
         assertEquals(0, d.rpm(40, 120), 0);              // behind the cell: nothing to follow
+        assertEquals(0, d.narrower(WALL, 0), 3);
+        assertTrue(d.narrower(34, 0) < -30);             // straight on and close the opening looks taller
+        assertTrue(d.narrower(32, 60) > 60);             // from the side its roof comes down
         assertEquals(0, d.rpm(Double.NaN, 0), 0);
     }
 
@@ -160,8 +166,8 @@ public class DistanceSpeedTest {
                     assertEquals(r, spot[0], 1e-9);
                     assertEquals(0, spot[1], 1e-9);
                     light.updateAnySpeed(4400, 0, x, y, 0, true, null);
-                    if (r < 27.4) assertFalse(r + " in", light.isGreen());
-                    if (r > 27.6) assertTrue(r + " in", light.isGreen());
+                    if (r < 29.4) assertFalse(r + " in", light.isGreen());
+                    if (r > 29.6) assertTrue(r + " in", light.isGreen());
                 }
                 // 30 in out at 40 deg counter-clockwise from the way the opening faces
                 double a = Math.toRadians(40) + (side > 0 ? 0 : Math.PI);

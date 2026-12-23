@@ -4,6 +4,7 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
+import org.firstinspires.ftc.teamcode.control.FeedMotor;
 import org.firstinspires.ftc.teamcode.control.FlywheelModel;
 import org.firstinspires.ftc.teamcode.subsystems.DistanceSpeed;
 import org.firstinspires.ftc.teamcode.subsystems.Shooter;
@@ -87,6 +88,8 @@ public class BurstController {
     private String lastTag = null;
     private static final double PLAN_AGAIN_RPM = 30;
     private double planT = -10, planTop = 0, topRpm = 0, tau = 0.36, liveTarget = 0;
+    /** The supply's start before each touch: how long it takes (s), and how much lower the flywheel's top speed is meanwhile (rpm). */
+    private double feedS = 0.11, feedLoss = 250;
     /** Pollen 1's best speed at the wall if the battery had no limit (NaN: no window). */
     private double freeStart = Double.NaN;
 
@@ -108,6 +111,8 @@ public class BurstController {
     private double lastExitRpm = Double.NaN, lastHitGapMs = Double.NaN, currentAim = Double.NaN;
     /** This burst's start speed (pollen 1, and the most any later pollen may leave at). */
     private double startAim = Double.NaN;
+    /** The flywheel waits this fast for it: the supply and the intake start just before pollen 1, and the battery sags. */
+    private double startHold = Double.NaN, startFeedS = 0.11, startFeedLoss = 250;
 
     // ---- spin-up readiness
     private double readySince = -1, steadySince = -1, steadyRpm = 0;
@@ -135,7 +140,7 @@ public class BurstController {
     private boolean rightSpeed = false;
     /** ms the supply held each pollen before letting it go (pollen 1: NaN, it waits at the start). */
     private final double[] waitMs = nan();
-    /** Supply let pollen k go at releaseT[k]; its hit was seen leadMs[k] later (POLLEN_LEAD_S + ~40 ms). */
+    /** Supply let pollen k go at releaseT[k]; its hit was seen leadMs[k] later (its travel + POLLEN_SEEN_S). */
     private final double[] releaseT = nan(), leadMs = nan();
     private double[] lastLeadMs = nan();
     /** Supply stopped early on a likely touch at earlyStopT (NaN: not now, POLLEN_EARLY_STOP). */
@@ -145,17 +150,15 @@ public class BurstController {
     private double[] lastEarlyMs = nan();
     private double sumEarlyMs = 0;
     private int nEarly = 0, earlyFalse = 0, earlyChances = 0;
-    // Stop ahead (POLLEN_STOP_AHEAD). How long the supply has run in total (s): now, over the last third of a second, and
-    // up to the last pollen's touch.
-    private final ArrayDeque<double[]> ranBefore = new ArrayDeque<>();
-    private double ranS = 0, ranAtTouch = 0, ranT = Double.NaN;
+    // How far the supply has moved the line of pollen: now, over the last third of a second, and up to the last pollen's touch.
+    private final FeedMotor line = new FeedMotor();
+    private final ArrayDeque<double[]> movedBefore = new ArrayDeque<>();
+    private double movedAtTouch = 0, ranS = 0, ranT = Double.NaN;
     private boolean supplyRuns = false;
-    /** The supply stops at this time and waits to see the pollen on its way (NaN: not known yet), once per pollen. */
-    private double stopAheadT = Double.NaN;
-    /** Expected touch of the pollen that was let go. */
-    private double touchT = Double.NaN;
-    /** This early stop is a stop ahead, not a likely touch. */
-    private boolean aheadStop = false;
+    /** This early stop is a stop ahead (POLLEN_STOP_MARGIN_S), not a likely touch; it comes once per pollen. */
+    private boolean aheadStop = false, stoppedAhead = false;
+    /** The highest speed at which each pollen of this burst scores as well as at its aim. */
+    private final double[] most = nan();
     private double sumLeadMs = 0;
     private int nLead = 0;
     private double[] lastWaitMs = nan(), lastAims = nan();
@@ -275,6 +278,7 @@ public class BurstController {
         double now = now(), steady = steadySince >= 0 ? now - steadySince : 0;
         return sinceTrigger >= BURST_READY_MAX_S
                 || (readySince >= 0 && now - readySince >= BURST_READY_SETTLE_S)
+                || startsInside
                 || (steady >= STEADY_S && Math.abs(rpmNow - currentAim) <= STEADY_TOL_RPM)
                 || stuckBelow(currentAim);
     }
@@ -328,41 +332,43 @@ public class BurstController {
      */
     public double update(double now, boolean shooterOn, double target, double rpm, double power,
                          double voltage, FlywheelModel model, boolean feeding, boolean held) {
+        line.update(now, supplyRuns ? 1 : 0, voltage);
         if (supplyRuns && now - ranT < 0.2) ranS += now - ranT;
         ranT = now;
-        ranBefore.addLast(new double[]{now, ranS});
-        while (ranBefore.size() > 2 && ranBefore.peekFirst()[0] < now - 0.35) ranBefore.pollFirst();
+        movedBefore.addLast(new double[]{now, line.getMoved()});
+        while (movedBefore.size() > 2 && movedBefore.peekFirst()[0] < now - 0.35) movedBefore.pollFirst();
         double u = plan(now, shooterOn, target, rpm, power, voltage, model, feeding, held);
         supplyRuns = feeding && !holdSupply();
+        line.update(now, supplyRuns ? 1 : 0, voltage);
         return u;
     }
 
-    /** How far the supply had run at that time (s of running). */
-    private double ranAt(double t) {
-        double[] a = ranBefore.peekFirst();
-        for (double[] b : ranBefore) {
+    /** How far the line had moved at that time. */
+    private double movedAt(double t) {
+        double[] a = movedBefore.peekFirst();
+        for (double[] b : movedBefore) {
             if (b[0] >= t) return b[0] <= a[0] ? b[1] : a[1] + (t - a[0]) / (b[0] - a[0]) * (b[1] - a[1]);
             a = b;
         }
         return a[1];
     }
 
-    /** Supply running until pollen k touches the roller (s), from standing still. */
-    private double leadS(int k) {
-        if (!POLLEN_STOP_AHEAD) return POLLEN_LEAD_S[Math.min(k, POLLEN_LEAD_S.length - 1)];
-        return Math.max(0.01, POLLEN_TRAVEL_S[k] - (ranS - ranAtTouch)) + SUPPLY_RESTART_S;
-    }
+    /** How far the line has moved since the last pollen touched (pollen 1: since the supply's start). */
+    private double movedOn() { return line.getMoved() - movedAtTouch; }
 
-    /** The flywheel's speed when the held pollen touches it, if the supply starts now: full power up to its aim, then held there. */
-    private double speedOnArrival(double now, double aim, double rpm, double voltage, FlywheelModel model) {
-        double lead = leadS(hits);
-        if (now - lastHit < POLLEN_DROP_S && !Double.isNaN(exits[hits - 1])) {
+    /**
+     * The flywheel's speed when the held pollen touches it, if the supply starts now. Its start pulls the battery down, and
+     * the intake's push more: the supply gets going slower and the flywheel gains next to nothing on the way.
+     */
+    private double speedOnArrival(double now, double rpm, double voltage, FlywheelModel model, int k) {
+        double from = rpm, up = k == 0 ? startRpm(liveTarget) + startSag() : most[k];
+        if (k > 0 && now - lastHit < POLLEN_DROP_S && !Double.isNaN(exits[k - 1])) {
             // The reading still falls: count from the speed before the hit, less what a pollen takes.
             double since = Math.max(0, now - (lastHit - POLLEN_SEEN_S) - POLLEN_CONTACT_S);
-            return Math.min(aim, model.predict(exits[hits - 1] - adjust.getTakes(), 1, since + lead, voltage) - adjust.getExtra(hits));
-        }
-        if (rpm >= aim - 15) return model.predict(rpm, hold(model, aim, rpm, voltage), lead, voltage);
-        return Math.min(aim, model.predict(rpm, 1, lead + SHOT_SENSOR_LAG, voltage) - adjust.getExtra(hits));
+            from = model.predict(exits[k - 1] - adjust.getTakes(), 1, since, voltage);
+        } else if (rpm < up - 15) from = Math.min(up, model.predict(rpm, 1, SHOT_SENSOR_LAG, voltage));
+        return line.arrive(Math.max(0.01, POLLEN_TRAVEL_S[k] - (k == 0 ? 0 : movedOn())), model, from, up, voltage,
+                k == 0 || ranS < INTAKE_PUSH_S ? INTAKE_PUSH_POWER : 0)[1] - (k == 0 ? 0 : adjust.getExtra(k));
     }
 
     private double plan(double now, boolean shooterOn, double target, double rpm, double power,
@@ -380,7 +386,7 @@ public class BurstController {
             // Off: forget "ready" and "steady", or a restart with the trigger held would start the
             // supply at once on the old readiness (PR #1 review).
             readySince = steadySince = -1;
-            fullPower = false;
+            fullPower = startsInside = false;
             burstActive = false;
             wasFeeding = false;
             hits = 0;
@@ -393,7 +399,8 @@ public class BurstController {
         if (feeding && !wasFeeding && !burstActive) {
             burstActive = true;
             feedStart = now;
-            ranAtTouch = ranS;                               // pollen 1: counted from the supply's start
+            movedAtTouch = line.getMoved();                  // pollen 1: counted from the supply's start
+            ranS = 0;
             lastBurstS = Double.NaN;
             lastBurstHits = 0;
             hits = 0;
@@ -406,9 +413,11 @@ public class BurstController {
             burstBearing = followsDistance() ? bearing : Double.NaN;
             burstDistanceRpm = getDistanceRpm();
             startAim = startRpm(target);
+            startHold = startAim + startSag();
             for (int k = 0; k < N; k++) aims[k] = perPollen() ? pollenAim(k, target)
                     : plan != null ? startAim - window.offset(k) : Double.NaN;
             aims[0] = startAim;
+            for (int k = 0; k < N; k++) most[k] = aims[k] + (perPollen() && plan != null ? plan.most[k] - plan.speeds[k] : 0);
             released = true;
             rightSpeed = false;
             holdSince = Double.NaN;
@@ -416,13 +425,13 @@ public class BurstController {
             Arrays.fill(releaseT, Double.NaN);
             Arrays.fill(leadMs, Double.NaN);
             Arrays.fill(earlyMs, Double.NaN);
-            earlyStopT = stopAheadT = Double.NaN;
-            aheadStop = false;
+            earlyStopT = Double.NaN;
+            aheadStop = stoppedAhead = false;
         }
         wasFeeding = feeding;
 
         detector.expect(adjust.getTakes() / POLLEN_TAKES_RPM, !burstActive || !AUTO_ADJUST || hits < 1 || hits >= N
-                || ranS - ranAtTouch > 0.5 * POLLEN_TRAVEL_RUN_S[hits]);
+                || movedOn() > 0.5 * POLLEN_TRAVEL_S[hits]);
         boolean newHit = detector.update(now, rpm, power, voltage, model,
                 now - lastFeedTime < SHOT_FEED_WINDOW) > 0;
         if (burstActive && newHit) learnTook = true;          // only pollen of a burst: slowing down can look like a hit
@@ -437,7 +446,7 @@ public class BurstController {
         // the next one stays back; its sure hit comes ~20 ms later and the hold goes on from there.
         boolean early = perPollen() && POLLEN_EARLY_STOP && burstActive && released && hits <= N - 2;
         // Before pollen 1 can be there, a dip is only the supply's own start pulling the battery down.
-        boolean tooSoon = hits == 0 && ranS - ranAtTouch < POLLEN_TRAVEL_RUN_S[0] - POLLEN_FIRST_EARLY_S;
+        boolean tooSoon = hits == 0 && movedOn() < POLLEN_TRAVEL_S[0] - POLLEN_FIRST_EARLY_S;
         if (early && !tooSoon && Double.isNaN(earlyStopT) && detector.isTouchLikely()) earlyStopT = now;
         if (burstActive && newHit) {
             lastHitGapMs = 1000 * (now - (hits == 0 ? feedStart : lastHit));
@@ -463,7 +472,7 @@ public class BurstController {
             rightSpeed = false;
             hits++;
             lastHit = now;
-            ranAtTouch = ranAt(now - POLLEN_SEEN_S);
+            movedAtTouch = movedAt(now - POLLEN_SEEN_S);
             lastBurstS = now - triggerT;
             lastBurstHits = hits;
             if (hits < N) {                                  // per-pollen: hold the next one
@@ -474,23 +483,15 @@ public class BurstController {
 
         // The pollen on its way has touched by now, and the next one sits close behind it: the supply waits until the hit is
         // seen, or the next one would follow into a slow flywheel. Not seen: the supply runs on (a gap, a jam, no ball).
-        if (POLLEN_STOP_AHEAD && perPollen() && burstActive && released && hits <= N - 2 && Double.isNaN(earlyStopT)) {
-            if (Double.isNaN(stopAheadT)) {
-                stopAheadT = (hits == 0 ? now - (ranS - ranAtTouch) + POLLEN_TRAVEL_RUN_S[0] : touchT) + POLLEN_TRAVEL_RUN_S[hits + 1] - POLLEN_STOP_MARGIN_S;
-            }
-            if (now >= stopAheadT) {
-                earlyStopT = now;
-                aheadStop = true;
-                stopAheadT = Double.POSITIVE_INFINITY;
-            }
+        if (perPollen() && burstActive && released && hits <= N - 2 && Double.isNaN(earlyStopT) && !stoppedAhead
+                && movedOn() >= POLLEN_TRAVEL_S[hits] + POLLEN_TRAVEL_S[hits + 1] - POLLEN_STOP_MARGIN_S) {
+            earlyStopT = now;
+            aheadStop = stoppedAhead = true;
         }
 
         // A likely touch with no sure hit after POLLEN_STOP_CONFIRM_S: not a pollen, run on.
         if (!Double.isNaN(earlyStopT) && (!burstActive || now - earlyStopT > (aheadStop ? POLLEN_AHEAD_WAIT_S : POLLEN_STOP_CONFIRM_S))) {
-            if (burstActive && !aheadStop) {
-                earlyFalse++;
-                if (hits == 0) stopAheadT = Double.NaN;      // it stood: count on from what the supply really ran
-            }
+            if (burstActive && !aheadStop) earlyFalse++;
             earlyStopT = Double.NaN;
             aheadStop = false;
         }
@@ -498,16 +499,14 @@ public class BurstController {
         // Per-pollen: let the held pollen go once the flywheel will be at its aim on arrival.
         if (perPollen() && burstActive && !released && hits >= 1 && hits < N) {
             double aim = aims[hits];
-            double at = speedOnArrival(now, aim, rpm, voltage, model);
+            double at = speedOnArrival(now, rpm, voltage, model, hits);
             boolean settled = now - lastHit >= POLLEN_DROP_S;
-            rightSpeed = at >= aim - POLLEN_TOL_RPM && at <= aim + POLLEN_OVER_RPM;
+            rightSpeed = at >= aim - POLLEN_TOL_RPM && at <= Math.max(most[hits], aim + POLLEN_OVER_RPM);
             if (rightSpeed || settled && (now - holdSince >= POLLEN_WAIT_MAX_S || stuckBelow(aim))) {
                 released = true;
                 waitMs[hits] = 1000 * (now - holdSince);
                 releaseT[hits] = now;
-                touchT = now + leadS(hits);
-                stopAheadT = Double.NaN;
-                aheadStop = false;
+                aheadStop = stoppedAhead = false;
             }
         }
 
@@ -519,11 +518,17 @@ public class BurstController {
         if (!burstActive && !feeding) liveBurstNo = 0;
 
         // Start speed for the next burst (re-planned between bursts only).
-        if (target != liveTarget) readySince = steadySince = -1;   // a new target: measure readiness again
+        if (target != liveTarget) { readySince = steadySince = -1; startsInside = false; }   // a new target: measure readiness again
         liveTarget = target;
         double top = model.steadyRpm(1.0, voltage);                    // full-power speed now
         topRpm = topRpm <= 0 ? top : 0.9 * topRpm + 0.1 * top;
         tau = model.tau();
+        double[] fed = fed(POLLEN_TRAVEL_S[1], 0, model, voltage, top);
+        feedS = fed[0];
+        feedLoss = fed[1];
+        fed = fed(POLLEN_TRAVEL_S[0], INTAKE_PUSH_S > 0 ? INTAKE_PUSH_POWER : 0, model, voltage, top);
+        startFeedS = fed[0];
+        startFeedLoss = fed[1];
         // Again at once when the battery recovers (the robot stops driving): the flywheel then gets its new speed in time.
         if (!burstActive && (now - planT > 0.25 || !tagFor(target).equals(planTag) || Math.abs(topRpm - planTop) > PLAN_AGAIN_RPM)) {
             planTop = topRpm;
@@ -544,6 +549,7 @@ public class BurstController {
         // Trigger not held: wait at the start speed (SHOOTER_WAIT_AT_START), or plain PIDF on the target.
         if (!MODEL_CONTROL || (!held && (!SHOOTER_WAIT_AT_START || burstActive || feeding))) {
             readySince = steadySince = -1;
+            startsInside = false;
             return Double.NaN;
         }
         // Steady: the measured speed has not moved one speed step (43 rpm) since steadySince.
@@ -551,12 +557,15 @@ public class BurstController {
             steadySince = now;
             steadyRpm = rpm;
         }
-        fullPower = false;
+        fullPower = startsInside = false;
         if (!burstActive && !feeding) {                     // spin-up: full power to the start speed, then hold it
-            currentAim = startRpm(target);
+            currentAim = startRpm(target) + startSag();
             if (Math.abs(rpm - currentAim) > BURST_READY_TOL_RPM) readySince = -1;
             else if (readySince < 0) readySince = now;
             fullPower = rpm < currentAim - 15;
+            // No need to wait for the start speed itself: from 200 rpm lower the flywheel wins the speed back faster later on.
+            startsInside = perPollen() && plan != null && topRpm > 0 && rpm <= currentAim + BURST_READY_TOL_RPM
+                    && speedOnArrival(now, rpm, voltage, model, 0) >= startRpm(target) - (plan.start - plan.least);
             return fullPower ? 1.0 : hold(model, currentAim, rpm, voltage);
         }
         if (!burstActive || !feeding || hits >= BALLS_PER_BURST) return Double.NaN;
@@ -564,13 +573,15 @@ public class BurstController {
         if (hits == 0) {
             // Pollen 1 starts squeezing ~0.1 s before it is detected, and every bit of speed it
             // lacks is missing for pollen 2-4 too: FULL power up to the start speed, then hold it.
-            return rpm < startAim - 15 ? 1.0 : hold(model, startAim, rpm, voltage);
+            return rpm < startHold - 15 ? 1.0 : hold(model, startHold, rpm, voltage);
         }
         if (perPollen()) {
-            // Each pollen its own aim: full power up to it, then hold it (above it: let it coast).
+            // Each pollen its own aim: the supply lets it go there. The flywheel speeds on at full power to the highest that
+            // scores as well: a late pollen then leaves the next one less to win back.
             currentAim = aims[Math.min(hits, N - 1)];
-            fullPower = rpm < currentAim - 15;
-            return fullPower ? 1.0 : hold(model, currentAim, rpm, voltage);
+            double up = most[Math.min(hits, N - 1)];
+            fullPower = rpm < up - 15;
+            return fullPower ? 1.0 : hold(model, up, rpm, voltage);
         }
         double u;
         if (plan != null) {
@@ -589,8 +600,28 @@ public class BurstController {
 
     /** Every pollen's own speed for a burst with this battery (ShotWindow.planPerPollen), in the wall's rpm. */
     private ShotWindow.Plan planFor(String tag, double maxStart, double maxRest) {
-        return window.planPerPollen(tag, maxStart, maxRest, (topRpm > 0 ? topRpm : 5000) - getDistanceRpm(), tau);
+        double top = topRpm > 0 ? topRpm : 5000;
+        // While the supply starts the battery sags: the speed the flywheel would then go to
+        return window.planPerPollen(tag, maxStart, maxRest, top - getDistanceRpm(), tau, top - feedLoss - getDistanceRpm(), feedS,
+                followsDistance() ? distance.narrower(range, bearing) : 0);
     }
+
+    /** The supply starts and brings a pollen from this far: {how long that takes (s), how much lower the flywheel's top speed is}. */
+    private double[] fed(double far, double push, FlywheelModel model, double voltage, double top) {
+        double[] r = new FeedMotor().arrive(far, model, 4000, 9999, voltage, push);
+        double e = Math.exp(-r[0] / tau);
+        return new double[]{r[0], top - (r[1] - 4000 * e) / (1 - e)};
+    }
+
+    /** How much speed the flywheel loses between the supply's start and pollen 1 at full power (rpm), as far as it can wait faster. */
+    private double startSag() {
+        if (!perPollen() || topRpm <= 0 || plan == null) return 0;
+        double aim = startRpm(liveTarget), lost = (aim - (topRpm - startFeedLoss)) * (Math.exp(startFeedS / tau) - 1);
+        return Range.clip(lost, 0, Math.max(0, topRpm - START_SPARE_RPM - aim));
+    }
+    private static final double START_SPARE_RPM = 60;
+    /** Still climbing to the start speed, but pollen 1 would already arrive inside the good part of its window. */
+    private boolean startsInside = false;
 
     /** The most pollen 1 (the start speed) may aim for, BURST_START_HEADROOM_RPM below full power. */
     private double reachStart() {

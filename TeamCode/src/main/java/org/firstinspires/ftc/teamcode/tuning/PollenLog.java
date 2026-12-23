@@ -22,9 +22,9 @@ import java.util.Locale;
  *   gap_ms   ms since the pollen before it (pollen 1: since the supply started)
  *   wait_ms  ms the supply held it so the flywheel could get to its aim (NaN: not held)
  *   lead_ms  ms from the supply letting it go to its hit being seen (~60 ms after it touched the
- *            roller; it takes about RobotConstants.POLLEN_TRAVEL_S minus what the supply ran since the last touch)
+ *            roller; RobotConstants.POLLEN_TRAVEL_S of travel minus what the line moved since the last touch)
  *   early_ms ms the supply stopped before this pollen's hit was sure: on a likely touch (POLLEN_EARLY_STOP) or ahead,
- *            when it must have touched (POLLEN_STOP_AHEAD). NaN: it did not; pollen 4 never has one
+ *            when it must have touched (POLLEN_STOP_MARGIN_S). NaN: it did not; pollen 4 never has one
  *   range    in from the robot centre to the cell's opening, bearing = deg off the way it faces, when
  *            the speed followed the distance (NaN: it didn't); dist_rpm = what that added to the aim
  *   takes    AutoAdjust: what it reckons one pollen takes (rpm), push = the flywheel's strength (1 = as calibrated),

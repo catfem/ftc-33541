@@ -611,7 +611,7 @@ public class RobotConstants {
      * Y speed plus the trim). Pollen 1 waits at its aim as before. After each pollen's hit the
      * supply holds the next one until the flywheel model says the flywheel will be at that
      * pollen's aim (within POLLEN_TOL_RPM) when it touches the roller; then the supply runs until that
-     * pollen must have touched (POLLEN_STOP_AHEAD). When the flywheel is already there the supply does
+     * pollen must have touched (POLLEN_STOP_MARGIN_S). When the flywheel is already there the supply does
      * not stop at all.
      * Why this works on the 19 Dec build and did not on 17 Dec: the push wheel is now driven
      * (chain from the front stack + 30T:30T gears), so a stopped supply really holds the next
@@ -632,7 +632,8 @@ public class RobotConstants {
     public static double[] POLLEN_TRIM_RPM = {0, 0, 0, 0};
     public static double POLLEN_TRIM_STEP = 25;
     /**
-     * A held pollen is let go when the flywheel will be at most this far below its aim on arrival, or POLLEN_OVER_RPM above.
+     * A held pollen is let go when the flywheel will be at most this far below its aim on arrival. Its aim is the LOWEST speed
+     * worth waiting for: up to the highest that scores as well (ShotWindow.Plan.most, at least POLLEN_OVER_RPM above) is fine too.
      * 8 since 23 Dec 2026 (set together with the others of "Stop ahead" in the simulator); before: 60.
      */
     public static double POLLEN_TOL_RPM = 8;
@@ -652,28 +653,20 @@ public class RobotConstants {
      */
     public static String SHOT_WINDOW_BUILD = "dec19b";
     /**
-     * Supply restart -> the held pollen touches the roller (s), per pollen: [1] = pollen 2, [2] =
-     * pollen 3, [3] = pollen 4 ([0] unused). The hold ends when the flywheel will be at the aim
-     * this long after the restart. Measured 19 Dec 2026 17:50 (old cross-bar, 4/4 tune, touch =
-     * hit seen - 45 ms): median 91 / 51 / 125 ms, and the flywheel sat at its aim a median 42 /
-     * 46 / 65 ms before the touch (~150 ms per burst of waiting at the aim).
-     * 19 Dec 18:23 (new Shooter Test, screws fixed): 104 / 41 / 124 ms, at its aim 27 / 9 / 36 ms
-     * before the touch. Simulated {0, 0.095, 0.037, 0.11}: 41-94 ms shorter burst, IN per burst
-     * -0.11 to +0.15 depending on how much the travel varies (README "Where the burst time goes").
-     * Set 19 Dec 2026 evening (team: "Set and install"); before: {0, 0.06, 0.06, 0.06}.
-     * Only used without POLLEN_STOP_AHEAD.
-     */
-    public static double[] POLLEN_LEAD_S = {0, 0.095, 0.037, 0.11};
-    /**
      * How much a second of burst time counts against the chance that all 4 go in (ShotWindow.planPerPollen; team, 23 Dec
-     * 2026: "not only 4/4 in, keep shooting time lowest possible"). 0 = only the chance. More = lower aims for pollen 2-4:
-     * faster, more LOW. Simulated: 0.3 / 0.6 / 1 = 4 of 4 in 88 / 88 / 84 % of the bursts, in 0.92 / 0.89 / 0.87 s.
+     * 2026: "optimize the shooting time to minimal possible and keep 4/4 in"). 0 = only the chance. More = lower aims for
+     * pollen 2-4: faster, more LOW. Simulated at 11.8 / 12.4 / 12.9 V: 0.25 = 4 of 4 in 77 / 84 / 81 % of the bursts, in
+     * 1.45 / 1.05 / 0.90 s; 0.6 loses 10 % on a low battery for 0.1 s.
      */
-    public static double BURST_TIME_WEIGHT = 0.6;
+    public static double BURST_TIME_WEIGHT = 0.25;
     /** One pollen takes this much speed (rpm) within this time (s) of its touch. */
     public static double POLLEN_TAKES_RPM = 330, POLLEN_CONTACT_S = 0.05;
-    /** The supply can't bring two pollen closer together than this (s). */
-    public static double BURST_LEAST_GAP_S = 0.11;
+    /**
+     * THE SCORING WINDOW'S SHAPE (ShotWindow): this share of the pollen lands anywhere, whatever its speed, so a few bad ones
+     * at a good speed don't make the window look narrow; and the hive's own shape says how wide it is
+     * (SimShotDatabase.WALL_WINDOW_RPM), sure to about SHOT_WIDTH_SURE_RPM.
+     */
+    public static double SHOT_STRAY = 0.15, SHOT_WIDTH_SURE_RPM = 50;
     /**
      * AUTO ADJUST (tuning/AutoAdjust, 23 Dec 2026): the shooter measures while it shoots how much speed a pollen really takes
      * and how hard the motor really pushes, and counts and times the pollen with that instead of the fixed numbers.
@@ -696,29 +689,27 @@ public class RobotConstants {
      * touch, and pollen 3 needs only ~72 ms of supply behind pollen 2: a supply that stops when it sees the hit is often too
      * late, and the next pollen slips in at a slow flywheel (11-14 % of pollen 3 and 4 LOW in the simulator, the main cause of
      * a burst that is not 4 of 4). So the supply stops when the pollen it let go MUST have touched, POLLEN_STOP_MARGIN_S
-     * before the next one could, and waits for the hit; no hit within POLLEN_AHEAD_WAIT_S: it runs on, and does not stop ahead
-     * again for that pollen. The supply itself always runs at full power. And the time to the next touch counts what the
-     * supply already ran since the last one.
-     * Simulated (README "Stop ahead"): 4 of 4 in ~86 % of the bursts instead of ~74 %, the burst ~0.06 s longer.
-     * false (with POLLEN_TOL_RPM 60): as before.
+     * of travel before the next one could, and waits for the hit; no hit within POLLEN_AHEAD_WAIT_S: it runs on, and does not
+     * stop ahead again for that pollen. The supply itself always runs at full power.
      */
-    public static boolean POLLEN_STOP_AHEAD = true;
-    /** Supply running (s) from the touch of the pollen before ([0]: from the start) to the touch of pollen 1-4: with a stop ... */
-    public static double[] POLLEN_TRAVEL_S     = {0.11, 0.132, 0.071, 0.164};
+    public static double POLLEN_STOP_MARGIN_S = 0.065;
+    public static double POLLEN_AHEAD_WAIT_S  = 0.05;
     /**
-     * ... and without one (measured 19 Dec 2026; both also in tools/physim/PhySim2 as g19, g19run). [0], 23 Dec: the line starts
-     * back at the gate. 27 real bursts: 98-244 ms, median 134, nearly all with a useless stop on the way (~25 ms of running
-     * lost), because this still said 0.03.
+     * How far the supply has to move the line from the touch of the pollen before ([0]: from its start) to the touch of pollen
+     * 1-4: seconds at full speed on 12 V (control/FeedMotor, fitted to 45 real bursts of 23 Dec 2026).
      */
-    public static double[] POLLEN_TRAVEL_RUN_S = {0.11, 0.097, 0.072, 0.067};
-    /** Pollen 1 comes at most this much (s) earlier: before that, no dip of the flywheel is its touch. */
+    public static double[] POLLEN_TRAVEL_S = {0.072, 0.072, 0.068, 0.072};
+    /** Pollen 1 comes at most this much (s of travel) earlier: before that, no dip of the flywheel is its touch. */
     public static double POLLEN_FIRST_EARLY_S = 0.03;
-    /** Full power until the standing supply really turns (s). */
-    public static double SUPPLY_RESTART_S = 0.008;
+    /**
+     * The supply and the intake: up to speed within about this time (s), standing again within this; battery current while
+     * starting (falls as they speed up) and running (A). The logs of 23 Dec: the battery drops 0.8-0.9 V when the supply
+     * starts, 0.4 V more with the intake's push, and the flywheel gains next to nothing meanwhile.
+     */
+    public static double SUPPLY_SPIN_S = 0.06, SUPPLY_STOP_S = 0.02;
+    public static double SUPPLY_START_AMPS = 6.4, SUPPLY_RUN_AMPS = 1.05;
     /** Touch until the hit is seen (s). */
     public static double POLLEN_SEEN_S = 0.06;
-    public static double POLLEN_STOP_MARGIN_S = 0.053;
-    public static double POLLEN_AHEAD_WAIT_S  = 0.05;
     /**
      * After a hit, the speed reading (a 50 ms average) still falls this long (s): until then the next pollen's speed is
      * counted from the speed before the hit, less POLLEN_TAKES_RPM. Before 23 Dec 2026: the supply waited 0.03 s.

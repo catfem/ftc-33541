@@ -218,6 +218,20 @@ public class PhySim2 {
     // the battery drops 0.8-1.1 V at the start: x = 0.7)
     static final double SUPPLY_AMPS = d("samps", 0);
     static double supplySpeed = 0;
+    // -Dline=a,b,c,d (23 Dec): every pollen needs that much travel of the line (s at full speed, 12 V; +- -Dg19s), moved by a
+    // motor that needs -Dspin s to get up to speed at every start and follows the battery (45 real bursts: 0.072 each, 0.06 s).
+    // Replaces -Dgate, -Dg19, -Dg19run. The robot reads the battery every -Dvread s and carries it on with the currents it
+    // knows: the shooter's, with -Dknow=1 (since 23 Dec evening) the supply's and the intake's too.
+    static final double[] LINE = System.getProperty("line") == null ? null
+            : Arrays.stream(System.getProperty("line").split(",")).mapToDouble(Double::parseDouble).toArray();
+    static final double SPIN = d("spin", 0.06);
+    static final boolean KNOW = d("know", 1) > 0;
+    static double lineMoved = 0, ampsAtRead = 0, readVolts = 0, seenSupply = 0, seenIntake = 0;
+    static double shooterAmps() {
+        double r = NOMINAL_VOLTAGE / MOTOR_STALL_AMPS, ke = (NOMINAL_VOLTAGE - MOTOR_FREE_AMPS * r) / (MOTOR_FREE_RPM * 2 * Math.PI / 60);
+        return power * (power * rvolts - ke * meas / SHOOTER_GEAR_RATIO * 2 * Math.PI / 60) / r;
+    }
+    static double motorAmps(double p, double speed) { return p <= 0 ? 0 : p * (6.4 * Math.max(0, p - speed) + 1.05); }
     static double intakeSpeed = 0, hangs = 0;
 
     static double top(double v) { return TODAY ? (PAG * v / 12 - PC) * 1000 / PBG : FREE12 * v / 12; }
@@ -233,7 +247,8 @@ public class PhySim2 {
             if (contactLeft > 0) { double dd = Math.min(contactLeft, contactRate * dt); rpm -= dd; contactLeft -= dd; }
             t += dt;
             intakeSpeed += (pushing > 0 ? (pushing - intakeSpeed) / 0.06 : -intakeSpeed / 0.02) * dt;
-            supplySpeed += (feeding && supplyOn ? (1 - supplySpeed) / 0.06 : -supplySpeed / 0.02) * dt;
+            supplySpeed += (feeding && supplyOn ? ((LINE != null ? volts / 12 : 1) - supplySpeed) / SPIN : -supplySpeed / 0.02) * dt;
+            lineMoved += supplySpeed * dt;
             if (hangs > 0) hangs -= intakeSpeed * dt;
             hist.addLast(new double[]{t, rpm});
             while (hist.peekFirst()[0] < t - SENSOR_AVG) hist.removeFirst();
@@ -248,7 +263,14 @@ public class PhySim2 {
         volts = VOC - 1.6 * power * Math.max(0, 1 - rpm / top(VOC)) - (SUPPLY_AMPS <= 0 ? sagging ? SUPPLY_SAG : 0 : feeding && supplyOn ? SUPPLY_AMPS * 0.166 * (9.2 * (1 - supplySpeed) + 1.5) : 0)
                 - (pushing > 0 ? ISAG * 0.166 * pushing * (9.2 * Math.max(0, pushing - intakeSpeed) + 1.5) : 0)
                 - (contactLeft > 0 ? 0.30 : 0) + (rnd.nextDouble() - 0.5) * 0.06;
-        if (VREAD <= 0 || t >= nextVread) { rvolts = volts; nextVread = t + VREAD; }
+        if (LINE != null) {
+            boolean on = feeding && supplyOn;
+            seenSupply += ((on ? rvolts / 12 : 0) - seenSupply) * Math.min(1, dtLoop / (on ? 0.06 : 0.02));
+            seenIntake += (pushing * rvolts / 12 - seenIntake) * Math.min(1, dtLoop / (pushing > 0 ? 0.06 : 0.02));
+            double amps = shooterAmps() + (KNOW ? motorAmps(on ? 1 : 0, seenSupply) + motorAmps(pushing, seenIntake) : 0);
+            if (t >= nextVread) { readVolts = volts; ampsAtRead = amps; nextVread = t + VREAD; }
+            rvolts = Math.max(6, Math.min(15, readVolts - 0.166 * (amps - ampsAtRead)));
+        } else if (VREAD <= 0 || t >= nextVread) { rvolts = volts; nextVread = t + VREAD; }
         if (MODEL_CONTROL) model.applyGains();
         pid.setCoefficients(SHOOTER_KP, SHOOTER_KI, SHOOTER_KD, SHOOTER_KF, SHOOTER_KS);
         double p = burst.update(t, true, target, meas, power, rvolts, model, feeding, held);
@@ -308,7 +330,9 @@ public class PhySim2 {
         lateNow = u1 < LATE3 || u3 < LATE4 || (!tight && u5 < TAIL3);
         double prog = 0, lag = 0, commit3 = Double.NaN, commit4 = Double.NaN;   // supply running since pollen 1
         prog19 = stand1 = 0;
-        double[] noise19 = new double[4];
+        double[] noise19 = new double[4], needLine = new double[4];
+        double lineAt = lineMoved;
+        if (LINE != null) for (int k = 0; k < 4; k++) needLine[k] = Math.max(0.02, LINE[k] + (k == 0 ? d("line1s", G19S) : G19S) * g());   // -Dline1s: pollen 1's own spread
         for (int k = 1; k < 4; k++) need19[k] = Math.max(0.03, (G19RUN != null ? G19RUN[Math.min(k - 1, G19RUN.length - 1)] : G19[Math.min(k - 1, G19.length - 1)]) + (noise19[k] = G19S * g()))
                 + (k == 2 && u1 < LATE3 ? 0.05 + 0.13 * u2 : 0) + (k == 3 && u3 < LATE4 ? 0.05 + 0.10 * u4 : 0);
         // -Dp2hold=C2: what-if pollen 2 can be held: it is committed after C2 s of supply running
@@ -357,7 +381,11 @@ public class PhySim2 {
             if (Double.isNaN(commit3) && prog >= need3) { commit3 = t; dbgCommit3 = t; dbgNeed3 = need3; }
             if (Double.isNaN(commit4) && prog >= need4) commit4 = t;
             boolean due = false;
-            if (B19) {
+            if (LINE != null) {
+                if (next == 0 && hold) stand1 += dt;
+                due = next < 4 && lineMoved - lineAt >= needLine[next] && (next < 3 || hangs <= 0);
+            }
+            else if (B19) {
                 if (next >= 1 && ((!hold && lag <= 0) || coasting)) prog19 += (coasting ? Math.min(dt, COAST) : dt) * vf;
                 if (next == 0 && !hold && lag <= 0) ran1 += dt;
                 if (next == 0 && hold) stand1 += dt;
@@ -377,6 +405,7 @@ public class PhySim2 {
                     else if (burst.getNextBall() < next) slipRun++;
                 }
                 if (B19) { prog19 = 0; stackAt[next] = !hold; vfAt[next] = vf; }
+                lineAt = lineMoved;
                 arrT[next] = t;
                 trueExit[next] = rpm;
                 if (next >= 1 && !Double.isNaN(restartT[next])) travelK.get(next).add(t - restartT[next]);
@@ -415,12 +444,16 @@ public class PhySim2 {
     // -Drange=, -Dbearing=, -Dshoterr=: a burst from somewhere else than the wall (NaN: today's burst)
     static final double RANGE = d("range", Double.NaN), BEARING = d("bearing", 0);
     static double farther = 0;
+    // -Dspotlo=, -Dspothi= (with -Drange, instead of -Dshoterr): how far the window's low and high edge really are from the
+    // wall's there (shot_presets.cjs prints both)
+    static final double SPOT_LO = d("spotlo", 0), SPOT_HI = d("spothi", 0);
     static BurstController newBurst() {
         if (System.getProperty("forget") != null) AutoAdjust.forget();   // -Dforget=1: every new run starts from the normal numbers
         BurstController b = new BurstController();
         if (Double.isNaN(RANGE)) return b;
         b.setSpot(RANGE, BEARING);
         farther = new org.firstinspires.ftc.teamcode.subsystems.DistanceSpeed().rpm(RANGE, BEARING) + d("shoterr", 0);
+        if (System.getProperty("spotlo") != null) farther = 0;
         return b;
     }
 
@@ -429,7 +462,7 @@ public class PhySim2 {
         for (int k = 0; k < 4; k++) {
             double base = LAND_TRUE ? trueExit[k] + BIAS[k] : !Double.isNaN(measExit[k]) ? measExit[k] : trueExit[k];
             double x = base - farther + (B19 && stackAt[k] ? STACK * vfAt[k] : 0) + SHIFT[k] + SIGMA * g();
-            st[k] = x < LO ? BallReport.Status.LOW : x > HI ? BallReport.Status.HIGH : BallReport.Status.IN;
+            st[k] = x < LO + SPOT_LO ? BallReport.Status.LOW : x > HI + SPOT_HI ? BallReport.Status.HIGH : BallReport.Status.IN;
             if (rnd3.nextDouble() < RANDOM) {                                // lands at random (19 Dec fit)
                 double u = rnd3.nextDouble();
                 st[k] = u < 1 / 3.0 ? BallReport.Status.LOW : u < 2 / 3.0 ? BallReport.Status.IN : BallReport.Status.HIGH;
@@ -446,8 +479,8 @@ public class PhySim2 {
         rnd = new Random(Long.parseLong(a[2]));
         rnd2 = new Random(1000 + Long.parseLong(a[2]));
         rndHang = new Random(9000 + Long.parseLong(a[2]));
-        // -Dfirst=s: when the robot expects pollen 1 (POLLEN_TRAVEL_S[0], POLLEN_TRAVEL_RUN_S[0])  -Dfirstearly=s (POLLEN_FIRST_EARLY_S)
-        POLLEN_TRAVEL_S[0] = POLLEN_TRAVEL_RUN_S[0] = d("first", POLLEN_TRAVEL_RUN_S[0]);
+        // -Dfirst=s: when the robot expects pollen 1 (POLLEN_TRAVEL_S[0])  -Dfirstearly=s (POLLEN_FIRST_EARLY_S)
+        POLLEN_TRAVEL_S[0] = d("first", POLLEN_TRAVEL_S[0]);
         POLLEN_FIRST_EARLY_S = d("firstearly", POLLEN_FIRST_EARLY_S);
         INTAKE_PUSH_POWER = d("pushpower", INTAKE_PUSH_POWER);
         INTAKE_PUSH_S = d("push", INTAKE_PUSH_S);
@@ -473,9 +506,6 @@ public class PhySim2 {
         SHOT_ON_RPM *= ds; SHOT_OFF_RPM *= ds; SHOT_MIN_FALL_RPM *= ds; SHOT_POLLEN_RPM *= ds; SHOT_NEXT_RPM *= ds; SHOT_TOUCH_ON_RPM *= ds; SHOT_TOUCH_FALL_RPM *= ds;
         SHOOTER_NEAR_RPM = d("target", 5000);
         BURST_PER_POLLEN = d("perpollen", 1) > 0;          // -Dperpollen=0: the 18 Dec nonstop burst
-        // -Dlead=s (all pollen) or -Dleads=s2,s3,s4 (POLLEN_LEAD_S per pollen)
-        if (System.getProperty("lead") != null) Arrays.fill(POLLEN_LEAD_S, 1, POLLEN_LEAD_S.length, d("lead", 0.06));
-        if (System.getProperty("leads") != null) { String[] q = System.getProperty("leads").split(","); for (int k = 0; k < 3; k++) POLLEN_LEAD_S[k + 1] = Double.parseDouble(q[k]); }
         POLLEN_EARLY_STOP = d("early", POLLEN_EARLY_STOP ? 1 : 0) > 0;   // -Dearly=0: stop only on the sure hit
         POLLEN_TOL_RPM = d("tol", POLLEN_TOL_RPM);
         BATTERY_START_RPM_PER_V = d("battrim", BATTERY_START_RPM_PER_V);   // -Dbattrim=0: no high-battery trim
@@ -621,8 +651,8 @@ public class PhySim2 {
                 BurstController.perPollen() ? "ON" : "off", burst.getAims()[0], burst.getAims()[1], burst.getAims()[2], burst.getAims()[3]);
         double[] trv = new double[4];
         for (int k = 1; k <= 3; k++) { List<Double> l = new ArrayList<>(travelK.get(k)); Collections.sort(l); trv[k] = l.isEmpty() ? Double.NaN : 1000 * l.get(l.size() / 2); }
-        System.out.printf(Locale.US, "   restart -> contact pollen 2/3/4: median %.0f / %.0f / %.0f ms (held pollen) | POLLEN_LEAD_S %.3f %.3f %.3f%n",
-                trv[1], trv[2], trv[3], POLLEN_LEAD_S[1], POLLEN_LEAD_S[2], POLLEN_LEAD_S[3]);
+        System.out.printf(Locale.US, "   restart -> contact pollen 2/3/4: median %.0f / %.0f / %.0f ms (held pollen)%n",
+                trv[1], trv[2], trv[3]);
         if (log != null) log.close();
         if (pollenLog != null) pollenLog.close();
     }

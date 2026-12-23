@@ -333,7 +333,7 @@ restart → hit seen" per pollen; the hit is seen ~40 ms after the touch.
 **Only simulated so far, not tried on the robot.** Asked for: 4/4 every time, and the shortest
 burst. What changed, all of it set together in the simulator:
 
-- **The supply stops ahead** (`POLLEN_STOP_AHEAD`). With the pollen landing evenly (the robot since
+- **The supply stops ahead** (`POLLEN_STOP_MARGIN_S`). With the pollen landing evenly (the robot since
   its screws are tight), most bursts that were not 4 of 4 had pollen 3 or 4 slip in right behind the
   one before: the robot sees a hit ~60 ms after the touch, and pollen 3 needs only ~72 ms of supply
   behind pollen 2. Now the supply stops when the pollen on its way must have touched, waits up to
@@ -367,8 +367,7 @@ Simulated (5 seeds × 80 bursts, 18 ms loop; scatter = how much one shot's landi
 What makes it faster still, in this order: **a full battery** (13.2 instead of 12.4 V: 0.3 s), and
 **reports from shots near the top of pollen 1's window**: raise pollen 1's trim (gamepad 2 dpad) by
 25-75 rpm for a few bursts and report them. If they go in, the robot learns that pollen 1 may leave
-faster, and every 50 rpm saves ~30 ms. To go back to the old burst: `POLLEN_STOP_AHEAD = false`,
-`POLLEN_TOL_RPM = 60`, `BURST_TIME_WEIGHT = 0`. No code gets to 100%: what is left are pollen that
+faster, and every 50 rpm saves ~30 ms. No code gets to 100%: what is left are pollen that
 slip past the standing supply and the scatter itself.
 
 ### Auto adjust (23 Dec 2026): the shooter corrects itself when a pollen takes too much or the speed isn't reached
@@ -459,8 +458,8 @@ had a useless stop before pollen 1, the supply stood for 0.18 s (median), for tw
 - at ~75 ms the supply stopped to wait for a hit that couldn't come yet;
 - at 40-70 ms the supply's own start current made the flywheel dip, and that was taken for pollen 1's touch.
 
-Now it expects pollen 1 after 0.11 s (`POLLEN_TRAVEL_S[0]`, `POLLEN_TRAVEL_RUN_S[0]`: what the logs give for a supply that doesn't stop on the way), counted from
-what the supply really ran, and ignores dips earlier than 0.08 s (`POLLEN_FIRST_EARLY_S`). A sure hit still stops the supply at any time.
+Now it expects pollen 1 after ~0.11 s (`POLLEN_TRAVEL_S[0]`; since the evening counted as travel, see the next section), counted from
+what the supply really ran, and ignores dips much earlier (`POLLEN_FIRST_EARLY_S`). A sure hit still stops the supply at any time.
 
 Simulated (24 seeds x 60 bursts each; 0.11, 0.125 and 0.14 are equally good):
 
@@ -475,6 +474,53 @@ The real robot stood longer than the simulated one, so it may gain more. If the 
 `supply` is 1 until 60 ms before `hits` becomes 1.
 
 Simulate: `-Dgate=1 -Df0=0.08 -Dfs=0.05 -Dsamps=0.7 -Dvread=0.25 -Disag=0.7`, `-Dfirst=0.03 -Dfirstearly=1` (as before).
+
+### The whole opening counts, and the burst waits less (23 Dec 2026, evening)
+
+**Only simulated so far, not tried on the robot.** Asked for: aim for "inside", not for one best speed; a speed window instead of a fixed
+speed; as short as possible with 4 of 4 in; the hive's real shape; and bursts with a wrong timing since the intake push.
+
+**What the logs of 23 Dec 15:46-16:04 show (19 bursts):**
+
+- The intake push works: 17 of 18 full bursts had all 4 out (before: 8 of 14).
+- **The push does cost battery**, as the team guessed: with it the battery falls to 10.4-10.95 V when a burst starts, without it to ~11.3 V. The supply then
+  starts slower, pollen 2 needed 131 ms of supply instead of 101 ms, and the fixed times in the code were wrong: 17 of 18 bursts had a useless
+  supply stop before pollen 3 (72 ms on average), 7 of 18 before pollen 2.
+- **In 9 of the 19 bursts the speed by distance was wrong** (−109 to +294 rpm): the OpMode was started with INIT in the middle of the field instead of at the
+  robot's start spot, so the robot thought it stood beside the hive.
+
+**What changed:**
+
+- **The feed counts travel, not time** (`control/FeedMotor`, `POLLEN_TRAVEL_S`). Every pollen needs about the same travel of the line, ~0.07 s at full speed on 12 V.
+  The supply needs ~0.06 s to get up to speed at every start and follows the battery. The robot also counts what the supply and the intake take from the battery.
+- **The flywheel gains next to nothing while the supply starts**, so the robot waits for the speed the pollen will really have when it arrives.
+- **A speed window per pollen.** A pollen goes as soon as it will arrive inside its window, and the flywheel speeds on to the window's upper end meanwhile, so the next
+  one has less to win back. Pollen 1 no longer waits for the exact start speed either.
+- **The window is an average over everything the reports allow** (`ShotWindow.fit`), not the single best fit, which put the low edge ~80 rpm off. The hive's shape says how wide
+  it is (471 rpm at the wall), and a few strays no longer make it look narrow.
+- **Pollen 4 is not aimed higher any more.** 9 of its 28 reports are LOW, just as often at 4414 as at 4329 rpm. So more speed doesn't help those; waiting for it only cost time.
+- **The hive is a house, not a square** (`tools/physim/hive.cjs`): sloped roof, side walls, and pollen that bounce off the rim, the roof and the back wall. The robot now knows the
+  lowest and the highest speed for every distance and angle, see [Speed by distance](#shot-light-21-dec-2026).
+- **Beside the hive, right under it and beyond 74 in the speed no longer changes**: nothing goes in from there, so the position must be wrong.
+
+Simulated with the supply as measured (old = `c3c0402`; 4 possible true windows, 960 bursts per row):
+
+| Battery at rest | 4 of 4 old | new | Trigger → pollen 4 old | new |
+|---|---|---|---|---|
+| 11.5 V | 51% | 62% | 1.82 s | 1.80 s |
+| 11.8 V | 70% | 78% | 1.55 s | 1.44 s |
+| 12.1 V | 77% | 83% | 1.28 s | 1.20 s |
+| 12.4 V | 69% | 86% | 1.07 s | 1.05 s |
+| 12.7 V | 72% | 83% | 0.95 s | 0.97 s |
+| 13.0 V | 68% | 85% | 0.85 s | 0.87 s |
+
+INIT in the middle of the field, 12.6 V: 14 → 84%. From 34 in at 60°: 34 → 55%. If the supply took nothing from the battery (the simulator before today) 4 of 4 is the same, but the new
+burst is ~0.08 s slower. Whole autos take the same time as before.
+
+**What is left is the flywheel winning back ~330 rpm three times.** Faster only with a fuller battery (12.6 instead of 11.8 V: 0.5 s) or less loss in the wiring. The intake push costs
+0.06-0.11 s; `INTAKE_PUSH_S = 0.2` would save about half of that, if the 4th pollen still comes up then. `BURST_TIME_WEIGHT` 0.6 instead of 0.25: ~0.1 s faster on a low battery, ~10% fewer 4 of 4.
+
+Simulate: `-Dline=0.072,0.072,0.068,0.072 -Dg19s=0.018 -Dsamps=0.7 -Disag=0.7 -Dvread=0.055`; away from the wall `-Drange= -Dbearing= -Dspotlo= -Dspothi=`.
 
 ### Where the burst time goes (19 Dec evening, old cross-bar, 4/4 tune)
 
@@ -1503,14 +1549,19 @@ team tuned (0 change). Everywhere else each of the 4 pollen gets the same change
 
 | Distance to the opening (in) | 28 | 30 | 32 | 34 | 36 | 38 | 40 | 42 | 44 | 46 | 48 (wall) |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Speed change (rpm) | +207 | +114 | +30 | −23 | −54 | −67 | −68 | −65 | −53 | −31 | −4 |
-| Pollen in, of 4 | 2.1 | 2.5 | 2.7 | 2.9 | 3.0 | 3.0 | 3.0 | 3.0 | 3.0 | 2.9 | 2.9 |
+| Speed change (rpm) | +300 | +154 | +44 | −20 | −56 | −72 | −72 | −65 | −54 | −32 | −4 |
+| Window that goes in, straight on (rpm wide) | 505 | 559 | 577 | 575 | 563 | 550 | 538 | 531 | 518 | 496 | 474 |
+| The same from 40° to the side | 305 | 388 | 450 | 476 | 491 | 502 | 502 | 497 | 489 | 477 | 464 |
+
+(23 Dec: with the hive's real shape and the bounces, `tools/physim/hive.cjs`. The burst uses the middle and the width. Expected with one speed for all 4: 2.0 of 4 at 30 in, 2.7 at 34 in, 3.0 from 38 to 46 in.)
+
 
 - **Distances** are from the robot centre to the middle of the raised opening, along the floor. The
   wall is the farthest straight-on spot. At an angle the robot can stand farther away, up to 69 in,
   and needs up to about 300 rpm more there.
-- **Closer than 28 in (44 in from the hive's pivot) no speed scores 2 of 4.** The shot is steep
-  (67.5°), so the pollen hit the lip while still climbing. The light is red there.
+- **Closer than 30 in (46 in from the hive's pivot) no speed scores 2 of 4.** The shot is steep
+  (68°), so the pollen hit the lip while still climbing. The light is red there.
+- **Beside the hive (70-80° and more), under it and beyond 66-74 in the change fades to 0:** nothing goes in from there.
 - **The light** is green wherever the right speed gets 2 of 4 or more in, and the Driver Station shows that
   speed. It turns red if the battery can't give it, and says how many rpm are missing.
 - **It needs** a position (Odometry Setup), the right cell on gamepad 2, and the A speed. With Y, saved

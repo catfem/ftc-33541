@@ -6,6 +6,7 @@ import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
+import org.firstinspires.ftc.teamcode.control.FeedMotor;
 import org.firstinspires.ftc.teamcode.subsystems.BallCounter;
 import org.firstinspires.ftc.teamcode.subsystems.BallGate;
 import org.firstinspires.ftc.teamcode.subsystems.BallSensor;
@@ -54,6 +55,7 @@ public class Robot {
     private final ElapsedTime voltageTimer = new ElapsedTime();
     private double voltage = 12.0;        // best estimate this loop (what everything uses)
     private double voltRead = 12.0;       // last real reading
+    private final FeedMotor supplyMotor = new FeedMotor(), intakeMotor = new FeedMotor();
     private double ampsAtRead = 0;        // current the robot could see at that reading
     private int voltReads = 0;
 
@@ -99,7 +101,10 @@ public class Robot {
 
         // Battery: a read is a separate hub command (~3-4 ms), so read often only while the
         // shooter needs it, and carry the reading with the currents the robot can see.
-        double ampsNow = drive.batteryAmps(voltage) + shooter.batteryAmps(voltage);
+        double now = System.nanoTime() / 1e9;
+        supplyMotor.update(now, supply.getPower(), voltage);
+        intakeMotor.update(now, intake.getPower(), voltage);
+        double ampsNow = drive.batteryAmps(voltage) + shooter.batteryAmps(voltage) + supplyMotor.amps() + intakeMotor.amps();
         double period = shooter.isEnabled() ? VOLT_PERIOD_SHOOTING_S : VOLT_PERIOD_S;
         if (voltageTimer.seconds() >= period) {
             double v = voltageSensor.getVoltage();

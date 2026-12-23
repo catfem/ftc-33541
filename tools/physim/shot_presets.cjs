@@ -1,16 +1,20 @@
 // Rebuilds the TeleOp shot presets (SimShotDatabase.java):   node tools/physim/shot_presets.cjs
 //
 // Hive:   Competition Manual figures 9-8 to 9-11. The raised cell's opening is a house-shaped window
-//         tilted 30 degrees back from vertical: 20 in wide, lip 53.5 in up, peak 65.6 in up.
+//         tilted 30 degrees back from vertical: 20 in wide, lip 53.5 in up, peak 65.6 in up. A pollen may touch
+//         the lip, a roof edge or a wall and still end inside (hive.cjs: 3-D bounces), or hop out again.
 // Shot:   the pollen leaves the CAD's exit 10.6 in up and flies with drag and topspin.
 // Fit:    launch angle and exit speed are not measured. Hundreds of
 //         combinations are weighed by how well they explain the team's 120 reported pollen; the
 //         presets average over the ones that do, so a spot is good only if it is good for all of them.
+// Window: the lowest and the highest speed that go in, at every distance and angle: from the side the opening is
+//         narrower and its roof lower, so it is not the wall's window moved by some rpm.
 // Score:  expected pollen in, out of 4, with the measured landing scatter and small aim errors.
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { Worker, isMainThread, parentPort, workerData } = require('node:worker_threads');
+const hive = require('./hive.cjs');
 
 const IN = 0.0254, G = 9.81, RHO = 1.204, RAD = Math.PI / 180;
 const BALL_R = 1.4, BALL_M = 0.0245, BALL_AREA = Math.PI * (BALL_R * IN) ** 2;
@@ -48,7 +52,9 @@ const REPORTS = (
 // The team shot all of them with the robot's back against the field wall, straight at the hive: robot
 // centre to the floor under the hive's pivot, in inches.
 const REPORT_SPOT_IN = INIT_X;
-const SIGMA = [100, 210];                             // landing scatter (rpm), fitted; 21 Dec fit: 134
+const SIGMA = [40, 210];                              // landing scatter (rpm), fitted; 21 Dec fit: 134
+const STRAY = 0.3;                                    // up to this share lands badly at any speed, fitted
+const BOUNCE = [0.35, 0.45, 0.55], GRIP = 0.25;       // off the hive's panels: not measured, fitted (more than 0.57 would hop out again)
 
 const RPM0 = 3600, RPM_STEP = 40, RPM_N = 56;         // rolling-speed grid (share x rpm)
 const SHOTS = 64, AIM = [[-4, 0.25], [0, 0.5], [4, 0.25]];   // fitted shots; aim error (deg) and weight
@@ -57,8 +63,8 @@ const MIN_R = 14, MAX_R = 80, BEARING_STEP = 2.5, BEARINGS = 360 / BEARING_STEP;
 const SPOT_STEP = 10;                                 // a best spot every this many degrees
 // Green: at least 90% of what the best spot at that speed gets, and never under 2 of 4.
 const GREEN_SHARE = 0.9, GREEN_MIN = 2;
-// Speed by distance: the best speed at every spot, as rpm more or less than at the reports' spot. The
-// flywheel holds ~4700 on a charged battery with room to recover, so no spot may ask for more.
+// Speed by distance: the lowest and highest speed that go in at every spot, as rpm more or less than at the reports' spot.
+// The light: the flywheel holds ~4700 on a charged battery with room to recover, so no green spot may need more.
 const TOP_RPM = 4700, AIM_R0 = 14, AIM_R_STEP = 2, AIM_ROWS = 34, AIM_B0 = -60, AIM_B_STEP = 10, AIM_COLS = 13;
 
 function rng(a) {
@@ -89,15 +95,30 @@ function flight(rollRpm, angle, spin, cd) {
         if (i % 2 === 0) out.push(x / IN, z / IN);
         if (z < 0) break;
     }
-    return Float64Array.from(out);
+    const f = Float64Array.from(out);
+    f.turn = surface / r;                             // topspin, rad/s
+    return f;
 }
 
-// Is a point of the opening's plane inside it? up: from the lip along the opening; margin: how far
-// the pollen centre must stay from the edges.
-function insideOpening(side, up, margin) {
-    if (up < margin || Math.abs(side) > HALF_W - margin) return false;
-    const slope = (PEAK_H - WALL_H) / HALF_W;
-    return up < PEAK_H - slope * Math.abs(side) - margin * Math.hypot(1, slope);
+// Does a pollen stay in the cell that crosses the opening's plane at (side, up) with this speed (in/s: along the floor plan
+// in direction (cos, sin), and upward)? Near an edge its bounces decide, looked up for the nearest 0.5 in, 5 deg and 20 in/s.
+const seen = new Map();
+function stays(side, up, vh, vz, cos, sin, turn, bounce) {
+    if (up < -hive.R || up > PEAK_H + hive.R || Math.abs(side) > HALF_W + hive.R) return false;
+    const s = Math.round(side * 2), w = Math.round(up * 2), t = Math.round(turn / 30);
+    let a = Math.round(Math.atan2(sin, -cos) / RAD / 5);
+    const e = Math.round(Math.atan2(vz, vh) / RAD / 5), v = Math.max(2, Math.round(Math.hypot(vh, vz) / 20)), flip = a < 0 ? -1 : 1;
+    a *= flip;
+    const key = ((((((bounce * 64 + a) * 64 + e + 32) * 32 + v) * 16 + t) * 64 + flip * s + 32) * 64) + w + 8;
+    let r = seen.get(key);
+    if (r === undefined) {
+        const ca = -Math.cos(a * 5 * RAD), sa = Math.sin(a * 5 * RAD), h = v * 20 * Math.cos(e * 5 * RAD), z = v * 20 * Math.sin(e * 5 * RAD);
+        const speed = [h * ca * C30 + z * S30, h * sa, z * C30 - h * ca * S30], back = (hive.R + 0.3) / Math.max(5, -speed[0]);
+        r = speed[0] < -5 && hive.follow([-speed[0] * back, flip * s / 2 - speed[1] * back, w / 2 - speed[2] * back], speed,
+            [-sa * t * 30 * C30, ca * t * 30, sa * t * 30 * S30], BOUNCE[bounce], GRIP) === 0;
+        seen.set(key, r);
+    }
+    return r;
 }
 
 // ---- which shots explain the reports
@@ -112,21 +133,21 @@ function fitShots() {
         // Launch 68 +- 2.3 deg, spin 0.81 +- 0.12: exit2d.py's contact model over unknown grip, bounce and
         // stiffness, keeping the cases whose exit speed can reach the hive.
         const angle = 67.8 + 2.3 * gauss(), spin = Math.min(1, 0.81 + 0.12 * gauss()), cd = 0.45 + 0.15 * random();
-        const margin = 0.3 + 0.9 * random(), sigma = SIGMA[0] + (SIGMA[1] - SIGMA[0]) * random();
+        const bounce = Math.floor(BOUNCE.length * random()), sigma = SIGMA[0] + (SIGMA[1] - SIGMA[0]) * random(), stray = STRAY * random();
         const flights = Array.from({ length: RPM_N }, (_, i) => flight(RPM0 + i * RPM_STEP, angle, spin, cd));
         // straight in front of the cell: which rolling speeds go in
         for (const off of [-1, 0, 1]) {                // the wall and the CAD are good to about an inch
             const distance = REPORT_SPOT_IN - EXIT_AHEAD + off;
             let lo = NaN, hi = NaN;
             flights.forEach((f, i) => {
-                if (straightIn(f, distance, margin) === 0) { if (isNaN(lo)) lo = i; hi = i; }
+                if (straightIn(f, distance, bounce) === 0) { if (isNaN(lo)) lo = i; hi = i; }
             });
             if (isNaN(lo)) continue;
             for (let share = 0.90; share <= 1.12; share += 0.01) {
                 const a = (RPM0 + (lo - 0.5) * RPM_STEP) / share, b = (RPM0 + (hi + 0.5) * RPM_STEP) / share;
                 if (Math.abs((a + b) / 2 - 4380) > 250) continue;
-                const [cost, shift] = explain(a, b, sigma);
-                all.push({ angle, spin, cd, margin, sigma, share, distance, lo: a, hi: b, cost,
+                const [cost, shift] = explain(a, b, sigma, stray);
+                all.push({ angle, spin, cd, bounce, sigma, stray, share, distance, lo: a, hi: b, cost,
                     // pollen k lands as if it left this much faster than pollen 1's speed
                     offset: mean.map((m, k) => m - mean[0] + shift[k]) });
             }
@@ -146,14 +167,14 @@ function fitShots() {
 }
 
 // Straight shot from this far in front of the pivot: -1 low, 0 in, 1 high.
-function straightIn(f, distance, margin) {
+function straightIn(f, distance, bounce) {
     let d0 = 1, up0 = 0;
     for (let i = 0; i < f.length; i += 2) {
         const x = distance - f[i] - LIP_X, z = EXIT_Z + f[i + 1] - 53.5;
         const d = x * C30 + z * S30, up = z * C30 - x * S30;
         if (d <= 0) {
             const at = i ? up0 + (up - up0) * d0 / (d0 - d) : up;
-            return insideOpening(0, at, margin) ? 0 : at < PEAK_H / 2 ? -1 : 1;
+            return i && stays(0, at, (f[i] - f[i - 2]) / 0.004, (f[i + 1] - f[i - 1]) / 0.004, -1, 0, f.turn, bounce) ? 0 : at < PEAK_H / 2 ? -1 : 1;
         }
         d0 = d; up0 = up;
     }
@@ -162,7 +183,7 @@ function straightIn(f, distance, margin) {
 
 // -log likelihood of the reports for a scoring window lo..hi (pollen 1's speed), with each later
 // pollen's own shift (drawn toward 0), and those shifts.
-function explain(lo, hi, sigma) {
+function explain(lo, hi, sigma, stray) {
     let cost = 0;
     const shifts = [0];
     for (let k = 0; k < 4; k++) {
@@ -172,7 +193,8 @@ function explain(lo, hi, sigma) {
             for (const r of REPORTS) {
                 if (r.pollen !== k) continue;
                 const low = phi((lo - r.rpm - shift) / sigma), high = 1 - phi((hi - r.rpm - shift) / sigma);
-                c -= Math.log(Math.max(1e-9, r.result === 'L' ? low : r.result === 'H' ? high : 1 - low - high));
+                const p = r.result === 'L' ? [low, 0.45] : r.result === 'H' ? [high, 0.25] : [1 - low - high, 0.3];
+                c -= Math.log(Math.max(1e-9, (1 - stray) * p[0] + stray * p[1]));
             }
             if (c < best) { best = c; bestShift = shift; }
         }
@@ -207,7 +229,7 @@ function hitsFrame(x, y, z) {
 }
 
 // Red's hive (y -12.75), its +x cell raised. Direct shot in, whichever way blue's hive is tipped?
-function goesIn(f, ex, ey, cos, sin, margin, mirror) {
+function goesIn(f, ex, ey, cos, sin, bounce, mirror) {
     let d0 = -1, i = 0, crossed = 0, side = 0, up = 0;
     // first where it comes down through the opening's plane: most shots are decided there
     for (; i < f.length; i += 2) {
@@ -217,11 +239,12 @@ function goesIn(f, ex, ey, cos, sin, margin, mirror) {
             side = ey + s * sin + HIVE_Y;
             up = (EXIT_Z + h - 53.5) * C30 - (ex + s * cos - LIP_X) * S30;
             crossed = i;
-            if (insideOpening(side, up, margin)) break;
+            if (stays(side, up, (f[i] - f[i - 2]) / 0.004, (f[i + 1] - f[i - 1]) / 0.004, cos, sin, f.turn, bounce)) break;
+            crossed = 0;
         }
         d0 = d;
     }
-    if (!crossed || !insideOpening(side, up, margin)) return false;
+    if (!crossed) return false;
     for (i = 2; i < crossed; i += 2) {
         const x = ex + f[i] * cos, y = ey + f[i] * sin, z = EXIT_Z + f[i + 1];
         if (z < 23) {
@@ -229,7 +252,7 @@ function goesIn(f, ex, ey, cos, sin, margin, mirror) {
             if (z < 20) continue;
         }
         if (Math.abs(x) > 30 || Math.abs(y) > 30) continue;
-        const front = (x - LIP_X) * C30 + (z - 53.5) * S30 > 0;
+        const front = (x - LIP_X) * C30 + (z - 53.5) * S30 > -BALL_R;     // at its opening: stays() has decided
         if (!front && hitsCell(x, y, z, -HIVE_Y, 1, true)) return false;
         if (hitsCell(x, y, z, -HIVE_Y, -1, false) || hitsFrame(x, y, z)) return false;
         for (const dir of [-1, 1]) if (hitsCell(x, y, z, HIVE_Y, dir, true) || hitsCell(x, y, z, HIVE_Y, dir, false)) return false;
@@ -262,18 +285,35 @@ function scoreSpot(shots, cell, range, bearing) {
     const x = CELL_X + range * Math.cos(a), y = -HIVE_Y + range * Math.sin(a);
     const heading = cell === 1 ? -a : a + Math.PI;
     if (cell !== 2 && !fits(mirror * x, y, heading, SLACK)) return null;
-    const score = new Float64Array(SPEEDS.length);
-    for (const shot of shots) for (const [error, weight] of AIM) {
+    const score = new Float64Array(SPEEDS.length), windows = [];
+    for (const shot of shots) { const inside = new Float64Array(RPM_N); windows.push(inside); for (const [error, weight] of AIM) {
         const h = a + Math.PI + error * RAD, c = Math.cos(h), s = Math.sin(h), left = EXIT_LEFT * mirror;
         const ex = x + EXIT_AHEAD * c - left * s, ey = y + EXIT_AHEAD * s + left * c;
         for (let i = 0; i < RPM_N; i++) {
-            if (!goesIn(shot.flights[i], ex, ey, c, s, shot.margin, mirror)) continue;
-            for (let v = 0; v < SPEEDS.length; v++) score[v] += weight * shot.mass[v * RPM_N + i];
+            if (!goesIn(shot.flights[i], ex, ey, c, s, shot.bounce, mirror)) continue;
+            inside[i] += weight;
+            for (let v = 0; v < SPEEDS.length; v++) score[v] += weight * (1 - shot.stray) * shot.mass[v * RPM_N + i];
         }
-    }
+    } }
+    // strays land anywhere, whatever the speed: three of ten still go in
+    const stray = shots.reduce((t, shot) => t + shot.stray, 0);
+    if (score.some(v => v > 0)) for (let v = 0; v < SPEEDS.length; v++) score[v] += 4 * 0.3 * stray;
     const mean = score.map(v => v / shots.length);
     mean.fits = cell === 2 || fits(mirror * x, y, heading, 0);
+    if (cell === 2) mean.windows = shots.map((shot, n) => windowOf(windows[n], shot.share));
     return mean;
+}
+// The longest run of speeds that go in from here with at least half of the aim errors: [lowest, highest] rpm, or null.
+function windowOf(inside, share) {
+    let best = null;
+    for (let i = 0; i < RPM_N; i++) {
+        if (inside[i] < 0.5) continue;
+        let j = i, sum = 0;
+        while (j < RPM_N && inside[j] >= 0.5) sum += inside[j++];
+        if (!best || sum > best[2]) best = [i, j - 1, sum];
+        i = j;
+    }
+    return best && [(RPM0 + (best[0] - 0.5) * RPM_STEP) / share, (RPM0 + (best[1] + 0.5) * RPM_STEP) / share];
 }
 function prepare(shots) {
     for (const s of shots) {
@@ -293,7 +333,7 @@ if (!isMainThread) {
     const shots = prepare(workerData.shots), out = [];
     for (const [cell, range, b] of workerData.spots) {
         const score = scoreSpot(shots, cell, range, b * BEARING_STEP - 180);
-        out.push([cell, range, b, score, score?.fits]);
+        out.push([cell, range, b, score, score?.fits, score?.windows]);
     }
     parentPort.postMessage(out);
 } else if (require.main === module) {
@@ -311,8 +351,8 @@ async function survey(shots) {
         w.on('message', done); w.on('error', fail);
     })));
     const map = [[], [], []];
-    for (const [cell, r, b, score, fits] of parts.flat()) {
-        if (score) score.fits = fits;
+    for (const [cell, r, b, score, fits, windows] of parts.flat()) {
+        if (score) Object.assign(score, { fits, windows });
         (map[cell][r] ??= [])[b] = score;
     }
     return map;
@@ -356,12 +396,14 @@ function bestSpeed(score) {
     while (b < top && score[b + 1] >= score[m] - 0.05) b++;
     return [(SPEEDS[a] + SPEEDS[b]) / 2, score[m]];
 }
-// Best speed per range (rows) and bearing (columns) minus the one at the reports' spot. Spots where next
-// to nothing goes in take their neighbour's, so the flywheel never jumps while driving through them.
-function speedTable(rows, wallRpm) {
+// The window's lowest (edge 0) or highest (edge 1) speed per range (rows) and bearing (columns), rpm more than at the reports'
+// spot: the middle of what the fitted shots say, each against its own window there. Spots where half of them can't go in
+// at all take their neighbour's, so the flywheel never jumps while driving through them.
+function windowTable(rows, wall, edge) {
     const grid = Array.from({ length: AIM_ROWS }, (_, i) => Array.from({ length: AIM_COLS }, (_, j) => {
-        const [rpm, pollen] = bestSpeed(rows[AIM_R0 + i * AIM_R_STEP][(AIM_B0 + j * AIM_B_STEP + 180) / BEARING_STEP]);
-        return pollen >= 1 ? rpm : NaN;
+        const windows = rows[AIM_R0 + i * AIM_R_STEP][(AIM_B0 + j * AIM_B_STEP + 180) / BEARING_STEP].windows;
+        const d = windows.map((w, n) => w && w[edge] - wall[n][edge]).filter(v => v !== null).sort((x, y) => x - y);
+        return d.length > windows.length / 2 ? d[d.length >> 1] : NaN;
     }));
     const fill = (line, get, set) => {                // nearest known value along one line
         const known = line.filter(i => !isNaN(get(i)));
@@ -371,10 +413,10 @@ function speedTable(rows, wallRpm) {
     for (const j of all(AIM_COLS)) fill(all(AIM_ROWS), i => grid[i][j], (i, v) => { grid[i][j] = v; });
     for (const i of all(AIM_ROWS)) fill(all(AIM_COLS), j => grid[i][j], (j, v) => { grid[i][j] = v; });
     const at = (i, j) => grid[Math.max(0, Math.min(AIM_ROWS - 1, i))][Math.max(0, Math.min(AIM_COLS - 1, j))];
-    return grid.map((row, i) => row.map((_, j) => {    // smoothed over the neighbours: the steps are 12.5 rpm
+    return grid.map((row, i) => row.map((_, j) => {    // smoothed over the neighbours
         let sum = 0;
         for (const [di, wi] of [[-1, 1], [0, 2], [1, 1]]) for (const [dj, wj] of [[-1, 1], [0, 2], [1, 1]]) sum += wi * wj * at(i + di, j + dj);
-        return Math.round(sum / 16 - wallRpm);
+        return sum / 16;
     }));
 }
 
@@ -393,9 +435,13 @@ async function main() {
 
     // speed by distance
     const wall = REPORT_SPOT_IN - CELL_X, k = (wall - AIM_R0) / AIM_R_STEP, i0 = Math.floor(k);
-    let speeds = speedTable(free, 0);
-    const mid = -AIM_B0 / AIM_B_STEP, wallRpm = speeds[i0][mid] + (k - i0) * (speeds[i0 + 1][mid] - speeds[i0][mid]);
-    speeds = speeds.map(row => row.map(v => Math.round(v - wallRpm)));
+    const mid = -AIM_B0 / AIM_B_STEP, straight = [46, 48, 50].map(r => free[r][180 / BEARING_STEP].windows);
+    const wallWindow = shots.map((_, n) => [0, 1].map(e => straight.reduce((t, w) => t + w[n][e], 0) / straight.length));
+    const tables = [0, 1].map(e => {                   // exactly 0 at the wall
+        const t = windowTable(free, wallWindow, e), zero = t[i0][mid] + (k - i0) * (t[i0 + 1][mid] - t[i0][mid]);
+        return t.map(row => row.map(v => Math.round(v - zero)));
+    });
+    const width = wallWindow.map(w => w[1] - w[0]).sort((x, y) => x - y)[shots.length >> 1];
     const anySpeed = map.map(rows => {
         const best = rows.map(row => row?.map(score => score && Object.assign([bestSpeed(score)[1]], { fits: score.fits }))), arcs = [], spots = [];
         for (let r = MIN_R; r <= MAX_R; r++) { const pairs = arcsAt(best[r], 0, GREEN_MIN); if (pairs.length) arcs.push([r, ...pairs]); }
@@ -405,10 +451,10 @@ async function main() {
         }
         return { arcs, spots };
     });
-    console.log(`speed by distance: reports' spot ${wall.toFixed(1)} in from the opening, ${wallRpm.toFixed(0)} rpm; straight on:`);
-    for (let r = 20; r <= 48; r += 2) {
-        const [rpm, pollen] = bestSpeed(free[r][180 / BEARING_STEP]);
-        console.log(`  ${r} in: ${String(speeds[(r - AIM_R0) / AIM_R_STEP][mid]).padStart(4)} rpm (${rpm}), ${pollen.toFixed(2)} of 4`);
+    console.log(`window by distance: reports' spot ${wall.toFixed(1)} in from the opening, ${width.toFixed(0)} rpm wide there; lowest / highest speed against there:`);
+    for (const deg of [0, 30, 60]) for (let r = 26; r <= 62; r += 4) {
+        const [rpm, pollen] = bestSpeed(free[r][(180 + deg) / BEARING_STEP]), [lo, hi] = tables.map(t => t[(r - AIM_R0) / AIM_R_STEP][mid + deg / AIM_B_STEP]);
+        console.log(`  ${deg} deg, ${r} in: ${lo} / ${hi} rpm, ${(width + hi - lo).toFixed(0)} wide | best single speed ${rpm}, ${pollen.toFixed(2)} of 4`);
     }
     anySpeed.forEach((c, i) => {
         const ranges = c.arcs.filter(a => a.some((low, i) => i % 2 && low <= 0 && a[i + 1] >= 0)).map(a => a[0]);
@@ -436,11 +482,11 @@ async function main() {
         console.log(`${rpm} rpm | best ${best.toFixed(2)} of 4 | ` + (straight ? `straight ${straight[1]} in, green ${ranges[0]}-${ranges.at(-1)} in` : 'nothing straight on') +
             ` | spots ${cells.map(c => c.spots.length + (c.spots.length ? ` (${c.spots[0][0]}..${c.spots.at(-1)[0]} deg)` : '')).join(' + ')}`);
     });
-    if (!process.argv.includes('--dry')) write(presets, anySpeed, speeds, wall);
+    if (!process.argv.includes('--dry')) write(presets, anySpeed, tables, wall, width);
     console.log(`${presets.length} speeds, ${presets.reduce((n, p) => n + p.cells[0].spots.length + p.cells[1].spots.length, 0)} spots, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 }
 
-function write(presets, anySpeed, speeds, wall) {
+function write(presets, anySpeed, tables, wall, width) {
     const file = path.resolve(__dirname, '../../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/SimShotDatabase.java');
     const cell = c => c.arcs.map(a => a.join(' ')).join(';') + '|' + c.spots.map(s => s.join(' ')).join(';');
     const lines = text => text.match(/.{1,100}/g).map(t => `            + "${t}"`).join('\n').replace('            + ', '              ');
@@ -467,11 +513,16 @@ public final class SimShotDatabase {
 
     /** The same for the best speed at each spot (0 start side, 1 far side): green = 2 of 4 or more. */
     static final double[][][] ANY_ARCS, ANY_SPOTS;
-    /** That best speed, rpm more than at WALL_RANGE_IN straight on. Rows: range, from SPEED_R0 every
+    /** Between the lowest and the highest speed that go in straight on from WALL_RANGE_IN (rpm): the hive's shape and the
+     *  bounces off its edges say so, for the fitted shots. */
+    public static final double WALL_WINDOW_RPM = ${width.toFixed(0)};
+    /** The lowest and the highest speed that go in from everywhere, rpm more than there. Rows: range, from SPEED_R0 every
      *  SPEED_R_STEP; columns: bearing, from SPEED_B0 every SPEED_B_STEP degrees. */
     static final double SPEED_R0 = ${AIM_R0}, SPEED_R_STEP = ${AIM_R_STEP}, SPEED_B0 = ${AIM_B0}, SPEED_B_STEP = ${AIM_B_STEP};
-    static final short[][] SPEED = {
-${speeds.map(row => `            {${row.join(', ')}}`).join(',\n')}
+    static final short[][] LOWEST = {
+${tables[0].map(row => `            {${row.join(', ')}}`).join(',\n')}
+    }, HIGHEST = {
+${tables[1].map(row => `            {${row.join(', ')}}`).join(',\n')}
     };
 
     // Text, because a Java class can't initialise this many numbers one by one: "arcs|spots".

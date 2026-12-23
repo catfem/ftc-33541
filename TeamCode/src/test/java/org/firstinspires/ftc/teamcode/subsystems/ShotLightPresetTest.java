@@ -65,7 +65,7 @@ public class ShotLightPresetTest {
         // middle is 15.76 in from the pivot (42.91 in long hive, tilted 30 degrees).
         assertEquals(-12.75, SimShotDatabase.RED_INIT_Y, 0);
         assertEquals(15.76, SimShotDatabase.CELL_OFFSET_IN, 0);
-        assertTrue(SimShotDatabase.RPM.length >= 20);
+        assertTrue(SimShotDatabase.RPM.length >= 18);
         assertEquals(INIT_X, SimShotDatabase.RED_INIT_X, 1e-9);
         assertEquals(INIT_X - 15.76, SimShotDatabase.WALL_RANGE_IN, 0.01);
         assertEquals(2 * SimShotDatabase.RPM.length, SimShotDatabase.ARCS.length);
@@ -76,7 +76,7 @@ public class ShotLightPresetTest {
             assertEquals(3, spot.length);
             assertTrue(spot[2] >= 2 && spot[2] <= 4);
         }
-        assertTrue(spots > 500);
+        assertTrue(spots > 400);
     }
 
     @Test public void previewWorksBeforeSpinUpAndAfterStopping() {

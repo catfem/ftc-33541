@@ -124,19 +124,25 @@ Replayed on the three 19 Dec logs through the real detector (183 hits of pollen 
 After pollen k's hit the supply holds pollen k+1, and releases it at the first loop where (23 Dec 2026):
 
 ```
-lead  = max(0.01, travel(k+1) − supply run since the touch) + 0.008 s      (POLLEN_TRAVEL_S, SUPPLY_RESTART_S)
-ω_arr = min(aim, ω_pred(ω, full power, lead))                              (full power up to the aim, then held there)
+supply speed s:   ds/dt = (V/12 − s) / 0.06 s,   far moved = ∫ s dt           (control/FeedMotor, SUPPLY_SPIN_S; braking 0.02 s)
+battery then:     V = V_now − 0.166 · (6.4 · (1 − s) + 1.05 + the intake's push)   (SUPPLY_START_AMPS, SUPPLY_RUN_AMPS)
+lead  = until far moved since the last touch = travel(k+1) = 0.068-0.072 s     (POLLEN_TRAVEL_S)
+ω_arr = min(top of the window, ω_pred(ω, full power, lead, that battery))
         in the first 0.045 s after the hit the reading still falls (POLLEN_DROP_S): from the speed before it instead,
-        min(aim, ω_pred(ω_before − 330, full power, t − t_touch − 0.05 + lead))   (POLLEN_TAKES_RPM, POLLEN_CONTACT_S)
-aim − 8 ≤ ω_arr ≤ aim + 60                                                 (POLLEN_TOL_RPM, POLLEN_OVER_RPM)
+        ω_pred(ω_before − 330, full power, t − t_touch − 0.05)              (POLLEN_TAKES_RPM, POLLEN_CONTACT_S)
+aim − 8 ≤ ω_arr ≤ the highest speed that scores as well as the aim, at least aim + 60   (POLLEN_TOL_RPM, POLLEN_OVER_RPM)
    or held ≥ 0.6 s, or the flywheel stopped climbing below the aim
 ```
 
-Stop ahead: the supply stops 0.053 s before pollen k+2 could touch behind the one on its way (`POLLEN_STOP_MARGIN_S`), and
+Stop ahead: the supply stops 0.065 s of travel before pollen k+2 could touch behind the one on its way (`POLLEN_STOP_MARGIN_S`), and
 waits up to 0.05 s to see that one's hit. No hit: it runs on.
 
-The aims (`ShotWindow.planPerPollen`): the four that make `ln P(all 4 in) − 0.6 · seconds` largest (`BURST_TIME_WEIGHT`), where the
-seconds between two pollen are what the flywheel needs from `aim(k) − 330` back to `aim(k+1)` on this battery.
+The aims (`ShotWindow.planPerPollen`): the four that make `ln P(all 4 in) − 0.25 · seconds` largest (`BURST_TIME_WEIGHT`), where the
+seconds between two pollen are what the flywheel needs from `aim(k) − 330` back to the speed that is still `aim(k+1)` after the supply's start.
+
+The window (`ShotWindow.fit`, 23 Dec): each window (low edge, width, softness; per pollen a shift z and a share q that falls short at any speed) weighs as much
+as it makes the reports likely, times the prior `N(width; 471, 50) · N(z; 0, 100) · e^(−q/0.3)`. 15% of all pollen land anywhere (`SHOT_STRAY`). The chance is
+the average over all of them. For the 120 reports: edges 4097-4581 rpm on average; pollen 4: "q = 0.3" is ~70 times likelier than "needs 125 rpm more".
 
 Early stop (from 57da7c0): stop the supply at the first likely touch; if no sure hit in 0.1 s, run on.
 
@@ -597,34 +603,34 @@ middle of the opening       15.76 in out from the pivot
 our exit                    10.6 in up
 ```
 
-IN means that the pollen crosses the tilted plane between the lip and the peak, inside the walls,
-with its radius (1.4 in) clear of the edges. Fitted to the 120 reports of 19–21 Dec (92 IN,
-18 LOW, 10 HIGH), middle of the fit with its 16–84% range:
+**Since 23 Dec evening the cell is a room, not a hole** (`tools/physim/hive.cjs`): floor, two side walls, two roof halves and a back wall, 20 in wide, 12 in deep.
+A pollen that touches the rim or a wall bounces (0.35-0.55 of its speed back, some grip, with its spin), and IN means that it stays inside. Bounces make the opening
+~20% bigger, mostly under the sloped roof. Fitted to the 120 reports of 19–21 Dec (92 IN, 18 LOW, 10 HIGH), middle of the fit with its 16–84% range:
 
 ```
-launch angle                67.5°   (65.5–69.6)
-exit speed / rolling speed  1.01    (1.00–1.02)     rolling speed = roller surface speed / 2
-landing scatter             177 rpm (161–195)
-scoring window              4140–4580 rpm
-pollen 2, 3, 4 land like    −16, −106, −135 rpm     compared with pollen 1
+launch angle                68.0°   (65.2–70.3)
+exit speed / rolling speed  1.01    (0.99–1.02)     rolling speed = roller surface speed / 2
+landing scatter             143 rpm (107–178)       plus up to 30% strays that land anywhere
+scoring window              4136–4602 rpm           (4059–4178, 4563–4660)
+pollen 2, 3, 4 land like    −41, −106, −135 rpm     compared with pollen 1
 robot centre to opening     48.3 in                 back against the wall: 72 − 7.95 − 15.76
 ```
 
 **Speed against distance is a U, not a line.** Close in, the steep shot has to be fast to still be
 climbing over the lip. Far out, it has to be fast to reach. Best speed for the burst, straight on, as a
-change from the speed at the wall (robot centre to opening; `SimShotDatabase.SPEED`):
+change from the speed at the wall (robot centre to opening; middle of `SimShotDatabase.LOWEST` and `HIGHEST`):
 
 ```
-28 in   +207 rpm      36 in   −54 rpm      44 in   −53 rpm
-30 in   +114          38 in   −67          46 in   −31
-32 in    +30          40 in   −68          48.3 in    0   (back against the wall)
-34 in    −23          42 in   −65          60 in at 45°  about +190
+28 in   +300 rpm      36 in   −56 rpm      44 in   −54 rpm
+30 in   +154          38 in   −72          46 in   −32
+32 in   +44          40 in   −72          48.3 in    0   (back against the wall)
+34 in   −20          42 in   −65
 ```
 
 The burst uses `aim = wall aim + table(distance, angle) + learned(distance)` for every pollen. How sure
 the table is (16–84% of the fitted shots): 36–48 in within ~110 rpm, 32 in −150 to +238, 30 in −100 to +425,
-28 in −25 to +700. Closer than 28 in the best speed gets fewer than 2 of 4 in.
-A second, separately written flight check (RK4) agreed on 484 of 486 test shots.
+28 in −25 to +700 (fit of 22 Dec). Closer than 30 in the best speed gets fewer than 2 of 4 in.
+A second, separately written flight check (RK4) agreed on 484 of 486 test shots (22 Dec, before the bounces).
 
 ---
 
