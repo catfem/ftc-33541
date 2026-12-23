@@ -7,20 +7,21 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 
 ## In one minute
 
-- **On the robot now:** commit `9354d5e`, everything of 23 Dec below, installed 23 Dec 13:56 (hub and laptop file identical; Pinpoint and color
-  sensor found at the start). Before it: `139cc8e` (13:49), `94754af` (13:37), the team's own build of 23 Dec 13:06, and `d4e08f2` of 22 Dec 22:03.
-- **Built, not on the robot yet:** two cures for the wobble at a standstill. The slow one (push, jerk, push): the turn motors rest once it stands.
+- **On the robot now:** commit `c3c0402`, everything of 23 Dec below, installed 23 Dec 15:45 (hub and laptop file identical; Pinpoint and color
+  sensor found at the start). New in it and **only simulated so far:** the wobble cures, auto adjust, the intake push and pollen 1's timing.
+  Before it: `9354d5e` (13:56), `139cc8e` (13:49), `94754af` (13:37), the team's own build of 23 Dec 13:06, and `d4e08f2` of 22 Dec 22:03.
+- **New, try it:** two cures for the wobble at a standstill. The slow one (push, jerk, push): the turn motors rest once it stands.
   The fast one (5 swings a second, fresh battery): `TURN_KP` 0.18 -> 0.10. README "Resting" and "Fast swing".
-- **Also built, not on the robot yet: auto adjust.** The shooter measures how much speed a pollen takes, how strong the flywheel is and which
+- **New, try it: auto adjust.** The shooter measures how much speed a pollen takes, how strong the flywheel is and which
   pollen leave too slow, and corrects its timing in the next pollen or burst. Simulated 4 of 4: strong grip 33-80 -> 94%, a flywheel 5% weak 47 -> 93%,
   normal the same. Off: `AUTO_ADJUST = false`. README "Auto adjust".
   **Try it first with 5 bursts at the wall:** the Driver Station line "AUTO ADJUST" should show a push of 95-105% and waits under 120 rpm.
-- **Also built, not on the robot yet: intake push.** In a burst the intake runs with the supply for 0.35 s at 70%, to push the last pollen from between
+- **New, try it: intake push.** In a burst the intake runs with the supply for 0.35 s at 70%, to push the last pollen from between
   the two into the line, and again at full power if it still hangs. Simulated 4 of 4 with a last pollen that often hangs: ~52 -> 86%; with
   none hanging it costs 3-6 points (battery). Off: `INTAKE_PUSH_S = 0`. README "Intake push". **Try it first:** 5 bursts of 4 at the wall. Does the 4th come up
   every time, and do pollen 2 and 3 still land? If they come too close together, lower `INTAKE_PUSH_POWER`.
   If the 4th comes up every time, try `INTAKE_PUSH_POWER = 0.5`: simulated 1-4 points better.
-- **Also built: no useless supply stop before the first shot.** The robot expected pollen 1 after 0.03 s, since the gate moved it takes ~0.11 s or more.
+- **New, try it: no useless supply stop before the first shot.** The robot expected pollen 1 after 0.03 s, since the gate moved it takes ~0.11 s or more.
   Simulated bursts ~0.1 s shorter, 4 of 4 the same. README "When pollen 1 comes". If the gate moves again, measure `POLLEN_TRAVEL_RUN_S[0]` again.
 - **New grip layer on the flywheel (team, 23 Dec):** nothing changed in the code, the team says it shoots well after a few bursts. The robot did not
   learn that by itself (it only learns from gamepad 2 reports, there were none). Logs: at 13:53 the battery was at 11.5-10.9 V, so it aimed at
