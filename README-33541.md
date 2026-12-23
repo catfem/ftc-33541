@@ -911,6 +911,12 @@ robot started (the web page can place that spot). Untested on a robot: there is 
   1 s), so it never swings back to where the stick was let go. Then it controls the turning
   speed the Pinpoint's gyro reports (`control/TurnLoop`, 22 Dec, see above); within 0.09° it only stops
   the turn.
+- **Resting (23 Dec).** Standing within 0.7° the turn motors are off, until the robot is 1.2° off or something turns it
+  (`TURN_REST_DEG`, `TURN_WAKE_DEG`; 0 = never rests). Before, it kept pushing for the last 0.1-0.3°: friction holds the robot, the push
+  grows for 2-3 s, it breaks loose, jerks past, and starts again. Logs of 23 Dec: turn power on 32-75% of the standing time, a jerk every
+  1.4-2.6 s of it, up to 4° of swing. It rests only with the sticks let go and back on its spot, so driving, undoing a hit and the pin
+  guard are as before. Simulated on 24 robots that jerk like ours (`drivesim2d.py still`): 1.6-2.8 jerks in 8 s -> 0, off its heading
+  0.34-0.47° on average (was 0.33-0.41°, worst 1.04°), on its target as fast. Not tried on the robot yet.
 - **Counter hit (standing only).** Sticks let go and the robot slower than 2 in/s: the spot and
   the heading are locked. Hit from any side (front, back, either side, a corner, a ram, a long
   shove), the robot drives back to the spot (0.25 power/in, 0.042 per in/s, 0.05 to start; still

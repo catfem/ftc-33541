@@ -142,7 +142,9 @@ public class DriveAssist {
             if (headingLocked) {
                 double err = Localizer.wrap(headingTarget - loc.getOdomHeading());   // + = must turn left
                 // no growing push while the counter hit pushes: pressing on a robot, it would turn against it (pin guard)
-                turnOut = -turnLoop.power(err, loc.getOmega(), targetRate, !posLocked || holdOff <= PIN_MIN_IN, dt);   // + = clockwise
+                // ... and it rests only when it is not driven and back on its spot
+                boolean onSpot = !posLocked || holdOff <= PIN_MIN_IN;
+                turnOut = -turnLoop.power(err, loc.getOmega(), targetRate, onSpot, onSpot && !moving, dt);   // + = clockwise
             } else {
                 turnLoop.reset();
             }

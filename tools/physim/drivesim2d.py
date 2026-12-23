@@ -84,6 +84,8 @@ BASE = dict(
     H_KP=1.2, H_KD=0.08, H_KS=0.04, H_DB=0.009, H_DELAY=0.25, H_LOCK_W=0.3, H_KB=0.08,
     # ... or the turning speed the gyro reports is controlled (TurnLoop.java; T_KP 0 = off)
     T_KP=0.0, T_PER_RAD=8.5, T_BRAKE=9.0, T_MAX=7.0, T_KI=1.0, T_PUSH=0.15, T_BELOW=0.6,
+    # ... and rests (no turn power) once it stands within T_REST deg; again from T_WAKE deg or T_WAKE_W rad/s on (0 = never rests)
+    T_REST=0.0, T_WAKE=1.0, T_REST_W=0.05, T_WAKE_W=0.25,
     # position hold
     P_KP=0.30, P_KD=0.04, P_KS=0.06, P_DB=0.15, P_ENGAGE=2.0, P_MAX=1.0, P_MAX_SHOOT=0.3,
     # localizer
@@ -182,6 +184,7 @@ class Robot:
         s.podF, s.podL = PodAxis((True, True)), PodAxis((True, True))
         s.lastF = s.lastL = 0.0  # the drive's power in the last loop
         s.push = 0.0             # the speed loop's growing part
+        s.resting = False        # ... and whether it rests
         s.pDist = 0.0            # how far the position hold was off in the last loop
         s.aim = None             # auto aim: function t -> (x, y) of the hive cell, odometry frame (in), or None
 
@@ -223,9 +226,16 @@ class Robot:
         s.vy = -s.ppVx * sn + s.ppVy * c
 
     # ------------------------------------------------------------------ TurnLoop.power
-    def turn_loop(s, err, rate, may_push, dt):
+    def turn_loop(s, err, rate, may_push, dt, may_rest=False):
         g = s.g
         e = abs(err)
+        if not may_rest or abs(rate) > g['T_REST_W'] or abs(s.omega) > g['T_WAKE_W'] or e > math.radians(g['T_WAKE']):
+            s.resting = False
+        elif e <= math.radians(g['T_REST']) and abs(s.omega) < g['T_REST_W']:
+            s.resting = True
+        if s.resting:
+            s.push = 0.0
+            return 0.0
         there = e < g['H_DB']
         want = 0.0 if there else sgn(err) * min(g['T_MAX'], g['T_PER_RAD'] * e, math.sqrt(2 * g['T_BRAKE'] * e))
         slow = want + rate - s.omega
@@ -280,7 +290,8 @@ class Robot:
                     ccw = g['H_KP'] * err - g['H_KD'] * (s.omega - rate) + g['H_KS'] * sgn(err)
                 ccw += rate * TURN_ARM_IN / FREE_IPS * g.get('AIM_FF', 1.0)      # the power that turn rate takes
                 if g['T_KP']:                    # control the turning speed the gyro reports instead (TurnLoop.java)
-                    ccw = s.turn_loop(err, rate, not (s.pLocked and s.pDist > g['PIN_MIN_IN']), dt)
+                    on_spot = not (s.pLocked and s.pDist > g['PIN_MIN_IN'])
+                    ccw = s.turn_loop(err, rate, on_spot, dt, on_spot and not moving)
                 tc = clamp(-ccw, -1, 1)
                 active = True
             if active and not s.has_pose:   # guard (no setup only): pushing one way, gyro turning the other
@@ -483,7 +494,8 @@ def mix(mode, drv, cor, floor=0.0):
 class World:
     def __init__(s, mass=14.0, mu=1.0, inertia_k=1.0, voc=12.6, loop=0.010, jitter=0.3,
                  vel_noise=0.15, w_noise=0.004, seed=1, flip=False, odo_fwd=1.0, odo_side=1.0,
-                 pp_lag=0.0, cmd_at=0.5, stick=0.05, read_cost=0.0, drag=3.0, pod_back=1.0, cg=0.0, weak_lb=1.0):
+                 pp_lag=0.0, cmd_at=0.5, stick=0.05, read_cost=0.0, drag=3.0, pod_back=1.0, cg=0.0, weak_lb=1.0,
+                 loose=1.0, drift=0.0):
         s.m = mass
         s.I = inertia_k * mass * (0.457 ** 2 + 0.457 ** 2) / 12
         s.mu = mu
@@ -502,6 +514,8 @@ class World:
         # the robot reads the Pinpoint first and writes the motors at the end of a ~21 ms loop)
         s.pp_lag, s.cmd_at = pp_lag, cmd_at
         s.stick_t = stick * STALL_T     # gearbox / roller static friction: wheels stick below ~stick power
+        s.loose = loose                 # ... and to break loose they need this many times as much (23 Dec logs: it jerks)
+        s.drift = math.radians(drift)   # the gyro's heading creeps this many deg per s
         # read_cost (s): a loop that reads the Pinpoint is this much longer, and `loop` is then a loop
         # WITHOUT a read (21 Dec robot log, flywheel off: ~12 ms loops, ~18 ms with the read)
         s.read_cost = read_cost
@@ -543,6 +557,7 @@ class World:
         if s.pp_lag > 0 and s.hist:
             r = s.hist[end - 1]
             ox, oy, hh = r[1], r[2], r[3]
+        hh += s.drift * t
         return (ox / IN, oy / IN, s.flip * hh,
                 vx / IN + g(0, s.vel_noise), vy / IN + g(0, s.vel_noise), s.flip * w + g(0, s.w_noise))
 
@@ -612,7 +627,7 @@ class World:
                 # wheel
                 i_m = (u[k] * V - KE * wk) / R_M
                 tq = KT * i_m * s.push[k] - WHEEL_R * fp / SQ2
-                if abs(wk) < 0.3 and abs(tq) <= s.stick_t:
+                if abs(wk) < 0.3 and abs(tq) <= s.stick_t * (s.loose if wk == 0 else 1.0):
                     s.ww[k] = 0.0
                 else:
                     s.ww[k] = wk + (tq - s.stick_t * (sgn(wk) if wk != 0 else sgn(tq))) / J_W * DT
@@ -944,6 +959,44 @@ def still_wobble(g, w_kw, has_pose, newtons):
     return max(hs) - min(hs)
 
 
+def _still_one(args):
+    """still_test: one robot left standing 12 s -> share of the time with turn power, jerks, swing and distance off (deg) from 4 s on"""
+    g, wkw, kind = args
+    W, r, turns = World(**wkw), Robot(g, True), []
+    wheels = r.wheels
+
+    def seen(f, st, t, v):
+        turns.append(t)
+        return wheels(f, st, t, v)
+    r.wheels = seen
+    sticks = {'turned': lambda t: (0, 0, 0.5 if t < 0.5 else 0), 'driven': lambda t: (0.5, 0.4, 0) if t < 0.8 else (0, 0, 0)}
+    if kind == 'aimed':
+        r.aim = lambda t: (40 * math.cos(math.radians(20)), 40 * math.sin(math.radians(20))) if t >= 0.5 else None
+    tr = W.run(r, sticks.get(kind, lambda t: (0, 0, 0)), 12.0, [(0.3, 0.4, 0.0, 40.0, 0.2, -0.2)] if kind == 'nudged' else [])
+    tail, late = turns[len(turns) // 3:], [p for p in tr if p[0] > 4]
+    w, h = [abs(p[6]) for p in late], [p[3] for p in late]
+    return (sum(abs(t) >= 0.02 for t in tail) / len(tail), sum(b >= 0.03 > a for a, b in zip(w, w[1:])), max(h) - min(h),
+            max(abs(math.degrees(wrap(math.radians(p[3] + wkw['drift'] * p[0]) - r.hTarget))) for p in late))
+
+
+def still_test(now):
+    """python drivesim2d.py still: does it jerk while it only stands? On 24 aluminium robots that need more power to break loose than
+    to keep turning, some with a gyro that creeps. Without the rest they do what the logs of 23 Dec show (turn power on 32-75 % of
+    the standing time, a jerk every 1.4-2.6 s of it)."""
+    from multiprocessing import Pool
+    robots = [dict(w, loose=l, stick=w['stick'] * k, drift=dr) for l, k, dr in ((1.3, .8, .02), (1.6, .65, 0.0), (1.6, .65, .03), (2.0, .5, .02))
+              for w in ALU]
+    sets = [('never rests', dict(now, T_REST=0.0))] + [('rests at %.1f, wakes at %.1f deg' % (a, b), dict(now, T_REST=a, T_WAKE=b))
+                                                       for a, b in ((0.5, 1.0), (0.7, 1.2), (1.0, 1.5))]
+    with Pool() as pool:
+        for label, g in sets:
+            for kind in ('nudged', 'turned', 'driven', 'aimed'):
+                rs = pool.map(_still_one, [(g, w, kind) for w in robots], chunksize=2)
+                m = [(sum(r[i] for r in rs) / len(rs), max(r[i] for r in rs)) for i in range(4)]
+                print('%-32s %s: turn power on %3.0f %% | jerks in 8 s %.1f (worst %d) | swings %.2f (%.2f) deg | off %.2f (%.2f) deg' % (
+                    label, kind, 100 * m[0][0], *m[1], *m[2], *m[3]))
+
+
 def guard_test(g):
     """Pinpoint upside down, no setup (heading only): a bump starts the heading hold the wrong way."""
     print('\nupside-down Pinpoint (no setup): does the guard stop the runaway?')
@@ -1088,7 +1141,7 @@ TUNED = dict(BASE, VEL='mixed', LOCK='brake', MIX='stand',
              T_KP=0.18, V_NEW=1.0,                         # (then H_KP and H_KD are not used)
              P_KP=0.25, P_KD=0.042, P_KS=0.05, P_DB=0.25, P_FLOOR=0.5, PIN=True,
              BLIND='ignore', BLIND_BOTH=True, BLIND_S=0.15,
-             SNAP=8.0, YAW_FF=0.07, START_S=0.10)
+             SNAP=8.0, YAW_FF=0.07, START_S=0.10, T_REST=0.7, T_WAKE=1.2)
 
 
 # pin guard (rule G421): 'we' = ours returns to its spot into a robot that shoved it and then stays,
@@ -1336,6 +1389,9 @@ if __name__ == '__main__':
         sys.exit(0)
     if len(sys.argv) > 1 and sys.argv[1] == 'hold':
         hold_test(dict(TUNED))
+        sys.exit(0)
+    if len(sys.argv) > 1 and sys.argv[1] == 'still':
+        still_test(dict(TUNED))
         sys.exit(0)
     if len(sys.argv) > 1 and sys.argv[1] == 'pins':
         pin_test(dict(TUNED))

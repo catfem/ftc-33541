@@ -265,6 +265,14 @@ public class RobotConstants {
     public static double TURN_PER_RAD = 8.5, TURN_BRAKE = 9, TURN_MAX = 7, TURN_KP = 0.18;
     public static double TURN_KI = 1.0, TURN_PUSH_MAX = 0.15, TURN_PUSH_BELOW = 0.6;
     /**
+     * Standing this close (deg) and turning slower than TURN_REST_RATE (rad/s) the turn motors rest, until it is TURN_WAKE_DEG
+     * off or turns faster than TURN_WAKE_RATE (a hit). TURN_REST_DEG = 0: never. The wobble of 23 Dec: it pushed 32-75 % of the
+     * standing time against friction and jerked every 1.4-2.6 s. Simulated on 24 robots that jerk like ours (drivesim2d.py,
+     * T_REST): 2-3 jerks in 8 s -> 0, as close to its heading as before (0.4 deg), aims and undoes hits as fast. 0.5 / 1.0 still
+     * jerked on one of them.
+     */
+    public static double TURN_REST_DEG = 0.7, TURN_WAKE_DEG = 1.2, TURN_REST_RATE = 0.05, TURN_WAKE_RATE = 0.25;
+    /**
      * Full speed sideways (DriveAssist, Drivetrain, 23 Dec 2026). In the full-stick strafes of 22 Dec only 75 % of the motors' power went
      * sideways: 14 % went into the other axis (stick or heading a few degrees off), 11 % into turning back.
      * DRIVE_STRAIGHT_DEG: at full stick, this close to straight or sideways (of the robot) = exactly that way. 0 = off.

@@ -52,7 +52,7 @@ public class PinpointReaderTest {
 
     @Test public void aSilentPinpointIsLeftAlone() {
         answers = false;
-        for (int i = 0; i < 80; i++) { reader.get(); sleep(5); }     // 0.4 s: 5 misses, then once a second
+        for (long t0 = System.nanoTime(); System.nanoTime() - t0 < 400e6; ) { reader.get(); sleep(5); }     // 0.4 s: 5 misses, then once a second
         assertEquals(PinpointReader.MISSES, reads.get());
         assertEquals(PinpointReader.MISSES, reader.getMisses());
         assertFalse(reader.get().ok);

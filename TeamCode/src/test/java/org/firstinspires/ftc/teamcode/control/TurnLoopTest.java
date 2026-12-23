@@ -10,17 +10,21 @@ public class TurnLoopTest {
     private static final double START = 0.11, FREE = 9;       // turn power; rad/s at full power
 
     /** Turns from errDeg off; the gyro's reading is late seconds old. @return {deg off at the end, deg past it, s until within 1 deg for good, deg it still swings} */
-    private static double[] turn(double errDeg, double dt, double late) {
+    private static double[] turn(double errDeg, double dt, double late) { return turn(errDeg, dt, late, 1, false); }
+
+    /** loose: to break loose it needs this many times START. {..., share of the last second with turn power}. */
+    private static double[] turn(double errDeg, double dt, double late, double loose, boolean mayRest) {
         TurnLoop loop = new TurnLoop();
-        int ms = (int) Math.round(dt * 1000), back = (int) Math.round(late * 1000), n = 3000;
+        int ms = (int) Math.round(dt * 1000), back = (int) Math.round(late * 1000), n = mayRest ? 9000 : 3000, pushing = 0;
         double[] h = new double[n + 1], w = new double[n + 1];
         double target = Math.toRadians(errDeg), p = 0, past = 0, on = 0, lo = 9, hi = -9;
         for (int i = 0; i < n; i++) {
             if (i % ms == 0) {
                 int k = Math.max(0, i - back);
-                p = loop.power(target - h[k], w[k], 0, true, dt);
+                p = loop.power(target - h[k], w[k], 0, true, mayRest, dt);
             }
-            if (Math.abs(w[i]) < 0.02 && Math.abs(p) <= START) {
+            if (i >= n - 1000 && p != 0) pushing++;
+            if (Math.abs(w[i]) < 0.02 && Math.abs(p) <= START * (w[i] == 0 ? loose : 1)) {
                 w[i + 1] = 0;
             } else {
                 double drag = START * Math.signum(w[i] != 0 ? w[i] : p);
@@ -32,7 +36,7 @@ public class TurnLoopTest {
             if (Math.abs(off) > 1) on = i / 1000.0;
             if (i > 2000) { lo = Math.min(lo, off); hi = Math.max(hi, off); }
         }
-        return new double[]{Math.toDegrees(Math.abs(target - h[n])), past, on, hi - lo};
+        return new double[]{Math.toDegrees(Math.abs(target - h[n])), past, on, hi - lo, pushing / 1000.0};
     }
 
     @Test public void turnsThereWithoutStoppingShortOrSwinging() {
@@ -43,6 +47,25 @@ public class TurnLoopTest {
                 assertTrue(s, r[0] < 0.5 && r[1] < 3 && r[2] < 1.3 && r[3] < 0.6);
             }
         }
+    }
+
+    @Test public void restsOnceItStandsCloseEnough() {
+        for (double e : new double[]{0.4, 2, -8, 30, -100}) {
+            for (double loose : new double[]{1.3, 1.6}) {
+                double[] r = turn(e, 0.02, 0.015, loose, true);
+                String s = "from " + e + " deg, loose " + loose + ": ends " + r[0] + " off, power on " + r[4];
+                assertTrue(s, r[0] < 1.2 && r[4] == 0);
+            }
+        }
+        TurnLoop loop = new TurnLoop();
+        assertEquals(0, loop.power(Math.toRadians(0.6), 0, 0, true, true, 0.02), 0);
+        assertEquals("pushed a little: still", 0, loop.power(Math.toRadians(1.1), 0, 0, true, true, 0.02), 0);
+        assertTrue("too far off", loop.power(Math.toRadians(1.3), 0, 0, true, true, 0.02) > 0.05);
+        assertTrue("and back to where it rests", loop.power(Math.toRadians(1.1), 0, 0, true, true, 0.02) > 0.05);
+        assertEquals(0, loop.power(Math.toRadians(0.6), 0, 0, true, true, 0.02), 0);
+        assertTrue("a hit turns it: brakes at once", loop.power(Math.toRadians(0.6), -1, 0, true, true, 0.02) > 0.1);
+        loop.reset();
+        assertTrue("driving: never rests", loop.power(Math.toRadians(0.6), 0, 0, true, false, 0.02) > 0.02);
     }
 
     @Test public void theFurtherOffTheFasterButItCanStillBrake() {
