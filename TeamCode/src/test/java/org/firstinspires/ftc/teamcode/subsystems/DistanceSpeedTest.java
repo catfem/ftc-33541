@@ -28,6 +28,7 @@ public class DistanceSpeedTest {
         persist = ShooterGainStore.persist;
         lightPersist = ShotLight.persist;
         ShooterGainStore.persist = false;
+        org.firstinspires.ftc.teamcode.tuning.AutoAdjust.forget();
         ShotLight.persist = false;
         RobotConstants.SHOT_SPEED_BY_DISTANCE = true;
         window(0);

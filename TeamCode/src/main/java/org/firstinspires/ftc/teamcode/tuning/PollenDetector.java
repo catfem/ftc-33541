@@ -39,6 +39,12 @@ public class PollenDetector {
     private double onSince, endT, lastHitT = -100, before, lastImpactRpm = 0;
     private int eventHits;
     private double lastDrop = Double.NaN;
+    // What the last pollen took, TOOK_S after its hit was seen (by then the reading shows all of it); aloneT: that hit
+    private static final double TOOK_S = 0.06;
+    private double aloneT = Double.NaN, aloneBefore, took = Double.NaN;
+    // AutoAdjust: what one pollen takes now, as a share of the normal (SHOT_POLLEN_RPM)
+    private double takes = 1;
+    private boolean nextPossible = true;
 
     public void reset() {
         seen.clear();
@@ -47,6 +53,16 @@ public class PollenDetector {
         missing = 0;
         on = false;
         touch = false;
+        aloneT = took = Double.NaN;
+    }
+
+    /**
+     * What one pollen takes now against the normal (1 = SHOT_POLLEN_RPM), and whether the supply has run far enough since
+     * the last touch to bring another one (if not, more missing speed is one pollen that takes more, not two).
+     */
+    public void expect(double takes, boolean nextPossible) {
+        this.takes = takes;
+        this.nextPossible = nextPossible;
     }
 
     /** One loop. Returns how many new pollen were detected (0 or 1). */
@@ -84,12 +100,14 @@ public class PollenDetector {
                     onSince = now;
                     before = at(from, 1);
                     eventHits = hits = 1;
-                    lastHitT = now;
+                    lastHitT = aloneT = now;
+                    aloneBefore = before;
                     lastImpactRpm = peak;            // speed right before the pollen touched
                 }
             } else {
-                if (gapOk && lost > SHOT_ON_RPM && missing - before >= eventHits * SHOT_POLLEN_RPM + SHOT_NEXT_RPM) {
+                if (gapOk && lost > SHOT_ON_RPM && missing - before >= takes * (eventHits * SHOT_POLLEN_RPM + (nextPossible ? SHOT_NEXT_RPM : SHOT_NEXT_SURE_RPM))) {
                     eventHits++;                     // the next one right behind it
+                    aloneT = Double.NaN;
                     hits = 1;
                     lastHitT = now;
                     lastImpactRpm = at(now - 0.02, 2);
@@ -100,6 +118,11 @@ public class PollenDetector {
                     lastDrop = (missing - before) / eventHits;
                 }
             }
+        }
+        took = Double.NaN;
+        if (now >= aloneT + TOOK_S) {
+            took = at(aloneT + TOOK_S, 1) - aloneBefore;
+            aloneT = Double.NaN;
         }
         prevT = now;
         prevRpm = rpm;
@@ -134,6 +157,10 @@ public class PollenDetector {
     public boolean isInContact() { return on; }
     /** Flywheel RPM right before the last pollen (= that pollen's speed). */
     public double getLastImpactRpm() { return lastImpactRpm; }
+    /** The speed (rpm) a pollen took that came alone, in the one loop it is known; otherwise NaN. */
+    public double getTook() { return took; }
+    /** Power and volts that the reading shows at that time (SHOT_SENSOR_LAG before it). */
+    public double[] powerSeen(double now) { return powerAt(now - SHOT_SENSOR_LAG); }
     /** RPM per pollen of the last finished hit (the calibrator's statistics). */
     public double getLastDrop() { return lastDrop; }
 }

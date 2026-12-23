@@ -371,6 +371,48 @@ faster, and every 50 rpm saves ~30 ms. To go back to the old burst: `POLLEN_STOP
 `POLLEN_TOL_RPM = 60`, `BURST_TIME_WEIGHT = 0`. No code gets to 100%: what is left are pollen that
 slip past the standing supply and the scatter itself.
 
+### Auto adjust (23 Dec 2026): the shooter corrects itself when a pollen takes too much or the speed isn't reached
+
+**Only simulated and replayed on the 23 Dec logs so far, not tried on the robot.** The team asked for it after the new grip layer. The
+burst used fixed numbers for what a pollen takes (330 rpm) and how strong the flywheel is. When the real ones differ, it
+failed badly in the simulator: a pollen that takes 450+ rpm was counted as two, and the next one was fed into a slow flywheel.
+In the first bursts with the new layer pollen 1 took 429 and 490 rpm (log 14:03).
+
+`tuning/AutoAdjust` measures three things while shooting and uses them at once:
+
+| Measured | When | What changes |
+|---|---|---|
+| Speed one pollen takes | at every pollen seen alone | the pollen counter, and when the next pollen is let go. Only more than normal counts, never less |
+| How hard the flywheel's motor pushes | climbing and holding between bursts, so before the first shot too | the timing, and the highest speed the aims may ask for |
+| Pollen 2-4 leaving more than 60 rpm below the aim | when the supply let it go at the right time | its supply waits for 30 rpm more next time (6 less when it was fast enough), 120 at most |
+
+It can't see where a pollen lands. The scoring window and the aims are still learned only from gamepad 2 reports, and the
+supply still runs at full power. What it learned stays from Auto to TeleOp until the robot is switched off, and is never saved.
+The Driver Station shows a line "AUTO ADJUST: ..." and says WEAK when the flywheel pushes less than 93% of its calibration
+(rubbing, hot motor). The pollen log has the columns `takes`, `push`, `extra`. Off: `AUTO_ADJUST = false`.
+
+Simulated with the 23 Dec robot (5 seeds x 60 bursts, 16 ms loop, scatter 60 rpm; +-2-3% is chance):
+
+| | 4 of 4 before | now | Trigger -> pollen 4 before | now |
+|---|---|---|---|---|
+| normal, 12.4 V | 93% | 91% | 1.00 s | 1.00 s |
+| normal, 13.0 V | 92% | 96% | 0.74 s | 0.76 s |
+| battery 11.7 V | 81% | 81% | 1.53 s | 1.54 s |
+| new layer that wears in (first 6 bursts) | 79% | 92% | 0.87 s | 0.92 s |
+| a pollen takes 20% / 35% / 50% more | 80 / 56 / 33% | 94 / 95 / 94% | 0.88 / 0.86 / 0.81 s | 0.94 / 1.01 / 1.07 s |
+| flywheel 5% / 10% weaker than calibrated | 47 / 0% | 93 / 61% | 0.86 / 0.83 s | 1.12 / 1.55 s |
+| flywheel 15% weaker | 0% | 0% | - | - |
+| misses like the real robot's (pollen 2 and 4 ~50 rpm short), 12.5 / 13.0 V | 62 / 64% | 87 / 85% | 0.92 / 0.70 s | 0.97 / 0.80 s |
+
+The bursts that got better take 0.05-0.3 s longer: before, the pollen went into a flywheel that was too slow. A flywheel that is
+10% weaker or more can't be fixed by code: find what rubs, or run Shooter Test + Log.
+
+Replayed on the 23 Dec logs: push 97-101%, pollen 2 and 4 found too slow (they left ~70-80 rpm below their aims), pollen 1 and 3
+not. So expect those two to wait a little longer.
+
+Simulate: `-Ddropk=1.2,1,1.18,0.95` (what pollen 1-4 take, x `-Ddropx`), `-Dwear=1.4,5` (a new layer, worn in after 5 bursts),
+`-Dweak=0.95`, `-Dforget=1` (with `-Dauto=burst`), `-Drow=1` (one line per burst), `-Dset=AUTO_ADJUST=0` (as before).
+
 ### Where the burst time goes (19 Dec evening, old cross-bar, 4/4 tune)
 
 From the 17:50 log (14 bursts with all 4 seen): pollen 1 → pollen 4 seen takes **~800 ms**
@@ -1511,7 +1553,10 @@ The worst cases in the big turns are the heaviest, most slippery robot. Not yet 
 
 ## What the robot learns, and when
 
-Nothing changes while you drive. Settings change only when:
+**By itself, while shooting** (since 23 Dec, `AUTO_ADJUST`): how much speed a pollen takes, how strong the flywheel is, and how
+much longer a pollen that leaves too slow must wait. Never saved, see "Auto adjust". Where the pollen land it can't see.
+
+Everything else changes only when:
 
 - **A gamepad 2 report is submitted.** The reported pollen go into the scoring window
   (`tuning/ShotWindow`). The window picks each pollen's next aim (the start speed with
@@ -1548,7 +1593,7 @@ The learned state from 17 Dec is backed up in `backups/v17dec-learned/`.
 | `RobotConstants.java` | Every name and number, with the reason behind it |
 | `subsystems/` | Intake, Supply (full power), Shooter (PIDF + battery compensation), Drivetrain (+ reversal cap), Localizer (Pinpoint pods + gyro, Limelight), PinpointReader (its reads, in a thread), PodDirections (which way each pod counts, blind ones), PositionBlend (pods weighed against the prediction), FieldWalls (walls correct the position), PodCount (the pods' own count for the counter hit), Flowers (the mirrored servos), CarriedPose (from Auto to TeleOp), ShotLight (can a burst score from here), StatusLight (the RGB light) |
 | `control/` | `FlywheelModel` (motor + flywheel physics), `PIDFController`, `DriveAssist` (field-centric, heading hold, counter hit), `Auto` (one auto, and the ready-made ones), `PathPlan` (its way: places, headings, speeds, times, points, what is in the way), `PathFollower` (drives it), `PathEvents` (loads, waits, shoots on it) |
-| `tuning/` | `BurstController` (one burst: per-pollen aims, supply hold, spin-up, flywheel power, counting, reports, counters), `PollenDetector`, `ShotWindow`, `BallReport`, `ShooterCalibrator`, `ShooterGainStore`, `ShooterLog`, `PollenLog`, `PathLog`, `AutoStore` (the saved autos and the choice, `/sdcard/FIRST/settings/33541_autos.txt`) |
+| `tuning/` | `BurstController` (one burst: per-pollen aims, supply hold, spin-up, flywheel power, counting, reports, counters), `PollenDetector`, `AutoAdjust` (corrects itself while shooting), `ShotWindow`, `BallReport`, `ShooterCalibrator`, `ShooterGainStore`, `ShooterLog`, `PollenLog`, `PathLog`, `AutoStore` (the saved autos and the choice, `/sdcard/FIRST/settings/33541_autos.txt`) |
 | `opmodes/` | The OpModes above; `FeedControl` = the trigger logic shared by TeleOp, the test and Auto |
 | `web/` | `FieldView` (live pose, trail, the Driver Station map, the page's data), `FieldViewWeb` (the page on the Control Hub's web server; the page itself is `TeamCode/src/main/assets/fieldview33541.html`) |
 

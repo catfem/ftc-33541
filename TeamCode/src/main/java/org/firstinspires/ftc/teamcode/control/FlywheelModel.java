@@ -35,6 +35,13 @@ public class FlywheelModel {
         fromSaved = true;
     }
 
+    /** The same flywheel with a motor that pushes s times as hard (AutoAdjust). */
+    public FlywheelModel withStrength(double s) { return new FlywheelModel(a * s, b, c); }
+
+    /** Rpm per second the motor adds at this power, and what drag and friction take at this speed. */
+    public double push(double power, double voltage) { return a * power * voltage / NOMINAL_VOLTAGE; }
+    public double drag(double rpm) { return b * rpm / 1000 + c; }
+
     /** Takes MODEL_* again (after a calibration changed them). */
     public void reload() {
         double c0 = Math.max(0, MODEL_C);                   // friction can't be negative

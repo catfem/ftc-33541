@@ -129,6 +129,7 @@ public class ShooterTest33541 extends LinearOpMode {
                         result = finish(log);
                         applied = result != null && result.error == null ? ShooterCalibrator.apply(result) : "";
                         robot.shooter.model.reload();
+                        if (applied.contains("model")) burst.getAdjust().calibrated();
                         stage = Stage.DONE;
                         gamepad1.rumbleBlips(3);
                     }

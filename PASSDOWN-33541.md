@@ -11,6 +11,10 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
   sensor found at the start). Before it: `139cc8e` (13:49), `94754af` (13:37), the team's own build of 23 Dec 13:06, and `d4e08f2` of 22 Dec 22:03.
 - **Built, not on the robot yet:** two cures for the wobble at a standstill. The slow one (push, jerk, push): the turn motors rest once it stands.
   The fast one (5 swings a second, fresh battery): `TURN_KP` 0.18 -> 0.10. README "Resting" and "Fast swing".
+- **Also built, not on the robot yet: auto adjust.** The shooter measures how much speed a pollen takes, how strong the flywheel is and which
+  pollen leave too slow, and corrects its timing in the next pollen or burst. Simulated 4 of 4: strong grip 33-80 -> 94%, a flywheel 5% weak 47 -> 93%,
+  normal the same. Off: `AUTO_ADJUST = false`. README "Auto adjust".
+  **Try it first with 5 bursts at the wall:** the Driver Station line "AUTO ADJUST" should show a push of 95-105% and waits under 120 rpm.
 - **New grip layer on the flywheel (team, 23 Dec):** nothing changed in the code, the team says it shoots well after a few bursts. The robot did not
   learn that by itself (it only learns from gamepad 2 reports, there were none). Logs: at 13:53 the battery was at 11.5-10.9 V, so it aimed at
   4060-4250 rpm, ~590 ms between pollen; at 14:03 with a fresh battery 4310-4330 rpm, ~210 ms. The team: it got good a few
@@ -19,7 +23,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 - **New in it, not tried on the robot yet:** the closed gate holds with power again, and one ball with a dip in it is not counted twice (3 balls, 4 shown).
 - **The color sensor was turned another way** (team, 23 Dec ~13:46). Checked with a log of 4 loads: the limits stay. That log showed one more
   mistake, fixed and installed 13:56, not tried yet: the 4th ball spat out was sometimes not counted, so the next 3 showed 4.
-- **Tested on the PC only** (158 unit tests, all simulators) except where a line says otherwise. The team has run OpModes with builds of
+- **Tested on the PC only** (165 unit tests, all simulators) except where a line says otherwise. The team has run OpModes with builds of
   23 Dec (hub logs of 12:31 to 14:09, read: the wobble, the balls, the bursts).
 - **Backup from before it:** git tag `robot-before-goal-22dec`, and the folder
   `StudioProjects/ftc33541-backups/20261222_before_goal_auto_ui`.
@@ -194,8 +198,9 @@ noted); the order of the rows still holds:
 
 ## Team rules for the code
 
-- **Nothing learns on its own.** Learning comes only from gamepad 2 reports or a calibration the
-  team runs on purpose. Manual trims are fine.
+- **Where the pollen land is learned only from gamepad 2 reports** (or a calibration the team runs on purpose). What the robot can
+  measure itself, the flywheel's speed, it corrects on its own since 23 Dec (team: "auto adjust parameters when its loss too much or
+  didn't reach the speed it want"). Manual trims are fine.
 - **Never make a movement slower to fix something.** If a fix can't be done otherwise, say so.
 - **Driving is the driver's:** no hold pulls the robot back while a stick is used.
 - **Install only when no OpMode is running.** No `-Force` without asking.

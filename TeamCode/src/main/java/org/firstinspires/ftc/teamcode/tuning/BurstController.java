@@ -52,9 +52,12 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * pollen's aim is then the wall's aim + DistanceSpeed.rpm (0 at the wall, where the window was
  * learned). Fixed when a burst starts. No spot, the Y speed, or no window yet: the wall's aims.
  *
- * LEARNING: only a gamepad 2 report (applyReport) changes anything: the reported pollen go into
+ * AUTO ADJUST (AutoAdjust, 23 Dec 2026): how much speed a pollen takes, how hard the flywheel's motor pushes and how much
+ * longer a pollen must wait that leaves too slow are measured in every burst and used at once.
+ *
+ * LEARNING where the pollen land: only a gamepad 2 report (applyReport) does that: the reported pollen go into
  * the scoring window (edges + burst shape), which plans the next start speed. A burst on its own
- * changes nothing. A burst shot away from the wall teaches its distance (DistanceSpeed), not the
+ * never changes the window. A burst shot away from the wall teaches its distance (DistanceSpeed), not the
  * window. A second report of the same burst replaces the first; undoReport takes it back.
  * A burst with fewer than 4 pollen counted teaches pollen 1 only (two pollen close together can
  * look like one hit, and then the later speeds belong to the wrong pollen).
@@ -69,6 +72,8 @@ public class BurstController {
     private double now() { return simClock != null ? simClock.getAsDouble() : clock.seconds(); }
 
     private final PollenDetector detector = new PollenDetector();
+    private final AutoAdjust adjust = AutoAdjust.shared();
+    private boolean learnTook = false;
     private final ShotWindow window = new ShotWindow();
     private ShotWindow.Plan plan = null;
     private String planTag = "A";
@@ -126,6 +131,8 @@ public class BurstController {
     // ---- per-pollen control (BURST_PER_POLLEN): the supply may bring the next pollen
     private boolean released = true;
     private double holdSince = Double.NaN;
+    /** The pollen on its way was let go because the flywheel would be at its aim. */
+    private boolean rightSpeed = false;
     /** ms the supply held each pollen before letting it go (pollen 1: NaN, it waits at the start). */
     private final double[] waitMs = nan();
     /** Supply let pollen k go at releaseT[k]; its hit was seen leadMs[k] later (POLLEN_LEAD_S + ~40 ms). */
@@ -352,14 +359,15 @@ public class BurstController {
         if (now - lastHit < POLLEN_DROP_S && !Double.isNaN(exits[hits - 1])) {
             // The reading still falls: count from the speed before the hit, less what a pollen takes.
             double since = Math.max(0, now - (lastHit - POLLEN_SEEN_S) - POLLEN_CONTACT_S);
-            return Math.min(aim, model.predict(exits[hits - 1] - POLLEN_TAKES_RPM, 1, since + lead, voltage));
+            return Math.min(aim, model.predict(exits[hits - 1] - adjust.getTakes(), 1, since + lead, voltage) - adjust.getExtra(hits));
         }
         if (rpm >= aim - 15) return model.predict(rpm, hold(model, aim, rpm, voltage), lead, voltage);
-        return Math.min(aim, model.predict(rpm, 1, lead + SHOT_SENSOR_LAG, voltage));
+        return Math.min(aim, model.predict(rpm, 1, lead + SHOT_SENSOR_LAG, voltage) - adjust.getExtra(hits));
     }
 
     private double plan(double now, boolean shooterOn, double target, double rpm, double power,
-                        double voltage, FlywheelModel model, boolean feeding, boolean held) {
+                        double voltage, FlywheelModel saved, boolean feeding, boolean held) {
+        FlywheelModel model = adjust.real(saved);
         if (feeding) lastFeedTime = now;
         rpmNow = rpm;
         // Battery for the start speed: smoothed (~1 s) and only between bursts, so a burst's sag
@@ -401,6 +409,7 @@ public class BurstController {
                     : plan != null ? startAim - window.offset(k) : Double.NaN;
             aims[0] = startAim;
             released = true;
+            rightSpeed = false;
             holdSince = Double.NaN;
             Arrays.fill(waitMs, Double.NaN);
             Arrays.fill(releaseT, Double.NaN);
@@ -411,8 +420,18 @@ public class BurstController {
         }
         wasFeeding = feeding;
 
+        detector.expect(adjust.getTakes() / POLLEN_TAKES_RPM, !burstActive || !AUTO_ADJUST || hits < 1 || hits >= N
+                || ranS - ranAtTouch > 0.5 * POLLEN_TRAVEL_RUN_S[hits]);
         boolean newHit = detector.update(now, rpm, power, voltage, model,
                 now - lastFeedTime < SHOT_FEED_WINDOW) > 0;
+        if (burstActive && newHit) learnTook = true;          // only pollen of a burst: slowing down can look like a hit
+        if (!Double.isNaN(detector.getTook())) {
+            if (learnTook) adjust.pollenTook(detector.getTook());
+            learnTook = false;
+        }
+        double[] seen = detector.powerSeen(now);
+        adjust.wheel(now, !feeding && !burstActive && !detector.isInContact() && now - lastHit > 0.2 && now - lastFeedTime > 0.2,
+                rpm, seen[1], seen[2], model);
         // Per-pollen: the pollen being shot (1-3) likely touches the roller - stop the supply now so
         // the next one stays back; its sure hit comes ~20 ms later and the hold goes on from there.
         boolean early = perPollen() && POLLEN_EARLY_STOP && burstActive && released && hits <= N - 2;
@@ -435,7 +454,10 @@ public class BurstController {
                 gapMs[hits] = lastHitGapMs;
                 exits[hits] = detector.getLastImpactRpm();
                 lastExitRpm = exits[hits];
+                // let go because its speed was right (not after the longest wait): did it get that speed?
+                if (rightSpeed) adjust.left(hits, aims[hits], exits[hits]);
             }
+            rightSpeed = false;
             hits++;
             lastHit = now;
             ranAtTouch = ranAt(now - POLLEN_SEEN_S);
@@ -472,8 +494,8 @@ public class BurstController {
             double aim = aims[hits];
             double at = speedOnArrival(now, aim, rpm, voltage, model);
             boolean settled = now - lastHit >= POLLEN_DROP_S;
-            if (at >= aim - POLLEN_TOL_RPM && at <= aim + POLLEN_OVER_RPM
-                    || settled && (now - holdSince >= POLLEN_WAIT_MAX_S || stuckBelow(aim))) {
+            rightSpeed = at >= aim - POLLEN_TOL_RPM && at <= aim + POLLEN_OVER_RPM;
+            if (rightSpeed || settled && (now - holdSince >= POLLEN_WAIT_MAX_S || stuckBelow(aim))) {
                 released = true;
                 waitMs[hits] = 1000 * (now - holdSince);
                 releaseT[hits] = now;
@@ -620,7 +642,8 @@ public class BurstController {
             for (int k = 0; k < N; k++) {
                 pollenLog.pollen(now(), bursts, k + 1, aims[k], perPollen() ? POLLEN_TRIM_RPM[k] : Double.NaN,
                         exits[k], gapMs[k], waitMs[k], leadMs[k], startVolts, target, earlyMs[k],
-                        burstRange, burstBearing, burstDistanceRpm);
+                        burstRange, burstBearing, burstDistanceRpm,
+                        adjust.getTakes(), adjust.getStrength(), adjust.getExtra(k));
             }
         }
         // Fewer than 4 counted: two pollen close together may have looked like one hit (then the
@@ -640,7 +663,7 @@ public class BurstController {
     // ================================================================ gamepad 2 report = learning
 
     /**
-     * A report of the last burst (IN / LOW / HIGH / MISS per pollen). THE ONLY LEARNING: the
+     * A report of the last burst (IN / LOW / HIGH / MISS per pollen). THE ONLY LEARNING of where they land: the
      * reported pollen go into the scoring window, which then plans the next start speed.
      * A second report of the same burst replaces the first.
      */
@@ -788,6 +811,7 @@ public class BurstController {
                         Double.isNaN(lastWaitMs[k]) ? "--" : String.format(Locale.US, "%.0f", lastWaitMs[k]),
                         inN[k], lowN[k], highN[k]));
             }
+            t.addLine("  " + adjust.describe());
             t.addLine("  (gp2 dpad L/R = pollen, U/D = its trim) | last burst " + getLastBurstInfo());
             if (nLead > 0) {
                 t.addLine(String.format(Locale.US, "  supply restart -> hit seen: avg %.0f ms over %d pollen (last %s %s %s)",
@@ -837,6 +861,9 @@ public class BurstController {
         return String.format(Locale.US, "-%.0f rpm (battery %.2f V, none at %.1f V and below)",
                 startBatteryTrim(), startVolts, BATTERY_START_REF_V);
     }
+
+    /** What the shooter adjusted by itself (AutoAdjust). */
+    public AutoAdjust getAdjust() { return adjust; }
 
     public int getBurstsDone() { return bursts; }
     /** Burst number for the log while its supply is still running, else 0. */

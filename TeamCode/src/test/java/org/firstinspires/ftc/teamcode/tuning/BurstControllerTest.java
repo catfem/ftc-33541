@@ -17,15 +17,24 @@ public class BurstControllerTest {
     private static final FlywheelModel MODEL = new FlywheelModel(13272.8, 2781.9, 104.6);
     private static final double STEP = 0.001, VOLTS = 12.8;
 
-    @Before public void noFiles() { ShooterGainStore.persist = false; }
-    @After public void filesAgain() { ShooterGainStore.persist = true; }
+    @Before public void noFiles() {
+        ShooterGainStore.persist = false;
+        AutoAdjust.forget();
+    }
+    @After public void filesAgain() {
+        ShooterGainStore.persist = true;
+        AUTO_ADJUST = true;
+        AutoAdjust.forget();
+    }
 
     private int touched, stops;
     private double lastStop;
     private final double[] left = new double[4], aim = new double[4];
 
     /** A burst with this many pollen in the robot: they need the measured supply travel, and take 330 rpm each. */
-    private void shoot(int pollen, double loop, double seconds) {
+    private void shoot(int pollen, double loop, double seconds) { shoot(pollen, loop, seconds, 330); }
+
+    private void shoot(int pollen, double loop, double seconds, double takes) {
         BurstController burst = new BurstController();
         burst.setPreset(false);
         ArrayDeque<double[]> last = new ArrayDeque<>();
@@ -35,7 +44,7 @@ public class BurstControllerTest {
         lastStop = -1;
         for (double t = 0; t < seconds; t += STEP) {
             rpm = MODEL.predict(rpm, u, STEP, VOLTS);
-            if (t - touchT < 0.03 && touched > 0) rpm -= 330 * STEP / 0.03;
+            if (t - touchT < 0.03 && touched > 0) rpm -= takes * STEP / 0.03;
             standing = runs ? standing + STEP : 0;
             if (standing > SUPPLY_RESTART_S || runs && touched == 0) travelled += STEP;
             double travel = touched == 0 ? 0.03 : (stoppedBefore ? POLLEN_TRAVEL_S : POLLEN_TRAVEL_RUN_S)[Math.min(touched, 3)];
@@ -71,6 +80,27 @@ public class BurstControllerTest {
             assertEquals("loop " + loop, 4, touched);
             for (int k = 1; k < 4; k++) assertEquals("loop " + loop + ", pollen " + (k + 1), aim[k], left[k], 90);
         }
+    }
+
+    /** A new grip layer: 480 rpm per pollen. Before AutoAdjust one was counted as two and the next came into a slow flywheel. */
+    @Test public void aPollenThatTakesALotIsStillOnePollen() {
+        for (double loop : new double[]{0.010, 0.015, 0.020, 0.025}) {
+            AutoAdjust.forget();
+            for (int burst = 1; burst <= 3; burst++) {
+                shoot(4, loop, 3, 480);
+                assertEquals("loop " + loop + ", burst " + burst, 4, touched);
+                for (int k = 1; k < 4 && burst > 1; k++) {
+                    assertEquals("loop " + loop + ", burst " + burst + ", pollen " + (k + 1), aim[k], left[k], 90);
+                }
+            }
+        }
+        AUTO_ADJUST = false;
+        double worst = 0;
+        for (double loop : new double[]{0.010, 0.015, 0.020, 0.025}) {
+            shoot(4, loop, 3, 480);
+            for (int k = 1; k < 4; k++) worst = Math.max(worst, aim[k] - left[k]);
+        }
+        assertTrue("without it a pollen leaves " + worst + " rpm too slow", worst > 150);
     }
 
     @Test public void theSupplyRunsOnWhenNoPollenComes() {

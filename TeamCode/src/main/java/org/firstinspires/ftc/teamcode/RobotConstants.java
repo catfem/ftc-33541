@@ -666,6 +666,23 @@ public class RobotConstants {
     /** The supply can't bring two pollen closer together than this (s). */
     public static double BURST_LEAST_GAP_S = 0.11;
     /**
+     * AUTO ADJUST (tuning/AutoAdjust, 23 Dec 2026): the shooter measures while it shoots how much speed a pollen really takes
+     * and how hard the motor really pushes, and counts and times the pollen with that instead of the fixed numbers.
+     * false = the fixed numbers, as before.
+     */
+    public static boolean AUTO_ADJUST = true;
+    /** What a pollen takes: each one seen alone moves the number by this share of the difference; its limits (rpm). */
+    public static double ADJUST_TAKES_SHARE = 0.4, ADJUST_TAKES_MIN = 330, ADJUST_TAKES_MAX = 600;
+    /** More than this many times the usual: maybe two pollen, not counted. */
+    public static double ADJUST_TWO_POLLEN = 1.65;
+    /** The motor's push: corrected by this share with every ADJUST_PUSH_RPM of push, above ADJUST_FROM_RPM; its limits. */
+    public static double ADJUST_STRENGTH_SHARE = 0.35, ADJUST_PUSH_RPM = 3000, ADJUST_FROM_RPM = 2500;
+    public static double ADJUST_STRENGTH_MIN = 0.80, ADJUST_STRENGTH_MAX = 1.08;
+    /** Below this share of the calibrated push the Driver Station says so. */
+    public static double ADJUST_WEAK = 0.93;
+    /** Pollen 2-4 more than ADJUST_SHORT_RPM below the aim: wait for UP more; otherwise DOWN less; at most MAX (rpm). */
+    public static double ADJUST_SHORT_RPM = 60, ADJUST_UP_RPM = 30, ADJUST_DOWN_RPM = 6, ADJUST_EXTRA_MAX = 120;
+    /**
      * STOP AHEAD (23 Dec 2026, team: "optimize the algorithm of shooter to get 4/4 every time"). A hit is seen ~60 ms after the
      * touch, and pollen 3 needs only ~72 ms of supply behind pollen 2: a supply that stops when it sees the hit is often too
      * late, and the next pollen slips in at a slow flywheel (11-14 % of pollen 3 and 4 LOW in the simulator, the main cause of
@@ -722,6 +739,8 @@ public class RobotConstants {
     /** Pollen right behind each other: one more for every SHOT_POLLEN_RPM missing, counted when SHOT_NEXT_RPM of it are there. */
     public static double SHOT_POLLEN_RPM   = 310;
     public static double SHOT_NEXT_RPM     = 125;
+    /** The same when the supply has not run far enough to bring another one: only clearly two. */
+    public static double SHOT_NEXT_SURE_RPM = 220;
     /** Two pollen are never counted closer than this (s): the same pollen still drags the wheel (double counts came after 56-59 ms). */
     public static double SHOT_MIN_GAP_S    = 0.068;
     /** The hub's velocity reacts this late (s) to a power change (~50 ms average). */

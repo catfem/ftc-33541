@@ -120,6 +120,13 @@ public class PhySim2 {
     static double FREE12 = d("free", 4784), TAU = d("tau", 0.319), COAST_TAU = 1.65, FLOOR = 500;
     // 19 Dec build: dropx 0.65 gives the logs' 674 rpm from pollen 1 to 4 in the nonstop burst.
     static final double DROPX = d("dropx", B19 ? 0.65 : 1.25);
+    // 23 Dec (new grip layer): -Ddropk=a,b,c,d: pollen 1-4 take that many times DROP; -Ddrops=0.1: +- share from pollen to
+    // pollen; -Dwear=x,n: the first burst's pollen take x times as much, falling to 1 times within n bursts (n 0: always x)
+    static final double[] DROPK = Arrays.stream(System.getProperty("dropk", "1,1,1,1").split(",")).mapToDouble(Double::parseDouble).toArray();
+    static final double DROPS = d("drops", 0.1);
+    static final double[] WEAR = Arrays.stream(System.getProperty("wear", "1,0").split(",")).mapToDouble(Double::parseDouble).toArray();
+    static final boolean ROW = System.getProperty("row") != null;
+    static double wear() { return WEAR[1] <= 0 ? WEAR[0] : 1 + (WEAR[0] - 1) * Math.max(0, 1 - (burstNo - 1) / WEAR[1]); }
     static double DROP = d("drop", 520) * DROPX, CONTACT = d("contact", 0.025);
     static double VOC = 13.1, SENSOR_AVG = 0.050;
     static double LO = d("lo", B19 ? 4278 : 4500) + d("win", 0), HI = d("hi", B19 ? 4598 : 5180) + d("win", 0), SIGMA = d("sigma", B19 ? 117 : 310);
@@ -346,7 +353,7 @@ public class PhySim2 {
                 arrT[next] = t;
                 trueExit[next] = rpm;
                 if (next >= 1 && !Double.isNaN(restartT[next])) travelK.get(next).add(t - restartT[next]);
-                double dd = DROP * (0.9 + 0.2 * rnd.nextDouble()) / INERTIA;
+                double dd = DROP * wear() * DROPK[next] * (1 - DROPS + 2 * DROPS * rnd.nextDouble()) / INERTIA;
                 contactLeft = dd; contactRate = dd / CONTACT;
                 next++;
                 if (next == 4) { end = t + 0.25; rtToLast += t - t0; nRt++; rtList.add(t - t0); }
@@ -381,6 +388,7 @@ public class PhySim2 {
     static final double RANGE = d("range", Double.NaN), BEARING = d("bearing", 0);
     static double farther = 0;
     static BurstController newBurst() {
+        if (System.getProperty("forget") != null) AutoAdjust.forget();   // -Dforget=1: every new run starts from the normal numbers
         BurstController b = new BurstController();
         if (Double.isNaN(RANGE)) return b;
         b.setSpot(RANGE, BEARING);
@@ -494,6 +502,15 @@ public class PhySim2 {
             int in = 0;
             for (int k = 0; k < 4; k++) if (st[k] == BallReport.Status.IN) { in++; inByPos[k]++; }
             for (int k = 0; k < 4; k++) { if (st[k] == BallReport.Status.LOW) lowBy[k]++; if (st[k] == BallReport.Status.HIGH) highBy[k]++; }
+            if (ROW) {                      // one short line per burst for the scripts: burst, IN, counted, ms, true speed - aim, AutoAdjust, seen speed - aim
+                double[] am = burst.getAims();
+                StringBuilder q = new StringBuilder(String.format(Locale.US, "ROW %d %d %d %.0f", b + 1, in, burst.getNextBall(), 1000 * (rtList.isEmpty() ? 0 : rtList.get(rtList.size() - 1))));
+                for (int k = 0; k < 4; k++) q.append(String.format(Locale.US, " %.0f", trueExit[k] - am[k]));
+                AutoAdjust ad = burst.getAdjust();
+                q.append(String.format(Locale.US, " %.0f %.3f %.0f %.0f %.0f", ad.getTakes(), ad.getStrength(), ad.getExtra(1), ad.getExtra(2), ad.getExtra(3)));
+                for (int k = 0; k < 4; k++) q.append(String.format(Locale.US, " %.0f", measExit[k] - am[k]));
+                System.out.println(q);
+            }
             totalIn += in;
             if (in == 4) { all4++; if (b >= bursts / 2) all4Late++; }
             if (b >= bursts / 2) { lateIn += in; nLate++; }
