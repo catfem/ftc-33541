@@ -118,7 +118,8 @@ public class Robot {
         gate.update(shooter.isEnabled(), intake.getPower() > 0);    // open while the shooter is on, brake while it is off
         localizer.setArmsDown(flowers.isDown());
         flowers.update();                     // the first loop after START: both up (0), then released
-        balls.update(intake.getPower(), shooter.isEnabled());
+        // The push in a burst moves a ball that is counted already, and a burst has the hub to itself: the sensor rests.
+        balls.update(shooter.isEnabled() ? Math.min(0, intake.getPower()) : intake.getPower(), shooter.isEnabled());
     }
 
     /** Every loop, after shotLight.update(): the light's color for what matters most now. atSpeed: the flywheel is ready, or a burst runs. */

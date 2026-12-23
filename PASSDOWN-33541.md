@@ -15,11 +15,15 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
   pollen leave too slow, and corrects its timing in the next pollen or burst. Simulated 4 of 4: strong grip 33-80 -> 94%, a flywheel 5% weak 47 -> 93%,
   normal the same. Off: `AUTO_ADJUST = false`. README "Auto adjust".
   **Try it first with 5 bursts at the wall:** the Driver Station line "AUTO ADJUST" should show a push of 95-105% and waits under 120 rpm.
+- **Also built, not on the robot yet: intake push.** In a burst the intake runs with the supply for 0.35 s at 70%, to push the last pollen from between
+  the two into the line, and again at full power if it still hangs. Simulated 4 of 4 with a last pollen that often hangs: ~53 -> 91%; with
+  none hanging the same as before. Off: `INTAKE_PUSH_S = 0`. README "Intake push". **Try it first:** 5 bursts of 4 at the wall. Does the 4th come up
+  every time, and do pollen 2 and 3 still land? If they come too close together, lower `INTAKE_PUSH_POWER`.
 - **New grip layer on the flywheel (team, 23 Dec):** nothing changed in the code, the team says it shoots well after a few bursts. The robot did not
   learn that by itself (it only learns from gamepad 2 reports, there were none). Logs: at 13:53 the battery was at 11.5-10.9 V, so it aimed at
   4060-4250 rpm, ~590 ms between pollen; at 14:03 with a fresh battery 4310-4330 rpm, ~210 ms. The team: it got good a few
   bursts after the battery change, so most likely the layer wore in: pollen 1 took 343-471 rpm in the first 4 bursts of that run, 300-386 in the 11 after.
-  One early burst was also shot during the fast swing (3 deg). **After a new layer: shoot ~5 bursts before judging or reporting on gamepad 2.** In 6 of 14 loads of 4 only 3 were counted going out: one left inside, or one missed.
+  One early burst was also shot during the fast swing (3 deg). **After a new layer: shoot ~5 bursts before judging or reporting on gamepad 2.** In 6 of 14 loads of 4 only 3 were counted going out: the team says the last one sits between intake and supply (intake push, above).
 - **New in it, not tried on the robot yet:** the closed gate holds with power again, and one ball with a dip in it is not counted twice (3 balls, 4 shown).
 - **The color sensor was turned another way** (team, 23 Dec ~13:46). Checked with a log of 4 loads: the limits stay. That log showed one more
   mistake, fixed and installed 13:56, not tried yet: the 4th ball spat out was sometimes not counted, so the next 3 showed 4.

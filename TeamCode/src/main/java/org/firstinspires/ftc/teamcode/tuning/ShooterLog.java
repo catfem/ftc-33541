@@ -30,6 +30,7 @@ import java.util.Locale;
  *   dist     1 = pollen touching the flywheel (not motor data)
  *   gap      ms between the last detected pollen and the one before
  *   supply   what the supply motor does: 1 = forward, 0 = stopped, -1 = reverse (2 = forward slow: old logs only)
+ *   intake   the intake's power (last column): in a burst, the short push for the last pollen
  */
 public class ShooterLog {
 
@@ -38,14 +39,14 @@ public class ShooterLog {
     public static final String HEADER = "t,stage,power,volts,rpm,target,feeding,burst,hits,exit,aim,dist,gap,supply"
             + ",vread,amps,x,y,heading,drive,supply_rpm,supply_power,cmd_forward,cmd_right,cmd_turn"
             + ",turn_rate,vx,vy,pp_vx,pp_vy,predict_x,predict_y,wall_x,wall_y"
-            + ",color_near,color_red,color_green,color_blue,balls";
+            + ",color_near,color_red,color_green,color_blue,balls,intake";
 
     // Extra columns (20 Dec 2026), set by setExtra() before log(); NaN / "" when not set:
     // vread = last real battery reading (volts = the corrected estimate), amps = battery current
     // the robot can see (drive + flywheel), x / y in, heading deg, drive = drive state.
     private double xVread = Double.NaN, xAmps = Double.NaN, xX = Double.NaN, xY = Double.NaN, xH = Double.NaN;
     private String xDrive = "";
-    private double xSupplyRpm = Double.NaN, xSupplyPower = Double.NaN;
+    private double xSupplyRpm = Double.NaN, xSupplyPower = Double.NaN, xIntake = Double.NaN;
 
     private double xForward = Double.NaN, xRight = Double.NaN, xTurn = Double.NaN;
 
@@ -75,8 +76,9 @@ public class ShooterLog {
         xBalls = balls;
     }
 
-    /** Supply motor speed and power (22 Dec 2026), before log(). */
-    public void setSupply(double rpm, double power) {
+    /** Supply motor speed and power (22 Dec 2026), and the intake's power (23 Dec), before log(). */
+    public void setSupply(double rpm, double power, double intakePower) {
+        xIntake = intakePower;
         xSupplyRpm = rpm;
         xSupplyPower = power;
     }
@@ -112,13 +114,13 @@ public class ShooterLog {
         try {
             out.write(String.format(Locale.US, "%.4f,%s,%.4f,%.3f,%.1f,%.0f,%d,%d,%d,%.1f,%.1f,%d,%.0f,%d"
                             + ",%.3f,%.2f,%.2f,%.2f,%.1f,%s,%.0f,%.2f,%.2f,%.2f,%.2f,%.3f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f"
-                            + ",%d,%d,%d,%d,%d",
+                            + ",%d,%d,%d,%d,%d,%.2f",
                     t, stage, power, volts, rpm, target, feeding ? 1 : 0, burst, hits,
                     exit, aim, disturbed ? 1 : 0, gapMs, supply, xVread, xAmps, xX, xY, xH, xDrive,
                     xSupplyRpm, xSupplyPower, xForward, xRight, xTurn,
                     xSpeeds[0], xSpeeds[1], xSpeeds[2], xSpeeds[3], xSpeeds[4],
                     xFixes[0], xFixes[1], xFixes[2], xFixes[3], xColor == null ? 0 : xColor[0], xColor == null ? 0 : xColor[1],
-                    xColor == null ? 0 : xColor[2], xColor == null ? 0 : xColor[3], xBalls));
+                    xColor == null ? 0 : xColor[2], xColor == null ? 0 : xColor[3], xBalls, xIntake));
             out.newLine();
             lines++;
             // Flush twice a second (and at once for a report) so a PC can follow it live over adb.

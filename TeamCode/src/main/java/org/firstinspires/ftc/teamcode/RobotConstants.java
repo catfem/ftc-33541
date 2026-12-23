@@ -409,6 +409,15 @@ public class RobotConstants {
     // ---------------------------------------------------------------- intake / supply
     public static double INTAKE_POWER  = 1.0;
     public static double OUTTAKE_POWER = -0.8;
+    /**
+     * A burst (team, 23 Dec): the intake runs along with the supply for this long (s of supply running; 0 = off), to push the
+     * last pollen from between intake and supply into the line. In a burst's short pulses the supply moves a pollen's
+     * length in ~0.1 s, and the intake has the same motor: ~2 lengths at this power. At full power it cost the flywheel its
+     * battery: simulated at 11.7 V 78% instead of 85% of the bursts 4 of 4.
+     */
+    public static double INTAKE_PUSH_S = 0.35, INTAKE_PUSH_POWER = 0.7;
+    /** ... and again, at full power, when the supply runs this long (s) without a hit: the last one still hangs. Real bursts need up to 0.24. */
+    public static double INTAKE_PUSH_AGAIN_S = 0.25;
     /** Supply power while feeding (1 = full). No battery slow-down, no stops, no slow feed. */
     public static double SUPPLY_FEED_POWER = 1.0;
     public static double SUPPLY_REVERSE_POWER = -0.6;

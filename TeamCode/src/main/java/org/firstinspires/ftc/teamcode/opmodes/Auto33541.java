@@ -271,7 +271,7 @@ public class Auto33541 extends LinearOpMode {
             int balls = robot.balls.size();
             if (shooterLog != null) {
                 shooterLog.setExtra(robot.getVoltageRead(), robot.getKnownAmps(), pose[0], pose[1], Math.toDegrees(pose[2]), atStop ? assist.getState() : "path");
-                shooterLog.setSupply(robot.supply.getPower() == 0 ? 0 : robot.supply.getRpm(), robot.supply.getPower());   // off = not read, as in TeleOp
+                shooterLog.setSupply(robot.supply.getPower() == 0 ? 0 : robot.supply.getRpm(), robot.supply.getPower(), robot.intake.getPower());   // off = not read, as in TeleOp
                 shooterLog.setDrive(robot.drive.getPowerForward(), -robot.drive.getPowerLeft(), robot.drive.getPowerTurn());
                 shooterLog.setSpeeds(loc.getSpeeds());
                 shooterLog.setFixes(loc.getFixes());

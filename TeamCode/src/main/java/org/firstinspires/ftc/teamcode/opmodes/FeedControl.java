@@ -4,6 +4,7 @@ import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.Robot;
+import org.firstinspires.ftc.teamcode.control.IntakePush;
 import org.firstinspires.ftc.teamcode.tuning.BurstController;
 
 /**
@@ -14,17 +15,20 @@ import org.firstinspires.ftc.teamcode.tuning.BurstController;
  *                  PID (SUPPLY_INTAKE_RPM). Only here: a burst feeds at full power.
  *                  shooter ON: a burst - the spin-up wait (supply off) until BurstController.startReady
  *                  (the flywheel holds the start speed; model control off: a fixed BURST_SPINUP_DELAY),
- *                  then ONLY the supply runs (intake off, so the supply and shooter get the power),
- *                  at full power until the trigger is released. Per-pollen control
+ *                  then the supply runs at full power until the trigger is released. The intake helps
+ *                  it only for a short push (IntakePush: the last pollen sits between the two), else
+ *                  it is off, so the supply and shooter get the power. Per-pollen control
  *                  (BURST_PER_POLLEN): the supply stops while BurstController.holdSupply() (the
  *                  flywheel is not at the next pollen's aim yet, or the pollen being shot likely
  *                  touches the roller: POLLEN_EARLY_STOP), else it never stops or slows. A hold
- *                  that starts in BurstController.update stops the supply in the same loop.
+ *                  that starts in BurstController.update stops the supply in the same loop, and the
+ *                  intake with it.
  *   left trigger   intake + supply reverse (spit out / unjam).
  */
 public class FeedControl {
 
     private final ElapsedTime burstTimer = new ElapsedTime();
+    private final IntakePush push = new IntakePush();
     private boolean prevShooting = false, started = false;
 
     /** This loop: right trigger held with the shooter on. */
@@ -50,7 +54,10 @@ public class FeedControl {
         // then fed a flywheel that was still spinning up (PR #1 review).
         if (shooting && !prevShooting) burstTimer.reset();
         prevShooting = shooting;
-        if (!shooting) started = false;
+        if (!shooting) {
+            started = false;
+            push.reset();
+        }
         // Once the supply has started, the burst keeps going until the trigger is released.
         if (shooting && !started && burst.startReady(burstTimer.seconds(), robot.shooter.getTargetRpm())) started = true;
         spinWait = shooting && !started;
@@ -60,13 +67,11 @@ public class FeedControl {
             robot.supply.stop();
             supply = 0;
         } else if (feeding && burst.holdSupply()) {
-            robot.intake.stop();
-            robot.supply.stop();              // per-pollen: hold the next pollen for its aim
-            supply = 0;
+            stopBoth(robot, burst);           // per-pollen: hold the next pollen for its aim
         } else if (feeding) {
-            robot.intake.stop();
             robot.supply.feed();              // full power until the trigger is released
             supply = 1;
+            pushIntake(robot, burst, true);
         } else if (forwardHeld) {
             robot.intake.in();            // loading (shooter off)
             robot.supply.intake(robot.getVoltage());
@@ -84,10 +89,17 @@ public class FeedControl {
         robot.balls.setFired(burst.getNextBall());
         // A hold that starts this loop (likely touch / sure hit) stops the supply now, not one loop
         // (~10 ms of supply travel) later: the next pollen must stay back from the roller.
-        if (feeding && supply == 1 && burst.holdSupply()) {
-            robot.supply.stop();
-            supply = 0;
-        }
+        if (feeding && supply == 1 && burst.holdSupply()) stopBoth(robot, burst);
+    }
+
+    private void stopBoth(Robot robot, BurstController burst) {
+        robot.supply.stop();
+        supply = 0;
+        pushIntake(robot, burst, false);
+    }
+
+    private void pushIntake(Robot robot, BurstController burst, boolean supplyRuns) {
+        robot.intake.setPower(push.update(burstTimer.seconds(), supplyRuns, burst.getNextBall()));
     }
 
     /** Seconds since the burst was asked for (right trigger held with the shooter on). */

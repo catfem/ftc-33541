@@ -63,7 +63,11 @@ import java.util.*;
  *     (how wrong the table is there; with mode learn the reports must find it)
  *   -Dwbuild=name (SHOT_WINDOW_BUILD; not dec19 = a fresh window, no 19 Dec seed)
  *   -Dvread=0.25 (battery read every 0.25 s, as
- *   Robot.java)  -Dssagon=1 -Dssag=V (the supply's battery sag only while the supply runs)
+ *   Robot.java)
+ *   -Dpush=s (23 Dec: INTAKE_PUSH_S, 0 = no push)  -Dagain=s (INTAKE_PUSH_AGAIN_S)  -Disag=x (the intake's current times x)
+ *   -Dhang=p (in p of the bursts pollen 4 hangs between intake and supply until the intake has pulled it 0.03-0.2 s at
+ *   full speed: a guess; the log of 14:03 only says that it stayed there in 6 of 14)
+ *   -Dssagon=1 -Dssag=V (the supply's battery sag only while the supply runs)
  * Today's flywheel, 13.0 V, cold, real window (README-33541.md: seeds 900-947 x 120 bursts, last half):
  *   sh tools/physim/run.sh learn 120 900 13.0 -Dplant=today -Dcold=1 -Dlo=4320 -Dhi=4960 -Dsigma=200
  *      -Dbias=0,0,0,-160 -Dcollide=0.35 -Dtight=0.08 -Dlate3=0.09 -Dlate4=0.14
@@ -202,6 +206,16 @@ public class PhySim2 {
     // -Dloop=s (22 Dec): the robot's loop time, e.g. 0.025 as with the drive; the default is 3.6 ms
     static final double LOOP = d("loop", 0);
 
+    // The intake push (23 Dec): its motor runs up in ~60 ms (the same one in the supply: 700 of 1620 rpm 50-100 ms after the
+    // start) and draws up to its 9.2 A stall current meanwhile, then 1.5 A; the battery and wires have 0.166 ohm.
+    static final IntakePush push = new IntakePush();
+    static final double ISAG = d("isag", 1), HANG = d("hang", 0);
+    static Random rndHang;
+    static double pushing = 0;
+    // -Dgate=1 (23 Dec): the line starts back at the gate: pollen 1 comes after -Df0 (+- -Dfs) s of supply RUNNING (log of 14:03: 0.14, 0.03)
+    static final boolean GATE = d("gate", 0) > 0;
+    static double intakeSpeed = 0, hangs = 0;
+
     static double top(double v) { return TODAY ? (PAG * v / 12 - PC) * 1000 / PBG : FREE12 * v / 12; }
 
     static void loop(boolean feeding, boolean held, String stage) {
@@ -214,6 +228,8 @@ public class PhySim2 {
             rpm += acc * dt / INERTIA;
             if (contactLeft > 0) { double dd = Math.min(contactLeft, contactRate * dt); rpm -= dd; contactLeft -= dd; }
             t += dt;
+            intakeSpeed += (pushing > 0 ? (pushing - intakeSpeed) / 0.06 : -intakeSpeed / 0.02) * dt;
+            if (hangs > 0) hangs -= intakeSpeed * dt;
             hist.addLast(new double[]{t, rpm});
             while (hist.peekFirst()[0] < t - SENSOR_AVG) hist.removeFirst();
         }
@@ -225,6 +241,7 @@ public class PhySim2 {
         }
         boolean sagging = SSAG_ON ? feeding && supplyOn : feeding;
         volts = VOC - 1.6 * power * Math.max(0, 1 - rpm / top(VOC)) - (sagging ? SUPPLY_SAG : 0)
+                - (pushing > 0 ? ISAG * 0.166 * pushing * (9.2 * Math.max(0, pushing - intakeSpeed) + 1.5) : 0)
                 - (contactLeft > 0 ? 0.30 : 0) + (rnd.nextDouble() - 0.5) * 0.06;
         if (VREAD <= 0 || t >= nextVread) { rvolts = volts; nextVread = t + VREAD; }
         if (MODEL_CONTROL) model.applyGains();
@@ -297,7 +314,9 @@ public class PhySim2 {
         double holdStart = -1;
         int next = 0, seen = 0;
         vmin = 99; eachHeld = 0; lastHeld = 0;
-        double end = Double.NaN, feedT = t;
+        push.reset();
+        hangs = rndHang.nextDouble() < HANG ? 0.03 + 0.17 * rndHang.nextDouble() : 0;
+        double end = Double.NaN, feedT = t, ran1 = 0;
         while (Double.isNaN(end) || t < end) {
             // TeleOp order (FeedControl): the planned wait, else feed
             boolean hold = burst.holdSupply();          // per-pollen control (FeedControl's order)
@@ -317,6 +336,7 @@ public class PhySim2 {
             // the stack still moving just after the stop (coast, and the old one-loop delay)
             boolean coasting = hold && t - holdStart < COAST + (FC_SAME ? 0 : FC_DELAY);
             supplyOn = !hold;
+            pushing = push.update(t, supplyOn, burst.getNextBall());
             double dt = LOOP > 0 ? t - feedT : 0.0036;
             feedT = t;
             if (hold) {
@@ -334,8 +354,9 @@ public class PhySim2 {
             boolean due = false;
             if (B19) {
                 if (next >= 1 && ((!hold && lag <= 0) || coasting)) prog19 += (coasting ? Math.min(dt, COAST) : dt) * vf;
-                if (next == 0 && t >= feedStart + first) due = true;
-                else if (next >= 1 && next < 4 && prog19 >= need19[next]) due = true;
+                if (next == 0 && !hold) ran1 += dt;
+                if (next == 0 && (GATE ? ran1 >= first : t >= feedStart + first)) due = true;
+                else if (next >= 1 && next < 4 && prog19 >= need19[next] && (next < 3 || hangs <= 0)) due = true;
             }
             else if (next == 0 && t >= feedStart + first) due = true;
             else if (next == 1 && C2 < 0 && t >= arrT[0] + g2) due = true;
@@ -368,6 +389,7 @@ public class PhySim2 {
             int h = burst.getNextBall();
             if (h > seen && h <= 4) { measExit[h - 1] = burst.getLastExit(); detT[h - 1] = t; seen = h; }
         }
+        pushing = 0;
         e = t + 0.3;
         while (t < e) loop(false, false, "TELEOP");
         for (int k = 0; k < 4; k++) if (!Double.isNaN(detT[k]) && !Double.isNaN(arrT[k])) { sumDet[k] += detT[k] - arrT[k]; nDet[k]++; }
@@ -417,6 +439,10 @@ public class PhySim2 {
         int bursts = Integer.parseInt(a[1]);
         rnd = new Random(Long.parseLong(a[2]));
         rnd2 = new Random(1000 + Long.parseLong(a[2]));
+        rndHang = new Random(9000 + Long.parseLong(a[2]));
+        INTAKE_PUSH_POWER = d("pushpower", INTAKE_PUSH_POWER);
+        INTAKE_PUSH_S = d("push", INTAKE_PUSH_S);
+        INTAKE_PUSH_AGAIN_S = d("again", INTAKE_PUSH_AGAIN_S);
         VOC = Double.parseDouble(a[3]);
         BurstController.simClock = () -> t;
         ShooterGainStore.persist = false;

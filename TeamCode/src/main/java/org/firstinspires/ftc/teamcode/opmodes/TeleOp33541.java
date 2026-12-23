@@ -240,7 +240,7 @@ public class TeleOp33541 extends LinearOpMode {
                     robot.localizer.getY(), Math.toDegrees(robot.localizer.getHeading()), assist.getState());
             // off = not read: it is all the loop would ask the Expansion Hub for. The loop takes 26 ms instead of 20
             // since this line came in (22 Dec logs); most likely that read
-            log.setSupply(robot.supply.getPower() == 0 ? 0 : robot.supply.getRpm(), robot.supply.getPower());
+            log.setSupply(robot.supply.getPower() == 0 ? 0 : robot.supply.getRpm(), robot.supply.getPower(), robot.intake.getPower());
             log.setDrive(robot.drive.getPowerForward(), -robot.drive.getPowerLeft(), robot.drive.getPowerTurn());
             log.setSpeeds(robot.localizer.getSpeeds());
             log.setFixes(robot.localizer.getFixes());

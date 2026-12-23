@@ -38,7 +38,7 @@ far past its range (`BallServos`).
 | A / Y | Shooter on at the A / Y speed. Also picks the scoring window (A or Y) the bursts plan from and the reports teach |
 | B | Shooter off |
 | dpad up / down | ±50 rpm (the A / Y window stays) |
-| Right trigger | Shooter off: load (intake + supply). Shooter on: a burst (below). Hold it until all 4 pollen are out. Turning the shooter on while loading starts a fresh spin-up wait: the supply never feeds before the flywheel is ready |
+| Right trigger | Shooter off: load (intake + supply). Shooter on: a burst (below). Hold it until all 4 pollen are out. Turning the shooter on while loading starts a fresh spin-up wait: the supply never feeds before the flywheel is ready. In a burst the intake gives the last pollen a short push ("Intake push") |
 | Left trigger | Reverse (unjam) |
 | X | Flowers (`flower1`, `flower2`, opposite ways) up / down. Down: 0.66 and 0.63 (`FLOWER_1_DOWN`, `FLOWER_2_DOWN`), held. Up: 0, driven there and released after 1 s (`FLOWER_HOLD_UP` = true: held). Both go up at START, nothing moves at INIT |
 | Right stick click | Driver Station screen: short / with all details |
@@ -94,7 +94,7 @@ power, up to full. **Shooting is unchanged: a burst feeds at full power.**
 - Yellow = pollen, red / blue = nectar. Rollers, hands and walls have no ball's color and don't count.
 - A pollen is past the sensor in 20-70 ms. With the SDK's setting (measured every 100 ms) read once per loop, no simulated
   load was counted right from 1 m/s up. So the sensor measures every 6 ms, and a thread of its own reads it every 8 ms, only
-  while the intake runs. A burst has the hub to itself.
+  while the intake runs. A burst has the hub to itself, also during the intake push.
 - Simulated loads of 4 pollen counted as exactly 4 (`BallCounterTest`), balls about 4 in apart, 1 / 2 / 3 / 4 m/s:
 
   | Sensor to ball | 1 | 2 | 3 | 4 m/s |
@@ -113,7 +113,7 @@ power, up to full. **Shooting is unchanged: a burst feeds at full power.**
   **Still to try:** 4 in one go, red and blue nectar, spitting one out.
 - **33541: Color Sensor Test:** triggers run the intake and supply, the screen
   shows distance, color and count, and every reading goes into `33541_color_<time>.csv`. With nothing in front, the
-  distance must be more than `COLOR_BALL_IN` (3 in). The shooter log has `color_near`, `color_red`, `color_green`, `color_blue`, `balls`.
+  distance must be more than `COLOR_BALL_IN` (3 in). The shooter log has `color_near`, `color_red`, `color_green`, `color_blue`, `balls`, and `intake` (its power, last column).
 - If the supply's encoder cable is out, it reads 0 rpm and runs at full power, as before.
 
 **Gamepad 2 (after each burst it rumbles):**
@@ -412,6 +412,41 @@ not. So expect those two to wait a little longer.
 
 Simulate: `-Ddropk=1.2,1,1.18,0.95` (what pollen 1-4 take, x `-Ddropx`), `-Dwear=1.4,5` (a new layer, worn in after 5 bursts),
 `-Dweak=0.95`, `-Dforget=1` (with `-Dauto=burst`), `-Drow=1` (one line per burst), `-Dset=AUTO_ADJUST=0` (as before).
+
+### Intake push (23 Dec 2026): the last pollen joins the line
+
+**Only simulated so far, not tried on the robot.** Team: the last pollen sits between the intake and the supply and sometimes doesn't come up.
+Log of 14:03: in 6 of 14 bursts of 4 only 3 were counted going out. Where all 4 went, the supply ran 155-240 ms before the 4th in most
+of them (30-150 ms before the 2nd and 3rd): it usually starts behind a gap.
+
+In a burst (TeleOp, Shooter Test and Auto, `control/IntakePush`) the intake now runs along with the supply:
+
+- for the first 0.35 s of supply running (`INTAKE_PUSH_S`; 0 = off) at 70% power (`INTAKE_PUSH_POWER`): about 2 pollen lengths, mostly before
+  the first shot, when the flywheel only has to hold its speed;
+- again at full power when the supply then runs 0.25 s without a hit (`INTAKE_PUSH_AGAIN_S`): the last one still hangs. Only once a
+  pollen is out, so that no 5th ball comes in (G407);
+- never while the supply holds a pollen back: the push would shove the line into the flywheel too early.
+
+The color sensor doesn't count during the push. The shooter log shows the push in the column `intake`.
+
+Simulated 4 of 4 (6 seeds x 60 bursts, 16 ms loop, pollen 1 coming from the gate as in the log; +-2-3% is chance). How far a hanging pollen has to be
+pushed is a guess (0.03-0.2 s at full intake speed), and the simulator can't tell whether the roller grips it:
+
+| | no push | push | Trigger -> pollen 4 | with the push |
+|---|---|---|---|---|
+| last pollen hangs in 43% of the bursts, 12.4 / 13.0 V | 52 / 54% | 91 / 91% | - | 1.25 / 0.98 s |
+| it never hangs, 12.4 / 13.0 / 11.7 V | 89 / 93 / 84% | 92 / 92 / 86% | 1.20 / 0.97 / 1.74 s | 1.22 / 0.98 / 1.80 s |
+| the push makes the whole line 15% faster, 12.4 / 13.0 / 11.7 V | - | 89 / 82 / 77% | - | 1.17 / 0.93 / 1.73 s |
+
+If pollen come out too close together with the push (last row), lower `INTAKE_PUSH_POWER`. Full power for 0.35 s cost the flywheel its battery:
+78% instead of 85% at 11.7 V. In the older cases, where pollen 1 comes at once, the push costs 1-3% of the bursts and up to 0.1 s.
+
+Simulate: `-Dgate=1 -Df0=0.14 -Dfs=0.03` (pollen 1 from the gate), `-Dhang=0.43`, `-Dpush=0`, `-Dpushpower=1`, `-Dagain=0.25`, `-Disag=0.4` (the intake's
+current x 0.4: what the supply's own pulses seem to draw).
+
+**Found on the way, not changed:** the robot expects pollen 1 0.03 s after the supply starts (`POLLEN_TRAVEL_S[0]`, `POLLEN_TRAVEL_RUN_S[0]`). Since the gate
+moved it takes ~0.14 s, so the supply stops at ~75 ms to wait for a hit that can't come yet. With 0.14 the simulated burst is ~0.05 s
+shorter with the same 4 of 4.
 
 ### Where the burst time goes (19 Dec evening, old cross-bar, 4/4 tune)
 
@@ -1592,7 +1627,7 @@ The learned state from 17 Dec is backed up in `backups/v17dec-learned/`.
 |---|---|
 | `RobotConstants.java` | Every name and number, with the reason behind it |
 | `subsystems/` | Intake, Supply (full power), Shooter (PIDF + battery compensation), Drivetrain (+ reversal cap), Localizer (Pinpoint pods + gyro, Limelight), PinpointReader (its reads, in a thread), PodDirections (which way each pod counts, blind ones), PositionBlend (pods weighed against the prediction), FieldWalls (walls correct the position), PodCount (the pods' own count for the counter hit), Flowers (the mirrored servos), CarriedPose (from Auto to TeleOp), ShotLight (can a burst score from here), StatusLight (the RGB light) |
-| `control/` | `FlywheelModel` (motor + flywheel physics), `PIDFController`, `DriveAssist` (field-centric, heading hold, counter hit), `Auto` (one auto, and the ready-made ones), `PathPlan` (its way: places, headings, speeds, times, points, what is in the way), `PathFollower` (drives it), `PathEvents` (loads, waits, shoots on it) |
+| `control/` | `FlywheelModel` (motor + flywheel physics), `PIDFController`, `DriveAssist` (field-centric, heading hold, counter hit), `Auto` (one auto, and the ready-made ones), `PathPlan` (its way: places, headings, speeds, times, points, what is in the way), `PathFollower` (drives it), `PathEvents` (loads, waits, shoots on it), `IntakePush` (the last pollen of a burst) |
 | `tuning/` | `BurstController` (one burst: per-pollen aims, supply hold, spin-up, flywheel power, counting, reports, counters), `PollenDetector`, `AutoAdjust` (corrects itself while shooting), `ShotWindow`, `BallReport`, `ShooterCalibrator`, `ShooterGainStore`, `ShooterLog`, `PollenLog`, `PathLog`, `AutoStore` (the saved autos and the choice, `/sdcard/FIRST/settings/33541_autos.txt`) |
 | `opmodes/` | The OpModes above; `FeedControl` = the trigger logic shared by TeleOp, the test and Auto |
 | `web/` | `FieldView` (live pose, trail, the Driver Station map, the page's data), `FieldViewWeb` (the page on the Control Hub's web server; the page itself is `TeamCode/src/main/assets/fieldview33541.html`) |

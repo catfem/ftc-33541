@@ -128,7 +128,8 @@ public final class PathSim {
         final ArrayDeque<double[]> hist = new ArrayDeque<>();
         double rpm, power, contact, ran, triggerT;
         int balls;
-        boolean on, supply, loading, triggered, started, feeding;
+        boolean on, supply, loading, triggered, started, feeding, pushing;
+        final IntakePush push = new IntakePush();
         double clock;
 
         Shooter(int balls) {
@@ -151,12 +152,13 @@ public final class PathSim {
             boolean shooting = events.isFiring() && on;
             if (shooting && !triggered) triggerT = t;
             triggered = shooting;
-            if (!shooting) started = false;
+            if (!shooting) { started = false; push.reset(); }
             if (shooting && !started && burst.startReady(t - triggerT, SHOOTER_NEAR_RPM)) started = true;
             feeding = shooting && started;
             supply = feeding && !burst.holdSupply();
             double p = burst.update(t, on, SHOOTER_NEAR_RPM, seen(), power, volts, model, feeding, shooting);
             if (supply && burst.holdSupply()) supply = false;
+            pushing = feeding && push.update(t, supply, burst.getNextBall()) > 0;
             power = !on ? 0 : Double.isNaN(p) ? Math.min(1, model.holdPower(SHOOTER_NEAR_RPM) * 12 / volts) : p;
         }
 
@@ -174,7 +176,7 @@ public final class PathSim {
         }
 
         /** From the battery: flywheel motor (goBILDA 5203), supply and intake (a loaded 1620 rpm motor each). */
-        double amps(double volts) { return power * (power * volts - (12 - 0.25 * R_M) / 6000 * rpm) / R_M + (supply ? 3 : 0) + (loading ? 5 : 0); }
+        double amps(double volts) { return power * (power * volts - (12 - 0.25 * R_M) / 6000 * rpm) / R_M + (supply ? 3 : 0) + (loading ? 5 : 0) + (pushing ? 3 : 0); }
     }
 
     static Result drive(PathPlan plan, Robot r, Trouble trouble) { return drive(plan, r, trouble, 4); }
