@@ -444,9 +444,37 @@ If pollen come out too close together with the push (last row), lower `INTAKE_PU
 Simulate: `-Dgate=1 -Df0=0.14 -Dfs=0.03` (pollen 1 from the gate), `-Dhang=0.43`, `-Dpush=0`, `-Dpushpower=1`, `-Dagain=0.25`, `-Disag=0.4` (the intake's
 current x 0.4: what the supply's own pulses seem to draw).
 
-**Found on the way, not changed:** the robot expects pollen 1 0.03 s after the supply starts (`POLLEN_TRAVEL_S[0]`, `POLLEN_TRAVEL_RUN_S[0]`). Since the gate
-moved it takes ~0.14 s, so the supply stops at ~75 ms to wait for a hit that can't come yet. With 0.14 the simulated burst is ~0.05 s
-shorter with the same 4 of 4.
+**What it costs (measured later the same day, with the supply's real start current in the simulator and pollen 1's timing corrected):** when
+nothing hangs, the push costs 3-6 points of 4 of 4 (12.4 V: 90 -> 87%, 11.7 V: 74 -> 68%) and 0.03-0.1 s. When the last pollen hangs in 43% of the
+bursts it still wins clearly: 52 -> 86% (12.4 V), 54 -> 88% (13.0 V), 41 -> 68% (11.7 V). At 50% power it costs 2 points and hanging bursts
+gain 1-4 more, but the simulator can't tell whether the weaker push still moves the pollen. If the 4th comes up every time on
+the robot, try `INTAKE_PUSH_POWER = 0.5`.
+
+### When pollen 1 comes (23 Dec 2026): no useless stop before the first shot
+
+**Only simulated so far, not tried on the robot.** The robot expected pollen 1 to touch the flywheel 0.03 s after the supply starts. Since the gate
+moved, the line starts further back: in 27 real bursts of 23 Dec it took 98-244 ms of supply running (median 134). So nearly every burst
+had a useless stop before pollen 1, the supply stood for 0.18 s (median), for two reasons:
+
+- at ~75 ms the supply stopped to wait for a hit that couldn't come yet;
+- at 40-70 ms the supply's own start current made the flywheel dip, and that was taken for pollen 1's touch.
+
+Now it expects pollen 1 after 0.11 s (`POLLEN_TRAVEL_S[0]`, `POLLEN_TRAVEL_RUN_S[0]`: what the logs give for a supply that doesn't stop on the way), counted from
+what the supply really ran, and ignores dips earlier than 0.08 s (`POLLEN_FIRST_EARLY_S`). A sure hit still stops the supply at any time.
+
+Simulated (24 seeds x 60 bursts each; 0.11, 0.125 and 0.14 are equally good):
+
+| | 4 of 4 before | now | Trigger -> pollen 4 before | now | Supply standing before pollen 1 |
+|---|---|---|---|---|---|
+| 12.4 V | 85% | 86% | 1.26 s | 1.16 s | 67 -> 12 ms |
+| 13.0 V | 87% | 89% | 1.05 s | 0.96 s | 67 -> 9 ms |
+| 11.7 V | 68% | 68% | 1.77 s | 1.69 s | 105 -> 29 ms |
+| pollen 1 right at the flywheel (as before the gate moved) | 86% | 83% | 1.03 s | 1.04 s | 4 -> 3 ms |
+
+The real robot stood longer than the simulated one, so it may gain more. If the gate moves again, measure again: in the shooter log, how long
+`supply` is 1 until 60 ms before `hits` becomes 1.
+
+Simulate: `-Dgate=1 -Df0=0.08 -Dfs=0.05 -Dsamps=0.7 -Dvread=0.25 -Disag=0.7`, `-Dfirst=0.03 -Dfirstearly=1` (as before).
 
 ### Where the burst time goes (19 Dec evening, old cross-bar, 4/4 tune)
 

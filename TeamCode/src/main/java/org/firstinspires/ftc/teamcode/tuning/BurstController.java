@@ -393,6 +393,7 @@ public class BurstController {
         if (feeding && !wasFeeding && !burstActive) {
             burstActive = true;
             feedStart = now;
+            ranAtTouch = ranS;                               // pollen 1: counted from the supply's start
             lastBurstS = Double.NaN;
             lastBurstHits = 0;
             hits = 0;
@@ -435,7 +436,9 @@ public class BurstController {
         // Per-pollen: the pollen being shot (1-3) likely touches the roller - stop the supply now so
         // the next one stays back; its sure hit comes ~20 ms later and the hold goes on from there.
         boolean early = perPollen() && POLLEN_EARLY_STOP && burstActive && released && hits <= N - 2;
-        if (early && Double.isNaN(earlyStopT) && detector.isTouchLikely()) earlyStopT = now;
+        // Before pollen 1 can be there, a dip is only the supply's own start pulling the battery down.
+        boolean tooSoon = hits == 0 && ranS - ranAtTouch < POLLEN_TRAVEL_RUN_S[0] - POLLEN_FIRST_EARLY_S;
+        if (early && !tooSoon && Double.isNaN(earlyStopT) && detector.isTouchLikely()) earlyStopT = now;
         if (burstActive && newHit) {
             lastHitGapMs = 1000 * (now - (hits == 0 ? feedStart : lastHit));
             if (early) earlyChances++;                       // the supply ran up to this pollen's hit
@@ -473,7 +476,7 @@ public class BurstController {
         // seen, or the next one would follow into a slow flywheel. Not seen: the supply runs on (a gap, a jam, no ball).
         if (POLLEN_STOP_AHEAD && perPollen() && burstActive && released && hits <= N - 2 && Double.isNaN(earlyStopT)) {
             if (Double.isNaN(stopAheadT)) {
-                stopAheadT = (hits == 0 ? feedStart + POLLEN_TRAVEL_RUN_S[0] : touchT) + POLLEN_TRAVEL_RUN_S[hits + 1] - POLLEN_STOP_MARGIN_S;
+                stopAheadT = (hits == 0 ? now - (ranS - ranAtTouch) + POLLEN_TRAVEL_RUN_S[0] : touchT) + POLLEN_TRAVEL_RUN_S[hits + 1] - POLLEN_STOP_MARGIN_S;
             }
             if (now >= stopAheadT) {
                 earlyStopT = now;
@@ -484,7 +487,10 @@ public class BurstController {
 
         // A likely touch with no sure hit after POLLEN_STOP_CONFIRM_S: not a pollen, run on.
         if (!Double.isNaN(earlyStopT) && (!burstActive || now - earlyStopT > (aheadStop ? POLLEN_AHEAD_WAIT_S : POLLEN_STOP_CONFIRM_S))) {
-            if (burstActive && !aheadStop) earlyFalse++;
+            if (burstActive && !aheadStop) {
+                earlyFalse++;
+                if (hits == 0) stopAheadT = Double.NaN;      // it stood: count on from what the supply really ran
+            }
             earlyStopT = Double.NaN;
             aheadStop = false;
         }

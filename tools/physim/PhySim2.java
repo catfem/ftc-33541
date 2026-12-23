@@ -214,6 +214,10 @@ public class PhySim2 {
     static double pushing = 0;
     // -Dgate=1 (23 Dec): the line starts back at the gate: pollen 1 comes after -Df0 (+- -Dfs) s of supply RUNNING (log of 14:03: 0.14, 0.03)
     static final boolean GATE = d("gate", 0) > 0;
+    // -Dsamps=x (instead of -Dssag): the supply draws its start current x times at every start, like the intake (log of 14:03:
+    // the battery drops 0.8-1.1 V at the start: x = 0.7)
+    static final double SUPPLY_AMPS = d("samps", 0);
+    static double supplySpeed = 0;
     static double intakeSpeed = 0, hangs = 0;
 
     static double top(double v) { return TODAY ? (PAG * v / 12 - PC) * 1000 / PBG : FREE12 * v / 12; }
@@ -229,6 +233,7 @@ public class PhySim2 {
             if (contactLeft > 0) { double dd = Math.min(contactLeft, contactRate * dt); rpm -= dd; contactLeft -= dd; }
             t += dt;
             intakeSpeed += (pushing > 0 ? (pushing - intakeSpeed) / 0.06 : -intakeSpeed / 0.02) * dt;
+            supplySpeed += (feeding && supplyOn ? (1 - supplySpeed) / 0.06 : -supplySpeed / 0.02) * dt;
             if (hangs > 0) hangs -= intakeSpeed * dt;
             hist.addLast(new double[]{t, rpm});
             while (hist.peekFirst()[0] < t - SENSOR_AVG) hist.removeFirst();
@@ -240,7 +245,7 @@ public class PhySim2 {
             nextMeas = t + 0.010 + rnd.nextDouble() * 0.008;
         }
         boolean sagging = SSAG_ON ? feeding && supplyOn : feeding;
-        volts = VOC - 1.6 * power * Math.max(0, 1 - rpm / top(VOC)) - (sagging ? SUPPLY_SAG : 0)
+        volts = VOC - 1.6 * power * Math.max(0, 1 - rpm / top(VOC)) - (SUPPLY_AMPS <= 0 ? sagging ? SUPPLY_SAG : 0 : feeding && supplyOn ? SUPPLY_AMPS * 0.166 * (9.2 * (1 - supplySpeed) + 1.5) : 0)
                 - (pushing > 0 ? ISAG * 0.166 * pushing * (9.2 * Math.max(0, pushing - intakeSpeed) + 1.5) : 0)
                 - (contactLeft > 0 ? 0.30 : 0) + (rnd.nextDouble() - 0.5) * 0.06;
         if (VREAD <= 0 || t >= nextVread) { rvolts = volts; nextVread = t + VREAD; }
@@ -263,7 +268,7 @@ public class PhySim2 {
     static final List<double[]> detRows = new ArrayList<>();
     static double feedStartT, dbgNeed3, dbgCommit3;
     // -Dc3=, -Dc4=, -Dtravel=: supply running after pollen 1 that commits pollen 3 / 4, then travel time
-    static double vmin, eachHeld, lastHeld, prog19;
+    static double vmin, eachHeld, lastHeld, prog19, stand1;
     static final double[] need19 = new double[4];
     static boolean tightNow, lateNow, supplyOn;
     static int burstNo = 0;
@@ -302,7 +307,7 @@ public class PhySim2 {
         double travel3 = (TRAVEL + (u1 < LATE3 ? 0.05 + 0.13 * u2 : 0)) / vf, travel4 = (TRAVEL + (u3 < LATE4 ? 0.05 + 0.10 * u4 : 0)) / vf;
         lateNow = u1 < LATE3 || u3 < LATE4 || (!tight && u5 < TAIL3);
         double prog = 0, lag = 0, commit3 = Double.NaN, commit4 = Double.NaN;   // supply running since pollen 1
-        prog19 = 0;
+        prog19 = stand1 = 0;
         double[] noise19 = new double[4];
         for (int k = 1; k < 4; k++) need19[k] = Math.max(0.03, (G19RUN != null ? G19RUN[Math.min(k - 1, G19RUN.length - 1)] : G19[Math.min(k - 1, G19.length - 1)]) + (noise19[k] = G19S * g()))
                 + (k == 2 && u1 < LATE3 ? 0.05 + 0.13 * u2 : 0) + (k == 3 && u3 < LATE4 ? 0.05 + 0.10 * u4 : 0);
@@ -354,7 +359,8 @@ public class PhySim2 {
             boolean due = false;
             if (B19) {
                 if (next >= 1 && ((!hold && lag <= 0) || coasting)) prog19 += (coasting ? Math.min(dt, COAST) : dt) * vf;
-                if (next == 0 && !hold) ran1 += dt;
+                if (next == 0 && !hold && lag <= 0) ran1 += dt;
+                if (next == 0 && hold) stand1 += dt;
                 if (next == 0 && (GATE ? ran1 >= first : t >= feedStart + first)) due = true;
                 else if (next >= 1 && next < 4 && prog19 >= need19[next] && (next < 3 || hangs <= 0)) due = true;
             }
@@ -440,6 +446,9 @@ public class PhySim2 {
         rnd = new Random(Long.parseLong(a[2]));
         rnd2 = new Random(1000 + Long.parseLong(a[2]));
         rndHang = new Random(9000 + Long.parseLong(a[2]));
+        // -Dfirst=s: when the robot expects pollen 1 (POLLEN_TRAVEL_S[0], POLLEN_TRAVEL_RUN_S[0])  -Dfirstearly=s (POLLEN_FIRST_EARLY_S)
+        POLLEN_TRAVEL_S[0] = POLLEN_TRAVEL_RUN_S[0] = d("first", POLLEN_TRAVEL_RUN_S[0]);
+        POLLEN_FIRST_EARLY_S = d("firstearly", POLLEN_FIRST_EARLY_S);
         INTAKE_PUSH_POWER = d("pushpower", INTAKE_PUSH_POWER);
         INTAKE_PUSH_S = d("push", INTAKE_PUSH_S);
         INTAKE_PUSH_AGAIN_S = d("again", INTAKE_PUSH_AGAIN_S);
@@ -535,6 +544,7 @@ public class PhySim2 {
                 AutoAdjust ad = burst.getAdjust();
                 q.append(String.format(Locale.US, " %.0f %.3f %.0f %.0f %.0f", ad.getTakes(), ad.getStrength(), ad.getExtra(1), ad.getExtra(2), ad.getExtra(3)));
                 for (int k = 0; k < 4; k++) q.append(String.format(Locale.US, " %.0f", measExit[k] - am[k]));
+                q.append(String.format(Locale.US, " %.0f", 1000 * stand1));      // supply standing before pollen 1
                 System.out.println(q);
             }
             totalIn += in;

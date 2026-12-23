@@ -165,7 +165,7 @@ public final class PathSim {
         void step(double t, double volts) {
             double full = 13272.8 * power * volts / 12 - 2781.9 * rpm / 1000 - 104.6;
             rpm += (power <= 0.02 ? rpm > 500 ? -(rpm - 500) / 1.65 : 0 : full) * DT;
-            double[] need = {0.074, 0.097, 0.072, 0.067};
+            double[] need = {0.11, 0.097, 0.072, 0.067};
             if (supply && balls > 0) {
                 ran += DT * volts / 12;
                 if (ran >= need[Math.min(3, burst.getNextBall())]) { ran = 0; balls--; contact = 338; }

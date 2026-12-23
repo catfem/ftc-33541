@@ -704,9 +704,15 @@ public class RobotConstants {
      */
     public static boolean POLLEN_STOP_AHEAD = true;
     /** Supply running (s) from the touch of the pollen before ([0]: from the start) to the touch of pollen 1-4: with a stop ... */
-    public static double[] POLLEN_TRAVEL_S     = {0.03, 0.132, 0.071, 0.164};
-    /** ... and without one (measured 19 Dec 2026; both also in tools/physim/PhySim2 as g19, g19run). */
-    public static double[] POLLEN_TRAVEL_RUN_S = {0.03, 0.097, 0.072, 0.067};
+    public static double[] POLLEN_TRAVEL_S     = {0.11, 0.132, 0.071, 0.164};
+    /**
+     * ... and without one (measured 19 Dec 2026; both also in tools/physim/PhySim2 as g19, g19run). [0], 23 Dec: the line starts
+     * back at the gate. 27 real bursts: 98-244 ms, median 134, nearly all with a useless stop on the way (~25 ms of running
+     * lost), because this still said 0.03.
+     */
+    public static double[] POLLEN_TRAVEL_RUN_S = {0.11, 0.097, 0.072, 0.067};
+    /** Pollen 1 comes at most this much (s) earlier: before that, no dip of the flywheel is its touch. */
+    public static double POLLEN_FIRST_EARLY_S = 0.03;
     /** Full power until the standing supply really turns (s). */
     public static double SUPPLY_RESTART_S = 0.008;
     /** Touch until the hit is seen (s). */

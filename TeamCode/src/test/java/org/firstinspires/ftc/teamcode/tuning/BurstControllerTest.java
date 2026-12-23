@@ -31,6 +31,28 @@ public class BurstControllerTest {
     private double lastStop;
     private final double[] left = new double[4], aim = new double[4];
 
+    /** Pollen 1 touches after this much supply running (s), and the supply's start pulls the flywheel down at dipT. */
+    private double first = POLLEN_TRAVEL_RUN_S[0], dipT = 99;
+    private int tooEarly;                                // supply stops before pollen 1 was there
+
+    @Test
+    public void theSupplyRunsUntilTheFirstPollenCanBeThere() {
+        first = 0.12;
+        for (double loop : new double[]{0.008, 0.016, 0.025}) {
+            for (dipT = 0; dipT < 0.045; dipT += 0.01) {
+                shoot(4, loop, 3);
+                assertEquals("loop " + loop + " dip at " + dipT, 0, tooEarly);
+                assertEquals(4, touched);
+            }
+        }
+        double was = POLLEN_TRAVEL_RUN_S[0];
+        POLLEN_TRAVEL_RUN_S[0] = 0.03;                   // as before 23 Dec
+        dipT = 0.02;
+        shoot(4, 0.016, 3);
+        POLLEN_TRAVEL_RUN_S[0] = was;
+        assertTrue("before: a useless stop", tooEarly > 0);
+    }
+
     /** A burst with this many pollen in the robot: they need the measured supply travel, and take 330 rpm each. */
     private void shoot(int pollen, double loop, double seconds) { shoot(pollen, loop, seconds, 330); }
 
@@ -40,14 +62,15 @@ public class BurstControllerTest {
         ArrayDeque<double[]> last = new ArrayDeque<>();
         double rpm = 4400, u = 0.9, next = 0, travelled = 0, standing = 0, touchT = -1;
         boolean runs = false, stoppedBefore = false;
-        touched = stops = 0;
+        touched = stops = tooEarly = 0;
         lastStop = -1;
         for (double t = 0; t < seconds; t += STEP) {
             rpm = MODEL.predict(rpm, u, STEP, VOLTS);
             if (t - touchT < 0.03 && touched > 0) rpm -= takes * STEP / 0.03;
             standing = runs ? standing + STEP : 0;
             if (standing > SUPPLY_RESTART_S || runs && touched == 0) travelled += STEP;
-            double travel = touched == 0 ? 0.03 : (stoppedBefore ? POLLEN_TRAVEL_S : POLLEN_TRAVEL_RUN_S)[Math.min(touched, 3)];
+            if (t > dipT && t <= dipT + 0.02) rpm -= 80 * STEP / 0.02;
+            double travel = touched == 0 ? first : (stoppedBefore ? POLLEN_TRAVEL_S : POLLEN_TRAVEL_RUN_S)[Math.min(touched, 3)];
             if (touched < pollen && travelled >= travel) {
                 left[touched++] = rpm;
                 touchT = t;
@@ -66,6 +89,7 @@ public class BurstControllerTest {
             boolean run = !burst.holdSupply();
             if (runs && !run) {
                 stops++;
+                if (touched == 0) tooEarly++;
                 lastStop = t;
                 stoppedBefore = true;
             }
