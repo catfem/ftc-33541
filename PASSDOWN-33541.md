@@ -7,15 +7,15 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 
 ## In one minute
 
-- **On the robot now:** commit `d4e08f2` (ball gate closed 0 / open 0.25), installed 22 Dec 22:03, the last install noted here. On 23 Dec the team
-  asked about a light flashing red, which only the newer code does: a newer build is probably on it. Check before relying on this line.
-- **Built and waiting, NOT on the robot:** everything of 23 Dec below. It is tested on the PC only (153 unit
-  tests, all simulators). Nothing of it has moved the real robot yet.
+- **On the robot now:** commit `94754af`, everything of 23 Dec below, installed 23 Dec 13:37 (hub and laptop file identical; Pinpoint and color
+  sensor found at the start). Before it: the team's own build of 23 Dec 13:06, and `d4e08f2` of 22 Dec 22:03.
+- **Tested on the PC only** (153 unit tests, all simulators) except where a line says otherwise. The team has run OpModes with builds of
+  23 Dec (hub logs of 12:36 to 13:16), those logs have not been read yet.
 - **Backup from before it:** git tag `robot-before-goal-22dec`, and the folder
   `StudioProjects/ftc33541-backups/20261222_before_goal_auto_ui`.
-- **Pushed only as a backup:** `backup/20261223-1013` on GitHub, up to `933d479`. The branch `team33541-odometry-sideways` itself is only on this laptop.
+- **Pushed only as a backup:** `backup/20261223-1013` on GitHub, up to `94754af`. The branch `team33541-odometry-sideways` itself is only on this laptop.
 
-## New on 23 Dec (not on the robot yet)
+## New on 23 Dec (on the robot since 13:37)
 
 | What | In short | README |
 |---|---|---|
