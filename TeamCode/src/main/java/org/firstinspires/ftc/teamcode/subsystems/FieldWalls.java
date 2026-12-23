@@ -33,6 +33,12 @@ public class FieldWalls {
     private static final double SAY_REACH_IN = 60, SAY_SQUARE_RAD = Math.toRadians(12);
     /** What the pods may be off: this share of the way since the last wall (23 Dec logs: 3 in a crossing once the stretch is known). */
     private static final double UNSURE_SHARE = 0.03;
+    /** ... for a push never more than this (in): without it a robot 20 in from a wall was taken for the wall after a long drive. */
+    private static final double UNSURE_MAX_IN = 6;
+    /** ... and this much (in) once it was put back onto a wall: it is about there. */
+    private static final double UNSURE_AT_WALL_IN = 2;
+    /** Twice as much, at most this (in), is added to WALL_GONE_IN: with 12 the walls of a real field went off in the replayed logs (24 did not). */
+    private static final double GONE_MORE_IN = 36;
     /** A flower may be in the way if the robot comes this near to it along the wall (in), and with what it may be off along it, at most. */
     private static final double FLOWER_NEAR_IN = 1.5, FLOWER_UNSURE_IN = 4;
     /** From wall to wall: seen from this share of the field on; crossings this close together (in) belong together; two are needed. */
@@ -41,7 +47,7 @@ public class FieldWalls {
     private final double startX, startY, startH;             // field pose of the odometry frame's origin
     private boolean off = false;
     private double addX = 0, addY = 0;                       // odometry frame
-    private final double[] pushS = new double[4], through = new double[4], unsure = {0, 0};     // unsure: field x, y
+    private final double[] pushS = new double[4], through = new double[4], unsure = {0, 0}, gone = {0, 0};     // last two: field x, y
     private int fixes = 0;
     private boolean frontBusy = false;
     private String info = "";
@@ -148,8 +154,11 @@ public class FieldWalls {
                           double powerForward, double powerLeft, PodDirections pods, boolean quiet, boolean driven, boolean said) {
         if (!WALL_FIX || off || dt <= 0) return false;
         double c = Math.cos(startH), s = Math.sin(startH), fh = h + startH, path = Math.hypot(stepX, stepY);
-        unsure[0] += UNSURE_SHARE * path + 0.3 * predicted;
-        unsure[1] += UNSURE_SHARE * path + 0.3 * predicted;
+        for (int k = 0; k < 2; k++) {
+            double more = UNSURE_SHARE * path + 0.3 * predicted;
+            unsure[k] = Math.min(UNSURE_MAX_IN, unsure[k] + more);
+            gone[k] = Math.min(GONE_MORE_IN, gone[k] + 2 * more);
+        }
         double ux = startX + x * c - y * s, uy = startY + x * s + y * c;                        // the pods alone, on the field
         boolean grew = crossings[0].reaches(ux - reach(Math.PI - fh), ux + reach(-fh));
         grew |= crossings[1].reaches(uy - reach(-Math.PI / 2 - fh), uy + reach(Math.PI / 2 - fh));
@@ -171,12 +180,13 @@ public class FieldWalls {
                 through[i] -= g;
                 move(i, g);
                 g = 0;
-                if (through[i] > WALL_GONE_IN + 2 * (unsure[i / 2] + doubt)) {
+                if (through[i] > WALL_GONE_IN + gone[i / 2] + 2 * doubt) {
                     off = true;
                     addX = addY = 0;
                     info = "no walls where they should be (did it start with its back on the wall?): walls off for this run";
                     return false;
                 }
+                unsure[i / 2] = Math.min(unsure[i / 2], UNSURE_AT_WALL_IN);
             } else if (g > 8) {
                 through[i] = 0;
             }
@@ -193,7 +203,7 @@ public class FieldWalls {
                     move(i, g);
                     note(i, g, "pushed");
                 }
-                unsure[i / 2] = 0;
+                unsure[i / 2] = gone[i / 2] = 0;
             }
             if (said && square < SAY_SQUARE_RAD) {
                 double cost = Math.abs(g) - (push > 0.1 ? 200 * push : 0);                      // the way it pushes, else the nearest
@@ -214,7 +224,7 @@ public class FieldWalls {
             return false;
         }
         move(saidWall, saidGap);
-        unsure[saidWall / 2] = 0;
+        unsure[saidWall / 2] = gone[saidWall / 2] = 0;
         note(saidWall, saidGap, "by the driver");
         return true;
     }

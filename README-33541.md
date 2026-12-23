@@ -937,18 +937,19 @@ exceptionally off". Two corrections are added to what the pods count. Not tried 
   - **A bump:** the pod stops and starts again faster than a robot can. It was off the floor, and the way it missed is put back.
   - **A blind pod:** it counts nothing one way (ours, backward) although the motors push and the robot shakes. After two such signs (five
     if it has rolled 24 in that way in this run: on 23 Dec two pushes against something put 17 in back that the robot never drove) the
-    prediction counts 100 % that way, with what was missed before. The Driver Station line "Predicted" names the way.
+    prediction counts 100 % that way, with what was missed before. Found once, one sign is enough until it rolls 24 in again. The Driver Station line "Predicted" names the way.
 - **What was wrong with the first try** (22 Dec 10:55, commit `07906c6`, taken out as too inaccurate): it took the motor's data sheet, 93 in/s
   without friction, and went 35-92 % too far. The new numbers are fitted to our real drives: 71 in/s forward, 66 sideways, with lag and friction
   (`ODO_PREDICT_*`). Off by 6-7 % over 0.2 s, 9-10 % over 0.4 s, 14-22 % over 1 s. So good for a bump, only rough for a blind pod.
 - **Walls (`subsystems/FieldWalls`).** The pods only add up, so every small error stays. A wall is where it is:
   - Push square against a wall for 0.3 s: the distance to that wall is corrected, if the position is off by no more than 2 in + 3 % of the way since the
-    last wall (1 % before 23 Dec: pushes 4-5 in off were not used).
+    last wall, 8 in at most (1 % before 23 Dec: pushes 4-5 in off were not used; without the 8 in a robot 20 in from a wall was taken for it after a long drive).
   - Not where a flower may be in between: it stands 4 in into the field, right beside the far shooting place, and was taken for the wall.
   - **From wall to wall the pods count 144-149 in, not 141** (all 12 long logs of 22-23 Dec), so every crossing ended 4-6 in beyond the wall. Now the robot learns that in
     every run from its own crossings (at most 8 %, two crossings at least) and takes it off. The line "Walls" shows it.
   - A position beyond a wall is moved back onto it. If the robot drives on "through" it, there is no field here (or it didn't start with its back on
     the wall): the walls are off for that run, and the line "Walls" says so.
+    That takes 24 in of corrections, up to 60 in after a long drive (in the replayed logs a limit of 36 in switched off the walls of a real field).
   - **Gamepad 1 left stick held down 0.5 s, standing flat against a wall:** "I'm at the wall", for big errors. It rumbles when used.
   - **Measure with a tape:** the field wall to wall (`FIELD_SIZE_IN` 141) and the robot from its turning point to its front, left and right
     (`ROBOT_*_IN`). Until then those three sides may be 2 in wrong (`ROBOT_SIZE_UNSURE_IN`), and an error smaller than that is left alone. Then set it to 0.

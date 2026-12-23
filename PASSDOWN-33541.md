@@ -14,6 +14,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
   - Auto: the hold pushed the robot ~60 in away while it shot, because one odd read had turned the sideways speed round. Now that is checked all the time.
   - The supply's own start is no longer counted as pollen 1.
   - Walls: the pods count 144-149 in from wall to wall instead of 141, that is learned in every run; a flower is no longer taken for a wall; a good pod is no longer called blind after two pushes.
+    After a long drive a robot in the field is not taken for a wall (at most 8 in off), and a pod that goes blind now and then is found at once again.
   - Only simulated. **Try it first:** the auto at half speed; then drive to the far side: the light and "speed by distance" must be for the far cell without a click.
 - **Before it:** `c3c0402`, everything of 23 Dec below, installed 23 Dec 15:45. New in it and **only simulated so far:** the wobble cures, auto adjust, the intake push and pollen 1's timing.
   It has run since (19 bursts, 15:46-16:04, log read): **the intake push works, 17 of 18 full bursts had all 4 out.** But the bursts got slow and their timing wrong, see the next line.

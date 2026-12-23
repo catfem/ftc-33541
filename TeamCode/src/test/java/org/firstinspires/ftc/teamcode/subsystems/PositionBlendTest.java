@@ -86,6 +86,26 @@ public class PositionBlendTest {
         assertEquals("", blend.blindWays());
     }
 
+    /** It rolled well, then its plug came loose: found once, one sign is enough each time after that. */
+    @Test
+    public void aGoodPodThatGoesBlindIsFoundSoonerToo() {
+        drive(-0.7, 1.5, 1, 1.1);
+        for (int i = 0; i < 6; i++) {
+            drive(0, 0.3, 1, 1.1);
+            drive(0.7, 0.9, 1, 1.1);
+            drive(0, 0.3, 1, 1.1);
+            drive(-0.7, 0.6, 0, 1.1);
+        }
+        assertEquals(" BACKWARD", blend.blindWays());
+        drive(-0.7, 0.2, 1, 1.1);                            // counts a few inches
+        assertEquals("", blend.blindWays());
+        drive(0, 0.3, 1, 1.1);
+        drive(0.7, 0.9, 1, 1.1);
+        drive(0, 0.3, 1, 1.1);
+        drive(-0.7, 0.6, 0, 1.1);
+        assertEquals(" BACKWARD", blend.blindWays());
+    }
+
     /** 23 Dec 2026: twice held by something it had slid along, and 17 in were put back that the robot never drove. */
     @Test
     public void aPodThatRolledWellThatWayIsNotBlindAfterTwoPushes() {

@@ -103,6 +103,39 @@ public class FieldWallsTest {
         assertEquals(-4, w.getAddX(), 0.4);
     }
 
+    /** 900 in to and fro in the field, no wall touched. */
+    private void longDrive() {
+        for (int i = 0; i < 30; i++) for (int k = 0; k < 30; k++) {
+            walls.update(DT, i % 2 == 0 ? 20 + k : 50 - k, 5, 0, i % 2 == 0 ? 1 : -1, 0, 0, 0, 0.5, 0, pods, false, true, false);
+        }
+        assertEquals(0, walls.getAddX(), 0);
+    }
+
+    @Test
+    public void afterALongDriveARobotInTheFieldIsStillNotTheWall() {
+        longDrive();
+        stand(20, 5, 0, -0.5, 0, 2, false);                          // its back 20 in from the wall, on another robot
+        assertEquals(0, walls.getAddX(), 0);
+        stand(6, 5, 0, -0.5, 0, 1, false);                           // 6 in off after such a way: that is the wall
+        assertEquals(-6, walls.getAddX(), 0.01);
+    }
+
+    @Test
+    public void putBackOntoAWallItIsAboutThere() {
+        longDrive();
+        stand(-3, 5, 0, 0, 0, 0.1, false);                           // beyond the wall: put back
+        assertEquals(3, walls.getAddX(), 0.01);
+        stand(3, 5, 0, -0.5, 0, 1, false);                           // 6 in away from it now: a robot
+        assertEquals(3, walls.getAddX(), 0.01);
+    }
+
+    @Test
+    public void afterALongDriveMissingWallsAreStillNoticed() {
+        longDrive();
+        for (double x = 20; x > -66; x -= 0.5) walls.update(DT, x, 5, 0, -0.5, 0, 0, 0, -0.4, 0, pods, false, true, false);
+        assertTrue(walls.isOff());
+    }
+
     @Test
     public void theDriverSaysSo() {
         assertTrue(stand(30, 5, 0.02, -0.4, 0, 0.1, true));          // thought to be 30 in away

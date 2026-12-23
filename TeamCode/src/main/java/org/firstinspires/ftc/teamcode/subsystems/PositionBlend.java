@@ -89,6 +89,7 @@ public class PositionBlend {
 
             if (isBlind(d) && nothing && Math.abs(next) > 2) {                       // blind this way
                 wasBlind[d] = true;
+                proven[d] = false;                           // one sign is enough again, until it rolls well again
                 lateX = missX[d];
                 lateY = missY[d];
                 putAll += Math.hypot(lateX, lateY);
