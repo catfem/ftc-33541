@@ -65,6 +65,7 @@ public class Localizer {
     /** Configured but nothing answered on its I2C bus at init: not touched again this run. */
     private final String pinpointSilent;
     private final Limelight3A limelight;
+    private final CameraRest cameraRest;
     private final ElapsedTime clock = new ElapsedTime();
     private final boolean setUp;
 
@@ -97,7 +98,6 @@ public class Localizer {
     // field frame = the odometry frame as the hive's tags place it
     private final FieldFix fix = new FieldFix();
     private final HiveTags tags = new HiveTags();
-    private long lastLlStamp = Long.MIN_VALUE;
     private double fixT = -9;
     private double[] camera = {Double.NaN, Double.NaN, Double.NaN, Double.NaN, 0};
     private boolean everDriven = false;
@@ -147,13 +147,14 @@ public class Localizer {
         if (ll != null) {
             try {
                 ll.setPollRateHz(100);
-                ll.pipelineSwitch(LIMELIGHT_PIPELINE);
                 ll.start();
             } catch (RuntimeException e) {
                 ll = null;
             }
         }
         limelight = ll;
+        cameraRest = ll != null ? CameraRest.of(ll) : null;
+        if (ll != null) cameraRest.wake(() -> limelight.pipelineSwitch(LIMELIGHT_PIPELINE));     // no OpMode: it rested
     }
 
     /** One read of the Pinpoint, in the reader's thread. */
@@ -342,10 +343,7 @@ public class Localizer {
         } catch (RuntimeException e) {
             return;
         }
-        if (r == null || !r.isValid()) return;
-        long stamp = r.getControlHubTimeStampNanos();
-        if (stamp == lastLlStamp) return;
-        lastLlStamp = stamp;
+        if (!cameraRest.isFresh(r == null ? Double.NaN : r.getTimestamp(), now) || !r.isValid()) return;
         tags.clear();
         for (LLResultTypes.FiducialResult f : r.getFiducialResults()) {
             if (!HiveTags.isHive(f.getFiducialId())) continue;
@@ -488,7 +486,7 @@ public class Localizer {
     public String describeCamera() {
         if (limelight == null) return "none";
         String sees = clock.seconds() - fixT < 0.5 || !fix.isOnField() && tags.getUsed() > 0 ? tags.getUsed() + " tags: " + tags.describe() : "no hive tags";
-        return sees + " | " + fix.describe() + (Math.abs(tags.getHeightOff()) > 1.5 && tags.getUsed() > 0
+        return sees + " | " + fix.describe() + cameraRest.describe() + (Math.abs(tags.getHeightOff()) > 1.5 && tags.getUsed() > 0
                 ? String.format(Locale.US, " | !! the tags look %+.1f in too high: check LL Pitch and LL Up", tags.getHeightOff()) : "");
     }
 

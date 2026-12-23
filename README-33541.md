@@ -1186,6 +1186,13 @@ light, maps and Auto all use it. Simulated and checked against 187 real pictures
   |---|---|---|
   | pods alone | 4.1 in | 6.4 deg |
   | with the camera | 0.7 in | 1.7 deg (mostly the camera sitting 1 deg turned, assumed) |
+- **It rests between OpModes** (`subsystems/CameraRest`, 23 Dec: it was over 80 C and its mount is PLA, soft from about 60 C). While no OpMode runs, also right
+  after the robot is turned on, the Limelight skips 100 pictures after each one (`LL_REST_SKIP`, its own "throttle" setting; 0 = never rests). At INIT
+  it works fully again; aiming is the same. It does NOT rest while INIT waits for START. The robot never waits for it. **Tested with a fake Limelight only:**
+  its guide doesn't say whether the 3A knows the setting. If not, the Camera line says "it can't rest" and all goes on as before. With no OpMode running
+  its page is slow through the hub: that is the rest.
+- **Old pictures are left out.** The SDK gives a picture a new time stamp each time it asks, so the same one counted twice and one from a rest would look new.
+  Now the camera's own time counts, and the first picture after a pause is skipped.
 - **Its page** (`http://limelight.local:5801`), pipeline 0: AprilTags 36h11, tag size 82.55 mm, 3D on, Stream Orientation Normal; LL Forward 0.096,
   Right 0, Up 0.212, Roll 180, Pitch 57, Yaw 0. If every aimed shot goes to one side, LL Yaw is the number to turn.
 - **`tools/limelight/33541_biobuzz.fmap`** is a map for the Limelight's own page (there is no official one), made by `make_fmap.py`, with all four cells

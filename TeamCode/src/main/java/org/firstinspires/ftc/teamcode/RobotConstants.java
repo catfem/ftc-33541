@@ -157,6 +157,8 @@ public class RobotConstants {
     public static boolean ODO_GYRO_RATE = true;
     /** Limelight fix accepted only below this speed (in/s) and turn rate (rad/s): blur. */
     public static double LL_MAX_SPEED_IPS = 30, LL_MAX_TURN_RADPS = 1.0;
+    /** While no OpMode runs the camera skips so many pictures after each one, so it stays cooler (subsystems/CameraRest). 0 = never rests. */
+    public static int LL_REST_SKIP = 100;
     /** THE HIVE'S TAGS (subsystems/HiveTags, FieldFix). Share of the difference to the odometry taken per picture (~48 a second): place, and heading (3+ tags). */
     public static double LL_GAIN = 0.10, LL_HEADING_GAIN = 0.01;
     /** The first pictures are averaged. If they agree with the start spot within this (in, deg), the start's heading is kept. */

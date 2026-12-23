@@ -9,6 +9,8 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 
 - **On the robot now:** commit `3df5007` (everything below, camera included), installed 23 Dec 23:19 (hub and laptop file identical, app runs, Pinpoint found). **Nothing in it
   that is newer than `0168938` was driven yet.** The robot configuration `33541` has no `limelight` yet: without it the camera is not used.
+- **Built, NOT installed yet: the camera rests between OpModes** (README "It rests between OpModes"). Tested with a fake Limelight only. The camera also
+  needs metal between it and its PLA mount: it was over 80 C on 23 Dec.
 - **Before it:** commit `0168938`, installed 23 Dec 19:36 (hub and laptop file identical), used 19:39-20:10: 25 bursts, log read. **The new shooter works:** pollen 3 and 4 come
   0.18 s sooner each and leave at their speed (before 13-59 rpm too slow), 1.14 s from trigger to pollen 4. Only one report on gamepad 2 so far.
 - **Installed 23 Dec 23:19, not driven yet: shots from the side, away from the wall and while driving; learning only from full bursts; undo.** README "Shots from the side". Only simulated.
