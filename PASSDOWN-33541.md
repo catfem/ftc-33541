@@ -13,8 +13,9 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
   The fast one (5 swings a second, fresh battery): `TURN_KP` 0.18 -> 0.10. README "Resting" and "Fast swing".
 - **New grip layer on the flywheel (team, 23 Dec):** nothing changed in the code, the team says it shoots well after a few bursts. The robot did not
   learn that by itself (it only learns from gamepad 2 reports, there were none). Logs: at 13:53 the battery was at 11.5-10.9 V, so it aimed at
-  4060-4250 rpm, ~590 ms between pollen; at 14:03 with a fresh battery 4310-4330 rpm, ~210 ms. A pollen still takes ~300 rpm. The new layer may also
-  have worn in, the logs can't show that. In 6 of 14 loads of 4 only 3 were counted going out: one left inside, or one missed.
+  4060-4250 rpm, ~590 ms between pollen; at 14:03 with a fresh battery 4310-4330 rpm, ~210 ms. The team: it got good a few
+  bursts after the battery change, so most likely the layer wore in: pollen 1 took 343-471 rpm in the first 4 bursts of that run, 300-386 in the 11 after.
+  One early burst was also shot during the fast swing (3 deg). **After a new layer: shoot ~5 bursts before judging or reporting on gamepad 2.** In 6 of 14 loads of 4 only 3 were counted going out: one left inside, or one missed.
 - **New in it, not tried on the robot yet:** the closed gate holds with power again, and one ball with a dip in it is not counted twice (3 balls, 4 shown).
 - **The color sensor was turned another way** (team, 23 Dec ~13:46). Checked with a log of 4 loads: the limits stay. That log showed one more
   mistake, fixed and installed 13:56, not tried yet: the 4th ball spat out was sometimes not counted, so the next 3 showed 4.
