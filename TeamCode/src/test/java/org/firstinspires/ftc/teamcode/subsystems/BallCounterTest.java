@@ -19,6 +19,7 @@ public class BallCounterTest {
     private static class Rolling {
         double x, radius = 1.4, stop = 99, wobble = 0, hz = 6;     // stop: no further than this; there the intake wheel shakes it by this much (in)
         double[] color = YELLOW;
+        double dentAt = 0, dentWide = 0, dent = 1;             // a spot that reflects less (real log, 23 Dec: one ball dips to 0.52-0.83 of its peak)
         Rolling(double x) { this.x = x; }
     }
 
@@ -54,11 +55,12 @@ public class BallCounterTest {
                 for (int k = -2; k <= 2; k++) {
                     double slope = Math.tan(Math.toRadians(6 * k)), best = 12;
                     double[] color = null;
+                    double dent = 1;
                     for (Rolling b : balls) {
                         double d = hit(b, slope);
-                        if (d < best) { best = d; color = b.color; }
+                        if (d < best) { best = d; color = b.color; dent = Math.abs(b.x - b.dentAt) < b.dentWide / 2 ? b.dent : 1; }
                     }
-                    raw += (best < 6 ? BallCounter.rawAt(Math.max(0.35, best)) : 27) / 5;
+                    raw += (best < 6 ? 27 + dent * (BallCounter.rawAt(Math.max(0.35, best)) - 27) : 27) / 5;
                     for (int c = 0; c < 3; c++)
                         light[c] += (room * (color == null ? 1 : 1 - shade) * ROOM[c] + (color == null ? 0 : 900 / Math.pow(best + 0.4, 2) * color[c])) / 5;
                 }
@@ -116,7 +118,8 @@ public class BallCounterTest {
         for (double gap : new double[]{0.3, 0.8, 1.3})
             for (double ms : new double[]{0.5, 1, 2})
                 assertTrue("gap " + gap + ", " + ms + " m/s", right(ms * 39.37, gap, 4, 6.25, 8) >= 0.98);
-        assertTrue("touching each other", right(39.37, 0.8, 0, 6.25, 8) >= 0.98);
+        for (double gap : new double[]{0.3, 0.5, 0.65})      // the real ones: 0.45-0.75 in at their nearest (logs of 22 and 23 Dec)
+            assertTrue("touching each other, gap " + gap, right(39.37, gap, 0, 6.25, 8) >= 0.98);
         assertTrue("the SDK's 100 ms, once per loop: why BallSensor does it itself", right(39.37, 0.8, 4, 100, 26) < 0.5);
     }
 
@@ -173,8 +176,8 @@ public class BallCounterTest {
         int runs = 200;
         int[] ok = java.util.stream.IntStream.range(0, runs).parallel().map(i -> {
             Sim sim = new Sim(77 * i + 3);
-            sim.gap = 0.4 + 0.6 * sim.rnd.nextDouble();
-            sim.off = 0.7 * sim.rnd.nextDouble();
+            sim.gap = 0.25 + 0.35 * sim.rnd.nextDouble();
+            sim.off = 0.6 * sim.rnd.nextDouble();
             sim.room = 20 + 150 * sim.rnd.nextDouble();
             sim.shade = sim.rnd.nextDouble();
             sim.balls = new Rolling[n];
@@ -255,6 +258,39 @@ public class BallCounterTest {
         sim.direction = 0;                                   // trigger let go with the ball in front
         sim.run(5, 0);
         assertTrue("standing because nothing pulls says nothing", !sim.counter.isFull());
+    }
+
+    /** Real log 33541_color_20261223_134058, 11.44 s: one pollen, 79 ms, one reading of 327 between 543 and 459. It counted as two. */
+    @Test
+    public void aDipInOneBallIsNotASecondBall() {
+        int[][] real = {{63, 28, 53, 29}, {60, 29, 56, 30}, {68, 29, 56, 30}, {76, 29, 56, 30}, {137, 66, 119, 44}, {190, 66, 119, 44}, {433, 269, 455, 118},
+                {543, 269, 455, 118}, {327, 269, 455, 118}, {459, 524, 882, 208}, {293, 524, 882, 208}, {200, 373, 627, 149}, {91, 373, 627, 149},
+                {80, 373, 627, 149}, {60, 78, 137, 47}, {65, 78, 137, 47}, {60, 30, 57, 30}, {61, 30, 57, 30}, {59, 28, 53, 29}, {59, 28, 53, 29}};
+        int[] ms = {12, 11, 9, 9, 10, 10, 11, 9, 13, 11, 11, 10, 9, 8, 9, 12, 10, 10, 10, 10};
+        BallCounter counter = new BallCounter();
+        double t = 100;
+        for (int i = 0; i < real.length; i++) {
+            counter.update(t, real[i][0], real[i][1], real[i][2], real[i][3], 1);
+            t += ms[i] / 1000.0;
+        }
+        assertEquals(1, counter.size());
+
+        for (double v : new double[]{15, 40, 80}) {              // and simulated ones, each with a darker spot somewhere
+            long ok = java.util.stream.IntStream.range(0, 300).filter(i -> {
+                Sim sim = new Sim(91 * i + 11);
+                sim.gap = 0.25 + 0.35 * sim.rnd.nextDouble();
+                sim.balls = new Rolling[3];
+                for (int k = 0; k < 3; k++) {
+                    sim.balls[k] = new Rolling(-5 - 6 * k);
+                    sim.balls[k].dentAt = 1.6 * sim.rnd.nextDouble() - 0.8;
+                    sim.balls[k].dentWide = 0.4 + 0.6 * sim.rnd.nextDouble();
+                    sim.balls[k].dent = 0.5 + 0.35 * sim.rnd.nextDouble();
+                }
+                sim.run(28 / v, v);
+                return sim.counter.size() == 3;
+            }).count();
+            assertTrue(v + " in/s: 3 of 3 in " + ok + " of 300", ok >= 294);
+        }
     }
 
     @Test

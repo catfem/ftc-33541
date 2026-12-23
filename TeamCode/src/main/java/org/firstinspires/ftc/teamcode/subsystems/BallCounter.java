@@ -11,7 +11,7 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * tried out on simulated balls in BallCounterTest.
  *
  *  - A ball comes into view when the reflection rises, and has passed when it has dropped to COLOR_GONE of its peak.
- *    So balls that touch each other count one by one.
+ *    So balls that touch each other count one by one. One ball alone dips a little in the middle: that is not a second one.
  *  - It only counts with a ball's color: pollen yellow, nectar red or blue. Rollers, hands and walls don't count.
  *  - Intake forward: a ball that passes is in. Reverse: it is out. A ball that stops in front of the sensor is in
  *    after COLOR_STAY_S, and out again if the intake then spits it out.

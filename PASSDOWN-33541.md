@@ -9,7 +9,10 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 
 - **On the robot now:** commit `94754af`, everything of 23 Dec below, installed 23 Dec 13:37 (hub and laptop file identical; Pinpoint and color
   sensor found at the start). Before it: the team's own build of 23 Dec 13:06, and `d4e08f2` of 22 Dec 22:03.
-- **Tested on the PC only** (153 unit tests, all simulators) except where a line says otherwise. The team has run OpModes with builds of
+- **Built, NOT on the robot yet:** the closed gate holds with power again, and one ball with a dip in it is not counted twice (3 balls, 4 shown).
+- **The color sensor was turned another way** (team, 23 Dec ~13:46). Its limits come from logs of the old position: run "33541: Color Sensor Test"
+  once (nothing in front for 3 s, 4 pollen one by one, the 4th staying, then spit them out) and look at the log.
+- **Tested on the PC only** (155 unit tests, all simulators) except where a line says otherwise. The team has run OpModes with builds of
   23 Dec (hub logs of 12:36 to 13:16), those logs have not been read yet.
 - **Backup from before it:** git tag `robot-before-goal-22dec`, and the folder
   `StudioProjects/ftc33541-backups/20261222_before_goal_auto_ui`.
@@ -23,7 +26,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 | **Web page** | New: draw and pick autos, live field, both hives the right way round | "Live field view" |
 | **RGB light** | Purple = 4 of 4 balls, purple / green = and shoot from here, blue = wait for the flywheel, orange = supply stuck, red flashing = the opponent's nectar is in, white = ball counted; green / red / yellow as before | "The RGB light" |
 | **Full** | A ball that stays at the color sensor while the intake pulls = 4 of 4, whatever was counted. Never 5 any more: that was the 4th one shaking, seen as new balls (light flashing red) | "Color sensor" |
-| **Gate without power** | `ballin` opens to 0.23 (team), and is not powered once it is there, open or closed | top of the README |
+| **Gate** | `ballin` opens to 0.23 (team) and is not powered once it is open. Closed it holds with power again: without, the balls pushed it open (tried 23 Dec 13:40) | top of the README |
 | **4 of 4 more often** | The supply stops ahead of the next pollen; the shortest burst that keeps 4 of 4. Simulated: 80 -> 93% at 13.2 V, 72 -> 87% at 12.4 V, 0.03-0.12 s longer | "Stop ahead and aims for time" |
 | **Loop time** | The Pinpoint is read in its own thread. Expected 12-18 ms, was 20-28 | "Loop time" |
 | **Strafing** | The stick snaps to straight within 8 deg, the turn is countered before it starts: ~4-5% further | "Full speed sideways" |
@@ -54,8 +57,7 @@ Since 23 Dec it shows the **proposed new shooter** ("New shooter in the 3D model
 4. **Look at the open gate: does its arm press on the shooter's left side plate?** In the new CAD it opens upward and touches that plate at about
    55 deg; 0.23 (team, 23 Dec) would be 62 deg (if servo 0 is the CAD's closed position and the servo turns 270 deg). Shooter on: if the arm touches or the servo hums in the first 0.6 s, set
    `BALLIN_OPEN` to 0.20 (54 deg: just free of the plate, ~6 mm beside a pollen in the middle). **Do not go above 0.25.** Not changed: the team decides.
-   **And the closed gate, now without power:** shooter off, load 4 and keep the trigger held at purple. The balls push the arm the way it opens. If it
-   gives way, `BALLIN_HOLD = true`.
+   **The closed gate** (it holds with power again): shooter off, load 4 and keep the trigger held at purple. It must stay closed.
 5. **Measure with a tape:** the field wall to wall; the robot from its turning point to its front, back, left and right
    (`FIELD_SIZE_IN`, `ROBOT_*_IN`, then `ROBOT_SIZE_UNSURE_IN = 0`).
 6. **Battery and wiring:** 0.166 ohm, a good one has ~0.08. Plugs, fuse, main switch, an older battery. That is ~0.4 V more
@@ -69,7 +71,7 @@ Since 23 Dec it shows the **proposed new shooter** ("New shooter in the 3D model
 |---|---|---|
 | Drive | `LF` `RF` `LB` `RB` | goBILDA 435 rpm, 104 mm mecanum, brake on release, no drive encoders used (`RUN_WITHOUT_ENCODER`) |
 | Intake, supply, shooter | `intake` `supply` `shooter` | flywheel 1:1 (10T:10T chain), 1 motor |
-| Ball gate | servo `ballin` | closed `BALLIN_BRAKE` 0 at init and with the shooter off (-0.03 was tried and taken back 22 Dec); open `BALLIN_OPEN` 0.23 with the shooter on (team, 23 Dec; 0.2, 0.23, 0.25 on 22 Dec; flipped 22 Dec evening; before: 0.2 closed / 0 open). No power once it is there (23 Dec, `BALLIN_HOLD`) |
+| Ball gate | servo `ballin` | closed `BALLIN_BRAKE` 0 at init and with the shooter off (-0.03 was tried and taken back 22 Dec); open `BALLIN_OPEN` 0.23 with the shooter on (team, 23 Dec; 0.2, 0.23, 0.25 on 22 Dec; flipped 22 Dec evening; before: 0.2 closed / 0 open). No power once it is open; closed it holds (23 Dec, `BALLIN_HOLD`) |
 | Odometry | `pinpoint` (goBILDA Pinpoint, Control Hub I2C bus 1) | 2 pods; the heading is the Pinpoint's own gyro (the navX code was removed 20 Dec) |
 | Light | servo `rgb` (goBILDA RGB Indicator Light) | one color per state (README "The RGB light"); missing = just no light |
 | Flowers | servos `flower1` `flower2` | mirrored: opposite ways. Up (0) at START and then not held; gamepad 1 X = down 0.66 / 0.63 (`FLOWER_1_DOWN`, `FLOWER_2_DOWN`), held, and back up (22 Dec). Model control on/off moved from X to gamepad 2 both triggers |

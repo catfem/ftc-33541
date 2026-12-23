@@ -8,11 +8,12 @@ import static org.junit.Assert.assertTrue;
 import com.qualcomm.robotcore.hardware.PwmControl;
 import com.qualcomm.robotcore.hardware.Servo;
 
+import org.junit.After;
 import org.junit.Test;
 
 import java.lang.reflect.Proxy;
 
-/** ballin: goes there, then stays without power; closed again each time the intake starts. */
+/** ballin: holds closed, no power once it is open. */
 public class BallGateTest {
 
     private double position = Double.NaN, now = 50;
@@ -29,8 +30,31 @@ public class BallGateTest {
         for (double end = now + seconds; now < end; now += 0.02) gate.update(open, loading, now);
     }
 
+    @After
+    public void asOnTheRobot() { BALLIN_HOLD = true; }
+
     @Test
-    public void noPowerOnceItIsThere() {
+    public void holdsClosedAndRestsOpen() {
+        BallGate gate = new BallGate(servo, now);
+        assertEquals("closed at INIT", BALLIN_BRAKE, position, 0);
+        run(gate, false, false, 30);
+        run(gate, false, true, 30);
+        assertTrue("the balls push against it", power);
+        assertEquals("only sent on a change", 1, writes);
+        run(gate, true, false, BALLIN_RELEASE_S - 0.05);
+        assertEquals(BALLIN_OPEN, position, 0);
+        assertTrue("still on its way", power);
+        run(gate, true, false, 5);
+        assertFalse(power);
+        run(gate, false, false, 5);
+        assertEquals(BALLIN_BRAKE, position, 0);
+        assertTrue(power);
+        assertEquals(3, writes);
+    }
+
+    @Test
+    public void noPowerAtAllIfAskedTo() {
+        BALLIN_HOLD = false;
         BallGate gate = new BallGate(servo, now);
         assertEquals("closed at INIT", BALLIN_BRAKE, position, 0);
         assertTrue(power);
@@ -52,7 +76,8 @@ public class BallGateTest {
     }
 
     @Test
-    public void closesAgainWhenTheIntakeStarts() {
+    public void withoutPowerItClosesAgainWhenTheIntakeStarts() {
+        BALLIN_HOLD = false;
         BallGate gate = new BallGate(servo, now);
         run(gate, false, false, 2);
         run(gate, false, true, 0.04);
@@ -67,15 +92,7 @@ public class BallGateTest {
     }
 
     @Test
-    public void holdsIfAskedToAndWorksWithoutAServo() {
-        BALLIN_HOLD = true;
-        try {
-            BallGate gate = new BallGate(servo, now);
-            run(gate, false, false, 5);
-            assertTrue(power);
-        } finally {
-            BALLIN_HOLD = false;
-        }
+    public void worksWithoutAServo() {
         BallGate none = new BallGate(null, now);
         run(none, true, true, 5);
         assertFalse(none.isAvailable());

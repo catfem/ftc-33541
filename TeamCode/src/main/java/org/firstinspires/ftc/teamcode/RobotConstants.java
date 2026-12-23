@@ -29,9 +29,12 @@ public class RobotConstants {
     public static double BALLIN_BRAKE = 0.0;
     /** ballin position while the shooter is on (open: pollen can go through). */
     public static double BALLIN_OPEN  = 0.23;
-    /** It gets there in this time (s), then no power: the gate stays by itself (team, 23 Dec). BALLIN_HOLD = true: it holds, as before. */
+    /**
+     * Closed it holds with power: without, the balls push it open (tried on the robot, 23 Dec). Open it gets there in
+     * BALLIN_RELEASE_S (s), then no power: nothing pushes it shut. BALLIN_HOLD = false: no power when closed either.
+     */
+    public static boolean BALLIN_HOLD = true;
     public static double BALLIN_RELEASE_S = 0.6;
-    public static boolean BALLIN_HOLD = false;
     // Flower servos: a mirrored pair, flower2 moves the other way (subsystems/Flowers).
     public static final String FLOWER_1 = "flower1", FLOWER_2 = "flower2";
     /** Up (both, at START), and where gamepad 1 X moves each (team, 22 Dec: 0.68 / 0.65, then 0.02 higher). */
@@ -45,8 +48,12 @@ public class RobotConstants {
     public static final int MAX_BALLS = 4;
     /** A ball in front of the sensor is nearer than this (in). "33541: Color Sensor Test" shows the distance. */
     public static double COLOR_BALL_IN = 3.0;
-    /** It has passed when the reflection drops to this part of its peak; the next one must rise this many times. */
-    public static double COLOR_GONE = 0.6, COLOR_RISE = 1.4;
+    /**
+     * It has passed when the reflection drops to this part of its peak; the next one must rise this many times. Real log of
+     * 23 Dec: one ball alone dips to 0.52-0.83 of its peak in the middle, balls touching each other to 0.21-0.26. (0.6 / 1.4
+     * took such a dip for a second ball: 3 balls, 4 shown.)
+     */
+    public static double COLOR_GONE = 0.5, COLOR_RISE = 1.8;
     /** A ball standing in front of the sensor this long (s) is in; so long after it passed its color may still come. */
     public static double COLOR_STAY_S = 0.15, COLOR_LATE_S = 0.045;
     /**

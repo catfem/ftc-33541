@@ -5,8 +5,8 @@ Motors in the Driver Station configuration: `intake`, `supply`, `shooter`, and t
 Servo `ballin`: the ball gate. It closes to 0 (`BALLIN_BRAKE`) at init and stays there while the shooter
 is off, so loading can't push pollen through (overflow); it opens to 0.23 (`BALLIN_OPEN`) whenever
 the shooter is on (A / Y), so a burst never waits for it.
-**No holding power (23 Dec):** it has 0.6 s (`BALLIN_RELEASE_S`) to get there, then its power is cut and it stays by itself, open and closed.
-Each time the intake starts it is sent to closed once more, in case a pollen stood in its way. If pollen push it open while loading: `BALLIN_HOLD = true`.
+**Closed it holds with power, open it doesn't (23 Dec):** without power the balls pushed the closed gate open on the robot. Open it has 0.6 s
+(`BALLIN_RELEASE_S`) to get there, then its power is cut. `BALLIN_HOLD = false`: no holding power when closed either.
 
 ## OpModes
 
@@ -70,6 +70,10 @@ power, up to full. **Shooting is unchanged: a burst feeds at full power.**
 (`subsystems/BallSensor` reads it, `BallCounter` counts). **It only watches: no motor follows it.**
 - The Driver Station line "Balls" shows how many are in the robot and which, next to be shot first: "3 of 4: pollen pollen RED".
   A burst takes the shot ones off; after 4 it is 0.
+- **One ball alone dips too (23 Dec).** "3 balls, 4 shown" in the Color Sensor Test: one pollen, 79 ms, one reading of 327 between 543 and 459.
+  In the real logs a single ball dips to 0.52-0.83 of its peak, balls touching each other to 0.21-0.26. The limit is 0.5 now (`COLOR_GONE`, was
+  0.6), and the next ball must rise 1.8 times (`COLOR_RISE`, was 1.4). Both real logs count right with it.
+  Then the team turned the sensor another way: **these numbers are from before, record a new Color Sensor Test.**
 - **FULL (23 Dec): a ball that stays at the sensor while the intake pulls means 4 of 4,** whatever was counted (balls put in by hand too). With
   the gate at the end of the supply the balls line up from there, and the 4th one ends at the sensor. The Driver Station shows "4 of 4 FULL",
   the light turns purple and gamepad 1 blips 3 times.
