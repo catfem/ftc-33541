@@ -1,0 +1,18 @@
+partdown 2
+part "Hood spacer and washer" {
+  material "6061-T6"
+  color "#c9cdd2"
+  bought
+  designation "goBILDA 1502-0006-0160 spacer, 6 mm outside, 4 mm bore, 16 mm long, with an M4 washer"
+
+  // Screwed tight between the pad's insert and the washer, so it sets the pad's rest position and slides in the bar.
+  param length: length = 16 in 14..20 "Length"
+
+  sketch tube_plan on xy { outline = circle(d: 6) - circle(d: 4.1) }
+  tube = extrude(tube_plan, length)
+  sketch washer_plan on xy(length) { outline = circle(d: 9) - circle(d: 4.3) }
+  washer = extrude(washer_plan, 0.8)
+
+  frame pad_end = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame screw_seat = place(origin: [0, 0, length + 0.8], z: [0, 0, -1], x: [1, 0, 0])
+}

@@ -1,0 +1,16 @@
+partdown 2
+part "Hood lock pin" {
+  material "PETG"
+  color "#e6b422"
+  made by print(walls: 4, infill: 100)
+
+  // Put two of these in place of the two springs to lock the hood pad solid at its rest position.
+  param length: length = 16 in 14..18 "Length"
+
+  sketch plan on xy { outline = circle(d: 9.2) }
+  pin = extrude(plan, length)
+  soft_ends = chamfer(edges(pin.top, pin.sides) + edges(pin.bottom, pin.sides), 0.6)
+
+  frame print_bed = place(pin.bottom, at: [0, 0])
+  frame floor = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

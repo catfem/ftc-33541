@@ -1,0 +1,48 @@
+partdown 2
+part "Pollen guide, right" {
+  material "PETG"
+  color "#e07b39"
+  made by print(walls: 3, infill: 25)
+
+  // Narrows the way to the flywheel so that every pollen comes in on the middle. On the robot's right side.
+  // Drawn in the robot's own axes. The two left guides take their distance from the middle from here.
+  // why: 71.1 mm pollen, with about 1.2 mm of play on each side.
+  param inside: length = 36.8 in 36..42 "Inner face from the middle"
+  let floor_z = 234.2
+  let hub = [66.82, 265.64]
+  // why: this keeps the inner layer 2.7 mm beside the steel flywheel.
+  let wall = 7.5
+
+  // Two layers, seen from the side. Both stand on the top plate against the shooter's side plate.
+  // The inner one also has a tongue. It hangs through the hole in the top plate and centres the pollen before the flywheel takes it.
+  let side_view = formula(is: polygon([[-13.5, floor_z], [48, floor_z], [48, 240], [40, 276], [28, 271], [15, 264], [0, 259], [-13.5, 256]]))
+  // why: 2.5 mm clear of the roller with 2 mm of grip fabric on it. The outer layer stays 2 mm clear of the wider steel flywheel.
+  sketch inner_plan on yz(-inside) {
+    shape = side_view()
+    clear = circle(r: 29.5, center: hub)
+    tongue = polygon([[24, 190], [43, 190], [43, 240], [24, 240]])
+    outline = round((shape - clear + tongue), 1.5)
+  }
+  inner = extrude(inner_plan, wall, down: true)
+  // why: no edge for a pollen to catch on, and none that the print's first layer can spread.
+  soft_edges = chamfer(edges(inner.start, inner.sides), 0.6)
+  sketch outer_plan on yz(-inside - wall) {
+    shape = side_view()
+    clear = circle(r: 32, center: hub)
+    outline = round((shape - clear), 1.5)
+  }
+  outer = extrude(outer_plan, 54.8 - inside - wall, down: true)
+
+  // The way in is wider at the bottom. why: 45 degrees prints without supports with the inner face on the bed.
+  sketch lead_in on xz { flare = polygon([[-inside + 1, 196], [-inside - 5.5, 189.5], [-inside + 1, 189.5]]) }
+  way_in = cut(lead_in)
+
+  // Flat-head M4 x 25 screws go in from the pollen's side, through the side plate and into the gusset's own threads.
+  // why: the heads sit 5 mm deep, out of the pollen's way, and a 45 degree seat needs no supports either.
+  head_room = hole(inner.start, at: [[8.03, 241.64], [40.03, 241.64]], d: 9.2, depth: 4.5)
+  gusset_screws = hole(head_room.floor, at: [[8.03, 241.64], [40.03, 241.64]], d: 4.5, countersink_d: 8.9)
+
+  // Printed on its inner face, with no supports.
+  frame print_bed = place(inner.start, at: [0, 240])
+  frame robot = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

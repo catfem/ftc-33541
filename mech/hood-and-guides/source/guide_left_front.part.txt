@@ -1,0 +1,46 @@
+partdown 2
+part "Pollen guide, left front" {
+  material "PETG"
+  color "#e07b39"
+  made by print(walls: 3, infill: 25)
+
+  // The front half of the left guide. The gate arm swings through the gap between the halves. In the robot's own axes.
+  use right = part("guide_right.part")
+  let inside = right.inside
+  param insert_d: length = 5.6 in 5..6.4 "Hole for M4 inserts"
+  let floor_z = 234.2
+  let hub = [66.82, 265.64]
+  // why: this keeps the inner layer 2.7 mm beside the steel flywheel.
+  let wall = 7.5
+
+  // Two layers, seen from the side. Both stand on the top plate against the shooter's side plate.
+  let side_view = formula(is: polygon([[-13.5, floor_z], [48, floor_z], [48, 240], [40, 276], [28, 271], [15, 264], [0, 259], [-13.5, 256]]))
+  let this_half = formula(is: rect(20.3, 100, center: [-3.35, 240]))
+  sketch inner_plan on yz(inside) {
+    shape = side_view()
+    outline = round(shape & this_half(), 1.5)
+  }
+  inner = extrude(inner_plan, wall)
+  // why: no edge for a pollen to catch on, and none that the print's first layer can spread.
+  soft_edges = chamfer(edges(inner.start, inner.sides), 0.6)
+  sketch outer_plan on yz(inside + wall) {
+    shape = side_view()
+    outline = round(shape & this_half(), 1.5)
+  }
+  outer = extrude(outer_plan, 54.8 - inside - wall)
+
+  // The way in is wider at the bottom. why: 45 degrees prints without supports with the inner face on the bed.
+  sketch lead_in on xz { flare = polygon([[inside - 1, 239], [inside + 5.5, 232.5], [inside - 1, 232.5]]) }
+  way_in = cut(lead_in)
+
+  // M4 heat-set inserts for screws from outside, through new holes in the left side plate.
+  inserts = hole(outer.end, at: [[-5.97, 241.64], [-5.97, 251.64]], d: insert_d, depth: 9)
+
+  // Room for the head of the gusset's own screw, which sits here in the gap for the gate arm.
+  sketch screw_head on yz(54.8) { room = circle(r: 5.2, center: [8.03, 241.64]) }
+  head_gap = cut(screw_head, depth: 5)
+
+  // Printed on its inner face, with no supports.
+  frame print_bed = place(inner.start, at: [0, 240])
+  frame robot = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

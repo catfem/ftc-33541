@@ -1,0 +1,14 @@
+partdown 2
+part "Hood spring" {
+  material "302 stainless" (density: 0.0079 g/mm3)
+  color "#c9cdd2"
+  bought
+  designation "MISUMI C-UM8-20 compression spring, 0.9 mm wire, 8 mm outside, 20 mm free, 2.9 N/mm"
+
+  // rough: drawn at the length it has with the pad at rest. It doesn't shorten here when the pad moves.
+  param length: length = 16 in 13..20 "Length in place"
+  let wire = 0.9
+  coil = tube(along: helix(d: 7.1, pitch: (length - wire) / 7.5, turns: 7.5, about: place(origin: [0, 0, wire / 2], z: [0, 0, 1], x: [1, 0, 0])), d: wire)
+
+  frame floor = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

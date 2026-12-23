@@ -136,8 +136,8 @@ noted); the order of the rows still holds:
 
 | Build order | Parts | Meant to | Code |
 |---|---|---|---|
-| 1 | Hood bar + sprung pad (2 springs, 2 M4x20), fits the old exit bar's holes | press every pollen the same (step 2); spring force is a first guess | new scoring window |
-| 1 | Pollen guides, 3 pieces, ~1.2 mm of play per side. Fit today's gate arm (~1.6 mm beside it) and today's left plate with 3 new 4.2 mm holes, at (y, z) = (-6, 241), (-6, 251), (31, 251) mm in the CAD | bring pollen in on the middle (step 2) | none |
+| 1 | Hood bar + sprung pad (2 springs, 2 mm of travel, ~23 to 35 N), fits the old exit bar's holes. **Print files: [mech/hood-and-guides](mech/hood-and-guides/README.md)** | press every pollen the same (step 2); check the spring force first: press one pollen 4 mm down on a kitchen scale, 2.4-3.6 kg fits | new scoring window |
+| 1 | Pollen guides, 3 pieces, ~1.2 mm of play per side, same folder. Fit today's gate arm (~2.2 mm beside it) and today's left plate with 3 new 4.2 mm holes, at (y, z) = (-5.97, 241.64), (-5.97, 251.64), (31.03, 251.64) mm in the CAD | bring pollen in on the middle (step 2) | none |
 | 2 | Stop arm on the `ballin` servo's hub | hold the next pollen ~9 mm before the flywheel (step 3) | **gate values first, see below** |
 | 3, only for nonstop | Second flywheel motor (last motor port), 2 sprockets 10T, 22-link chain, 141.6 mm hex shaft, longer left side plate, chain cover, roller guard | get speed back faster (step 4) | new motor name, turns the opposite way (seen from its own shaft end) |
 | 3, only for nonstop | Steel roller 50 mm, ~0.9 kg, ~4.6x inertia, turned and **balanced**; dot anti-slip fabric goes on it again | lose less speed per pollen (step 4) | new Shooter Test, hit detection, see below |

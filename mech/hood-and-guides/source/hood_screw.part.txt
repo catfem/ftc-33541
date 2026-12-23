@@ -1,0 +1,18 @@
+partdown 2
+part "Hood screw" {
+  material "1018 steel"
+  color "#a7adb4"
+  bought
+  designation "ISO 7380 M4 x {length}"
+
+  param length: length = 20 in 10..40 "Length"
+
+  sketch head_plan on xy { outline = circle(d: 7.6) }
+  head = extrude(head_plan, 2.2, down: true)
+  crown = fillet(edges(head.bottom, head.sides), 1.4)
+  sketch rod_plan on xy { outline = circle(d: 4) }
+  rod = extrude(rod_plan, length)
+  socket = hole(head.bottom, at: [0, 0], d: 2.8, depth: 1.3)
+
+  frame under_head = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}
