@@ -931,6 +931,23 @@ ALU = [
     dict(ALU_LOG, mass=13.0, mu=0.40, stick=0.12, cmd_at=0.6, vel_noise=0.6, w_noise=0.03, seed=75),
     dict(ALU_LOG, loop=0.028, inertia_k=0.30, stick=0.12, cmd_at=1.0, pp_lag=0.012, seed=76),
 ]
+# QUICK = the aluminium robot as it answers small turn powers (log of 23 Dec 14:03, fresh battery): ~84 rad/s2 per full power at 12 V
+# (the ones above ~25), little friction once it moves, ~30 ms late. With T_KP 0.18 it swung +-1-2 deg, 5 times a second, in 20 of 96
+# standing seconds. Of 700 tried, 34 did that at 13.8 V and not at 12.6 V, like ours; these are every third of them.
+QUICK = [
+    dict(ALU_LOG, voc=13.8, read_cost=0.0, inertia_k=0.23, stick=0.023, loose=1.7, pp_lag=0.005, loop=0.017, cmd_at=0.7, mu=0.51, seed=1370),
+    dict(ALU_LOG, voc=13.8, read_cost=0.0, inertia_k=0.25, stick=0.060, loose=1.9, pp_lag=0.019, loop=0.015, cmd_at=0.9, mu=0.48, seed=1164),
+    dict(ALU_LOG, voc=13.8, read_cost=0.0, inertia_k=0.27, stick=0.026, loose=1.3, pp_lag=0.009, loop=0.019, cmd_at=0.7, mu=0.47, seed=1083),
+    dict(ALU_LOG, voc=13.8, read_cost=0.0, inertia_k=0.31, stick=0.046, loose=1.4, pp_lag=0.019, loop=0.018, cmd_at=0.7, mu=0.58, seed=1197),
+    dict(ALU_LOG, voc=13.8, read_cost=0.0, inertia_k=0.34, stick=0.043, loose=2.0, pp_lag=0.018, loop=0.015, cmd_at=0.8, mu=0.66, seed=1184),
+    dict(ALU_LOG, voc=13.8, read_cost=0.0, inertia_k=0.36, stick=0.043, loose=2.1, pp_lag=0.017, loop=0.018, cmd_at=0.8, mu=0.52, seed=1639),
+    dict(ALU_LOG, voc=13.8, read_cost=0.0, inertia_k=0.38, stick=0.054, loose=1.6, pp_lag=0.020, loop=0.017, cmd_at=0.9, mu=0.61, seed=1306),
+    dict(ALU_LOG, voc=13.8, read_cost=0.0, inertia_k=0.40, stick=0.033, loose=1.8, pp_lag=0.013, loop=0.015, cmd_at=1.0, mu=0.63, seed=1437),
+    dict(ALU_LOG, voc=13.8, read_cost=0.0, inertia_k=0.46, stick=0.035, loose=1.4, pp_lag=0.015, loop=0.017, cmd_at=0.8, mu=0.45, seed=1623),
+    dict(ALU_LOG, voc=13.8, read_cost=0.0, inertia_k=0.51, stick=0.030, loose=2.1, pp_lag=0.018, loop=0.020, cmd_at=0.6, mu=0.69, seed=1011),
+    dict(ALU_LOG, voc=13.8, read_cost=0.0, inertia_k=0.53, stick=0.029, loose=1.2, pp_lag=0.020, loop=0.020, cmd_at=0.6, mu=0.67, seed=1288),
+    dict(ALU_LOG, voc=13.8, read_cost=0.0, inertia_k=0.59, stick=0.024, loose=1.8, pp_lag=0.010, loop=0.020, cmd_at=1.0, mu=0.60, seed=1640),
+]
 # WOOD = the prototype, slower. No log is known to be from it (the positions in the logs begin on 21 Dec, and those
 # drives look like today's), so this is a wide guess: the heavy robots everything was tuned on until 22 Dec 12:42.
 WOOD = [
@@ -946,8 +963,8 @@ WOOD = [
     dict(LOG, mass=14.0, inertia_k=0.20, stick=0.10, cmd_at=1.0, pp_lag=0.012, seed=63),
     dict(LOG, loop=0.028, mass=19.0, inertia_k=0.30, stick=0.11, cmd_at=1.0, pp_lag=0.012, seed=64),
 ]
-KINDS = {'alu': ALU, 'wood': WOOD}
-TEAM, OTHERS = ALU + WOOD, True   # main() keeps one of them alone if it is named
+KINDS = {'alu': ALU, 'quick': QUICK, 'wood': WOOD}
+TEAM, OTHERS = ALU + QUICK + WOOD, True   # main() keeps one of them alone if it is named
 
 
 def still_wobble(g, w_kw, has_pose, newtons):
@@ -976,24 +993,24 @@ def _still_one(args):
     tail, late = turns[len(turns) // 3:], [p for p in tr if p[0] > 4]
     w, h = [abs(p[6]) for p in late], [p[3] for p in late]
     return (sum(abs(t) >= 0.02 for t in tail) / len(tail), sum(b >= 0.03 > a for a, b in zip(w, w[1:])), max(h) - min(h),
-            max(abs(math.degrees(wrap(math.radians(p[3] + wkw['drift'] * p[0]) - r.hTarget))) for p in late))
+            max(abs(math.degrees(wrap(math.radians(p[3] + wkw.get('drift', 0.0) * p[0]) - r.hTarget))) for p in late))
 
 
 def still_test(now):
     """python drivesim2d.py still: does it jerk while it only stands? On 24 aluminium robots that need more power to break loose than
     to keep turning, some with a gyro that creeps. Without the rest they do what the logs of 23 Dec show (turn power on 32-75 % of
-    the standing time, a jerk every 1.4-2.6 s of it)."""
+    the standing time, a jerk every 1.4-2.6 s of it). And on the QUICK ones, which swing fast with T_KP 0.18 (log of 14:03)."""
     from multiprocessing import Pool
     robots = [dict(w, loose=l, stick=w['stick'] * k, drift=dr) for l, k, dr in ((1.3, .8, .02), (1.6, .65, 0.0), (1.6, .65, .03), (2.0, .5, .02))
               for w in ALU]
-    sets = [('never rests', dict(now, T_REST=0.0))] + [('rests at %.1f, wakes at %.1f deg' % (a, b), dict(now, T_REST=a, T_WAKE=b))
-                                                       for a, b in ((0.5, 1.0), (0.7, 1.2), (1.0, 1.5))]
+    sets = [('%s, T_KP %.2f, rests at %.1f deg' % (who, k, a), dict(now, T_KP=k, T_REST=a), rob) for who, rob in (('jerking', robots), ('quick', QUICK))
+            for k, a in ((0.18, 0.0), (0.18, now['T_REST']), (now['T_KP'], now['T_REST']))]
     with Pool() as pool:
-        for label, g in sets:
+        for label, g, rob in sets:
             for kind in ('nudged', 'turned', 'driven', 'aimed'):
-                rs = pool.map(_still_one, [(g, w, kind) for w in robots], chunksize=2)
+                rs = pool.map(_still_one, [(g, w, kind) for w in rob], chunksize=2)
                 m = [(sum(r[i] for r in rs) / len(rs), max(r[i] for r in rs)) for i in range(4)]
-                print('%-32s %s: turn power on %3.0f %% | jerks in 8 s %.1f (worst %d) | swings %.2f (%.2f) deg | off %.2f (%.2f) deg' % (
+                print('%-38s %s: turn power on %3.0f %% | jerks in 8 s %.1f (worst %d) | swings %.2f (%.2f) deg | off %.2f (%.2f) deg' % (
                     label, kind, 100 * m[0][0], *m[1], *m[2], *m[3]))
 
 
@@ -1138,7 +1155,7 @@ def tune(n_random=400, n_local=800, seed=8):
 # Heading hold and turn brake stay: every calmer set that was found turned back later.
 TUNED = dict(BASE, VEL='mixed', LOCK='brake', MIX='stand',
              H_KP=2.2, H_KD=0.24, H_KS=0.017, H_DB=0.0016, H_KB=0.16, H_LOCK_W=0.47,
-             T_KP=0.18, V_NEW=1.0,                         # (then H_KP and H_KD are not used)
+             T_KP=0.10, V_NEW=1.0,                         # (then H_KP and H_KD are not used)
              P_KP=0.25, P_KD=0.042, P_KS=0.05, P_DB=0.25, P_FLOOR=0.5, PIN=True,
              BLIND='ignore', BLIND_BOTH=True, BLIND_S=0.15,
              SNAP=8.0, YAW_FF=0.07, START_S=0.10, T_REST=0.7, T_WAKE=1.2)

@@ -260,13 +260,16 @@ public class RobotConstants {
      * second and rad/s) while friction holds it, at most TURN_PUSH_MAX, only while slower than TURN_PUSH_BELOW (rad/s).
      * Simulated on robots matched to the 21-22 Dec logs, before (KP 2.2 / KD 0.24 on the heading) -> now: on target
      * after 0.70 -> 0.52 s, with a hub loop as slow as 37 ms it swings 2.4 deg instead of 16.
-     * It wobbles on the real robot? TURN_KP first (0.14), then TURN_PER_RAD (7).
+     * TURN_KP was 0.18 until 23 Dec: on a fresh battery (13.8 V) the robot swung +-1-2 deg, 5 times a second (log of 14:03, 20 of 96
+     * standing seconds). It answers turn power ~3 x faster than the simulated ones it was tuned on, ~30 ms late. On simulated robots
+     * that do the same (drivesim2d.py, QUICK) 0.10 doesn't swing and aims faster standing. 0.12-0.14 are enough too, with less margin.
+     * It still wobbles fast on the real robot? TURN_PER_RAD (7).
      */
-    public static double TURN_PER_RAD = 8.5, TURN_BRAKE = 9, TURN_MAX = 7, TURN_KP = 0.18;
+    public static double TURN_PER_RAD = 8.5, TURN_BRAKE = 9, TURN_MAX = 7, TURN_KP = 0.10;
     public static double TURN_KI = 1.0, TURN_PUSH_MAX = 0.15, TURN_PUSH_BELOW = 0.6;
     /**
      * Standing this close (deg) and turning slower than TURN_REST_RATE (rad/s) the turn motors rest, until it is TURN_WAKE_DEG
-     * off or turns faster than TURN_WAKE_RATE (a hit). TURN_REST_DEG = 0: never. The wobble of 23 Dec: it pushed 32-75 % of the
+     * off or turns faster than TURN_WAKE_RATE (a hit). TURN_REST_DEG = 0: never. The slow wobble of 23 Dec: it pushed 32-75 % of the
      * standing time against friction and jerked every 1.4-2.6 s. Simulated on 24 robots that jerk like ours (drivesim2d.py,
      * T_REST): 2-3 jerks in 8 s -> 0, as close to its heading as before (0.4 deg), aims and undoes hits as fast. 0.5 / 1.0 still
      * jerked on one of them.

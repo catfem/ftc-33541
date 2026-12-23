@@ -827,9 +827,9 @@ turning 1.21), `SWING` four that swing with the 20 Dec gains like ours did on 21
 
 - **Turning speed from the Pinpoint's gyro (team idea).** The gyro's turn rate was only the damping of the heading hold. Now the hold
   and the auto aim control that speed (`control/TurnLoop`): the further off, the faster, but slow enough to brake in time (8.5 rad/s per
-  rad, 9 rad/s²); then the power for that speed plus 0.18 per rad/s the gyro says it is too slow. If friction holds it (ours needs
+  rad, 9 rad/s²); then the power for that speed plus 0.10 per rad/s the gyro says it is too slow (0.18 until 23 Dec, see "Fast swing"). If friction holds it (ours needs
   0.10-0.12 turn power to start), the push grows. It reacts less to an old reading than the damping before (0.24), so a slow
-  loop makes it swing much less. Wobbles on the real robot: lower `TURN_KP` (0.14), then `TURN_PER_RAD` (7).
+  loop makes it swing much less. Still swings fast on the real robot: lower `TURN_PER_RAD` (7).
   Light robots turn up to 4° past the target after a 100° turn (was 1.6).
 - **The gyro can't tell forward and sideways speed,** so it can't stand in for a broken pod. Those speeds are what the pods counted
   since the last read, now without the 0.6 filter (~17 ms fresher), with the position hold at **0.26 / 0.036** (was 0.215 / 0.035).
@@ -916,7 +916,13 @@ robot started (the web page can place that spot). Untested on a robot: there is 
   grows for 2-3 s, it breaks loose, jerks past, and starts again. Logs of 23 Dec: turn power on 32-75% of the standing time, a jerk every
   1.4-2.6 s of it, up to 4° of swing. It rests only with the sticks let go and back on its spot, so driving, undoing a hit and the pin
   guard are as before. Simulated on 24 robots that jerk like ours (`drivesim2d.py still`): 1.6-2.8 jerks in 8 s -> 0, off its heading
-  0.34-0.47° on average (was 0.33-0.41°, worst 1.04°), on its target as fast. Not tried on the robot yet.
+  0.34-0.56° on average (was 0.33-0.41°), worst 1.0°. Not tried on the robot yet.
+- **Fast swing (23 Dec).** The log of 14:03, fresh battery (13.8 V), shows a second wobble: ±1-2°, about 5 times a second, in 20 of 96
+  standing seconds; in all earlier logs of the day together 2 seconds. Fitted from the logs, the robot answers turn power with
+  ~84 rad/s² per full power at 12 V, ~30 ms late; the simulated ones the gains were tuned on with ~25. So `TURN_KP` was too strong: 0.18 -> 0.10.
+  On 34 simulated robots that swing the same way (12 of them are now in the simulator, `quick`) resting alone was not enough (64% of the
+  runs still swung), 0.10 stops it (1%). They aim faster standing (20° off: 1.32 -> 0.21 s, 90°: 0.86 -> 0.49 s); the older, slower-turning
+  ones aim about as fast (at most 0.05 s slower standing), driving past at half speed 0.2 s slower. Facing the hive again after a hard corner hit takes 0.1-0.3 s longer.
 - **Counter hit (standing only).** Sticks let go and the robot slower than 2 in/s: the spot and
   the heading are locked. Hit from any side (front, back, either side, a corner, a ram, a long
   shove), the robot drives back to the spot (0.25 power/in, 0.042 per in/s, 0.05 to start; still
@@ -1105,7 +1111,7 @@ feed-forward and the start cap in it. Only simulated so far.
 | Gains | Result |
 |---|---|
 | Position hold | **0.25 / 0.042** (was 0.26 / 0.036): ~15% better over all hits, the aim times stay the same |
-| Turning (`TurnLoop`: heading hold, auto aim) | unchanged. Gentler sets make the auto aim 2-5 times slower |
+| Turning (`TurnLoop`: heading hold, auto aim) | unchanged. Gentler sets make the auto aim 2-5 times slower. **Changed later that day**: "Fast swing" |
 | Paths (`PATH_*`) | unchanged. Three searches found 1% at most |
 | Turn feed-forward `DRIVE_YAW_FF` | 0.07; 0.10 gives 0.3 in more in 1.2 s, but costs more once LB is repaired |
 

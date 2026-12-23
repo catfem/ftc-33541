@@ -68,6 +68,32 @@ public class TurnLoopTest {
         assertTrue("driving: never rests", loop.power(Math.toRadians(0.6), 0, 0, true, false, 0.02) > 0.02);
     }
 
+    /** Turns even more easily than the robot of 23 Dec 14:03 on its fresh battery (~95 rad/s2 per full power), 40 ms late: 0.18 swings 3 deg. */
+    @Test public void doesNotSwingOnAFreshBattery() {
+        for (double start : new double[]{0.3, 0.8, 1.5}) {                     // rad/s it still turns when the hold begins
+            for (int ms : new int[]{14, 18, 21}) {
+                TurnLoop loop = new TurnLoop();
+                int late = 40, n = 4000;
+                double[] h = new double[n + 1], w = new double[n + 1], p = new double[n + 1];
+                w[0] = start;
+                double lo = 9, hi = -9, power = 0;
+                for (int i = 0; i < n; i++) {
+                    if (i % ms == 0) power = loop.power(-h[i], w[i], 0, true, true, ms / 1000.0);
+                    p[i] = power;
+                    double u = i < late ? 0 : p[i - late], a = 125 * u - 9 * w[i], rub = 125 * 0.02;
+                    if (w[i] == 0 && Math.abs(u) < 0.04) a = 0;
+                    else a -= rub * Math.signum(w[i] != 0 ? w[i] : u);
+                    w[i + 1] = w[i] + a * 0.001;
+                    if (w[i] * w[i + 1] < 0 && Math.abs(u) < 0.04) w[i + 1] = 0;
+                    h[i + 1] = h[i] + w[i + 1] * 0.001;
+                    if (i > 1500) { lo = Math.min(lo, h[i]); hi = Math.max(hi, h[i]); }
+                }
+                String s = "turning " + start + " rad/s, loop " + ms + " ms: swings " + Math.toDegrees(hi - lo) + " deg, off " + Math.toDegrees(h[n]);
+                assertTrue(s, Math.toDegrees(hi - lo) < 0.3 && Math.abs(Math.toDegrees(h[n])) < 1.2);
+            }
+        }
+    }
+
     @Test public void theFurtherOffTheFasterButItCanStillBrake() {
         TurnLoop loop = new TurnLoop();
         assertTrue(loop.power(0.3, 0, 0, false, 0.02) > loop.power(0.1, 0, 0, false, 0.02));

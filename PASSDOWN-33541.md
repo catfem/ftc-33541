@@ -9,14 +9,17 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 
 - **On the robot now:** commit `9354d5e`, everything of 23 Dec below, installed 23 Dec 13:56 (hub and laptop file identical; Pinpoint and color
   sensor found at the start). Before it: `139cc8e` (13:49), `94754af` (13:37), the team's own build of 23 Dec 13:06, and `d4e08f2` of 22 Dec 22:03.
-- **Built, not on the robot yet:** the turn motors rest while the robot stands (the wobble the team saw again on 23 Dec). README "Resting".
-- **New grip layer on the flywheel (team, 23 Dec):** no log with it has been read. The bursts up to 13:10 lose 257-300 rpm per pollen, like the
-  days before. More grip should show as a bigger loss and a faster ball: read the logs after 13:52 before changing any speed.
+- **Built, not on the robot yet:** two cures for the wobble at a standstill. The slow one (push, jerk, push): the turn motors rest once it stands.
+  The fast one (5 swings a second, fresh battery): `TURN_KP` 0.18 -> 0.10. README "Resting" and "Fast swing".
+- **New grip layer on the flywheel (team, 23 Dec):** nothing changed in the code, the team says it shoots well after a few bursts. The robot did not
+  learn that by itself (it only learns from gamepad 2 reports, there were none). Logs: at 13:53 the battery was at 11.5-10.9 V, so it aimed at
+  4060-4250 rpm, ~590 ms between pollen; at 14:03 with a fresh battery 4310-4330 rpm, ~210 ms. A pollen still takes ~300 rpm. The new layer may also
+  have worn in, the logs can't show that. In 6 of 14 loads of 4 only 3 were counted going out: one left inside, or one missed.
 - **New in it, not tried on the robot yet:** the closed gate holds with power again, and one ball with a dip in it is not counted twice (3 balls, 4 shown).
 - **The color sensor was turned another way** (team, 23 Dec ~13:46). Checked with a log of 4 loads: the limits stay. That log showed one more
   mistake, fixed and installed 13:56, not tried yet: the 4th ball spat out was sometimes not counted, so the next 3 showed 4.
-- **Tested on the PC only** (156 unit tests, all simulators) except where a line says otherwise. The team has run OpModes with builds of
-  23 Dec (hub logs of 12:31 to 13:51, read: the wobble, the balls, the bursts).
+- **Tested on the PC only** (158 unit tests, all simulators) except where a line says otherwise. The team has run OpModes with builds of
+  23 Dec (hub logs of 12:31 to 14:09, read: the wobble, the balls, the bursts).
 - **Backup from before it:** git tag `robot-before-goal-22dec`, and the folder
   `StudioProjects/ftc33541-backups/20261222_before_goal_auto_ui`.
 - **Pushed only as a backup:** `backup/20261223-1013` on GitHub, up to `94754af`. The branch `team33541-odometry-sideways` itself is only on this laptop.
@@ -171,7 +174,7 @@ noted); the order of the rows still holds:
 
 - **Field-centric** on the Pinpoint's gyro. Gamepad 1 back = "forward here", dpad left = field-centric on / off.
 - **Heading hold:** right stick let go: it brakes the turn, then holds the heading (`control/TurnLoop`: it controls the turning speed the gyro reports).
-  Swinging: lower `TURN_KP` (0.18 -> 0.14), then `TURN_PER_RAD` (8.5 -> 7).
+  Swinging fast: lower `TURN_PER_RAD` (8.5 -> 7); `TURN_KP` is at 0.10 already (0.18 until 23 Dec).
 - **Counter hit** (dpad right on / off): only standing with the sticks let go; it goes back to its spot, measured with the pods' own
   counts. **Driving is the driver's:** any stick turns it off.
 - **Pin guard (G421):** pressing on a robot that doesn't move, it lets go in time. Simulated: never longer than 3 s, no false let-go in 216 runs.
