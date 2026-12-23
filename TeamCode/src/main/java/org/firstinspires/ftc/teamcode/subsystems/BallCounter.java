@@ -49,9 +49,19 @@ public class BallCounter {
 
     /** One reading: time (s), reflection (0 to 2047), red / green / blue, and which way the intake runs (+1 in, -1 out, 0 off). */
     public void update(double t, int near, int r, int g, int b, int direction) {
-        if (direction != 0) inward = direction > 0;
         watchFull(t, near, r, g, b, direction > 0);
         double level = near - EMPTY;
+        if (direction != 0 && inward != direction > 0) {
+            // The ball that passed last and still stands there comes back: it counts again on its way.
+            if (!front && near >= rawAt(COLOR_BALL_IN)) {
+                front = true;
+                frontIsIn = inward;
+                frontT = t;
+                peak = level;
+                if (lateUntil < 0) forgetColor();
+            }
+            inward = direction > 0;
+        }
         if (!front) {
             valley = Math.min(valley, level);
             if (near >= rawAt(COLOR_BALL_IN) && level >= COLOR_RISE * valley) {

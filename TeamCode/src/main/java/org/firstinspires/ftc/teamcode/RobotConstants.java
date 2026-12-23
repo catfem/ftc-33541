@@ -50,8 +50,9 @@ public class RobotConstants {
     public static double COLOR_BALL_IN = 3.0;
     /**
      * It has passed when the reflection drops to this part of its peak; the next one must rise this many times. Real log of
-     * 23 Dec: one ball alone dips to 0.52-0.83 of its peak in the middle, balls touching each other to 0.21-0.26. (0.6 / 1.4
-     * took such a dip for a second ball: 3 balls, 4 shown.)
+     * 23 Dec: one ball alone dips to 0.52-0.83 of its peak in the middle, balls touching each other to 0.15-0.27. (0.6 / 1.4
+     * took such a dip for a second ball: 3 balls, 4 shown.) Checked again with the sensor turned (log of 13:50): 0.25-0.55 all
+     * count right there.
      */
     public static double COLOR_GONE = 0.5, COLOR_RISE = 1.8;
     /** A ball standing in front of the sensor this long (s) is in; so long after it passed its color may still come. */

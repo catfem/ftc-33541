@@ -7,7 +7,10 @@ import static org.junit.Assert.assertTrue;
 import org.firstinspires.ftc.teamcode.subsystems.BallCounter.Ball;
 import org.junit.Test;
 
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
 import java.util.Random;
+import java.util.zip.GZIPInputStream;
 
 /** Simulated balls rolling past the color sensor at the intake: every one counted once, nothing else counted. */
 public class BallCounterTest {
@@ -258,6 +261,37 @@ public class BallCounterTest {
         sim.direction = 0;                                   // trigger let go with the ball in front
         sim.run(5, 0);
         assertTrue("standing because nothing pulls says nothing", !sim.counter.isFull());
+    }
+
+    /** Every reading of a Color Sensor Test on the robot, played back; the count and "F" for full at these times (s). */
+    static String replay(String log, double... at) throws Exception {
+        BallCounter counter = new BallCounter();
+        StringBuilder s = new StringBuilder();
+        try (BufferedReader in = new BufferedReader(new InputStreamReader(new GZIPInputStream(BallCounterTest.class.getResourceAsStream("/color/" + log + ".csv.gz"))))) {
+            in.readLine();
+            double t0 = Double.NaN;
+            int k = 0;
+            for (String line; (line = in.readLine()) != null; ) {
+                String[] v = line.split(",");
+                double t = Double.parseDouble(v[0]);
+                if (Double.isNaN(t0)) t0 = t;
+                for (; k < at.length && t - t0 > at[k]; k++) s.append(counter.size()).append(counter.isFull() ? "F " : " ");
+                counter.update(t, Integer.parseInt(v[1]), Integer.parseInt(v[2]), Integer.parseInt(v[3]), Integer.parseInt(v[4]), Integer.parseInt(v[5]));
+            }
+        }
+        return s.toString().trim();
+    }
+
+    @Test
+    public void countsTheRealLogsRight() throws Exception {
+        assertEquals("1 2 3 4", replay("22dec_1516", 8, 12, 15, 19.9));
+        assertEquals("3 loaded, not 4", "1 2 3 3", replay("23dec_1340", 8, 10, 12, 19));
+        assertEquals("the standing 4th goes out first", "3 4F 0", replay("23dec_1340", 99, 112.5, 114.6));
+        // the sensor turned another way: 4 loads of 4 pollen, each spat out again
+        assertEquals("1 2 3 4F 0", replay("23dec_1350_turned", 8, 9, 13.1, 14.5, 23));
+        assertEquals("the 4th stood lower than half its peak: out it counts too", "1 2 3 4F 0", replay("23dec_1350_turned", 26, 26.6, 27.5, 28.6, 31));
+        assertEquals("trigger released 0.3 s after it stood: 4, not FULL yet", "1 2 3 4 0", replay("23dec_1350_turned", 39, 40, 41.3, 42.34, 44.4));
+        assertEquals("1 2 3 4F 0", replay("23dec_1350_turned", 47, 48, 49.3, 50.8, 53));
     }
 
     /** Real log 33541_color_20261223_134058, 11.44 s: one pollen, 79 ms, one reading of 327 between 543 and 459. It counted as two. */

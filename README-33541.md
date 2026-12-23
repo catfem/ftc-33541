@@ -71,9 +71,14 @@ power, up to full. **Shooting is unchanged: a burst feeds at full power.**
 - The Driver Station line "Balls" shows how many are in the robot and which, next to be shot first: "3 of 4: pollen pollen RED".
   A burst takes the shot ones off; after 4 it is 0.
 - **One ball alone dips too (23 Dec).** "3 balls, 4 shown" in the Color Sensor Test: one pollen, 79 ms, one reading of 327 between 543 and 459.
-  In the real logs a single ball dips to 0.52-0.83 of its peak, balls touching each other to 0.21-0.26. The limit is 0.5 now (`COLOR_GONE`, was
+  In the real logs a single ball dips to 0.52-0.83 of its peak, balls touching each other to 0.15-0.27. The limit is 0.5 now (`COLOR_GONE`, was
   0.6), and the next ball must rise 1.8 times (`COLOR_RISE`, was 1.4). Both real logs count right with it.
-  Then the team turned the sensor another way: **these numbers are from before, record a new Color Sensor Test.**
+- **The 4th ball going out was not counted (23 Dec).** It rolled in close (1528) and came to stand at 550, less than half of that, so it had "passed".
+  Spat out, it was missed: "1 of 4" stayed with the robot empty, and the next 3 balls showed 4. Now a ball at the sensor counts again when the
+  intake turns round.
+- **The sensor was turned another way on 23 Dec (13:46).** Its log of 13:50, 4 loads of 4 in and out: all right with the same limits. Empty it reads 53-68,
+  a ball is above 104. `COLOR_GONE` from 0.25 to 0.55 and `COLOR_BALL_IN` from 1.5 to 4 in give the same counts. FULL came 0.5-1.1 s after the
+  4th ball came into view. The three real logs are unit tests now (`TeamCode/src/test/resources/color`).
 - **FULL (23 Dec): a ball that stays at the sensor while the intake pulls means 4 of 4,** whatever was counted (balls put in by hand too). With
   the gate at the end of the supply the balls line up from there, and the 4th one ends at the sensor. The Driver Station shows "4 of 4 FULL",
   the light turns purple and gamepad 1 blips 3 times.
