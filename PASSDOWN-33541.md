@@ -7,9 +7,11 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 
 ## In one minute
 
-- **On the robot now:** commit `0168938`, installed 23 Dec 19:36 (hub and laptop file identical), used 19:39-20:10: 25 bursts, log read. **The new shooter works:** pollen 3 and 4 come
+- **On the robot now:** commit `3df5007` (everything below, camera included), installed 23 Dec 23:19 (hub and laptop file identical, app runs, Pinpoint found). **Nothing in it
+  that is newer than `0168938` was driven yet.** The robot configuration `33541` has no `limelight` yet: without it the camera is not used.
+- **Before it:** commit `0168938`, installed 23 Dec 19:36 (hub and laptop file identical), used 19:39-20:10: 25 bursts, log read. **The new shooter works:** pollen 3 and 4 come
   0.18 s sooner each and leave at their speed (before 13-59 rpm too slow), 1.14 s from trigger to pollen 4. Only one report on gamepad 2 so far.
-- **Built, NOT installed yet: shots from the side, away from the wall and while driving; learning only from full bursts; undo.** README "Shots from the side". Only simulated.
+- **Installed 23 Dec 23:19, not driven yet: shots from the side, away from the wall and while driving; learning only from full bursts; undo.** README "Shots from the side". Only simulated.
   - A gamepad 2 report from anywhere now moves the speed for that place by as much as it is worth. Before, only all LOW or all HIGH did anything there.
   - Fewer than 4 pollen counted or reported: nothing is learned, nothing adjusted. The Driver Station says "NOT learned: not a full burst".
   - Gamepad 2 share / back = undo: all back to before the last reported burst, again = one further back.
@@ -18,7 +20,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
     bad when driving at the hive. README "Shooting while driving". It needs the right position: INIT at the wrong spot turns it to the wrong place.
   - The new file on the hub is `33541_shot_places.txt`; the old `33541_shot_distance.txt` is no longer read.
   - **Try it first:** 3 bursts of 4 from one place at the side with auto aim on, each reported; then undo once and look at the line it writes. Then hold the trigger while driving across, stick at 0.3, then 0.5. Room around the robot: it turns by itself.
-- **Built, NOT installed yet: what that log showed.** README "The evening log of 23 Dec" and "Walls".
+- **Installed 23 Dec 23:19, not driven yet: what that log showed.** README "The evening log of 23 Dec" and "Walls".
   - The hive cell follows the robot. 10 of 23 bursts were shot from the other half with the wrong cell picked. **With auto aim on, driving over the middle turns the robot round.**
   - Auto: the hold pushed the robot ~60 in away while it shot, because one odd read had turned the sideways speed round. Now that is checked all the time.
   - The supply's own start is no longer counted as pollen 1.
@@ -136,7 +138,8 @@ Since 23 Dec it shows the **proposed new shooter** ("New shooter in the 3D model
   BHI260AP answers on I2C bus 0, but nothing uses it.
 - Limelight 3A, mounted 23 Dec (upside down, lens up and forward over the intake), its page set and checked. The code finds the robot's place
   on the field with the tags under the hive's raised cell (README "Limelight: the hive's tags"). To do: plug it into the Control Hub's
-  USB, add it as `limelight` in the robot configuration, install, then try it. Not driven with yet.
+  blue USB port (USB 3.0), add it as `limelight` in the robot configuration, then try it. Not driven with yet. On 23 Dec at 22:07 it dropped out
+  1 s after the hub's USB-C port became active: maybe the two ports don't run together, so try it with the laptop unplugged.
 - Battery plus wiring: 0.166 Ω, measured from the logs (a healthy one is ~0.08).
 
 ## OpModes
