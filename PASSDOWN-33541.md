@@ -11,10 +11,12 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 - **`limelight` is in the robot configuration since 24 Dec 15:22, and the camera works.** Logs of 24 Dec 14:00-15:49 pulled and read (README "The first real runs with it"):
   - **The battery was never charged:** 13.46 V at 14:09, 11.3 V at 15:49, 7.8 V under load. That is why the shots were slow. Charge it before judging the new shooter.
   - Two runs started with a **wrong INIT spot** (15:08, 15:48). With the camera: stand still for 2-3 s in front of the hive after START, it puts the robot right.
-  - Found, **not fixed yet:** pollen 2 is stopped for ~60 ms for nothing (`POLLEN_TRAVEL_S[1]` 0.072 s, real ~0.084); the light flickers red in a burst on a low battery.
   - Nobody reported a burst, so how many went in is not known.
+- **Fixed on the PC, NOT on the robot yet (24 Dec evening)**, 299 tests, README "Pollen 2 is let through, and the light knows the battery":
+  - Pollen 2 was stopped for ~60 ms for nothing in 11 of 12 bursts: `POLLEN_TRAVEL_S` {0.068, 0.090, 0.067, 0.072}. Simulated 0.03-0.04 s shorter bursts, as many in.
+  - The light no longer flickers red in a burst. It judges the battery without the motors' dips, also with the shooter off, and **now says red at the wall below ~11.4 V at rest**.
 - **New in it, not tried yet (24 Dec afternoon).** 296 tests, all simulators, and the real TeleOp, Auto and Computer Drive on a fake robot:
-  - **Shooter:** no more false supply stops before a pollen (3.8 -> 0.6 in a real burst, replayed). README "No false stops". The rest of the slow shots is the battery and a flywheel that got ~2.5 % heavier to turn: **charge, and check if it rubs.**
+  - **Shooter:** no more false supply stops before a pollen (false touches 3.8 -> 0.6 in a real burst, replayed; pollen 2 had a second cause, see above). README "No false stops". The rest of the slow shots is the battery and a flywheel that got ~2.5 % heavier to turn: **charge, and check if it rubs.**
   - **Auto aim** looks straight at the hive and aims ahead only while the trigger is held: smoother driving. README "Auto aim".
   - **The light is green only if the math and the camera agree.** Without `limelight` in the robot configuration it is yellow at best. Blinking yellow = no position. README "The RGB light".
   - **Flipped tags** (FRC's swinging camera pose): the hive tag that doesn't fit the others is left out, and the camera needs 2 s to overrule the start spot. Simulated worst case standing: 20 in -> 3 in. README "The flip". Auto says "THE CAMERA sees it at ..." only after those 2 s of INIT.

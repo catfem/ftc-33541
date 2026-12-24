@@ -642,7 +642,8 @@ robot configuration yet, so it aimed nothing.
 What changed: a touch needs 60 / 100 rpm (`SHOT_TOUCH_*`), a stop without a pollen ends after 0.06 s (`POLLEN_STOP_CONFIRM_S`) and comes again only after the
 line has moved on (`POLLEN_STOP_AGAIN_S`), the speed is smoothed over 0.03 s for the waiting (`SHOOTER_SMOOTH_S`), and a pollen waits until its speed is really there (`POLLEN_TOL_RPM` 0).
 
-Replayed on 76 real bursts (248 pollen): **3.8 -> 0.6 false stops in a burst**, and 243 pollen are still seen early (before: 246).
+Replayed on 76 real bursts (248 pollen): **3.8 -> 0.6 false touches in a burst**, and 243 pollen are still seen early (before: 246). On the robot, the supply's
+real stops did not get fewer that afternoon: there was a second cause, pollen 2 (next two sections).
 Simulated, the build on the robot (`d8a8cdc`) -> this one, 1200 to 2400 bursts each:
 
 | Battery | All 4 in | Typical burst | Slow burst (1 of 10) | Slowest of 60 |
@@ -677,10 +678,10 @@ how many went IN is not known. "4 hits" below = 4 pollen left the flywheel.
 - **Slower only because of the battery.** At 11.3 V the flywheel climbs half as fast as at 12.7 V. At the same voltage the new build is a little faster, but
   that is too few bursts to be sure.
 - **Pollen 2 is stopped for nothing in 11 of 12 bursts, ~60 ms.** Not a false touch (the speed doesn't fall): the supply stops because pollen 2 "must have touched"
-  (`POLLEN_STOP_MARGIN_S`). `POLLEN_TRAVEL_S` says 72 ms for pollen 2, the logs say 84 / 86 / 76 / 89 ms (86 bursts in four sets since 23 Dec 15:46). Not changed yet.
+  (`POLLEN_STOP_MARGIN_S`). `POLLEN_TRAVEL_S` says 72 ms for pollen 2, the logs say 84 / 86 / 76 / 89 ms (86 bursts in four sets since 23 Dec 15:46). Fixed, next section.
 - **One pollen 4 came 0.7 s after the supply had started** (15:26, burst 2: 2.27 s): the supply ran at full speed and nothing came until the intake's push. It hung on the way.
 - **The light goes red for a moment in the middle of a burst** (17-33 % of the time on the low battery): every start of the supply pulls the battery down by ~1 V, and
-  the light takes that for a battery that can't give the speed (`SHOT_LIGHT_SHORT_RPM`). Not changed yet.
+  the light takes that for a battery that can't give the speed (`SHOT_LIGHT_SHORT_RPM`). Fixed, next section.
 - **The camera works** (in the configuration since 15:22). 15:24: found the hive on the way and moved the robot by 5 in, then 88 % of the run on the field's place; after 300-400 in of
   driving the pods were 2-3 in off when it saw the tags again; standing, the place stays within 0.4 in. Its own error is 2.3 in too far, as measured on 23 Dec.
   15:48: the robot thought it stood **120 in and 87 deg** from where it was (wrong INIT spot). The camera put it right, but only after it stood still in front of the hive: it
@@ -688,6 +689,33 @@ how many went IN is not known. "4 hits" below = 4 pollen left the flywheel.
 - **15:08, still without the camera:** also a wrong INIT spot. The walls had pulled the robot back by 33 in, then the wall fix gave up (as it should on a field without walls)
   and the robot thought it was outside of the field for the rest of that run.
 - **No wobble when standing:** 582 looks of 2 s with the new build, the heading moves 0.0 deg in most and less than 0.4 deg in 9 of 10 of the long runs.
+
+### Pollen 2 is let through, and the light knows the battery (24 Dec 2026, evening)
+
+**Pollen 2.** `POLLEN_TRAVEL_S` is now {0.068, 0.090, 0.067, 0.072} (was {0.072, 0.072, 0.068, 0.072}). Measured on 86 real bursts: 68, 84, 67, 65 ms. Pollen 2 and 4
+are set a little later on purpose: then the supply stops less often for nothing. On those real bursts the stop comes before pollen 2 is there in 29 % (was 69 %),
+before pollen 3 in 35 % (was 34 %).
+
+| Simulator, pollen as measured, 2100 bursts each | All 4 in | IN per burst | Typical burst | Slow burst (1 of 10) |
+|---|---|---|---|---|
+| 11.8 V | 49 -> 52 % | 3.40 -> 3.42 | 1.59 -> 1.56 s | 1.70 -> 1.66 s |
+| 12.6 V | 71 -> 70 % | 3.69 -> 3.67 | 1.05 -> 1.02 s | 1.16 -> 1.12 s |
+
+So a burst gets 0.03-0.04 s shorter and as many go in. If pollen 2 ever comes as early again as on 23 Dec (72 ms), it is 73 -> 69 % at 12.6 V: then measure again
+(**33541: Auto Calibrate**, Supply timing).
+
+**The light.** Three things were wrong with "this battery can't give the speed":
+
+- **It believed every dip.** A motor that starts pulls the battery down for a moment, one that brakes pushes it up. Now it takes the voltage smoothed over 0.3 s
+  (`SHOT_LIGHT_SMOOTH_S`) and of that the best of the last 5-10 s (`SHOT_LIGHT_DIP_S`): in the logs within ~0.3 V of the battery at rest.
+- **With the shooter off it didn't look at all** and kept the value from the last moment the flywheel ran, for minutes. Now it looks all the time.
+- **On a weak battery it asked for less.** The "needed speed" went down with the battery, so at the wall it never said red, however empty the battery was. Now it is
+  the speed for a full battery. Red from 120 rpm short (`SHOT_LIGHT_SHORT_RPM`, was 60): the simulator then gets fewer than 2 of 4 in, the same limit as the edge of
+  the green area. **At the wall that is ~11.4 V at rest**, further away more.
+
+The real logs through both versions, robot inside the area: red in the middle of a burst 3.0 -> 0 s and 2.3 -> 0 s. Red for the battery in the whole run 35 -> 5 s and 14 -> 5 s,
+and still 31 s in the last run (11.3 V: right). While driving fast it can still turn red for a moment: the shot really needs more speed then.
+Only the light and the Driver Station's text use this. The shooting goes by the battery of the moment, as before.
 
 ### Where the burst time goes (19 Dec evening, old cross-bar, 4/4 tune)
 
@@ -1747,7 +1775,7 @@ One goBILDA RGB Indicator Light, a **servo named `rgb`**. It shows what matters 
 | **Purple / yellow in turn** | 4 of 4 balls, and only the math says that a burst scores from here | As yellow |
 | **Green** | A burst scores from here: **the math and the camera agree** (shooter on: and the flywheel is ready) | Shoot |
 | **Yellow** | Only the math says so. The camera doesn't confirm the place | Your decision. Let the camera see the hive's tags |
-| **Red** | No burst scores from here | Drive |
+| **Red** | No burst scores from here, or the battery is too weak for it (the Driver Station says which) | Drive, or charge |
 | **Yellow, blinking** | It doesn't know: no position, or no good spot at this speed | See the Driver Station |
 
 - **Green needs the camera since 24 Dec** (`SHOT_LIGHT_NEEDS_CAMERA`): it must have been sure where the robot is within the last 2 s (`LL_AGREE_S`), at most 4 in from
@@ -1787,7 +1815,7 @@ gives the point's X, Y and heading.
 |---|---|
 | **Green** | Robot centre inside the green area, and the camera confirms the place. Check the separate turn cue before shooting. |
 | **Yellow** | Inside the green area, but only the math says so: the camera isn't sure, or there is none. |
-| **Red** | Robot centre outside the green area. |
+| **Red** | Robot centre outside the green area, or the battery can't give the speed needed here (at the wall: below ~11.4 V at rest). |
 | **Yellow, blinking** | The robot doesn't know: no position (save the Odometry Setup first: the Pinpoint gives the heading without it, but not the position), or no good spot at this speed |
 
 **Simulated shooting zones.** Presets use Pinpoint and a saved Odometry Setup. TeleOp chooses

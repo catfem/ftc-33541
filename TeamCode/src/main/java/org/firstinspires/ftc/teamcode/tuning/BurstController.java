@@ -259,7 +259,11 @@ public class BurstController {
     /** This window was loaded or taught: is there one for A, and pollen 1's best speed from it. */
     private void windowChanged(String tag) {
         aKnown = window.known("A");
-        if (tag.equals("A")) freeStart = aKnown ? planFor("A", SHOOTER_MAX_RPM, SHOOTER_MAX_RPM).start : Double.NaN;
+        if (tag.equals("A")) {
+            freeStart = aKnown ? planFor("A", SHOOTER_MAX_RPM, SHOOTER_MAX_RPM).start : Double.NaN;
+            fullStart = aKnown ? window.planPerPollen("A", SHOOTER_MAX_RPM, SHOOTER_MAX_RPM, SHOOTER_MAX_RPM, tau, SHOOTER_MAX_RPM, 0, 0).start
+                    : Double.NaN;
+        }
         planT = -10;                                         // re-plan now
     }
 
@@ -343,11 +347,34 @@ public class BurstController {
         return target <= 0 ? 0 : target - (tagFor(target).equals("Y") ? SHOOTER_FAR_RPM : SHOOTER_NEAR_RPM);
     }
 
-    /** How far pollen 1's best speed here is above what the flywheel reaches on this battery (rpm, 0: it does). */
+    /**
+     * How far pollen 1's best speed here is above what the flywheel reaches on this battery (rpm, 0: it does). For the light and the Driver
+     * Station; the shooting itself goes by the battery of the moment.
+     */
     public double getShortRpm() {
-        if (topRpm <= 0 || Double.isNaN(freeStart)) return 0;
-        return Math.max(0, freeStart + driverRpm(liveTarget) + getDistanceRpm() + POLLEN_TRIM_RPM[0] - startBatteryTrim()
-                - Math.min(reachStart(), SHOOTER_MAX_RPM));
+        double top = Math.max(bestTop, bestTopBefore);
+        if (top <= 0 || Double.isNaN(fullStart)) return 0;
+        return Math.max(0, fullStart + driverRpm(liveTarget) + getDistanceRpm() + POLLEN_TRIM_RPM[0] - startBatteryTrim()
+                - Math.min(top - BURST_START_HEADROOM_RPM, SHOOTER_MAX_RPM));
+    }
+
+    /** Pollen 1's best speed at the wall with a full battery. (freeStart goes down with the battery: the flywheel's limit is in it.) */
+    private double fullStart = Double.NaN;
+    /** The flywheel's top speed without jumps, its best since bestTopFrom and in the SHOT_LIGHT_DIP_S before that. */
+    private double calmTop = 0, calmT = Double.NaN, bestTop = 0, bestTopBefore = 0, bestTopFrom = Double.NEGATIVE_INFINITY;
+
+    /** Every loop, shooter on or off: what this battery gives between the dips and the pushes of the motors. */
+    private void rememberTop(double now, FlywheelModel model, double voltage) {
+        if (voltage < 7) return;                             // not a reading
+        double top = model.steadyRpm(1.0, voltage), dt = now - calmT;
+        calmT = now;
+        calmTop = dt >= 0 && dt < 1 ? calmTop + (top - calmTop) * (1 - Math.exp(-dt / SHOT_LIGHT_SMOOTH_S)) : top;
+        if (now - bestTopFrom >= SHOT_LIGHT_DIP_S) {
+            bestTopBefore = now - bestTopFrom < 2 * SHOT_LIGHT_DIP_S ? bestTop : 0;
+            bestTop = 0;
+            bestTopFrom = now;
+        }
+        bestTop = Math.max(bestTop, calmTop);
     }
 
     /** Per-pollen speed control on (RobotConstants.BURST_PER_POLLEN, needs MODEL_CONTROL). */
@@ -535,6 +562,7 @@ public class BurstController {
         // Battery for the start speed: smoothed (~1 s) and only between bursts, so a burst's sag
         // doesn't move it and the start is fixed once the supply starts.
         if (!feeding && voltage > 7) startVolts = startVolts <= 0 ? voltage : 0.9 * startVolts + 0.1 * voltage;
+        rememberTop(now, model, shooterOn ? voltage : voltage - SHOT_LIGHT_HOLD_V);
         currentAim = Double.NaN;
         if (held && !wasHeld) triggerT = now;                  // trigger pressed (shooter on)
         wasHeld = held;

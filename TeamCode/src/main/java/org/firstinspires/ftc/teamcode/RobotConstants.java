@@ -267,8 +267,17 @@ public class RobotConstants {
      * twice SHOT_WALK_OVER_RPM too fast (the driver turned round or stopped).
      */
     public static double SHOT_WALK_DEG = 6, SHOT_WALK_IN = 0.5, SHOT_WALK_WAIT_S = 0.6, SHOT_WALK_ON_DEG = 9, SHOT_WALK_OVER_RPM = 40;
-    /** Red when the speed needed here is this much above what the battery gives (rpm). */
-    public static double SHOT_LIGHT_SHORT_RPM = 60;
+    /**
+     * Red when the speed needed here is this much above what the battery gives (rpm): fewer than 2 of 4 go in then (simulator, at the wall:
+     * 11.4 V at rest), the same limit as the edge of the green area.
+     */
+    public static double SHOT_LIGHT_SHORT_RPM = 120;
+    /**
+     * What the battery gives, for the light only: its voltage without jumps (SMOOTH), the best of the last DIP to 2 x DIP seconds. Every
+     * start of a motor pulls it down for a moment, every braking one pushes it up: on 24 Dec 2026 the light flickered red in bursts and while
+     * driving. In those logs this is within ~0.3 V of the battery at rest. HOLD_V = what the turning flywheel costs, while it is off.
+     */
+    public static double SHOT_LIGHT_SMOOTH_S = 0.3, SHOT_LIGHT_DIP_S = 5, SHOT_LIGHT_HOLD_V = 0.2;
     /** Separate aim cue within this angle of the hive (deg). Simulated at the best spot, 4400 rpm: 3.1 of 4
      *  in when aimed, 2.6-2.8 at 6 deg off, 2.1-2.4 at 10 (was 10). */
     public static double SHOT_LIGHT_ANGLE_DEG = 6;
@@ -745,9 +754,11 @@ public class RobotConstants {
     public static double POLLEN_AHEAD_WAIT_S  = 0.05;
     /**
      * How far the supply has to move the line from the touch of the pollen before ([0]: from its start) to the touch of pollen
-     * 1-4: seconds at full speed on 12 V (control/FeedMotor, fitted to 45 real bursts of 23 Dec 2026).
+     * 1-4: seconds at full speed on 12 V (control/FeedMotor; calib/SupplyTiming on 86 real bursts of 23-24 Dec 2026: 68, 84, 67, 65 ms).
+     * Pollen 2 and 4 are set a little later than measured: the supply then stops less often before pollen 2 and 3 for nothing, and in the
+     * simulator as many go in. Until 24 Dec 2026 pollen 2 had 0.072: it was stopped for ~60 ms in 11 of 12 bursts.
      */
-    public static double[] POLLEN_TRAVEL_S = {0.072, 0.072, 0.068, 0.072};
+    public static double[] POLLEN_TRAVEL_S = {0.068, 0.090, 0.067, 0.072};
     /** Pollen 1 comes at most this much (s of travel) earlier: before that, no dip of the flywheel is its touch. */
     public static double POLLEN_FIRST_EARLY_S = 0.03;
     /**

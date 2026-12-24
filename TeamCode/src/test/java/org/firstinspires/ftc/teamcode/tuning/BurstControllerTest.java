@@ -34,6 +34,8 @@ public class BurstControllerTest {
 
     /** Pollen 1 touches after this much travel of the line (s at full speed), and the supply's start pulls the flywheel down at dipT. */
     private double first = POLLEN_TRAVEL_S[0], dipT = 99;
+    /** The same for pollen 2-4, from the pollen before. */
+    private double[] real = POLLEN_TRAVEL_S;
     private int tooEarly;                                // supply stops before pollen 1 was there
     private double dip = 80;                             // rpm
     private int countedMore;                             // pollen the controller counted before they touched
@@ -125,7 +127,7 @@ public class BurstControllerTest {
             if (t - touchT < 0.03 && touched > 0) rpm -= takes * STEP / 0.03;
             line.update(t, runs ? 1 : 0, VOLTS);
             if (t > dipT && t <= dipT + 0.02) rpm -= dip * STEP / 0.02;
-            if (touched < pollen && line.getMoved() - atTouch >= (touched == 0 ? first : POLLEN_TRAVEL_S[touched])) {
+            if (touched < pollen && line.getMoved() - atTouch >= (touched == 0 ? first : real[touched])) {
                 left[touched++] = rpm;
                 touchT = t;
                 atTouch = line.getMoved();
@@ -218,5 +220,87 @@ public class BurstControllerTest {
             // for each pollen one stop ahead and one when its hit is seen, and one ahead for the pollen that never comes
             assertTrue(pollen + " pollen: " + stops + " stops, the last at " + lastStop + " s", stops <= 2 * pollen + 1 && lastStop < 1.5);
         }
+    }
+
+    /** 24 Dec 2026: pollen 2 needs 84 ms of travel, the robot expected it after 72 and stopped it for nothing in 11 of 12 bursts. */
+    @Test public void pollen2IsNotStoppedOnItsWay() {
+        real = new double[]{0.068, 0.084, 0.067, 0.065};     // the logs of 23-24 Dec
+        first = real[0];
+        double[] set = POLLEN_TRAVEL_S;
+        int now = 0, before = 0;
+        try {
+            for (double loop : new double[]{0.004, 0.007, 0.010, 0.015}) {
+                shoot(4, loop, 3);
+                assertEquals("loop " + loop, 4, touched);
+                now += stops;
+                POLLEN_TRAVEL_S = new double[]{0.072, 0.072, 0.068, 0.072};
+                shoot(4, loop, 3);
+                before += stops;
+                POLLEN_TRAVEL_S = set;
+            }
+        } finally {
+            POLLEN_TRAVEL_S = set;
+            real = set;
+        }
+        assertTrue("stops " + now + ", before " + before, now < before);
+    }
+
+    // ------------------------------------------------------------------ the battery for the light
+
+    private static final FlywheelModel HUB = new FlywheelModel(12496.436, 2628.063, 208.4456);
+    private BurstController lit;
+    private double litT;
+
+    private void burstWithAWindow() throws java.io.IOException {
+        java.io.File file = java.io.File.createTempFile("window", ".txt");
+        file.deleteOnExit();
+        try (java.io.PrintWriter w = new java.io.PrintWriter(file)) {
+            for (int k = 0; k < 4; k++) for (int v = 4040; v <= 4760; v += 40) w.printf("obs A %s %d %d%n", v < 4170 ? "LOW" : v > 4590 ? "HIGH" : "IN", v, k);
+        }
+        ShotWindow.simLoadFile = file;
+        try {
+            lit = new BurstController();
+        } finally {
+            ShotWindow.simLoadFile = null;
+        }
+        lit.setPreset(false);
+        lit.setSpot(48.29, 0);                               // at the wall
+        litT = 0;
+    }
+
+    /** @return the most and the least the light missed (rpm) in these seconds at this voltage */
+    private double[] battery(double seconds, double volts, boolean shooterOn) {
+        double most = 0, least = 9999;
+        for (double end = litT + seconds; litT < end; litT += 0.005) {
+            lit.update(litT, shooterOn, 5000, shooterOn ? 4300 : 0, shooterOn ? 0.9 : 0, volts, HUB, false, false);
+            most = Math.max(most, lit.getShortRpm());
+            least = Math.min(least, lit.getShortRpm());
+        }
+        return new double[]{most, least};
+    }
+
+    @Test public void aMotorsStartIsNoWeakBattery() throws java.io.IOException {
+        burstWithAWindow();
+        for (boolean on : new boolean[]{true, false}) {
+            assertTrue(battery(6, 12.2, on)[0] < SHOT_LIGHT_SHORT_RPM);
+            for (int i = 0; i < 10; i++) {                   // a burst, or driving off: 8-10 V again and again
+                assertTrue("on " + on, battery(0.6, 9.0, on)[0] < SHOT_LIGHT_SHORT_RPM);
+                assertTrue("on " + on, battery(1.0, 12.1, on)[0] < SHOT_LIGHT_SHORT_RPM);
+            }
+        }
+    }
+
+    @Test public void aWeakBatteryIsSeenWithTheShooterOffToo() throws java.io.IOException {
+        burstWithAWindow();
+        battery(6, 12.4, true);
+        battery(2 * SHOT_LIGHT_DIP_S + 1, 11.0, false);      // the shooter off, and the battery runs down
+        assertTrue("" + lit.getShortRpm(), battery(1, 11.0, false)[1] > SHOT_LIGHT_SHORT_RPM);
+        for (int i = 0; i < 10; i++) {                       // the motors brake: 13 V for a moment
+            battery(0.06, 13, false);
+            assertTrue("" + lit.getShortRpm(), battery(1, 11.0, false)[1] > SHOT_LIGHT_SHORT_RPM);
+        }
+        assertTrue(battery(2 * SHOT_LIGHT_DIP_S + 1, 11.0, true)[1] > SHOT_LIGHT_SHORT_RPM);
+        battery(3, 12.6, false);                             // a new battery
+        assertTrue(battery(1, 12.6, false)[0] < SHOT_LIGHT_SHORT_RPM);
     }
 }
