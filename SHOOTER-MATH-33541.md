@@ -130,7 +130,7 @@ lead  = until far moved since the last touch = travel(k+1) = 0.068-0.072 s     (
 ω_arr = min(top of the window, ω_pred(ω, full power, lead, that battery))
         in the first 0.045 s after the hit the reading still falls (POLLEN_DROP_S): from the speed before it instead,
         ω_pred(ω_before − 330, full power, t − t_touch − 0.05)              (POLLEN_TAKES_RPM, POLLEN_CONTACT_S)
-aim − 8 ≤ ω_arr ≤ the highest speed that scores as well as the aim, at least aim + 60   (POLLEN_TOL_RPM, POLLEN_OVER_RPM)
+aim − 0 ≤ ω_arr ≤ the highest speed that scores as well as the aim, at least aim + 60   (POLLEN_TOL_RPM, POLLEN_OVER_RPM)
    or held ≥ 0.6 s, or the flywheel stopped climbing below the aim
 ```
 
@@ -144,7 +144,7 @@ The window (`ShotWindow.fit`, 23 Dec): each window (low edge, width, softness; p
 as it makes the reports likely, times the prior `N(width; 471, 50) · N(z; 0, 100) · e^(−q/0.3)`. 15% of all pollen land anywhere (`SHOT_STRAY`). The chance is
 the average over all of them. For the 120 reports: edges 4097-4581 rpm on average; pollen 4: "q = 0.3" is ~70 times likelier than "needs 125 rpm more".
 
-Early stop (from 57da7c0): stop the supply at the first likely touch; if no sure hit in 0.1 s, run on.
+Early stop (from 57da7c0): stop the supply at the first likely touch; if no sure hit in 0.06 s (0.1 until 24 Dec), run on.
 
 ```
 old stop ≈ touch + 52 ms (sure hit seen, median) + ~10 ms (one loop late)  ≈ touch + 61 ms (measured 34–80)

@@ -301,11 +301,11 @@ counted as one); reported, those went LOW 4 of 6. The reports raised pollen 4's 
 hit was sure, a median 61 ms after the touch (34–80), one robot loop late. In that test, when it
 happened to stop within 40 ms of the touch, 1 of 19 next pollen came in (otherwise ~1 in 3), and
 the pollen being shot still went IN 13 of 14. Now:
-- `PollenDetector.isTouchLikely()` flags the touch with smaller thresholds (`SHOT_TOUCH_ON_RPM` 40,
-  `SHOT_TOUCH_FALL_RPM` 85). Replayed through the real detector on the three 19 Dec logs, it flags
+- `PollenDetector.isTouchLikely()` flags the touch with smaller thresholds (then `SHOT_TOUCH_ON_RPM` 40 and
+  `SHOT_TOUCH_FALL_RPM` 85; 60 and 100 [since 24 Dec](#no-false-stops-24-dec-2026)). Replayed through the real detector on the three 19 Dec logs, it flags
   173 of 183 touches, a median 18 ms (up to ~80) before the hit is sure, with 3 false flags in ~105
   bursts and none just after a restart.
-- The supply stops on that flag. If no hit follows within `POLLEN_STOP_CONFIRM_S` (0.1 s), it runs on.
+- The supply stops on that flag. If no hit follows within `POLLEN_STOP_CONFIRM_S` (then 0.1 s, now 0.06), it runs on.
 - `FeedControl` stops the supply in the same loop the hold starts, not one loop later.
 
 Simulated (8 seeds × 120 reported bursts; supply coast after a stop fitted so the old code lets 27%
@@ -626,6 +626,36 @@ simulator with these numbers (12.2 V, 900 bursts per row):
 | `BURST_TIME_WEIGHT` 0.5 | 76% | 1.09 s |
 
 So those numbers stay. Two bursts waited 0.5-0.75 s for a pollen that hung in the supply: that is the mech.
+
+### No false stops (24 Dec 2026)
+
+The team: "the shot is unstable and slow". The logs of 23 and 24 Dec say why. **It was not the camera:** `limelight` is not in the
+robot configuration yet, so it aimed nothing.
+
+- **The battery and the flywheel.** One and the same build went from ~1.1 s to 1.3-2.2 s for a burst within one evening: the battery had 0.3 V
+  less and the flywheel needed ~2.5 % more power for the same speed. That costs ~0.1 s per pollen. Charge the battery, and check if the flywheel rubs.
+- **False stops, fixed.** The flywheel's reading jitters by two steps (43 rpm each) by itself. The early supply stop took that for a pollen's touch
+  3.8 times in every burst, and each time the supply stood for 0.1 s.
+- **The place.** In 3 of the 5 bursts of 24 Dec the robot thought it stood 72-100 deg beside the hive's opening. Without the camera its position is only
+  as good as the INIT spot. "Speed by distance" and auto aim use it.
+
+What changed: a touch needs 60 / 100 rpm (`SHOT_TOUCH_*`), a stop without a pollen ends after 0.06 s (`POLLEN_STOP_CONFIRM_S`) and comes again only after the
+line has moved on (`POLLEN_STOP_AGAIN_S`), the speed is smoothed over 0.03 s for the waiting (`SHOOTER_SMOOTH_S`), and a pollen waits until its speed is really there (`POLLEN_TOL_RPM` 0).
+
+Replayed on 76 real bursts (248 pollen): **3.8 -> 0.6 false stops in a burst**, and 243 pollen are still seen early (before: 246).
+Simulated, the build on the robot (`d8a8cdc`) -> this one, 1200 to 2400 bursts each:
+
+| Battery | All 4 in | Typical burst | Slow burst (1 of 10) | Slowest of 60 |
+|---|---|---|---|---|
+| 11.8 V | 45 -> 50 % | 1.61 -> 1.59 s | 1.78 -> 1.69 s | 2.01 -> 1.80 s |
+| 12.4 V | 69 -> 70 % | 1.13 -> 1.13 s | 1.27 -> 1.24 s | 1.44 -> 1.36 s |
+| 12.9 V | 75 -> 74 % | 0.93 -> 0.94 s | 1.07 -> 1.04 s | 1.28 -> 1.14 s |
+| 13.3 V | 76 -> 74 % | 0.84 -> 0.84 s | 0.99 -> 0.96 s | 1.22 -> 1.07 s |
+
+So it gets steadier, not more accurate: 1-2 % is noise here. The simulator has only 0.2 false stops in a burst, the real robot had 3.8, so the real gain should be bigger.
+A lower fall (60 / 85) is as good in the simulator, but has 1.8 false touches in a real burst instead of 0.7.
+
+At 11.8 V no program helps much: charge the battery first.
 
 ### Where the burst time goes (19 Dec evening, old cross-bar, 4/4 tune)
 
@@ -1173,17 +1203,34 @@ upside-down Pinpoint is caught after 91–131° the wrong way (after a let-go fu
 **Limelight: the hive's tags (23 Dec, optional).** With a Limelight 3A named `limelight` in the configuration the robot knows where it
 stands on the field from the AprilTags under the hive's raised cell (`subsystems/HiveTags`, `FieldFix`): position, shot distance, aim, shot
 light, maps and Auto all use it. Simulated and checked against 187 real pictures of our camera; **not driven with yet**.
+- **The flip (24 Dec).** A flat tag fits two poses, and a camera sometimes takes the wrong one: FRC robots swing and aim wrong from that. Our real pictures have one such flip,
+  and with a model of the camera (tag corners on 640 x 480 pixels) a third of the tags flips 30 in straight in front of the hive. What protects us:
+  - Only the tags' **places** are used, never which way a tag seems to face, and the robot's heading is the gyro's. A flipped tag then only looks a little too near or too far.
+  - **The tag that doesn't fit the others is left out** (`HiveTags.leaveOut`): the four lie on one line (`LL_TAG_LINE_IN` 0.45), and facing as the gyro says all have to put the robot
+    on the same spot (`LL_TAG_OFF_IN` 1.5). Only a minority can be left out. Two against two, or two alone that disagree: the picture doesn't count.
+  - **The camera alone needs 2 s** (`LL_ALONE` 100 pictures) before it overrules the start spot or the gyro's heading, because a flip can last. Before: 0.3 s.
+
+  Simulated with one tag 2 to 12 in wrong for 1.5 s at a time, 200 matches (before -> now):
+
+  | | no wrong tag | wrong half of the time | wrong 80 %, 30 % of the tags covered |
+  |---|---|---|---|
+  | Shots: direction wrong by (95 %) | 1.9 -> 1.9 deg | 3.2 -> 1.9 deg | 3.5 -> 2.1 deg |
+  | Shots: distance wrong by (95 %) | 0.8 -> 0.8 in | 2.2 -> 0.8 in | 2.2 -> 1.0 in |
+  | Standing at the hive: place, worst | 3.1 -> 3.1 in | 3.1 -> 3.3 in | **20 -> 3.0 in** |
+  | Start off the wall: heading, worst | 5.9 -> 4.1 deg | **22 -> 4.3 deg** | **23 -> 4.0 deg** |
+
+  All real pictures that counted still count. The Camera line says "4 tags (3 count)" when one is left out.
 - **The tags move when the hive tips**, so FIRST calls them unsuitable for the field position, and a field map is wrong after a tip.
   But a cell only has two places. The code tells from the tags' height whether the cell is up (49.9 in) or down (35.6 in) and so knows where
   each tag is. It doesn't use the Limelight's own field position or map.
 - **The camera is trusted for the starting point (24 Dec, simulated only).** The pods need one, the camera doesn't. At INIT 15 pictures (0.3 s) that agree with each other say
   where the robot stands, not the INIT spot. The Driver Station says so if that is 2 in or more from the spot. Facing a hive with the back on the wall, that hive is
   the alliance's (gamepad 2 right stick click: the other).
-- **Not sure = not used.** The pods go on alone from the last sure place (or from the start spot) when: it sees only one tag; the tags don't fit their pattern on the hive
+- **Not sure = not used.** The pods go on alone from the last sure place (or from the start spot) when: it sees only one tag; more than one tag doesn't fit the pattern on the hive
   (0.8 in; real pictures 0.18 to 0.43); they look turned by more than 12 deg against the gyro; they are 1.5 in higher or lower than they were at the wall (the hive tips, or the camera
   moved in its mount); the first pictures don't agree; or it would put the robot outside the field. The Camera line says "NOT SURE, so not used" and why. `LL_SURE_*`.
 - **The heading stays the gyro's.** The real camera's place was steady to 0.15 in, but its heading wandered from -7 to +3.6 deg within 15 s with the robot standing still, and
-  averaging doesn't help. So the start spot's heading is kept unless the camera is more than 12 deg away from it, and then a long average corrects it
+  averaging doesn't help. So the start spot's heading is kept unless the camera is more than 12 deg away from it for 2 s, and then a long average corrects it
   (`LL_HEADING_FIRST`, `LL_HEADING_GAIN`). Until 24 Dec the robot's heading followed that wandering within 2 s.
 - **The camera's own error** is learned at INIT with the back flat on the wall and kept in `33541_camera.txt`. On 23 Dec it had the robot 2.4 in inside the wall. Beyond the wall can't be:
   that is the camera's error. Up to 1.5 in off the wall changes it a little, further off nothing: the robot isn't at the wall then.
@@ -1443,6 +1490,9 @@ feed-forward and the start cap in it. Only simulated so far.
 | Position, 96 drives of 60 s | good pods 1.1 in off, uneven tiles 2.1, bumps 5.5, a blind forward pod 40 |
 | Our robot against 47 real drives | sideways 0.96-0.98 of the real way, forward 1.07, turning 1.17 (the real one turns a bit less far) |
 
+**The robot is 11.35 kg (25 lb, weighed 24 Dec).** The simulators have that weight now. The hold, turn and path gains were searched
+again on 9 robots around it: the ones above are still the best, so none changed. All autos still arrive.
+
 ### Battery use (23 Dec 2026)
 
 Where the charge went in the logs of 22 Dec (35 min, estimated from the motor powers; intake and
@@ -1462,10 +1512,9 @@ connectors, a worn switch, thin or long wires, and try another battery.
 
 ### Loop time (23 Dec 2026)
 
-**Not measured on the robot yet**: the TeleOp shows its loop time, compare it with the numbers here.
+**On the robot** (TeleOp logs, median): 22 Dec 23-31 ms, 23 Dec 7-8 ms, **24 Dec 4.9 ms** (in a burst 5.7 on average, 27 at most).
 
-Measured in the logs of 21-22 Dec: 20-28 ms per loop with driving and position, ~10 ms without. What
-it went into, and what changed:
+What it went into on 21-22 Dec, and what changed:
 
 | Cost per loop | | Now |
 |---|---|---|
@@ -1474,8 +1523,10 @@ it went into, and what changed:
 | Battery | ~3-4 ms, every loop while shooting | every 50 ms while shooting (`VOLT_PERIOD_SHOOTING_S`; simulated: the same 4 of 4) |
 | Drive and supply powers | ~0.7 ms per motor | only sent when they change by 0.01 or more (`MOTOR_STEP`); stop, start, full power and reversing always |
 
-The hub still answers one command at a time, so the thread's reads slow the loop a little: expect
-12-18 ms, not 10. In the simulator a faster loop alone does not make more bursts 4 of 4 ("Stop
+24 Dec: the words for the Driver Station (light, hold, auto) were put together in every loop, but read ten times a second. Now they are put together
+only when they are read. The TeleOp's own computing is 40 % less for that (12.0 -> 7.2 µs in a loop on the PC; on the hub not measured yet).
+
+In the simulator a faster loop alone does not make more bursts 4 of 4 ("Stop
 ahead" does); it helps the holds and the driving.
 
 ## Live field view (20 Dec 2026)
@@ -1661,11 +1712,16 @@ One goBILDA RGB Indicator Light, a **servo named `rgb`**. It shows what matters 
 | **Purple** | **4 of 4 balls**, shooter off | Drive to where it turns green |
 | **Purple / green in turn** | 4 of 4 balls, and a burst scores from here | A, then right trigger |
 | **Blue** | Shooter on, right spot, the flywheel is not at its speed yet | Wait |
-| **Green** | A burst scores from here (shooter on: and the flywheel is ready) | Shoot |
+| **Purple / yellow in turn** | 4 of 4 balls, and only the math says that a burst scores from here | As yellow |
+| **Green** | A burst scores from here: **the math and the camera agree** (shooter on: and the flywheel is ready) | Shoot |
+| **Yellow** | Only the math says so. The camera doesn't confirm the place | Your decision. Let the camera see the hive's tags |
 | **Red** | No burst scores from here | Drive |
-| **Yellow** | It doesn't know: no position, or no good spot at this speed | See the Driver Station |
+| **Yellow, blinking** | It doesn't know: no position, or no good spot at this speed | See the Driver Station |
 
-- Green, red and yellow mean what they always did (see [Shot light](#shot-light-21-dec-2026)). With fewer than 4 balls they show while loading too.
+- **Green needs the camera since 24 Dec** (`SHOT_LIGHT_NEEDS_CAMERA`): it must have been sure where the robot is within the last 2 s (`LL_AGREE_S`), at most 4 in from
+  where the robot thinks it is (`LL_AGREE_IN`). The Driver Station says what is missing. **Without `limelight` in the robot configuration it never gets green, only yellow.**
+- Bursts, auto aim and "speed by distance" don't wait for the camera: only the light is stricter.
+- With fewer than 4 balls they show while loading too.
 - The balls are counted by the color sensor, so pollen put in by hand (the preload) don't count: no purple for those until the intake has run and a ball stays at the sensor.
 - The Driver Station line "Light" and the web page (Live) say the same in words. **33541: RGB Test** shows every sign for 3 s.
 - It changes at most twice a second (`LIGHT_BLINK_S`). `subsystems/StatusLight` decides, `SHOT_LIGHT_ON = false` turns it off.
@@ -1697,9 +1753,10 @@ gives the point's X, Y and heading.
 
 | Colour | Means |
 |---|---|
-| **Green** | Robot centre inside the green area. Check the separate turn cue before shooting. |
+| **Green** | Robot centre inside the green area, and the camera confirms the place. Check the separate turn cue before shooting. |
+| **Yellow** | Inside the green area, but only the math says so: the camera isn't sure, or there is none. |
 | **Red** | Robot centre outside the green area. |
-| **Yellow** | The robot doesn't know: no position (save the Odometry Setup first: the Pinpoint gives the heading without it, but not the position), or no good spot at this speed |
+| **Yellow, blinking** | The robot doesn't know: no position (save the Odometry Setup first: the Pinpoint gives the heading without it, but not the position), or no good spot at this speed |
 
 **Simulated shooting zones.** Presets use Pinpoint and a saved Odometry Setup. TeleOp chooses
 the first available reference and shows its name on the Driver Station.
@@ -1720,7 +1777,7 @@ how many of 4 pollen the model expects to go in from it.
 Viewed from the red wall, +X is right and +Y is toward blue.
 [FTC field coordinates](https://ftc-docs.firstinspires.org/en/latest/game_specific_resources/field_coordinate_system/field-coordinate-system.html)
 Positive turn is left. The separate aim cue reads aligned within 6° of the cell
-(`SHOT_LIGHT_ANGLE_DEG`). Yellow means the pose is unknown or the speed has no good spot.
+(`SHOT_LIGHT_ANGLE_DEG`).
 
 **Speed by distance (22 Dec).** The A speed is no longer one number: it follows how far the robot is
 from the selected cell, and at what angle. **Each pollen's speed = the scoring window's best speed for that
@@ -1743,7 +1800,7 @@ team tuned (0 change). Everywhere else each of the 4 pollen gets the same change
 - **Closer than 30 in (46 in from the hive's pivot) no speed scores 2 of 4.** The shot is steep
   (68°), so the pollen hit the lip while still climbing. The light is red there.
 - **Beside the hive (70-80° and more), under it and beyond 66-74 in the change fades to 0:** nothing goes in from there.
-- **The light** is green wherever the right speed gets 2 of 4 or more in, and the Driver Station shows that
+- **The light** is green (without the camera's yes: yellow) wherever the right speed gets 2 of 4 or more in, and the Driver Station shows that
   speed. It turns red if the battery can't give it, and says how many rpm are missing.
 - **It needs** a position (Odometry Setup), the right cell on gamepad 2, and the A speed. With Y,
   no position, or gamepad 1 START off, the burst is the wall's burst, as before.
@@ -1823,7 +1880,10 @@ The Driver Station shows "AIMED" within 2.5° (`AIM_DONE_DEG`), or how far it st
   stay on the cell while driving is added directly, so it doesn't lag behind.
 - Standing, it only aims and the burst does not wait for it: watch for "AIMED" before pulling the trigger. While driving the burst waits,
   see [Shooting while driving](#shooting-while-driving-23-dec-night).
-- While the robot drives it aims beside the cell on purpose, against the drive: the pollen drifts along with the robot (since 23 Dec night).
+- While the robot drives **and the trigger is held** it aims beside the cell on purpose, against the drive: the pollen drifts along with the robot.
+- **Smoother since 24 Dec:** without the trigger it looks straight at the hive. Until then it always aimed ahead, so every move of the stick turned the robot. The driver's real stick
+  moves of 24 Dec, simulated on 8 robots: off the hive 7.2 -> 0.6° (worst 30 -> 2.9), turning 19 -> 7 °/s, shaking 60 % less, driving as fast as before. The price: pulling the
+  trigger while driving starts the supply ~0.04 s later (0.16 instead of 0.12 s), because it turns to the side first. The gains stayed: gentler ones make standing aim slower (0.58 -> 0.75 s).
 
 Simulated with `python tools/physim/drivesim2d.py aim` on 21 robot variants (9–20 kg, different grip and
 loop times, 10 of them matched to the 21-22 Dec logs); median, worst in brackets:
@@ -1910,7 +1970,7 @@ Nothing moves without the trigger, and holding on never starts the next step: le
 | Battery under load | it drops 1.7 V or less while the shooter starts (normal 0.75 to 1.3 V) |
 | Forward pod, sideways pod | it counts 4 in there **and back** |
 
-At the end: green light = READY, red = something failed, yellow = not everything was done. The result is also in `33541_pitcheck_<time>.csv`,
+At the end: green light = READY, red = something failed, yellow = not everything was done (also when you skipped a step). A part that isn't fitted, like the Limelight now, doesn't count. The result is also in `33541_pitcheck_<time>.csv`,
 `pull-logs.ps1` copies it.
 
 It says what the numbers fit: no current = motor cable or port; current but 0 rpm = jammed, or the encoder cable. The limits (`PIT_*`) for shooter
@@ -1958,7 +2018,7 @@ mirrored, everything would look right to the robot.
 ### What stays by hand, and why
 
 - **Speed for each distance, aim:** no sensor sees where the pollen lands. Gamepad 2 reports teach it.
-- **Hold and turn gains:** tuned in the simulator (12 kg robot).
+- **Hold and turn gains:** tuned in the simulator (12 kg robot; searched again at 11.35 kg: the same).
 - **`DRIVE_YAW_FF`:** it only shows at full speed. Measured slowly it came out as 0.02 to 0.05 where 0.07 is right.
 - **Motor directions:** Pit Check, with your eyes. Wrong ones stop this calibration.
 - **`FIELD_SIZE_IN`:** tape, wall to wall.
@@ -2020,6 +2080,9 @@ now (`tuning/CsvLine`): on the PC 1.9 instead of 6.7 us, with 7 values more. Not
 Test: `node tools/replay/test_replay.cjs robot-logs\2026-12-23`.
 
 ## Code map
+
+**Everything in one map:** [`CODE-MAP-33541.md`](CODE-MAP-33541.md) lists what the robot can do, every function and what calls it. To click through it, open
+[`tools/codemap/code-map.html`](tools/codemap/code-map.html) in a browser. After a change: build, then `python tools/codemap/codemap.py`.
 
 | Path | Contents |
 |---|---|

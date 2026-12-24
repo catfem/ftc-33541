@@ -7,6 +7,15 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 
 ## In one minute
 
+- **New, NOT on the robot yet (24 Dec afternoon, branch `team33541-auto-calibration`, not pushed).** 296 tests, all simulators, and the real TeleOp, Auto and Computer Drive on a fake robot. Nothing of it was tried on the real one:
+  - **Shooter:** no more false supply stops before a pollen (3.8 -> 0.6 in a real burst, replayed). README "No false stops". The rest of the slow shots is the battery and a flywheel that got ~2.5 % heavier to turn: **charge, and check if it rubs.**
+  - **Auto aim** looks straight at the hive and aims ahead only while the trigger is held: smoother driving. README "Auto aim".
+  - **The light is green only if the math and the camera agree.** Without `limelight` in the robot configuration it is yellow at best. Blinking yellow = no position. README "The RGB light".
+  - **Flipped tags** (FRC's swinging camera pose): the hive tag that doesn't fit the others is left out, and the camera needs 2 s to overrule the start spot. Simulated worst case standing: 20 in -> 3 in. README "The flip". Auto says "THE CAMERA sees it at ..." only after those 2 s of INIT.
+  - **Weight:** 11.35 kg in all simulators; the gains were searched again and stay.
+  - **Review fixes:** INIT no longer uses the last run's start spot; the wall button counts more than a camera that was knocked; Pit Check isn't READY with skipped steps; Computer Drive uses the page's INIT spot.
+  - **The whole code on one map:** `CODE-MAP-33541.md`, or open `tools/codemap/code-map.html`.
+  - **Try it first:** a full battery, robot at the wall, 5 bursts, each reported. Then auto aim on and drive slowly around the hive.
 - **New, NOT on the robot yet: the camera is trusted for the starting point** (README "Limelight: the hive's tags"). A sure camera says where the robot starts, in TeleOp and Auto; when it isn't
   sure, it isn't used and the pods go on alone. The heading stays the gyro's. Its own error is kept in `33541_camera.txt`. Tested on the PC only: 285 tests, and the real TeleOp and Auto with a fake Limelight.
   - **It does nothing until `limelight` is in the robot configuration.**
@@ -107,14 +116,14 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 |---|---|---|
 | **33541 Auto** | One autonomous: 5 ready-made autos and your own from the web page. Loads, waits, lowers the arms, shoots, parks, keeps the time; TeleOp goes on from where it ended. Replaces "Drive Path" and "Shoot Preload" | "Auto" |
 | **Web page** | New: draw and pick autos, live field, both hives the right way round | "Live field view" |
-| **RGB light** | Purple = 4 of 4 balls, purple / green = and shoot from here, blue = wait for the flywheel, orange = supply stuck, red flashing = the opponent's nectar is in, white = ball counted; green / red / yellow as before | "The RGB light" |
+| **RGB light** | Purple = 4 of 4 balls, purple / green = and shoot from here, blue = wait for the flywheel, orange = supply stuck, red flashing = the opponent's nectar is in, white = ball counted; green = shoot, red = not from here; yellow: see the top | "The RGB light" |
 | **Full** | A ball that stays at the color sensor while the intake pulls = 4 of 4, whatever was counted. Never 5 any more: that was the 4th one shaking, seen as new balls (light flashing red) | "Color sensor" |
 | **Gate** | `ballin` opens to 0.23 (team) and is not powered once it is open. Closed it holds with power again: without, the balls pushed it open (tried 23 Dec 13:40) | top of the README |
 | **4 of 4 more often** | The supply stops ahead of the next pollen; the shortest burst that keeps 4 of 4. Simulated: 80 -> 93% at 13.2 V, 72 -> 87% at 12.4 V, 0.03-0.12 s longer | "Stop ahead and aims for time" |
 | **Loop time** | The Pinpoint is read in its own thread. Expected 12-18 ms, was 20-28 | "Loop time" |
 | **Strafing** | The stick snaps to straight within 8 deg, the turn is countered before it starts: ~4-5% further | "Full speed sideways" |
 | **Battery** | A starting wheel gets 8 V for the first 0.1 s: same distance, the battery drops to 9.7 instead of 8.6 V | "Battery use" |
-| **Hold** | Position hold 0.25 / 0.042, tuned for 12 kg; turning and path gains were already at their best | "Tuning for the 12 kg robot" |
+| **Hold** | Position hold 0.25 / 0.042, tuned for 12 kg and still the best at 11.35; turning and path gains were already at their best | "Tuning for the 12 kg robot" |
 | **Pollen counter** | Works at the real loop time: 4 counted in 29 of 32 real bursts (before 8) | "The pollen counter" |
 | **Shooter Bot hidden** | "33541: Shooter Bot" is off the Driver Station: it would drive the new gate arm far past its range at START | below |
 

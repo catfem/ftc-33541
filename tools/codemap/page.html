@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Robot code map</title>
+<meta name="claude:search" content="Map of an FTC robot's code: what the robot can do, every class and function, and what calls what. Pick a robot function to see its path drawn across the classes, or click a class or function for its callers and calls. Search field, white plate with serif titles, red and blue lines. Also: call graph, architecture diagram, code documentation.">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&display=swap">
+<!-- FTC 33541. tools/codemap/codemap.py makes code-map.html from this file: change this one, then run it. -->
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1217);--ink:light-dark(#10131a,#eceef2);--soft:light-dark(#5a6070,#a3a9b8);--rule:light-dark(#d5d8df,#2c323d);--in:light-dark(#c1121f,#ff7a80);--out:light-dark(#0b4f8a,#7db8ee);--wash:light-dark(#eef3f8,#192029)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Literata,Georgia,serif;overflow-x:clip}
+header,main,footer{max-width:1480px;margin:auto;padding-inline:max(16px,2.5vw)}
+header{padding-block:28px 18px;display:flex;flex-wrap:wrap;gap:14px 32px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(32px,4vw,46px);line-height:1.05;font-weight:600;margin:0 0 8px}
+h2{font-size:25px;line-height:1.15;font-weight:600;margin:0}
+h3{font-size:16px;font-weight:600;margin:20px 0 6px}
+p{margin:0;max-width:68ch}
+header p,.soft{color:var(--soft)}
+code,.fn{font-family:ui-monospace,Consolas,Menlo,monospace;font-size:.86em;overflow-wrap:anywhere}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;text-align:start;cursor:pointer}
+:focus-visible{outline:2px solid var(--out);outline-offset:2px;border-radius:2px}
+#find{display:block;width:min(340px,100%);flex:1 1 260px;max-width:340px}
+#find input{width:100%;height:44px;padding:0 12px;font-size:16px;background:var(--bg);border:1px solid var(--ink);border-radius:3px}
+.top{display:grid;grid-template-columns:240px minmax(0,1fr) 340px;border-top:1px solid var(--ink)}
+.top>*{padding-block:16px 28px}
+#features{padding-inline-end:16px;border-inline-end:1px solid var(--rule)}
+#features h3:first-child{margin-top:0}
+#features button{display:block;width:100%;padding:5px 8px;margin-inline-start:-8px;border-radius:3px;line-height:1.3}
+#features button:hover,.list button:hover{background:var(--wash)}
+#features button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#map{position:relative;padding-inline:22px}
+#map svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+#groups{columns:3;column-gap:44px}
+#groups section{break-inside:avoid;margin-bottom:22px}
+#groups h3{margin:0;font-size:16px;line-height:1.2}
+#groups p{font-size:13px;color:var(--soft);line-height:1.3;margin-bottom:5px}
+.node{display:block;font:13px/1.3 ui-monospace,Consolas,Menlo,monospace;padding:4px 7px;margin:3px 0;border:1px solid var(--rule);border-radius:3px;background:var(--bg);position:relative;z-index:1;overflow-wrap:anywhere;width:fit-content}
+.node:hover{border-color:var(--ink)}
+.dim .node{color:var(--soft)}
+.dim .node.on{color:var(--ink);border-color:var(--ink)}
+.dim .node.calls{border-color:var(--out);color:var(--out)}
+.dim .node.called{border-color:var(--in);color:var(--in)}
+.dim .node.me{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.node b{display:inline-block;min-width:1.5em;margin-inline-end:5px;padding:0 3px;text-align:center;background:var(--in);color:var(--bg);border-radius:2px;font-weight:600}
+#detail{padding-inline-start:22px;border-inline-start:1px solid var(--rule)}
+#detail h2{overflow-wrap:anywhere;margin-bottom:8px}
+#detail h2.fn{font-size:20px}
+#detail p+p{margin-top:8px}
+.list{list-style:none;margin:0;padding:0}
+.list li{border-top:1px solid var(--rule)}
+.list button{display:block;width:100%;padding:7px 6px;line-height:1.35}
+.list small{display:block;font-size:13px;color:var(--soft);line-height:1.35}
+ol.list{counter-reset:s}ol.list li{counter-increment:s;display:grid;grid-template-columns:28px 1fr}
+ol.list li::before{content:counter(s);color:var(--in);font-weight:600;padding-top:7px}
+.in{color:var(--in)}.out{color:var(--out)}
+.more{padding:10px 14px;margin-top:12px;border:1px solid var(--ink);border-radius:3px;min-height:44px}
+#all{border-top:1px solid var(--ink);padding-block:26px 48px}
+#all h2{margin-bottom:6px}
+#rows{margin-top:14px}
+#rows button{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr) 130px;gap:4px 24px;padding:8px 6px}
+#rows small{font-size:13px}
+#rows .doc{font-size:15px}
+footer{border-top:1px solid var(--rule);padding-block:18px 40px;font-size:14px;color:var(--soft)}
+@media(min-width:1181px){#detail{position:sticky;top:0;align-self:start;max-height:100vh;overflow-y:auto}}
+@media(max-width:1180px){.top{grid-template-columns:220px minmax(0,1fr)}#detail{grid-column:1/-1;grid-row:1;border:0;border-bottom:1px solid var(--rule);padding-inline:0}#map{padding-inline-end:0}}
+@media(max-width:900px){#groups{columns:2;column-gap:32px}}
+@media(max-width:680px){.top{display:block}#features{border:0;border-bottom:1px solid var(--rule);max-height:270px;overflow-y:auto}#features button{padding-block:10px}#map{padding-inline:0}#groups{column-gap:26px}.node{font-size:12px;padding:6px 5px}#rows button{grid-template-columns:1fr}#top{display:flex;flex-direction:column}#detail{order:1}#map{order:2}}
+@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Robot code map</h1>
+    <p>What FTC 33541's robot can do, and which code does it: {{features}} robot functions, {{classes}} classes, {{functions}} code functions and the {{calls}} calls between them.</p>
+  </div>
+  <label id="find"><span class="soft">Find a function or class</span><input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="for example aim, camera, PollenDetector"></label>
+</header>
+<main>
+  <div class="top" id="top">
+    <nav id="features" aria-label="What the robot can do"></nav>
+    <div id="map"><svg aria-hidden="true"></svg><div id="groups"><p>Loading the map</p></div></div>
+    <aside id="detail" aria-live="polite"></aside>
+  </div>
+  <section id="all">
+    <h2>All code functions</h2>
+    <p class="soft" id="count"></p>
+    <ul class="list" id="rows"></ul>
+    <button class="more" id="more">Show more</button>
+  </section>
+</main>
+<footer><p>Read from the compiled code by tools/codemap/codemap.py; the descriptions are the comments in the code. The same as text: CODE-MAP-33541.md.</p></footer>
+<!--DATA-->
+<script>
+{
+const $ = id => document.getElementById(id), esc = t => String(t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+let fns, classes, groups, features, byKey, callers, shown = 60, now = null;
+const key = f => f.of + '.' + f.name, slug = t => t.replace(/[^A-Za-z0-9]+/g, '-');
+
+function read(rows) {
+  fns = rows.filter(r => r.kind === 'function');
+  classes = new Map(rows.filter(r => r.kind === 'class').map(c => [c.name, Object.assign(c, {uses: new Set(), used: new Set(), fns: []})]));
+  groups = rows.filter(r => r.kind === 'group');
+  features = rows.filter(r => r.kind === 'feature');
+  byKey = new Map(fns.map(f => [key(f), f]));
+  callers = fns.map(() => []);
+  fns.forEach((f, i) => {
+    f.id = i;
+    classes.get(f.of).fns.push(f);
+    for (const t of f.calls) {
+      callers[t].push(i);
+      if (fns[t].of !== f.of) { classes.get(f.of).uses.add(fns[t].of); classes.get(fns[t].of).used.add(f.of); }
+    }
+  });
+}
+
+function frame() {
+  let last = '';
+  $('features').innerHTML = features.map((f, i) => (f.group !== last ? `<h3>${esc(last = f.group)}</h3>` : '') + `<button data-go="do-${slug(f.name)}">${esc(f.name)}</button>`).join('');
+  $('groups').innerHTML = groups.map(g => `<section><h3>${esc(g.name)}</h3><p>${esc(g.about)}</p>${g.classes.map(c => `<button class="node" id="n-${c}" data-go="${c}">${c}</button>`).join('')}</section>`).join('');
+}
+
+const fnRow = (f, more) => `<li><button data-go="${slug(key(f))}"><span class="fn">${esc(key(f))}</span>${f.doc || more ? `<small>${esc(more || f.doc)}</small>` : ''}</button></li>`;
+const list = (title, cls, items) => items.length ? `<h3 class="${cls}">${title}</h3><ul class="list">${items.join('')}</ul>` : '';
+const classRow = c => `<li><button data-go="${c}"><span class="fn">${c}</span><small>${esc(classes.get(c).doc)}</small></button></li>`;
+
+/** What is chosen: marks {class: {css class}}, numbers {class: [steps]}, lines [[from, to, colour]]. */
+function show(id) {
+  const marks = new Map(), steps = new Map(), lines = [], mark = (c, m) => { if (!marks.has(c)) marks.set(c, m); };
+  const feature = features.find(f => 'do-' + slug(f.name) === id), cls = classes.get(id), f = !feature && !cls && fns.find(x => slug(key(x)) === id);
+  if (feature) {
+    const way = feature.steps.map(s => byKey.get(s));
+    way.forEach((s, i) => { mark(s.of, 'on'); steps.set(s.of, [...steps.get(s.of) || [], i + 1]); if (i && way[i - 1].of !== s.of) lines.push([way[i - 1].of, s.of, '--in']); });
+    $('detail').innerHTML = `<h2>${esc(feature.name)}</h2><p>${esc(feature.what)}</p><p><strong>How to use it</strong><br>${esc(feature.how)}</p><h3>What it goes through</h3><ol class="list">${way.map(s => `<li><button data-go="${slug(key(s))}"><span class="fn">${esc(key(s))}</span>${s.doc ? `<small>${esc(s.doc)}</small>` : ''}</button></li>`).join('')}</ol>`;
+  } else if (cls) {
+    mark(id, 'me');
+    for (const c of cls.uses) { mark(c, 'calls'); lines.push([id, c, '--out']); }
+    for (const c of cls.used) { mark(c, 'called'); lines.push([c, id, '--in']); }
+    $('detail').innerHTML = `<h2 class="fn">${id}</h2>${cls.opmode ? `<p><strong>${esc(cls.opmode)}</strong> on the Driver Station</p>` : ''}<p>${esc(cls.doc)}</p><p class="soft">${esc(cls.file.split('/teamcode/')[1])}, ${cls.lines} lines</p>`
+      + list('Used by', 'in', [...cls.used].sort().map(classRow)) + list('Uses', 'out', [...cls.uses].sort().map(classRow)) + list('Its functions', '', cls.fns.map(x => fnRow(x)));
+  } else if (f) {
+    mark(f.of, 'me');
+    for (const t of f.calls) if (fns[t].of !== f.of) { mark(fns[t].of, 'calls'); lines.push([f.of, fns[t].of, '--out']); }
+    for (const t of callers[f.id]) if (fns[t].of !== f.of) { mark(fns[t].of, 'called'); lines.push([fns[t].of, f.of, '--in']); }
+    const part = features.filter(x => x.steps.includes(key(f)));
+    $('detail').innerHTML = `<h2 class="fn">${esc(f.name)}(${esc(f.args.join(', '))})</h2><p>In <button data-go="${f.of}"><u class="fn">${f.of}</u></button> <span class="soft">line ${f.line}</span></p><p>${esc(f.doc || 'No comment in the code.')}</p>`
+      + (f.numbers.length ? `<p class="soft">Numbers from RobotConstants: <span class="fn">${esc(f.numbers.join(', '))}</span></p>` : '')
+      + list('Part of', '', part.map(x => `<li><button data-go="do-${slug(x.name)}">${esc(x.name)}</button></li>`))
+      + (callers[f.id].length ? list('Called by', 'in', callers[f.id].map(t => fnRow(fns[t]))) : '<h3 class="in">Called by</h3><p class="soft">Nothing in the robot code: the FTC SDK, the simulator or a test.</p>')
+      + list('Calls', 'out', f.calls.map(t => fnRow(fns[t])));
+  } else return false;
+  now = {marks, steps, lines};
+  for (const b of $('features').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.go === id);
+  $('groups').className = 'dim';
+  for (const c of classes.keys()) {
+    const n = $('n-' + c);
+    if (!n) continue;
+    n.className = 'node ' + (marks.get(c) || '');
+    n.innerHTML = (steps.get(c) || []).map(s => `<b>${s}</b>`).join('') + c;
+  }
+  draw();
+  return true;
+}
+
+function draw() {
+  const svg = $('map').querySelector('svg'), o = svg.getBoundingClientRect(), ends = {};
+  if (!now) return;
+  const box = c => { const r = $('n-' + c).getBoundingClientRect(); return {l: r.left - o.left, r: r.right - o.left, y: (r.top + r.bottom) / 2 - o.top}; };
+  svg.innerHTML = now.lines.map(([a, b, colour]) => {
+    const p = box(a), q = box(b), beside = Math.min(p.r, q.r) > Math.max(p.l, q.l), right = beside ? p.l < o.width * 0.8 && q.l < o.width * 0.8 : q.l > p.l;
+    let d, tip;
+    if (beside) {                                                    // the same column: round the outside
+      const x = Math.max(p.r, q.r) + 14;
+      d = `M${p.r} ${p.y}C${x + 14} ${p.y} ${x + 14} ${q.y} ${q.r + 5} ${q.y}`;
+      tip = [q.r + 1, q.y, 1];
+    } else {
+      const s = right ? 1 : -1, x1 = right ? p.r : p.l, x2 = (right ? q.l : q.r) - 5 * s, w = Math.max(24, Math.abs(x2 - x1) * 0.45);
+      d = `M${x1} ${p.y}C${x1 + s * w} ${p.y} ${x2 - s * w} ${q.y} ${x2} ${q.y}`;
+      tip = [x2 + 4 * s, q.y, -s];
+    }
+    return `<path d="${d}" fill="none" stroke="var(${colour})" stroke-width="1.6" opacity=".8"/><path d="M${tip[0]} ${tip[1]}l${7 * tip[2]} -4v8z" fill="var(${colour})"/>`;
+  }).join('');
+}
+
+function table() {
+  const words = $('q').value.toLowerCase().split(/\s+/).filter(Boolean);
+  const text = f => (key(f) + ' ' + f.doc + ' ' + f.numbers.join(' ')).toLowerCase(), hit = f => words.every(w => text(f).includes(w));
+  const found = fns.filter(hit).sort((a, b) => words.length ? words.some(w => b.name.toLowerCase().includes(w)) - words.some(w => a.name.toLowerCase().includes(w)) : 0);
+  $('count').textContent = words.length ? `${found.length} of ${fns.length} fit "${$('q').value.trim()}"` : `${fns.length} functions, by class. The search field at the top filters them.`;
+  $('rows').innerHTML = found.slice(0, shown).map(f => `<li><button data-go="${slug(key(f))}"><span class="fn">${esc(key(f))}(${esc(f.args.join(', '))})</span><span class="doc">${esc(f.doc)}</span><small>called from ${callers[f.id].length}, calls ${f.calls.length}</small></button></li>`).join('');
+  $('more').hidden = found.length <= shown;
+}
+
+function go(id) { if (location.hash.slice(1) !== id) location.hash = id; else show(id); }
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-go]');
+  if (!b) return;
+  go(b.dataset.go);
+  if (b.closest('#rows') || innerWidth <= 1180) $('detail').scrollIntoView({block: 'start'});
+});
+$('q').addEventListener('input', () => { shown = 60; table(); });
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter') $('all').scrollIntoView(); });
+$('more').addEventListener('click', () => { shown += 200; table(); });
+addEventListener('hashchange', () => show(location.hash.slice(1)));
+
+const start = rows => {
+  read(rows);
+  frame();
+  if (!show(location.hash.slice(1))) show('do-Burst-of-4-pollen');
+  table();
+  const ro = new ResizeObserver(draw);
+  ro.observe($('map'));
+  document.fonts?.ready.then(draw);
+};
+if ($('data')) start(JSON.parse($('data').textContent));
+else fetch('code-map.json').then(r => r.json()).then(start).catch(() => { $('groups').textContent = 'The map could not be loaded. Reload the page.'; });
+}
+</script>
+</body>
+</html>
