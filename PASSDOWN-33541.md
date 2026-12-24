@@ -5,9 +5,9 @@ What is on the robot, what is new and waiting, what to try first, what is open. 
 [SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md) (the shooter's physics). The passdown of 21-22 Dec, with
 the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541.md`.
 
-## Newest, NOT on the robot yet: shots while driving learn for themselves (25 Dec)
+## On the robot since 25 Dec 07:47, not tried yet: shots while driving learn for themselves
 
-- **Why:** the version on the robot (`64da183`) ran on 25 Dec 06:58-07:24, 62 bursts. 30 reported completely: all 4 in 8 of 30, pollen 84 of 120 (70 %, before 60 %), 28 LOW, 8 HIGH. Closer than 34 in: 0 of 6. The only
+- **Why:** the version before (`64da183`) ran on 25 Dec 06:58-07:24, 62 bursts. 30 reported completely: all 4 in 8 of 30, pollen 84 of 120 (70 %, before 60 %), 28 LOW, 8 HIGH. Closer than 34 in: 0 of 6. The only
   reported burst while driving: 4 x LOW.
 - **New:** reports of bursts shot while driving have their own learning (`DrivingSpeed`, file `33541_shot_driving.txt`); standing and driving can't spoil each other. The calculated part for driving counts from 2 in/s
   (before 6: the robot really drives only 5-7 in/s while it shoots). Undo takes it back too.
@@ -16,9 +16,9 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
   longer per burst while driving. Standing bursts are the same.
 - **Simulated only, 328 tests.** README "The long run of 25 Dec".
 - **Try it first:** drive slowly across in front of the hive, hold the right trigger, 5-10 bursts, **each reported on gamepad 2**. Then a few driving at the hive and away from it.
-- The tip autos below come with the same installation.
+- The tip autos below came with the same installation.
 
-## Also not on the robot yet: autos with 2 and 3 tips (25 Dec)
+## Also on the robot since 25 Dec 07:47, not tried yet: autos with 2 and 3 tips
 
 - **33541 Auto has two more:** "2 tips + park" (48 points, 18-21 s) and "3 tips" (63 points, needs all 30 s). Our robot alone, red and blue. README "2 and 3 tips".
 - **Simulated only, 321 tests.** 2 tips: 6 of 6 simulated robots, about 9 s left. 3 tips: 3 of 6 make the third in time, and only if every shot of the preload and 7 of 8 after it go in.
@@ -27,9 +27,9 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
   (the shooter's tables are read at INIT, not after START).
 - **Never tried:** loading at a flower in Auto, picking up the pollen that fell out of the hive.
 - **Try it first:** "2 tips + park" at half speed (Y), no balls, a hand on STOP. Then "Tip + garden + park" at full speed (it uses the new loading too), then 2 tips with pollen.
-- Merged into `master` and `team33541-auto-calibration` (`07dcbe7`), on top of what is on the robot now (section below), so installing it takes nothing away.
+- Merged into `master` and `team33541-auto-calibration` (`07dcbe7`), on top of the version before (section below).
 
-## On the robot since 25 Dec 06:56, ran 06:58-07:24: shots off the wall, shooting while driving
+## Before it (25 Dec 06:56, still in it), ran 06:58-07:24: shots off the wall, shooting while driving
 
 - **Why:** the version below ran on 25 Dec 05:17-05:30 (21 full bursts, 12.2-12.75 V). 10 reported: all 4 in 3 of 10, pollen 24 of 40, 11 LOW, 5 HIGH. Off the wall it overshot, while driving it was wild.
 - **Off the wall:** the speed table assumed a 68 degree launch, the reports fit about 71. At 28 in it now shoots about 4180 rpm instead of 4620, at 36 in 4100 instead of 4230. The wall's speed stays the learned one.
@@ -58,7 +58,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 
 ## In one minute
 
-- **On the robot now:** commit `64da183` (branch `team33541-auto-calibration`), installed 25 Dec 06:56 (hub and laptop file identical, md5 9b014a5d), two TeleOp runs 06:58-07:24, logs pulled and deleted on the hub. Pushed with `07dcbe7`. The learned files stayed as they were. Before it: `22970db` (04:58, md5 359e6321), ran 25 Dec 05:17-05:30. Before it: `8da4dca` (24 Dec 18:44, md5 1a59ce12), `89e6866` (18:16, never run), `d8c2ccc` (15:48), which was `8720289` (15:04) with both flower arms down at 0.66; `4eaafb4` (15:44, one TeleOp run) had them at 0.63.
+- **On the robot now:** commit `4c4bcd8` (branch `team33541-auto-calibration`), installed 25 Dec 07:47 (hub and laptop file identical, md5 41eab271), no OpMode run with it yet. Not pushed. The learned files stayed as they were. Before it: `64da183`, installed 25 Dec 06:56 (hub and laptop file identical, md5 9b014a5d), two TeleOp runs 06:58-07:24, logs pulled and deleted on the hub. Pushed with `07dcbe7`. The learned files stayed as they were. Before it: `22970db` (04:58, md5 359e6321), ran 25 Dec 05:17-05:30. Before it: `8da4dca` (24 Dec 18:44, md5 1a59ce12), `89e6866` (18:16, never run), `d8c2ccc` (15:48), which was `8720289` (15:04) with both flower arms down at 0.66; `4eaafb4` (15:44, one TeleOp run) had them at 0.63.
 - **`limelight` is in the robot configuration since 24 Dec 15:22, and the camera works.** Logs of 24 Dec 14:00-15:49 pulled and read (README "The first real runs with it"):
   - **The battery was never charged:** 13.46 V at 14:09, 11.3 V at 15:49, 7.8 V under load. That is why the shots were slow. Charge it before judging the new shooter.
   - Two runs started with a **wrong INIT spot** (15:08, 15:48). With the camera: stand still for 2-3 s in front of the hive after START, it puts the robot right.
@@ -385,7 +385,7 @@ noted); the order of the rows still holds:
   - `33541_shooter_pidf.txt`: model, gains, speeds, trims
   - `33541_shooter_window_dec25.txt`: gamepad 2 reports from the wall (the installed build still writes `..._dec19b.txt`)
   - `33541_shot_places.txt`: gamepad 2 reports from everywhere else
-  - `33541_shot_driving.txt`: gamepad 2 reports of bursts shot while driving (new, not on the hub yet)
+  - `33541_shot_driving.txt`: gamepad 2 reports of bursts shot while driving (new: there after the first such report)
   - `33541_odometry.txt`: the setup (must say `setup=pinpoint3`)
   - `33541_camera.txt`: the camera's own error, learned at the wall (new, only once a build after `d8a8cdc` ran with the camera)
   - `33541_autos.txt`: your own autos from the web page, and which one is chosen
