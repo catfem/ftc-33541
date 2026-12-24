@@ -168,7 +168,7 @@ Since 23 Dec it shows the **proposed new shooter** ("New shooter in the 3D model
 | Ball gate | servo `ballin` | closed `BALLIN_BRAKE` 0 at init and with the shooter off (-0.03 was tried and taken back 22 Dec); open `BALLIN_OPEN` 0.23 with the shooter on (team, 23 Dec; 0.2, 0.23, 0.25 on 22 Dec; flipped 22 Dec evening; before: 0.2 closed / 0 open). No power once it is open; closed it holds (23 Dec, `BALLIN_HOLD`) |
 | Odometry | `pinpoint` (goBILDA Pinpoint, Control Hub I2C bus 1) | 2 pods; the heading is the Pinpoint's own gyro (the navX code was removed 20 Dec) |
 | Light | servo `rgb` (goBILDA RGB Indicator Light) | one color per state (README "The RGB light"); missing = just no light |
-| Flowers | servos `flower1` `flower2` | mirrored: opposite ways. Up (0) at START and then not held; gamepad 1 X = down 0.66 / 0.63 (`FLOWER_1_DOWN`, `FLOWER_2_DOWN`), held, and back up (22 Dec). Model control on/off moved from X to gamepad 2 both triggers |
+| Flowers | servos `flower1` `flower2` | mirrored: opposite ways. Up (0) at START and then not held; gamepad 1 X = down 0.63 for both (`FLOWER_1_DOWN`, `FLOWER_2_DOWN`; 0.66 / 0.63 until the servo was fixed, 24 Dec), held, and back up. Model control on/off moved from X to gamepad 2 both triggers |
 | Color sensor | `color` (REV Color Sensor V3, Control Hub I2C 0) | at the intake: counts the balls in and out, one that stays there = full, 4 of 4 (23 Dec); only watches. `subsystems/BallSensor`, `BallCounter` |
 
 - There's no `imu` in the config, and the code doesn't need one. The Control Hub's built-in

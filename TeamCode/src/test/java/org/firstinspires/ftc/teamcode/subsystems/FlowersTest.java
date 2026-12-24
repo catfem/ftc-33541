@@ -60,6 +60,7 @@ public class FlowersTest {
         run(flowers, 105, 130);
         assertEquals(FLOWER_1_DOWN, one.position, 0);
         assertEquals(FLOWER_2_DOWN, two.position, 0);
+        assertEquals("both at the same position (team, 24 Dec)", one.position, two.position, 0);
         assertTrue(one.real() > from1);
         assertTrue(two.real() < from2);
         assertTrue("holds as long as it is down", one.holds && two.holds);
