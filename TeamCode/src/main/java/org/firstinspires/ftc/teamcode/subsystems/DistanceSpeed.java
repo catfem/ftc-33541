@@ -24,7 +24,8 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * with. For every place (4 in x 15 deg) the learned part is the most likely correction (Bayes): how well it explains the
  * reports from around there (REACH_IN, REACH_DEG), against how sure the table is there
  * (SimShotDatabase.UNSURE: good at 48 in, a guess closer than 30 in). So a few LOW move a place much where the table is a guess
- * and little where it is good, an IN says "right as it is", and one odd pollen can't throw it off. Left and right of the
+ * and little where it is good, an IN says "right as it is", and one odd pollen can't throw it off. A report never moves another
+ * place more than its own (LIMIT). Left and right of the
  * cell are the same shot. A place never moves the wall's speeds; near the wall the report teaches the scoring window too
  * (wallShare), because what changed there (a new grip layer) changed the shot everywhere.
  * Saved in FIRST/settings/33541_shot_places.txt. Nothing is learned without a report.
@@ -43,6 +44,15 @@ public class DistanceSpeed {
      *  of 120 did, 220 rpm is no better than 160. */
     private static final double UNSURE_TIMES = 2, UNSURE_RPM = 160;
     private static final double MAX_LEARNED = 600, STEP = 20;
+    /**
+     * No place moves further than the reports moved their own place, and less with the distance: near() to the power of LIMIT, from
+     * LIMIT_FULL on all of it (4 in away 89 %, 8 in 23 %). Before 25 Dec three bursts from 36 in, all HIGH, moved 28 in more than
+     * 36 in, because the table is less sure there. Simulated with such wrong reports: 28 in keeps 92 % of the pollen in (it was 1 %,
+     * with LIMIT 1 51 %); with honest reports 0, 0.5, 1 and 2 all learn as well as no limit (within 0.2 %).
+     */
+    private static final double LIMIT = 2, LIMIT_FULL = 0.72;
+    /** What its own place is: only reports this many times closer than REACH_IN and REACH_DEG count for it. */
+    private static final double OWN = 2;
     private static final int MAX_SHOTS = 160;            // pollen: ~40 bursts
     /** From this share on a report teaches the scoring window too. */
     private static final double WINDOW_SHARE = 0.5;
@@ -169,26 +179,49 @@ public class DistanceSpeed {
             says[s] = new double[n];
             for (int d = 0; d < n; d++) says[s][d] = Math.log(window.chance("A", o.status, o.rpm - (d - half) * STEP, o.pos, narrower));
         }
+        double[] own = new double[shots.size()];         // how far the reports from its own place move that place
+        for (int s = 0; s < own.length; s++) own[s] = s > 0 && samePlace(shots.get(s), shots.get(s - 1)) ? own[s - 1]
+                : ownMove(shots.get(s).range, shots.get(s).bearing, says);
         double[][] next = new double[NODES][ANGLES];
         for (int i = 0; i < NODES; i++) for (int j = 0; j < ANGLES; j++) {
-            double range = NODE_R0 + i * NODE_STEP, bearing = j * NODE_DEG, unsure = unsure(range, bearing);
-            double[] ln = new double[n];
-            for (int d = 0; d < n; d++) ln[d] = -(d - half) * STEP * (d - half) * STEP / (2 * unsure * unsure);
-            for (int s = 0; s < says.length; s++) {
-                double w = near(shots.get(s).range - range, shots.get(s).bearing - bearing);
-                if (w < 0.02) continue;
-                for (int d = 0; d < n; d++) ln[d] += w * shots.get(s).counts * says[s][d];
+            double range = NODE_R0 + i * NODE_STEP, bearing = j * NODE_DEG, up = 0, down = 0;
+            for (int s = 0; s < own.length; s++) {
+                double most = own[s] * Math.min(1, Math.pow(near(shots.get(s).range - range, shots.get(s).bearing - bearing), LIMIT) / LIMIT_FULL);
+                up = Math.max(up, most);
+                down = Math.min(down, most);
             }
-            double top = -Double.MAX_VALUE, sum = 0, mean = 0;
-            for (double v : ln) top = Math.max(top, v);
-            for (int d = 0; d < n; d++) {
-                double p = Math.exp(ln[d] - top);
-                sum += p;
-                mean += p * (d - half) * STEP;
-            }
-            next[i][j] = mean / sum;
+            next[i][j] = Math.max(down, Math.min(up, likely(range, bearing, says, 1)));
         }
         learned = next;
+    }
+
+    private static boolean samePlace(Shot a, Shot b) { return a.range == b.range && a.bearing == b.bearing; }
+
+    /** How far this place moves by its own reports, as far as those from around it agree. */
+    private double ownMove(double range, double bearing, double[][] says) {
+        double self = likely(range, bearing, says, OWN), all = likely(range, bearing, says, 1);
+        return self * all <= 0 ? 0 : Math.abs(self) < Math.abs(all) ? self : all;
+    }
+
+    /** The most likely correction here (its mean), by all reports from around here; closer = 2: from half as far around. */
+    private double likely(double range, double bearing, double[][] says, double closer) {
+        int half = (int) (MAX_LEARNED / STEP), n = 2 * half + 1;
+        double unsure = unsure(range, bearing);
+        double[] ln = new double[n];
+        for (int d = 0; d < n; d++) ln[d] = -(d - half) * STEP * (d - half) * STEP / (2 * unsure * unsure);
+        for (int s = 0; s < says.length; s++) {
+            double w = near(closer * (shots.get(s).range - range), closer * (shots.get(s).bearing - bearing));
+            if (w < 0.02) continue;
+            for (int d = 0; d < n; d++) ln[d] += w * shots.get(s).counts * says[s][d];
+        }
+        double top = -Double.MAX_VALUE, sum = 0, mean = 0;
+        for (double v : ln) top = Math.max(top, v);
+        for (int d = 0; d < n; d++) {
+            double p = Math.exp(ln[d] - top);
+            sum += p;
+            mean += p * (d - half) * STEP;
+        }
+        return mean / sum;
     }
 
     /** How far the table may be off here (rpm, one sigma): next to nothing where the scoring window was learned. */

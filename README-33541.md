@@ -800,8 +800,20 @@ Slower than 12 in/s gets worse again (8 in/s at 12.0 V: 81 %, 1.46 s). If the ro
 reports, bursts shot while driving, bursts with fewer than 4. `AutoAdjust` (what the robot corrects by itself) starts again when the app starts. The places file now holds the real speeds, so a new table can't move old reports; the file on
 the hub is converted by itself.
 
+**5. A report no longer moves another place more than its own.** The team asked if the wall and the distances pollute each other. Bursts from closer than ~41 in never touch the wall's speed; bursts from 42-52 in, nearly
+straight on, teach both (60-100 % for the wall). But a report from 36 in moved 28 in more than 36 in itself, because the table is less sure there. Now it moves the others at most as far as its own place, and less with the distance
+(`LIMIT` in `DistanceSpeed`: 4 in away 89 %, 8 in 23 %). The change after 3 bursts with all 4 HIGH, with what the robot has learned:
+
+| Reported from | 28 in, before -> now | 32 in | its own place | wall |
+|---|---|---|---|---|
+| 36 in | -540 -> -98 rpm | -536 -> -371 | -406 -> -410 | 0 |
+| 40 in | -305 -> -6 | -363 -> -57 | -222 -> -223 | 0 |
+
+If such reports are wrong (wrong position, a mistake on the gamepad), 28 in keeps 92 % of the pollen in; before it fell to 1 % (simulated, robot without other places learned). With honest reports it learns as well as before (400 simulated
+cases, within 0.2 %), and it predicts the team's 13 newest real bursts as well as before. A change at the wall now moves close places by the same amount, as long as nobody reported from there: a new grip changes every shot.
+
 **Standing bursts, simulated from what the robot has learned** (code of this morning -> now, half of the slightly too fast ones reported LOW): if the hive's window is where the old reports say, the same (12.4 V 96 -> 94 %, 13.2 V 86 -> 91 %)
-and up to 0.2 s shorter; if it is about 150 rpm lower, as the new reports hint, 26 -> 48 % and 5 -> 26 % before any new report. Then only reports move it further. 315 tests.
+and up to 0.2 s shorter; if it is about 150 rpm lower, as the new reports hint, 26 -> 48 % and 5 -> 26 % before any new report. Then only reports move it further. 318 tests.
 
 With speed by distance off, the light compares the A speed with the tables by the robot's own window (`ShotLight.setAhead`).
 

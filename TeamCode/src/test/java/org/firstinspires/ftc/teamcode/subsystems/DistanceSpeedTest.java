@@ -129,6 +129,47 @@ public class DistanceSpeedTest {
         assertEquals(2, old.text().split("\n").length);
     }
 
+    /** 25 Dec: three bursts from 36 in, all HIGH, moved 28 in by -540 rpm and 36 in by -406. Nowhere may it move more than there. */
+    @Test public void aReportMovesNoOtherPlaceMoreThanItsOwn() {
+        ShotWindow w = wallWindow();
+        DistanceSpeed table = new DistanceSpeed();
+        for (int code : new int[]{LOW, HIGH}) for (double at : new double[]{28, 34, 36, 40, 60}) {
+            DistanceSpeed d = new DistanceSpeed();
+            // Once for LOW: still LOW 400 rpm faster would mean it was too fast all along (ShotWindow, FALLS BACK).
+            for (int n = 0; n < (code == HIGH ? 3 : 1); n++) report(d, w, at, 0, code, code, code, code);
+            double own = Math.abs(d.rpm(at, 0) - table.rpm(at, 0));
+            assertTrue(at + " in: " + own, own > 60);
+            for (double r = 26; r <= 66; r += 1) for (double b = 0; b <= 60; b += 15) {
+                double there = Math.abs(d.rpm(r, b) - table.rpm(r, b));
+                assertTrue(String.format("from %.0f in: %.0f rpm at %.0f in %.0f deg, own %.0f", at, there, r, b, own), there <= 1.2 * own + 5);
+                if (Math.abs(r - at) >= 8) assertTrue(r + " in, from " + at, there <= 0.4 * own + 5);
+            }
+        }
+    }
+
+    /** The same with good reports from further out, which hold 36 in back: 32 in must not run ahead of it either. */
+    @Test public void neighboursThatAreRightHoldTheOthersBackToo() {
+        ShotWindow w = wallWindow();
+        DistanceSpeed d = new DistanceSpeed();
+        for (int n = 0; n < 4; n++) report(d, w, 40 + n, 0, IN, IN, IN, IN);
+        double[] before = new double[70];
+        for (int r = 26; r < 70; r++) before[r] = d.rpm(r, 0);
+        for (int n = 0; n < 3; n++) report(d, w, 36, 0, HIGH, HIGH, HIGH, HIGH);
+        double own = before[36] - d.rpm(36, 0);
+        assertTrue("" + own, own > 100);
+        for (int r = 26; r < 70; r++) assertTrue(r + " in: " + (before[r] - d.rpm(r, 0)) + ", own " + own, Math.abs(before[r] - d.rpm(r, 0)) <= 1.1 * own + 5);
+    }
+
+    /** What was reported from a place itself counts there, whatever comes from its neighbours. */
+    @Test public void aPlaceKeepsItsOwnReports() {
+        ShotWindow w = wallWindow();
+        DistanceSpeed d = new DistanceSpeed();
+        for (int n = 0; n < 2; n++) report(d, w, 28, 0, IN, IN, IN, IN);
+        double right = d.rpm(28, 0);
+        for (int n = 0; n < 3; n++) report(d, w, 36, 0, HIGH, HIGH, HIGH, HIGH);
+        assertEquals(right, d.rpm(28, 0), 90);
+    }
+
     /** An IN is worth something too: what was right stays, one odd pollen doesn't throw it off. */
     @Test public void aPlaceThatIsRightStaysThatWay() {
         ShotWindow w = wallWindow();

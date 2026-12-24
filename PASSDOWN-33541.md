@@ -12,7 +12,8 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 - **LOW can mean too fast** (top edge, drops in front): the learning now knows. The team can help: such a pollen is HIGH on gamepad 2.
 - **Driving is slow while pollen are left** (trigger held, shooter on): 16 in/s, 12 on a weak battery (`SHOT_WALK_MAX_IPS`, `SHOT_WALK_MAX_WEAK_IPS`, 0 = off). Asked for by the team. Simulated all 4 in: 12.0 V 66 -> 89 %, 13.2 V 73 -> 96 %, bursts 0.2-0.3 s shorter.
 - **The learning was kept** (both files on the hub, last report 05:29). The new version goes on with them.
-- **Simulated and fitted only, 315 tests.** README "The first runs of it".
+- **A report can't move another distance more than its own** (it did: 36 in moved 28 in by -540 rpm, now -98). The wall is only taught from about 42-52 in.
+- **Simulated and fitted only, 318 tests.** README "The first runs of it".
 - **Try it first:** full battery (13.5 V or more at rest). 5 bursts at the wall, 5 at about 36 in, 5 at about 28 in, standing, **each reported**. Then slowly across while shooting.
 - **Known, not changed:** back flat on the wall the position reads about 2 in too close to the hive. The learned part takes that up.
 
