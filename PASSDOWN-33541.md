@@ -12,8 +12,8 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 - **New:** reports of bursts shot while driving have their own learning (`DrivingSpeed`, file `33541_shot_driving.txt`); standing and driving can't spoil each other. The calculated part for driving counts from 2 in/s
   (before 6: the robot really drives only 5-7 in/s while it shoots). Undo takes it back too.
 - **Voltage while driving is about 0.4 V lower** at the shooter; the pollen still leave at their aim, it only takes longer.
-- **Waiting for the team's yes:** the supply stops earlier behind each pollen while driving (`POLLEN_STOP_MARGIN_WALK_S` 0.035 -> 0.065). Fewer pollen slip in too slow (3 of 8 bursts), simulated all 4 in 87 -> 92 % and more, but 0.2 s
-  longer per burst while driving.
+- **The supply stops earlier behind each pollen while driving** (`POLLEN_STOP_MARGIN_WALK_S` 0.035 -> 0.065, the team said yes). Fewer pollen should slip in too slow (3 of 8 bursts did), simulated all 4 in 85-87 -> 91-94 %, but 0.2 s
+  longer per burst while driving. Standing bursts are the same.
 - **Simulated only, 328 tests.** README "The long run of 25 Dec".
 - **Try it first:** drive slowly across in front of the hive, hold the right trigger, 5-10 bursts, **each reported on gamepad 2**. Then a few driving at the hive and away from it.
 - The tip autos below come with the same installation.

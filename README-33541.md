@@ -834,7 +834,7 @@ Pollen 4 is the weakest: 17 of 29 in, 11 LOW (the others 22-23 of 29). Only one 
 
 1. **The calculated part was hardly there.** It began at 6 in/s and was complete at 12, but with a burst asked for the robot really drives only 5-7 in/s. In that reported burst about 130 rpm were missing. Now from 2 in/s, complete at 4
    (`SHOT_LEAD_FROM_IPS`). Standing doesn't notice: held by the hold, the robot is faster than 2 in/s in 0.06 % of the time.
-2. **The next pollen slips in.** In 3 of 8 bursts while driving a pollen left ~80 ms after the one before, about 350 rpm too slow; in none of 52 standing. **Not changed**, see below.
+2. **The next pollen slips in.** In 3 of 8 bursts while driving a pollen left ~80 ms after the one before, about 350 rpm too slow; in none of 52 standing. Now the supply stops earlier behind each pollen while driving, see below.
 3. **Nothing was learned from these bursts.** Now it is.
 
 **Voltage: true.** From the same battery the voltage while feeding is 11.35 V driving and 11.73 V standing (middle values), at the lowest 10.2 and 10.7 V. The pollen still left at their aim (+14 rpm driving, +18 standing): the control makes
@@ -851,14 +851,14 @@ there are few reports: one for driving at all, one for driving at the hive (the 
 
 **Simulated while driving** (at the speeds from the logs, the pollen spaced +-25 ms, 162 bursts each, nothing learned yet):
 
-| Battery | Before | Now | Now, with a longer supply stop |
+| Battery | Before | Only the lead from 2 in/s | Now, with the earlier supply stop too |
 |---|---|---|---|
 | 11.6 V | 87 %, 1.82 s | 87 %, 1.83 s | 92 %, 2.03 s |
 | 12.2 V | 85 %, 1.70 s | 87 %, 1.72 s | 94 %, 1.93 s |
 | 13.0 V | 86 %, 1.49 s | 88 %, 1.51 s | 91 %, 1.73 s |
 
 (All 4 in, and the time until the 4th is out.) **The simulator is too kind:** standing, only 28 % of the reported bursts had all 4 in. Use it to compare, not as a promise. The last column is `POLLEN_STOP_MARGIN_WALK_S` = 0.065 instead of 0.035:
-the supply stops earlier behind each pollen, so fewer slip in, but a burst while driving takes 0.2 s longer. Slower only with the team's yes, so it stays 0.035 for now. 328 tests.
+the supply stops earlier behind each pollen, so fewer slip in, but a burst while driving takes 0.2 s longer. The team said yes to that on 25 Dec ("Yes, turn it on"). Standing bursts keep 0.075, as before. 328 tests.
 
 ### 4 of 4 more often (25 Dec 2026)
 

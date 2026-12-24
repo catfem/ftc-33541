@@ -776,11 +776,11 @@ public class RobotConstants {
      */
     public static double POLLEN_STOP_MARGIN_S = 0.075;
     /**
-     * The same while the robot drives: less, because a pollen stopped for nothing waits longer there. In the logs of 25 Dec 2026 the next
-     * pollen slipped in ~80 ms behind, 350 rpm too slow, in 3 of 8 bursts while driving and in none of 52 standing. 0.065 would stop most of
-     * them, but a burst while driving takes 0.2 s longer (README "The long run of 25 Dec"): not changed without the team's yes.
+     * The same while the robot drives: a little less, because a pollen stopped for nothing waits longer there. 0.035 until 25 Dec 2026: in
+     * the logs of that day the next pollen slipped in ~80 ms behind, 350 rpm too slow, in 3 of 8 bursts while driving and in none of 52
+     * standing. A burst while driving takes 0.2 s longer with 0.065; the team said yes to that (README "The long run of 25 Dec").
      */
-    public static double POLLEN_STOP_MARGIN_WALK_S = 0.035;
+    public static double POLLEN_STOP_MARGIN_WALK_S = 0.065;
     public static double POLLEN_AHEAD_WAIT_S  = 0.06;
     public static double POLLEN_LOOK_STEP_S   = 0.02;
     public static int POLLEN_LOOKS_MORE = 2;
