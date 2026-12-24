@@ -18,6 +18,7 @@ public class StatusLight {
         SPIT_OUT("red", "off", "spit a ball out: the opponent's nectar (G408)"),
         STUCK("orange", null, "the supply is stuck (or its encoder cable is out)"),
         COUNTED("white", null, "a ball went in"),
+        LOW_BATTERY("red", "orange", "charge the battery: it is too weak for a burst from here, and at the wall too"),
         FULL_SHOOT("purple", "green", "4 of 4 balls, and a burst scores from here"),
         FULL_MATH_ONLY("purple", "yellow", "4 of 4 balls; the math says a burst scores from here, the camera doesn't confirm it"),
         FULL("purple", null, "4 of 4 balls"),
@@ -57,7 +58,7 @@ public class StatusLight {
 
     /**
      * Every loop.
-     * @param shot    SHOOT, MATH_ONLY, NO_SHOT, UNKNOWN or OFF: what the place says (ShotLight.getSign)
+     * @param shot    SHOOT, MATH_ONLY, NO_SHOT, LOW_BATTERY, UNKNOWN or OFF: what the place and the battery say (ShotLight.getSign)
      * @param wrong   the opponent's nectar is in the robot
      * @param atSpeed the flywheel is ready, or a burst runs
      */
@@ -75,6 +76,7 @@ public class StatusLight {
         boolean loaded = balls == MAX_BALLS && !shooterOn;
         if (stuck && !loaded) return Sign.STUCK;         // full: the supply pushes against the closed gate, of course it stands
         if (counted) return Sign.COUNTED;
+        if (shot == Sign.LOW_BATTERY) return shot;       // before "4 of 4" too: driving somewhere else doesn't help
         if (loaded) return shot == Sign.SHOOT ? Sign.FULL_SHOOT : shot == Sign.MATH_ONLY ? Sign.FULL_MATH_ONLY : Sign.FULL;
         return shooterOn && !atSpeed && shot != Sign.NO_SHOT ? Sign.SPEEDING_UP : shot;
     }

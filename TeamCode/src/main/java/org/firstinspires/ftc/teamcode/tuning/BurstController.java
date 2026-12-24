@@ -351,10 +351,18 @@ public class BurstController {
      * How far pollen 1's best speed here is above what the flywheel reaches on this battery (rpm, 0: it does). For the light and the Driver
      * Station; the shooting itself goes by the battery of the moment.
      */
-    public double getShortRpm() {
+    public double getShortRpm() { return shortRpm(driverRpm(liveTarget) + getDistanceRpm()); }
+
+    /** Not even a burst at the wall gets its speed from this battery: charge it (the light then flashes red / orange). */
+    public boolean isBatteryLow() {
+        return perPollen() && tagFor(liveTarget).equals("A") && shortRpm(0) > SHOT_LIGHT_SHORT_RPM;
+    }
+
+    /** @param more rpm on top of the wall's speed */
+    private double shortRpm(double more) {
         double top = Math.max(bestTop, bestTopBefore);
         if (top <= 0 || Double.isNaN(fullStart)) return 0;
-        return Math.max(0, fullStart + driverRpm(liveTarget) + getDistanceRpm() + POLLEN_TRIM_RPM[0] - startBatteryTrim()
+        return Math.max(0, fullStart + more + POLLEN_TRIM_RPM[0] - startBatteryTrim()
                 - Math.min(top - BURST_START_HEADROOM_RPM, SHOOTER_MAX_RPM));
     }
 

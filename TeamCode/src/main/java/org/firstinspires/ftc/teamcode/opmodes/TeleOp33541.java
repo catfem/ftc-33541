@@ -248,7 +248,7 @@ public class TeleOp33541 extends LinearOpMode {
             if (gamepad2.right_stick_button && !allianceButtonDown) robot.shotLight.toggleAlliance();
             allianceButtonDown = gamepad2.right_stick_button;
             robot.shotLight.update(robot.localizer, burst.getShotStartRpm(robot.shooter.getTargetRpm()),
-                    burst.followsDistance(), burst.getShortRpm());
+                    burst.followsDistance(), burst.getShortRpm(), burst.isBatteryLow());
             boolean ready = robot.shooter.isReady() || burst.isStartReady();
             robot.showLight(ready || feed.feeding);
             robot.localizer.publishView(assist.getState());

@@ -15,6 +15,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 - **New in it, not tried yet (24 Dec evening)**, 299 tests, README "Pollen 2 is let through, and the light knows the battery":
   - Pollen 2 was stopped for ~60 ms for nothing in 11 of 12 bursts: `POLLEN_TRAVEL_S` {0.068, 0.090, 0.067, 0.072}. Simulated 0.03-0.04 s shorter bursts, as many in.
   - The light no longer flickers red in a burst. It judges the battery without the motors' dips, also with the shooter off, and **now says red at the wall below ~11.4 V at rest**.
+- **Done on the PC, NOT on the robot yet:** with an empty battery (below ~11.4 V at rest) the light flashes red / orange instead of solid red (team, 24 Dec evening). 301 tests. README "The RGB light".
 - **On the robot since 24 Dec 15:04, first runs that afternoon.** 296 tests, all simulators, and the real TeleOp, Auto and Computer Drive on a fake robot:
   - **Shooter:** no more false supply stops before a pollen (false touches 3.8 -> 0.6 in a real burst, replayed; pollen 2 had a second cause, see above). README "No false stops". The rest of the slow shots is the battery and a flywheel that got ~2.5 % heavier to turn: **charge, and check if it rubs.**
   - **Auto aim** looks straight at the hive and aims ahead only while the trigger is held: smoother driving. README "Auto aim".

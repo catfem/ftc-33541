@@ -10,6 +10,7 @@ import java.util.ArrayDeque;
 
 import static org.firstinspires.ftc.teamcode.RobotConstants.*;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 /** The supply in a burst: it stops before the next pollen can follow the last one, and never keeps on stopping. */
@@ -300,7 +301,12 @@ public class BurstControllerTest {
             assertTrue("" + lit.getShortRpm(), battery(1, 11.0, false)[1] > SHOT_LIGHT_SHORT_RPM);
         }
         assertTrue(battery(2 * SHOT_LIGHT_DIP_S + 1, 11.0, true)[1] > SHOT_LIGHT_SHORT_RPM);
+        assertTrue(lit.isBatteryLow());
         battery(3, 12.6, false);                             // a new battery
         assertTrue(battery(1, 12.6, false)[0] < SHOT_LIGHT_SHORT_RPM);
+        assertFalse(lit.isBatteryLow());
+        lit.setSpot(48.29, 0, 700);                          // driving away: more than this battery gives, but it isn't empty
+        assertTrue(battery(1, 12.0, false)[1] > SHOT_LIGHT_SHORT_RPM);
+        assertFalse(lit.isBatteryLow());
     }
 }

@@ -1775,12 +1775,16 @@ One goBILDA RGB Indicator Light, a **servo named `rgb`**. It shows what matters 
 | **Purple / yellow in turn** | 4 of 4 balls, and only the math says that a burst scores from here | As yellow |
 | **Green** | A burst scores from here: **the math and the camera agree** (shooter on: and the flywheel is ready) | Shoot |
 | **Yellow** | Only the math says so. The camera doesn't confirm the place | Your decision. Let the camera see the hive's tags |
-| **Red** | No burst scores from here, or the battery is too weak for it (the Driver Station says which) | Drive, or charge |
+| **Red** | No burst scores from here (the Driver Station says why) | Drive |
+| **Red / orange in turn** | **The battery is empty**: no burst scores from here, and not at the wall either (below ~11.4 V at rest) | Charge it |
 | **Yellow, blinking** | It doesn't know: no position, or no good spot at this speed | See the Driver Station |
 
 - **Green needs the camera since 24 Dec** (`SHOT_LIGHT_NEEDS_CAMERA`): it must have been sure where the robot is within the last 2 s (`LL_AGREE_S`), at most 4 in from
   where the robot thinks it is (`LL_AGREE_IN`). The Driver Station says what is missing. **Without `limelight` in the robot configuration it never gets green, only yellow.**
 - Bursts, auto aim and "speed by distance" don't wait for the camera: only the light is stricter.
+- **Red / orange (24 Dec, team: flash red-orange when the battery is empty)** comes before purple too: with an empty battery driving somewhere else doesn't help. Closer to
+  the hive a burst needs less speed, so there it can still be green or yellow. Too far away for a battery that is fine stays red. `BurstController.isBatteryLow`. Replayed on
+  the 20 logs of 24 Dec: only in the two with the lowest battery (2.5 s at 15:27, 31 s at 15:49, 11.3 V), and it didn't flicker.
 - With fewer than 4 balls they show while loading too.
 - The balls are counted by the color sensor, so pollen put in by hand (the preload) don't count: no purple for those until the intake has run and a ball stays at the sensor.
 - The Driver Station line "Light" and the web page (Live) say the same in words. **33541: RGB Test** shows every sign for 3 s.
@@ -1815,7 +1819,7 @@ gives the point's X, Y and heading.
 |---|---|
 | **Green** | Robot centre inside the green area, and the camera confirms the place. Check the separate turn cue before shooting. |
 | **Yellow** | Inside the green area, but only the math says so: the camera isn't sure, or there is none. |
-| **Red** | Robot centre outside the green area, or the battery can't give the speed needed here (at the wall: below ~11.4 V at rest). |
+| **Red** | Robot centre outside the green area, or the battery can't give the speed needed here. In turn with orange: the battery is empty (at the wall: below ~11.4 V at rest). |
 | **Yellow, blinking** | The robot doesn't know: no position (save the Odometry Setup first: the Pinpoint gives the heading without it, but not the position), or no good spot at this speed |
 
 **Simulated shooting zones.** Presets use Pinpoint and a saved Odometry Setup. TeleOp chooses

@@ -13,6 +13,7 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *
  *   GREEN  - robot centre inside the shooting area, and the camera confirms the place (SHOT_LIGHT_NEEDS_CAMERA). Aim is reported separately.
  *   RED    - robot centre outside the shooting area
+ *   RED / ORANGE in turn - no burst scores from here, and the battery is too weak even at the wall: charge it (team, 24 Dec 2026)
  *   YELLOW - only the math says so, the camera doesn't confirm it. Blinking: the robot doesn't know: no position (Odometry Setup not
  *            saved), or no good spot at this speed
  *
@@ -35,7 +36,7 @@ public class ShotLight {
      */
     private Supplier<String> state = () -> "";
     private double vx = 0, vy = 0;                           // the robot's speed (forward, left, in/s) for the light
-    private boolean green = false;
+    private boolean green = false, batteryLow = false;
     /** Why the camera doesn't confirm the place (Localizer.getCameraDoubt), null = it does, or nobody asks it. */
     private Supplier<String> cameraDoubt = null;
     /** The cell that is NOT up at the start of a match. */
@@ -79,7 +80,7 @@ public class ShotLight {
     /** The math and the camera agree: a burst scores from here. */
     public boolean isGreen() { return green && cameraDoubt == null; }
     public StatusLight.Sign getSign() {
-        return !SHOT_LIGHT_ON ? StatusLight.Sign.OFF : zone == null ? StatusLight.Sign.UNKNOWN : !green ? StatusLight.Sign.NO_SHOT
+        return !SHOT_LIGHT_ON ? StatusLight.Sign.OFF : !green && batteryLow ? StatusLight.Sign.LOW_BATTERY : zone == null ? StatusLight.Sign.UNKNOWN : !green ? StatusLight.Sign.NO_SHOT
                 : cameraDoubt == null ? StatusLight.Sign.SHOOT : StatusLight.Sign.MATH_ONLY;
     }
 
@@ -208,9 +209,22 @@ public class ShotLight {
 
     /**
      * Every loop: the colour for where the robot is now. startRpm = pollen 1's planned speed;
-     * byDistance = it follows the distance; shortRpm = how much of it this battery can't give.
+     * byDistance = it follows the distance; shortRpm = how much of it this battery can't give; batteryLow = too weak at the wall too.
      */
-    public void update(Localizer loc, double startRpm, boolean byDistance, double shortRpm) {
+    public void update(Localizer loc, double startRpm, boolean byDistance, double shortRpm, boolean batteryLow) {
+        look(loc, startRpm, byDistance, shortRpm);
+        setBatteryLow(batteryLow);
+    }
+
+    /** After the place: where no burst scores anyway, a battery that is too weak is what the driver has to know. */
+    void setBatteryLow(boolean low) {
+        batteryLow = low;
+        if (!low || green || !SHOT_LIGHT_ON) return;
+        Supplier<String> place = state;
+        state = () -> "RED / ORANGE: CHARGE THE BATTERY, it is too weak even at the wall | " + place.get();
+    }
+
+    private void look(Localizer loc, double startRpm, boolean byDistance, double shortRpm) {
         green = false;
         zone = null;
         if (!SHOT_LIGHT_ON) { state = () -> "off (SHOT_LIGHT_ON = false)"; return; }

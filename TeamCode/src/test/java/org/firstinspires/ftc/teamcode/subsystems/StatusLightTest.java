@@ -47,6 +47,19 @@ public class StatusLightTest {
         assertEquals(Sign.OFF, StatusLight.choose(Sign.OFF, 5, true, true, true, true, true));
     }
 
+    /** Team, 24 Dec 2026: red and orange in turn when the battery is empty, also with 4 of 4 inside. */
+    @Test public void anEmptyBatteryFlashesRedAndOrange() {
+        for (int n = 0; n <= 4; n++) {
+            assertEquals(Sign.LOW_BATTERY, loading(Sign.LOW_BATTERY, n));
+            assertEquals(Sign.LOW_BATTERY, shooting(Sign.LOW_BATTERY, n, false));
+            assertEquals(Sign.LOW_BATTERY, shooting(Sign.LOW_BATTERY, n, true));
+        }
+        assertEquals(LIGHT_RED, StatusLight.position(Sign.LOW_BATTERY, 0), 0);
+        assertEquals(LIGHT_ORANGE, StatusLight.position(Sign.LOW_BATTERY, LIGHT_BLINK_S * 1.5), 0);
+        assertEquals("the opponent's nectar first", Sign.SPIT_OUT, StatusLight.choose(Sign.LOW_BATTERY, 4, true, false, false, false, false));
+        assertEquals(Sign.STUCK, StatusLight.choose(Sign.LOW_BATTERY, 2, false, false, false, true, false));
+    }
+
     @Test public void everySignLooksDifferent() {
         Sign[] all = Sign.values();
         for (Sign a : all) for (Sign b : all) if (a != b)

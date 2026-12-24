@@ -219,6 +219,21 @@ public class ShotLightPresetTest {
         assertEquals("the camera alone isn't enough", StatusLight.Sign.NO_SHOT, light.getSign());
     }
 
+    @Test public void anEmptyBatteryIsShownWhereNoBurstScores() {
+        double rpm = SimShotDatabase.RPM[0], forward = INIT_X - 15.76 - straight(0, 0);
+        light.updatePreset(rpm, forward + 100, 0, 0, false, null);
+        light.setBatteryLow(true);
+        assertEquals(StatusLight.Sign.LOW_BATTERY, light.getSign());
+        assertTrue(light.describe(), light.describe().contains("CHARGE THE BATTERY"));
+        light.updatePreset(rpm, forward + 100, 0, 0, false, null);
+        light.setBatteryLow(false);
+        assertEquals("only the place is wrong", StatusLight.Sign.NO_SHOT, light.getSign());
+        light.updatePreset(rpm, forward, 0, 0, false, null);
+        light.confirm(null);
+        light.setBatteryLow(true);
+        assertEquals("from here it still scores", StatusLight.Sign.SHOOT, light.getSign());
+    }
+
     @Test public void nearestRpmIsUsedAndUnknownRpmClearsGreen() {
         double first = SimShotDatabase.RPM[0], forward = INIT_X - 15.76 - straight(0, 0);
         light.updatePreset(first - 24, forward, 0, 0, false, null);
