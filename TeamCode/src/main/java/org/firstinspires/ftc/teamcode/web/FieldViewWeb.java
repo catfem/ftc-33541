@@ -25,8 +25,10 @@ import fi.iki.elonen.NanoHTTPD;
  *   http://192.168.43.1:8080/33541        the page (assets/fieldview33541.html)
  *   http://192.168.43.1:8080/33541/pose   its live data (FieldView.json), asked ~20 times a second
  *   .../33541/autos, /33541/plan          the list of autos, and what the robot makes of one while it is drawn
+ *   .../33541/drive                       driving from the page (WebDrive)
  * It saves on the hub: the autos and which one is chosen (tuning/AutoStore), and where the robot stands at INIT for TeleOp
- * (/start). Nothing here moves the robot: only "33541 Auto" drives an auto, after START on the Driver Station.
+ * (/start). Nothing here moves the robot, but /drive while the OpMode "33541: Computer Drive" runs: "33541 Auto" drives an auto, after START
+ * on the Driver Station.
  * Join the robot's Wi-Fi with a laptop or phone first. HOME / PRACTICE ONLY: see
  * RobotConstants.FIELD_VIEW_WEB (R704 of the competition manual). The robot never sends
  * anything by itself: only an open page asks.
@@ -60,7 +62,7 @@ public final class FieldViewWeb {
             }
         };
         begin(saved);
-        for (String end : new String[]{"", "/", "/pose", "/autos", "/plan", "/start"})
+        for (String end : new String[]{"", "/", "/pose", "/autos", "/plan", "/start", "/drive"})
             manager.register(PAGE + end, session -> serve(end, session, saved, () -> app.getAssets().open(ASSET)));
     }
 
@@ -90,6 +92,10 @@ public final class FieldViewWeb {
                 return wrong != null ? answer(NanoHTTPD.Response.Status.BAD_REQUEST, wrong) : data("application/json", FieldView.autosJson().getBytes(UTF8));
             case "/start":
                 return post ? saveStart(ask.get("point"), saved) : answer(NanoHTTPD.Response.Status.BAD_REQUEST, "POST only");
+            case "/drive":
+                if (!post) return answer(NanoHTTPD.Response.Status.BAD_REQUEST, "POST only");
+                Map<String, String> head = session.getHeaders();
+                return data("application/json", WebDrive.ask(ask.get("op"), head.get("x-33541-pin"), head.get("x-33541-key"), ask, WebDrive.now()).getBytes(UTF8));
             default:
                 return servePage(source);
         }

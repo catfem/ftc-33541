@@ -8,6 +8,7 @@
   FTC 33541 field page, served by the Control Hub's own web server (web/FieldViewWeb.java): http://192.168.43.1:8080/33541
     Live   where the robot is, its shot light, what it does     /33541/pose
     Auto   the autos "33541 Auto" drives: choose, draw, play    /33541/autos, /33541/plan (control/Auto, control/PathPlan)
+    Drive  the computer drives the robot, only while the OpMode "33541: Computer Drive" runs   /33541/drive (web/WebDrive)
     Setup  where the robot stands at INIT when TeleOp starts without an auto before it   /33541/start
   HOME / PRACTICE ONLY: at an event no laptop or phone may join the robot's Wi-Fi (R704).
   Without the robot: gradlew.bat :TeamCode:fieldViewPreview
@@ -89,6 +90,15 @@
   .key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
   #chips button { min-width: 36px; padding: 5px 8px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
   #chips i { width: 7px; height: 7px; border-radius: 50%; }
+  #dStop { width: 100%; background: #b3261e; border-color: #b3261e; color: #fff; font-weight: 700; font-size: 18px; padding: 12px; }
+  #dSay { font-size: 16px; font-weight: 600; margin-top: 10px; } #dSay.go { color: var(--ok); } #dSay.wait { color: var(--intake); }
+  #pads { display: flex; align-items: flex-end; gap: 16px; margin-top: 12px; }
+  .pad { position: relative; background: var(--panel); border: 1px solid var(--line); touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+  .pad::after { content: ""; position: absolute; width: 44px; height: 44px; border-radius: 50%; background: var(--robot); pointer-events: none;
+    left: calc(50% + var(--x, 0) * (50% - 22px)); top: calc(50% - var(--y, 0) * (50% - 22px)); transform: translate(-50%, -50%); }
+  #padMove { width: 168px; height: 168px; border-radius: 50%; } #padTurn { flex: 1 1 auto; height: 56px; border-radius: 28px; }
+  #padTurn::after { left: calc(28px + (var(--x, 0) + 1) / 2 * (100% - 56px)); top: 50%; }
+  kbd { display: inline-block; min-width: 22px; padding: 1px 6px; text-align: center; font: 600 12px ui-monospace, Consolas, monospace; background: var(--raised); border: 1px solid var(--line); border-radius: 4px; }
   @media (max-width: 860px) {
     body { height: auto; } main { flex-direction: column; padding: 8px; gap: 8px; }
     #wrap { flex: none; height: calc(100vw - 16px); max-height: 80vh; } aside { flex: none; } .tab { overflow: visible; padding: 0 4px; }
@@ -106,7 +116,7 @@
   <div id="wrap"><canvas id="c" aria-label="The field from above: robot, hives, flowers and the auto's path"></canvas><div id="cursor"></div></div>
   <aside>
     <nav role="tablist">
-      <button role="tab" data-tab="live">Live</button><button role="tab" data-tab="auto">Auto</button><button role="tab" data-tab="setup">Setup</button>
+      <button role="tab" data-tab="live">Live</button><button role="tab" data-tab="auto">Auto</button><button role="tab" data-tab="drive">Drive</button><button role="tab" data-tab="setup">Setup</button>
     </nav>
 
     <div class="tab" id="tab-live">
@@ -171,6 +181,26 @@
       </section>
     </div>
 
+    <div class="tab" id="tab-drive" hidden>
+      <section><button id="dStop">STOP &nbsp;(space bar)</button><p id="dSay" role="status"></p></section>
+      <section id="dJoin">
+        <h2>Drive the robot from this computer</h2>
+        <p>1. One person stays at the robot with the Driver Station. Its STOP always stops the robot.</p>
+        <p>2. Start "33541: Computer Drive" there. Its screen shows a PIN.</p>
+        <form id="dForm" class="row"><label>3. PIN <input type="text" id="dPin" inputmode="numeric" autocomplete="off" style="width:84px"></label><button class="main">Start driving</button></form>
+      </section>
+      <section id="dOn" hidden>
+        <div id="pads"><div class="pad" id="padMove" aria-label="Drag to drive"></div><div class="pad" id="padTurn" aria-label="Drag to turn"></div></div>
+        <p class="note"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> drive, <kbd>Q</kbd> <kbd>E</kbd> or <kbd>&larr;</kbd> <kbd>&rarr;</kbd> turn, <kbd>Shift</kbd> slow. Or drag the round pad to drive, the long one to turn.</p>
+        <h2 style="margin-top:14px">Speed</h2>
+        <span class="seg" id="dSpeed"><button data-v="30">30 %</button><button data-v="50">50 %</button><button data-v="100">100 %</button></span>
+        <h2 style="margin-top:14px"><kbd>W</kbd> drives</h2>
+        <span class="seg" id="dWay"><button data-v="robot">where the robot's front points</button><button data-v="up">up in the picture</button></span>
+        <p class="note" id="dNote"></p>
+      </section>
+      <p class="note">Only the wheels: shooter, intake and arms stay off. Home and practice only: at an event a computer may not drive the robot (rules R704, R901).</p>
+    </div>
+
     <div class="tab" id="tab-setup" hidden>
       <section>
         <h2>Where the robot stands at INIT</h2>
@@ -213,6 +243,7 @@ let run = -1, seq = 0, pts = [], last = null, failures = 0, offline = false;   /
 let D = null, askedAutos = false;                                             // /autos
 let tab = "live", follow = false, paused = false, placing = false, trailS = 30;
 
+const watching = () => tab === "live" || tab === "drive";
 const isLive = () => !!(last && last.active && last.age >= 0 && last.age < STALE_S && !offline);
 
 function take(d) {
@@ -236,7 +267,7 @@ async function poll() {
   } catch (e) { if (++failures >= 3) offline = true; }
   if (!paused) draw();
   panel();
-  setTimeout(poll, Math.max(0, (tab === "live" || isLive() ? 50 : 250) - (performance.now() - t0)));
+  setTimeout(poll, Math.max(0, (watching() || isLive() ? 50 : 250) - (performance.now() - t0)));
 }
 const post = (what, ask) => fetch(URL0 + what + "?" + new URLSearchParams(ask), { method: "POST", headers: { "X-33541-Start": "1" } });
 
@@ -422,7 +453,7 @@ function fit() {
   draw();
 }
 function draw() {
-  const near = follow && tab === "live" && last && last.pos, [bx, by] = near ? toView(last.x, last.y) : [0, 0];
+  const near = follow && watching() && last && last.pos, [bx, by] = near ? toView(last.x, last.y) : [0, 0];
   B = { cx: bx, cy: by, span: near ? 48 : 144 };
   K = (S - 2 * PAD) / B.span;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -435,7 +466,7 @@ function draw() {
     drawZoneFor(picked < 0 ? cur.start : cur.path.points[picked]);
   if (tab === "live") drawLiveZone();
   drawThings();
-  if (tab === "live") drawTrail();
+  if (watching()) drawTrail();
   if (cur && (tab === "auto" || last && last.active && /^33541 Auto/.test(last.op))) drawAuto();
   if (tab !== "auto") { drawHold(); drawRobot(); drawBestSpot(); }
   if (tab === "setup") drawInit();
@@ -728,6 +759,7 @@ function panel() {
   $("cBalls").querySelector("b").textContent = last.balls;
   if (tab === "live") livePanel();
   if (tab === "setup") setupPanel();
+  if (tab === "drive") drivePanel();
 }
 const LIGHT = { green: "#3ddc84", red: "#ff5c5c", yellow: "#ffd166", orange: "#ff8c1a", blue: "#4d8dff", purple: "#b26bff", white: "#ffffff", off: "#2a2e35" };
 function livePanel() {
@@ -833,6 +865,7 @@ function setTab(t) {
   tab = t;
   if (t !== "auto") { stopPlay(); if (editing) finish(); }
   if (t !== "setup") setPlacing(false);
+  if (t !== "drive" && me) stopDriving();
   for (const b of all("nav button")) { const on = b.dataset.tab === t; b.setAttribute("aria-selected", on); $("tab-" + b.dataset.tab).hidden = !on; }
   try { sessionStorage.setItem("33541tab", t); } catch (e) { /* no storage */ }
   if (t === "auto") autoPanel();
@@ -847,6 +880,105 @@ $("bFollow").onclick = () => setFollow(true);
 $("trail").onchange = e => { trailS = +e.target.value; draw(); };
 $("bClear").onclick = () => { pts = []; draw(); };
 $("bPause").onclick = () => { paused = !paused; $("bPause").textContent = paused ? "Go on" : "Pause"; draw(); };
+
+// ---- drive: a command 20 times a second and at every change; without them the robot stops by itself (web/WebDrive.java)
+let me = null, driveSays = null, speed = 30, way = "robot", wake = null;          // me: {key, n, at (the robot's clock in its last answer), ms}
+const down = new Set();
+const KEYS = { KeyW: [1, 0, 0], ArrowUp: [1, 0, 0], KeyS: [-1, 0, 0], ArrowDown: [-1, 0, 0], KeyD: [0, 1, 0], KeyA: [0, -1, 0],
+  KeyE: [0, 0, 1], ArrowRight: [0, 0, 1], KeyQ: [0, 0, -1], ArrowLeft: [0, 0, -1] };
+const askDrive = (ask, head) => fetch(URL0 + "/drive?" + new URLSearchParams(ask), { method: "POST", cache: "no-store", keepalive: ask.op === "stop",
+  headers: { "X-33541-Start": "1", ...head }, signal: AbortSignal.timeout(1500) }).then(r => { if (!r.ok) throw Error(r.status); return r.json(); });
+function makePad(id, two) {
+  const el = $(id), v = { x: 0, y: 0 };
+  const put = (x, y) => { v.x = x; v.y = y; el.style.setProperty("--x", x); el.style.setProperty("--y", y); if (wake) wake(); };
+  const move = e => {
+    const r = el.getBoundingClientRect(), reach = 28;
+    let x = (e.clientX - r.left - r.width / 2) / (r.width / 2 - reach), y = two ? (r.top + r.height / 2 - e.clientY) / (r.height / 2 - reach) : 0;
+    const size = Math.max(1, Math.hypot(x, y));
+    x /= size; y /= size;
+    if (Math.hypot(x, y) < 0.12) x = y = 0;
+    put(x, y);
+  };
+  el.addEventListener("pointerdown", e => { if (e.button) return; el.setPointerCapture(e.pointerId); move(e); e.preventDefault(); });
+  el.addEventListener("pointermove", e => { if (el.hasPointerCapture(e.pointerId)) move(e); });
+  for (const end of ["pointerup", "pointercancel", "lostpointercapture"]) el.addEventListener(end, () => put(0, 0));
+  return { v, clear: () => put(0, 0) };
+}
+const padMove = makePad("padMove", true), padTurn = makePad("padTurn", false);
+/** {f, r, t}, -1 to 1: keys and pads together. */
+function sticks() {
+  let f = padMove.v.y, r = padMove.v.x, t = padTurn.v.x;
+  for (const k of down) if (KEYS[k]) { f += KEYS[k][0]; r += KEYS[k][1]; t += KEYS[k][2]; }
+  const size = Math.max(1, Math.hypot(f, r)), slow = down.has("ShiftLeft") || down.has("ShiftRight"),
+    much = slow ? Math.max(0.2, speed / 250) : speed / 100;                          // less than 20 % hardly moves the robot
+  return { f: f / size * much, r: r / size * much, t: Math.max(-1, Math.min(1, t)) * much };
+}
+function letGo() { down.clear(); padMove.clear(); padTurn.clear(); if (wake) wake(); }
+async function driveLoop() {
+  const mine = me;
+  while (me === mine) {
+    const t0 = performance.now(), k = sticks(), ask = { op: "drive", n: ++mine.n, at: mine.at, f: k.f.toFixed(3), r: k.r.toFixed(3), t: k.t.toFixed(3) };
+    if (way === "up") ask.up = (Math.PI / 2 - (hView(0))).toFixed(4);                 // "up in the picture" in the robot's own frame
+    try {
+      const d = await askDrive(ask, { "X-33541-Key": mine.key });
+      if (me !== mine) return;
+      mine.at = d.now;
+      mine.ms = performance.now() - t0;
+      driveSays = d;
+      if (!d.key) { me = null; letGo(); }
+    } catch (e) {
+      if (me !== mine) return;
+      driveSays = { state: "lost", say: "No connection. The robot stops by itself." };
+    }
+    drivePanel();
+    if (me === mine) await new Promise(done => { wake = done; setTimeout(done, Math.max(0, 50 - (performance.now() - t0))); });
+    wake = null;
+  }
+}
+async function stopDriving() {
+  me = null;
+  letGo();
+  driveSays = { state: "off", say: "Stopping..." };
+  drivePanel();
+  try { driveSays = await askDrive({ op: "stop" }); } catch (e) { driveSays = { state: "lost", say: "No connection. The robot stops by itself; use STOP on the Driver Station." }; }
+  drivePanel();
+}
+$("dStop").onclick = stopDriving;
+$("dForm").onsubmit = async e => {
+  e.preventDefault();
+  $("dPin").blur();
+  letGo();
+  try {
+    const d = driveSays = await askDrive({ op: "join" }, { "X-33541-Pin": $("dPin").value.normalize("NFKC").replace(/\D/g, "") });
+    if (d.key) { me = { key: d.key, n: 0, at: d.now, ms: 0 }; driveLoop(); }
+  } catch (err) { driveSays = { state: "lost", say: "The robot doesn't answer." }; }
+  drivePanel();
+};
+for (const b of $("dSpeed").children) b.onclick = () => { speed = +b.dataset.v; b.blur(); drivePanel(); };
+for (const b of $("dWay").children) b.onclick = () => { way = b.dataset.v; b.blur(); letGo(); drivePanel(); };
+function drivePanel() {
+  if (!last || !last.hdg) way = "robot";
+  $("dJoin").hidden = !!me;
+  $("dOn").hidden = !me;
+  const s = driveSays;
+  $("dSay").textContent = s ? s.say : last && last.active && last.op !== "33541: Computer Drive" ? "Now runs: " + last.op + ". This page can't drive it." : "";
+  $("dSay").className = s ? s.state : "";
+  for (const b of $("dSpeed").children) b.classList.toggle("on", +b.dataset.v === speed);
+  for (const b of $("dWay").children) { b.classList.toggle("on", b.dataset.v === way); b.disabled = b.dataset.v === "up" && !(last && last.hdg); }
+  $("dNote").textContent = (last && last.hdg ? "" : "The Pinpoint doesn't answer: only the robot's front works. ") + (me && me.ms ? "The robot answers in " + me.ms.toFixed(0) + " ms." + (me.ms > 150 ? " That is slow: drive slowly." : "") : "");
+}
+const typing = e => /INPUT|SELECT/.test(e.target.tagName);
+document.addEventListener("keydown", e => {
+  if (tab !== "drive") return;
+  if (e.code === "Space" && !(typing(e) && !me)) { e.preventDefault(); if (!e.repeat) stopDriving(); return; }
+  if (!me || e.ctrlKey || e.metaKey || e.altKey || !(KEYS[e.code] || /^Shift/.test(e.code))) return;
+  e.preventDefault();
+  if (!down.has(e.code)) { down.add(e.code); if (wake) wake(); }
+});
+document.addEventListener("keyup", e => { if (down.delete(e.code) && wake) wake(); });
+window.addEventListener("blur", letGo);                                                // the keys go to another window now
+document.addEventListener("visibilitychange", () => { if (document.hidden && me) stopDriving(); });
+window.addEventListener("pagehide", () => { if (me) stopDriving(); });
 
 // ---- setup
 let pendingStart = false;

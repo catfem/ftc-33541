@@ -187,6 +187,8 @@ public class RobotConstants {
      * so with nothing connected nothing is sent; false = the page and its data answer nothing.
      */
     public static boolean FIELD_VIEW_WEB = true;
+    /** Driving from the page ("33541: Computer Drive", web/WebDrive): without a fresh command for this long (ms) the robot stops. */
+    public static final int WEB_DRIVE_TIMEOUT_MS = 400;
     /** Driver Station map: trail of the last this many seconds. */
     public static double FIELD_MAP_TRAIL_S = 5.0;
 

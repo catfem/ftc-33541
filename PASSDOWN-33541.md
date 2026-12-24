@@ -7,6 +7,10 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 
 ## In one minute
 
+- **New, NOT on the robot yet:** 33541: Computer Drive, driving from the web page's Drive tab (README "Drive from a computer"). **Home only:** the rules forbid it at an event (R704, R901),
+  so it is an OpMode of its own and TeleOp / Auto don't know it. Tested on the PC only: 275 tests, and the real OpMode + page with a simulated robot, also with hanging Wi-Fi.
+  - **Try it first:** wheels off the floor, 30 %, one person at STOP: W, then let go; W, then switch the computer's Wi-Fi off: do the wheels stop within half a second? Then on the floor.
+  - The robot's Wi-Fi still has the default password: change it on the Manage page, else anybody near can open the page (driving needs the PIN).
 - **On the robot now:** commit `3f23cd5` (branch `team33541-auto-calibration`: everything below, with Auto Calibrate and Pit Check), installed 24 Dec 12:47 (hub and laptop file identical,
   app runs, both new OpModes registered, Pinpoint found). **Nothing in it that is newer than `0168938` was driven yet.** Not pushed. The Limelight is plugged in and answers (172.29.0.1), but
   the robot configuration `33541` has no `limelight` yet: without it the camera is not used **and does not rest between OpModes, so it stays hot.**
@@ -168,6 +172,7 @@ Since 23 Dec it shows the **proposed new shooter** ("New shooter in the 3D model
 | **33541 Shooter Test + Log** / **33541 Calibrate from latest log** | Step test, then the flywheel model from its log (START applies, STOP cancels) |
 | **33541: Pit Check** | Before every match: every part once, PASS / FAIL (installed 24 Dec, not tried yet) |
 | **33541: Auto Calibrate** | After every change to the mech, the pods or the motors: back flat on a wall, hold the right trigger, Y saves (installed 24 Dec, not tried yet) |
+| **33541: Computer Drive** | Home only: the web page drives the robot, with a PIN (new, not on the robot yet) |
 | **33541: Hardware Check** | One wheel at a time, shooter encoder |
 | **33541: RGB Test** / **33541: Color Sensor Test** / **Motor Test** | One part at a time |
 | ~~33541: Shooter Bot~~ | Hidden since 23 Dec (`@Disabled`). At START it sends `ballin` to the far end of its travel; today's gate arm only has room from 0 to ~0.2-0.25. TeleOp does everything it did. **The team decides if it is deleted** (with `BotShooter`, `BallServos`, `Feeder`; Hardware Check needs `BotShooter`) |

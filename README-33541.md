@@ -19,6 +19,7 @@ the shooter is on (A / Y), so a burst never waits for it.
 | **33541 Odometry Setup** | Once, all on gamepad 1: the robot drives itself while A is held (turns 3 times left and right, then ~20 in forward and left), you say if it went the right way, Y saves. Measures the 2 odometry pods, checks their plugs and the gyro (see "Drive, position and battery" below) |
 | **33541: Pit Check** | Before every match: every part once, PASS or FAIL with what was measured (see [Pit Check](#pit-check-24-dec-2026)) |
 | **33541: Auto Calibrate** | The robot measures odometry, gyro, its size, flywheel and supply timing by itself, and guides you through the rest (see [Auto Calibrate](#auto-calibrate-24-dec-2026)) |
+| **33541: Computer Drive** | **Home only, never at an event.** A computer on the robot's Wi-Fi drives the robot from the web page (see [Drive from a computer](#drive-from-a-computer-24-dec-2026)) |
 | **33541: Hardware Check, RGB Test, Color Sensor Test, Motor Test** | One part at a time |
 
 "33541: Shooter Bot", the older simple TeleOp, is hidden since 23 Dec (`@Disabled`): at START it would drive the ball gate's new arm
@@ -1477,6 +1478,7 @@ and the Auto hand it the pose, the trail and what the holds hold (a few microsec
   - **Live:** the field, the robot in its real size (thick edge = front, the intake), its trail, the counter hit's spot (green, dashed),
     the shot light and where a burst scores from (green area), x, y, heading, speed, what the drive does, battery, balls, loop time;
   - **Auto:** the autos, see [Auto](#auto-23-dec-2026);
+  - **Drive:** the computer drives the robot, see [Drive from a computer](#drive-from-a-computer-24-dec-2026);
   - **Setup:** where the robot stands at INIT, for a TeleOp without an auto before it.
 
   "Follow robot" zooms in on the robot, so a hit and the way back show inch by inch. Without a Limelight fix the robot counts from
@@ -1500,6 +1502,36 @@ the same Java code, and a simulated robot drives the auto you pick again and aga
 **The field drawing (23 Dec):** the hives' frame was drawn and checked a quarter turn wrong, across the hives. Now it is where the
 manual has it: each hive with its 2 cells stands on its own line along the field (red y −12.75, blue y +12.75, cells at x ±15.76), and the frame's
 two sides run the same way beyond them (y ±24.73). The alliance is decided by the side of that middle line (red: y below 0), not by x.
+
+## Drive from a computer (24 Dec 2026)
+
+**33541: Computer Drive** lets the web page's **Drive** tab drive the robot. Only the 4 wheels and the odometry: shooter, intake, supply, gate and
+flower arms are not touched. **Tested on the computer only: the real OpMode and page with a simulated robot.**
+
+**Never at an event** (manual TU14): signals to the robot may only come from the Driver Station device (R704.B), robot control data only through the
+Driver Station app (R704.D), and there may be only that one device (R901, R904). So it is an OpMode of its own: "33541 TeleOp" and "33541 Auto" don't
+know the page's commands (a test checks that), and at an event you simply don't pick it. `FIELD_VIEW_WEB = false` turns it off too.
+
+1. Robot on the floor, nobody near. **One person stays at the robot with the Driver Station: its STOP always stops it.**
+2. INIT and START "33541: Computer Drive". The Driver Station shows a **PIN**, new at every START.
+3. Computer on the robot's Wi-Fi, http://192.168.43.1:8080/33541, tab **Drive**, type the PIN.
+
+| Key | Does |
+|---|---|
+| W A S D (or arrow up / down) | drive |
+| Q E (or arrow left / right) | turn |
+| Shift | slow |
+| **Space** | **STOP** (the PIN is needed again) |
+
+With a mouse or a finger: drag the round pad to drive, the long one to turn. Speed 30 % (at the start), 50 % or 100 %. W is where the robot's front points,
+or up in the picture (needs the Pinpoint).
+
+**What stops the robot** (`web/WebDrive`): no fresh command for `WEB_DRIVE_TIMEOUT_MS` (0.4 s: bad Wi-Fi, page closed or in the background, computer
+asleep), Space or STOP on any page, B on gamepad 1, STOP on the Driver Station. After a break let go of all keys once, then it drives again. A command that
+hung in the Wi-Fi is known to be old and moves nothing. Gamepad 1's sticks always win over the computer. At 100 % the robot can still go ~2 ft before the
+0.4 s are over: use 30 % until you know your Wi-Fi (the page says how fast the robot answers).
+
+**Without the robot:** `gradlew.bat :TeamCode:fieldViewPreview --args="drive"`, then http://127.0.0.1:8033/33541. The PIN is printed in the terminal.
 
 ## Auto (23 Dec 2026)
 
@@ -1981,7 +2013,7 @@ Test: `node tools/replay/test_replay.cjs robot-logs\2026-12-23`.
 | `pit/` | `PitCheck` (steps, buttons, result), `PitSteps` (what is good for each part): no hardware in it, so it is tested on the computer |
 | `calib/` | Auto Calibrate: `Calibration` (order, result), `DriveCalibration`, `FlywheelCalibration`, `SupplyTiming`, `HandParts` (what needs a person), `Item` (every number it can change, with its limits), `CalibrationStore` (save, undo) |
 | `opmodes/` | The OpModes above; `FeedControl` = the trigger logic shared by TeleOp, the test and Auto |
-| `web/` | `FieldView` (live pose, trail, the Driver Station map, the page's data), `FieldViewWeb` (the page on the Control Hub's web server; the page itself is `TeamCode/src/main/assets/fieldview33541.html`) |
+| `web/` | `FieldView` (live pose, trail, the Driver Station map, the page's data), `WebDrive` (driving from the page: PIN, what stops it), `FieldViewWeb` (the page on the Control Hub's web server; the page itself is `TeamCode/src/main/assets/fieldview33541.html`) |
 
 Every run logs each loop to `/sdcard/FIRST/data/33541_shooter_<time>.csv`, and one row per pollen
 (aim, trim, speed, gap, supply hold, restart → hit, early stop) plus every report to
