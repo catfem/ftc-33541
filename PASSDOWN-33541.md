@@ -7,7 +7,8 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 
 ## In one minute
 
-- **On the robot now:** commit `8720289` (branch `team33541-auto-calibration`), installed 24 Dec 15:04 over `d8a8cdc` (hub and laptop file identical, md5 f6ab783a). Not pushed.
+- **On the robot now:** commit `4eaafb4` (branch `team33541-auto-calibration`), installed 24 Dec 15:44 over `8720289` (15:04; hub and laptop file identical, md5 547f580d). Not pushed. Only difference: both flower arms go down to 0.63.
+- **`limelight` is in the robot configuration since 24 Dec 15:22.** 8 runs with `8720289` from 15:06 to 15:43, those from 15:23 on with that configuration: logs on the hub, not read yet.
 - **New in it, not tried yet (24 Dec afternoon).** 296 tests, all simulators, and the real TeleOp, Auto and Computer Drive on a fake robot:
   - **Shooter:** no more false supply stops before a pollen (3.8 -> 0.6 in a real burst, replayed). README "No false stops". The rest of the slow shots is the battery and a flywheel that got ~2.5 % heavier to turn: **charge, and check if it rubs.**
   - **Auto aim** looks straight at the hive and aims ahead only while the trigger is held: smoother driving. README "Auto aim".
@@ -19,7 +20,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
   - **Try it first:** a full battery, robot at the wall, 5 bursts, each reported. Then auto aim on and drive slowly around the hive.
 - **Also new in it, not tried yet: the camera is trusted for the starting point** (README "Limelight: the hive's tags"). A sure camera says where the robot starts, in TeleOp and Auto; when it isn't
   sure, it isn't used and the pods go on alone. The heading stays the gyro's. Its own error is kept in `33541_camera.txt`. Tested on the PC only: 285 tests, and the real TeleOp and Auto with a fake Limelight.
-  - **It does nothing until `limelight` is in the robot configuration.**
+  - It needs `limelight` in the robot configuration (there since 24 Dec 15:22).
   - **Try it first:** INIT TeleOp flat on the wall, facing the hive with its cell up: "x 64" or "x -64" and "reads about +2.4 in". STOP, pull the robot 3 in off the wall, INIT again: it must say about
     x 61 (or -61) and "The camera moved the start: about 3 in". Then cover the camera: "no hive tags", and the position must stay.
   - The auto now drives to its path from where the camera sees the robot: first time at half speed.
@@ -30,7 +31,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
   - The robot's Wi-Fi still has the default password: change it on the Manage page, else anybody near can open the page (driving needs the PIN).
 - **Before it:** commit `3f23cd5` (everything below, with Auto Calibrate and Pit Check), installed 24 Dec 12:47. TeleOp ran with it on 24 Dec 13:14:48 to 13:15:29, the first run of anything newer than
   `0168938` (log read: README "No false stops"). The Limelight is plugged in and answers (172.29.0.1), but
-  the robot configuration `33541` has no `limelight` yet (looked again 24 Dec 15:05): without it the camera is not used **and does not rest between OpModes, so it stays hot.**
+  the robot configuration `33541` had no `limelight` until 24 Dec 15:22: without it the camera is not used **and does not rest between OpModes, so it stays hot.**
 - **Installed 24 Dec, not tried yet:** 33541: Auto Calibrate (README "Auto Calibrate"). The robot measures odometry, gyro,
   its size, flywheel and supply timing by itself and guides a person through the rest. Tested on the PC only: 263 tests, and the whole OpMode once with simulated hardware.
   - The forward pod counts backward again (step 2 below), so the odometry part should run through. If it still stops with "forward pod ...", the pod is bad again.
