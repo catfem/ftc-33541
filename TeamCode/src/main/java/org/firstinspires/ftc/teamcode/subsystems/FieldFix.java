@@ -44,7 +44,7 @@ public class FieldFix {
     private double sumC = 0, sumS = 0, sumHigh = 0, off = 0, moved = 0, movedDeg = 0;
     private double firstRot = 0, minTurn, maxTurn, minX, maxX, minY, maxY, minHigh, maxHigh;
     private double[] says = null;
-    private String doubt = null;
+    private String doubt = null, notFirst = null;            // notFirst: why its place at the start isn't used
 
     /**
      * Where the robot stands at INIT (null: back on the wall, facing a hive). onlyNear (Auto): the tags may move it by LL_AUTO_IN at
@@ -68,6 +68,7 @@ public class FieldFix {
 
     private void fromTheStart() {
         onField = elsewhere = false;
+        notFirst = null;
         rot = x = y = moved = movedDeg = 0;
         facing = apart = 0;
         off = 0;
@@ -102,7 +103,10 @@ public class FieldFix {
             return false;
         }
         double h = tags.getHeading();
-        if (!onField) return !Double.isNaN(h) && collect(tags, ox, oy, oh, sag) && first(tags, ox, oy, oh, atInit);
+        if (!onField) {
+            doubt = notFirst;
+            return !Double.isNaN(h) && collect(tags, ox, oy, oh, sag) && first(tags, ox, oy, oh, atInit);
+        }
         double[] p = tags.robotAt(oh + rot, tooFar);
         double ex = p[0] - toX(ox, oy), ey = p[1] - toY(ox, oy);
         off = Math.hypot(ex, ey);
@@ -180,7 +184,9 @@ public class FieldFix {
         again();
         double[] near = null;
         double best = in;
-        for (double[] s : start != null ? new double[][]{{start.x, start.y, start.heading}} : walls()) {
+        double[] spot = start == null ? null : new double[]{start.x, start.y, start.heading};
+        if (byWall && spot != null && !onWall(spot)) spot = null;                    // the driver says it is at the wall, whatever the page says
+        for (double[] s : spot != null ? new double[][]{spot} : walls()) {
             if (Math.abs(wrap(seen - turned - s[2])) > Math.toRadians(deg)) continue;
             double c = Math.cos(s[2]), n = Math.sin(s[2]), sx = s[0] + ox * c - oy * n, sy = s[1] + ox * n + oy * c;
             double[] p = tags.robotAt(oh + s[2], tooFar);
@@ -191,18 +197,13 @@ public class FieldFix {
         boolean wall = near != null && atInit && onWall(near) && Math.abs(wrap(seen - turned - near[2])) <= Math.toRadians(LL_START_DEG);
         if (wall && !taught) learn(tags, oh, near, seen, up, sag);
         else if (sag) {
-            doubt = "the tags look higher or lower than before: did the camera move in its mount? INIT with the back on the wall sets it again";
-            unsure++;
-            return false;
+            return notUsed("the tags look higher or lower than before: did the camera move in its mount? INIT with the back on the wall sets it again");
         }
         double cam = seen - turned;
         if (near == null) {
             double[] p = tags.robotAt(cam + oh, tooFar);
-            if (outside(p[0], p[1], cam + oh)) {
-                doubt = "it would stand outside the field";
-                unsure++;
-                return false;
-            }
+            if (byWall) return notUsed("the robot stands at the wall, the camera says x " + Math.round(p[0]) + ", y " + Math.round(p[1]) + ": check its mount");
+            if (outside(p[0], p[1], cam + oh)) return notUsed("it would stand outside the field");
             says = new double[]{p[0], p[1], wrap(cam + oh)};
             elsewhere = true;
             if (start != null) {
@@ -210,11 +211,13 @@ public class FieldFix {
                 movedDeg = Math.toDegrees(wrap(cam - start.heading));
             }
             if (onlyNear) return false;
+            doubt = notFirst = null;
             turnTo(cam);
             put(p, ox, oy);
             return true;
         }
         elsewhere = false;
+        doubt = notFirst = null;
         facing = start != null ? 0 : near[1] > 0 ? 1 : -1;
         turnTo(Math.abs(wrap(cam - near[2])) <= Math.toRadians(LL_START_DEG) ? near[2] : cam);
         double[] p = tags.robotAt(oh + rot, tooFar);
@@ -222,6 +225,12 @@ public class FieldFix {
         movedDeg = Math.toDegrees(wrap(rot - near[2]));
         put(p, ox, oy);
         return true;
+    }
+
+    private boolean notUsed(String why) {
+        doubt = notFirst = why;
+        unsure++;
+        return false;
     }
 
     /** The robot stands at INIT where its back is on the wall: what is the camera's error? Once per INIT. */

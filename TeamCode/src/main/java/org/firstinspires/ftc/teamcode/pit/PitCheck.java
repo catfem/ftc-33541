@@ -48,7 +48,10 @@ public final class PitCheck {
         if (backNow) {
             go(Math.max(0, at - 1), t);
         } else if (nextNow) {
-            if (step.mark == Mark.OPEN) step.skip(step.measured);
+            if (step.mark == Mark.OPEN) {
+                step.skip(step.measured);
+                step.leftOut = true;
+            }
             go(at + 1, t);
         } else if (againNow && !step.moves) {
             step.mark = Mark.OPEN;
@@ -146,11 +149,13 @@ public final class PitCheck {
         return -1;
     }
 
-    /** The whole check in one line. */
+    /** The whole check in one line. READY: every step passed, or had nothing to check. */
     public String getResult() {
         int failed = count(Mark.FAIL), skipped = count(Mark.SKIPPED), open = count(Mark.OPEN);
+        boolean leftOut = false;
+        for (PitStep step : steps) leftOut |= step.leftOut;
         String rest = (skipped > 0 ? ", " + skipped + " skipped" : "") + (open > 0 ? ", " + open + " not done" : "");
-        return failed > 0 ? failed + " FAILED" + rest : open > 0 ? "NOT DONE: " + count(Mark.PASS) + " passed" + rest
+        return failed > 0 ? failed + " FAILED" + rest : open > 0 || leftOut ? "NOT DONE: " + count(Mark.PASS) + " passed" + rest
                 : "READY: " + count(Mark.PASS) + " passed" + rest;
     }
 

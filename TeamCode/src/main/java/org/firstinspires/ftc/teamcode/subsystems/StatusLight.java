@@ -25,7 +25,7 @@ public class StatusLight {
         SHOOT("green", null, "a burst scores from here: the math and the camera agree"),
         MATH_ONLY("yellow", null, "the math says a burst scores from here, the camera doesn't confirm it"),
         NO_SHOT("red", null, "no burst scores from here"),
-        UNKNOWN("yellow", "off", "it doesn't know if it can score from here: no position"),
+        UNKNOWN("yellow", "off", "it doesn't know if it can score from here: no position, or no spot for this speed"),
         OFF("off", null, "off (SHOT_LIGHT_ON = false)");
 
         public final String color, second, means;

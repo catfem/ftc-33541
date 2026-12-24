@@ -4,6 +4,7 @@ import org.firstinspires.ftc.teamcode.web.FieldStart;
 import org.firstinspires.ftc.teamcode.web.FieldView;
 
 import java.util.Locale;
+import java.util.function.Supplier;
 
 import static org.firstinspires.ftc.teamcode.RobotConstants.*;
 
@@ -28,11 +29,15 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  */
 public class ShotLight {
 
-    private String state = "";
+    /**
+     * What it says, put together only when somebody reads it (ten times a second). String.format is slow, and the loop runs up to 200
+     * times a second: these words took a quarter of its computing time (24 Dec 2026).
+     */
+    private Supplier<String> state = () -> "";
     private double vx = 0, vy = 0;                           // the robot's speed (forward, left, in/s) for the light
     private boolean green = false;
-    /** Why the camera doesn't confirm the place (Localizer.getCameraDoubt), "" = it does, or nobody asks it. */
-    private String cameraDoubt = "";
+    /** Why the camera doesn't confirm the place (Localizer.getCameraDoubt), null = it does, or nobody asks it. */
+    private Supplier<String> cameraDoubt = null;
     /** The cell that is NOT up at the start of a match. */
     private boolean farSide;
     private boolean blueAlliance;
@@ -72,10 +77,10 @@ public class ShotLight {
     boolean isFarSide() { return farSide; }
 
     /** The math and the camera agree: a burst scores from here. */
-    public boolean isGreen() { return green && cameraDoubt.isEmpty(); }
+    public boolean isGreen() { return green && cameraDoubt == null; }
     public StatusLight.Sign getSign() {
         return !SHOT_LIGHT_ON ? StatusLight.Sign.OFF : zone == null ? StatusLight.Sign.UNKNOWN : !green ? StatusLight.Sign.NO_SHOT
-                : cameraDoubt.isEmpty() ? StatusLight.Sign.SHOOT : StatusLight.Sign.MATH_ONLY;
+                : cameraDoubt == null ? StatusLight.Sign.SHOOT : StatusLight.Sign.MATH_ONLY;
     }
 
     /**
@@ -208,8 +213,8 @@ public class ShotLight {
     public void update(Localizer loc, double startRpm, boolean byDistance, double shortRpm) {
         green = false;
         zone = null;
-        if (!SHOT_LIGHT_ON) { state = "off (SHOT_LIGHT_ON = false)"; return; }
-        if (!loc.hasPose()) { state = "YELLOW: no position (check Pinpoint and Odometry Setup)"; return; }
+        if (!SHOT_LIGHT_ON) { state = () -> "off (SHOT_LIGHT_ON = false)"; return; }
+        if (!loc.hasPose()) { state = () -> "YELLOW: no position (check Pinpoint and Odometry Setup)"; return; }
         boolean fixed = loc.isOnField();
         vx = loc.getVx();
         vy = loc.getVy();
@@ -217,17 +222,18 @@ public class ShotLight {
                 fixed ? loc.getY() : loc.getOdomY(), fixed ? loc.getHeading() : loc.getOdomHeading(), fixed, FieldView.getStart());
         else updatePreset(startRpm, fixed ? loc.getX() : loc.getOdomX(), fixed ? loc.getY() : loc.getOdomY(),
                 fixed ? loc.getHeading() : loc.getOdomHeading(), fixed, FieldView.getStart());
-        confirm(SHOT_LIGHT_NEEDS_CAMERA ? loc.getCameraDoubt() : "");
+        confirm(!SHOT_LIGHT_NEEDS_CAMERA || loc.isCameraSure() ? null : loc::getCameraDoubt);
     }
 
-    /** @param doubt why the camera doesn't confirm the robot's place, "" = it does */
-    void confirm(String doubt) {
+    /** @param doubt why the camera doesn't confirm the robot's place, null = it does */
+    void confirm(Supplier<String> doubt) {
         cameraDoubt = doubt;
-        if (green && !doubt.isEmpty()) state = "YELLOW: only the math says yes, the camera doesn't confirm it (" + doubt + ") | " + state;
+        if (!green || doubt == null) return;
+        Supplier<String> math = state;
+        state = () -> "YELLOW: only the math says yes, the camera doesn't confirm it (" + doubt.get() + ") | " + math.get();
     }
 
     void updatePreset(double rpm, double x, double y, double heading, boolean fieldFix, FieldStart start) {
-        String name = presetName(fieldFix, start);
         double[] speeds = SimShotDatabase.RPM;
         int closest = -1;
         double bestDifference = Double.POSITIVE_INFINITY;
@@ -241,13 +247,14 @@ public class ShotLight {
         if (closest < 0) {
             green = false;
             zone = null;
-            state = "YELLOW: " + name + (Double.isNaN(rpm) ? " | select A or Y"
+            state = () -> "YELLOW: " + presetName(fieldFix, start) + (Double.isNaN(rpm) ? " | select A or Y"
                     : String.format(Locale.US, " | no good spot at %.0f rpm (there are at %.0f-%.0f)",
                             rpm, speeds[0], speeds[speeds.length - 1]));
             return;
         }
         int table = 2 * closest + (farSide ? 1 : 0);
-        show(name + String.format(Locale.US, " %.0f rpm", speeds[closest]), presetZone(
+        double speed = speeds[closest];
+        show(() -> presetName(fieldFix, start) + String.format(Locale.US, " %.0f rpm", speed), presetZone(
                 fieldPose(x, y, heading, fieldFix, start), SimShotDatabase.ARCS[table], SimShotDatabase.SPOTS[table]));
     }
 
@@ -256,16 +263,17 @@ public class ShotLight {
         int cell = farSide ? 1 : 0;
         double[] pose = fieldPose(x, y, heading, fieldFix, start);
         DrivingShot d = driving(pose, vx, vy);
-        show(presetName(fieldFix, start) + String.format(Locale.US, " %.0f rpm for here", rpm), presetZone(
+        show(() -> presetName(fieldFix, start) + String.format(Locale.US, " %.0f rpm for here", rpm), presetZone(
                 new double[]{d.speedX, d.speedY, pose[2]}, SimShotDatabase.ANY_ARCS[cell], SimShotDatabase.ANY_SPOTS[cell]));
         if (green && d.in < SHOT_WALK_IN) {
             green = false;
-            state = "RED: driving this fast this way, few go in from here";
+            state = () -> "RED: driving this fast this way, few go in from here";
         }
         if (green && shortRpm > SHOT_LIGHT_SHORT_RPM) {
             green = false;
-            state = String.format(Locale.US, "RED: this battery is %.0f rpm short of the %.0f rpm needed here | easier at %.0f in (now %.0f)",
-                    shortRpm, rpm, zone.radius, zone.distance);
+            ShotZone here = zone;
+            state = () -> String.format(Locale.US, "RED: this battery is %.0f rpm short of the %.0f rpm needed here | easier at %.0f in (now %.0f)",
+                    shortRpm, rpm, here.radius, here.distance);
         }
     }
 
@@ -280,25 +288,26 @@ public class ShotLight {
                 cellX, side * SimShotDatabase.RED_INIT_Y, cellX > 0 ? 0 : Math.PI, true, arcs, spots);
     }
 
-    private void show(String name, ShotZone current) {
+    private void show(Supplier<String> name, ShotZone current) {
         zone = current;
-        double turn = Math.toDegrees(zone.turn);
-        green = zone.inZone;
-        state = String.format(Locale.US,
-                "%s: %s | %s | range %.1f in (%.1f-%.1f), approach %+.0f deg, %s %+.0f deg",
-                green ? "GREEN" : "RED", name, green ? "IN ZONE" : "OUTSIDE",
-                zone.distance, zone.low, zone.high, Math.toDegrees(zone.approach),
-                Math.abs(turn) <= SHOT_LIGHT_ANGLE_DEG ? "aligned" : "turn", turn);
+        green = current.inZone;
+        state = () -> {
+            double turn = Math.toDegrees(current.turn);
+            return String.format(Locale.US, "%s: %s | %s | range %.1f in (%.1f-%.1f), approach %+.0f deg, %s %+.0f deg",
+                    current.inZone ? "GREEN" : "RED", name.get(), current.inZone ? "IN ZONE" : "OUTSIDE",
+                    current.distance, current.low, current.high, Math.toDegrees(current.approach),
+                    Math.abs(turn) <= SHOT_LIGHT_ANGLE_DEG ? "aligned" : "turn", turn);
+        };
     }
 
     public void publishView(boolean shooterOn) {
-        FieldView.setShot(getSign().color, state, shooterOn, zone);
+        FieldView.setShot(getSign().color, state.get(), shooterOn, zone);
     }
 
     /** One line for the Driver Station. */
     public String describe() {
         // The web page gets the same point and heading as numbers in the zone.
-        return zone == null ? state : state + String.format(Locale.US, " | best spot near you (%.1f, %.1f), about %.1f of 4 go in",
+        return zone == null ? state.get() : state.get() + String.format(Locale.US, " | best spot near you (%.1f, %.1f), about %.1f of 4 go in",
                 zone.pointX, zone.pointY, zone.expected);
     }
 

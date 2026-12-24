@@ -28,6 +28,16 @@ public class FieldViewTest {
         assertEquals(60, FieldView.getStart().x, 0);
     }
 
+    /** The next OpMode, before its START: the last run's spot is over, only the page still shows it. */
+    @Test public void theLastRunsSpotEndsWithIt() {
+        FieldView.begin("Auto", new FieldStart(-36.5, -59, Math.PI));
+        FieldView.end();
+        assertNull(FieldView.getStart());
+        assertTrue(FieldView.json(-1, 0).contains("\"at\":{\"x\":-36.5,"));
+        FieldView.setStart(FieldStart.parse("60,-50,180"));
+        assertEquals(60, FieldView.getStart().x, 0);
+    }
+
     @Test public void theListOfAutosAndAPlan() {
         String all = FieldView.autosJson();
         assertTrue(all, all.contains("\"name\":\"Tip + park\"") && all.contains("\"score\":\"tip, leave, park: 28 points\"") && all.contains("\"things\":[[0,-24.7,"));

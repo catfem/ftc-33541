@@ -24,6 +24,8 @@ public abstract class PitStep {
 
     Mark mark = Mark.OPEN;
     String measured = "";
+    /** A person went on without it: not done (one that has nothing to check skips itself). */
+    boolean leftOut = false;
 
     protected PitStep(String name, String task, String eyes, boolean moves) {
         this.name = name;
@@ -54,6 +56,7 @@ public abstract class PitStep {
     protected final void show(String measured) { this.measured = measured; }
 
     private boolean set(Mark mark, String measured) {
+        leftOut = false;
         this.mark = mark;
         this.measured = measured;
         return true;

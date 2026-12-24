@@ -33,11 +33,11 @@ public final class FieldView {
 
     // Web handler publishes a complete immutable placement for the OpMode thread.
     private static volatile FieldStart placed;
-    /** This run's own: the auto's INIT spot, or where Auto ended (for the TeleOp after it). */
+    /** This run's own: the auto's INIT spot, or where Auto ended (for the TeleOp after it). The page shows it until the next run. */
     private static volatile FieldStart known;
-    /** Where the robot stood at INIT, null = nobody said. */
+    /** Where the robot stood at INIT, null = nobody said. Between two runs: what the page says, not the last run's spot. */
     public static FieldStart getStart() {
-        FieldStart own = known;
+        FieldStart own = active ? known : null;
         return own != null ? own : placed;
     }
 
@@ -84,7 +84,7 @@ public final class FieldView {
     private static long seq = 0;                 // trail points kept this run; the newest is seq - 1
     private static int run = 0;                  // +1 at every OpMode start and frame jump
     private static long runStartNs = System.nanoTime(), lastPubNs = 0;
-    private static boolean active = false;
+    private static volatile boolean active = false;
     private static String opMode = "";
 
     private static boolean pos, hdg, setUp, onField;

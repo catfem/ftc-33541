@@ -17,6 +17,7 @@ import java.util.Locale;
 public class PathLog {
 
     private BufferedWriter out;
+    private final CsvLine line = new CsvLine();
 
     public PathLog(File dir) {
         //noinspection ResultOfMethodCallIgnored
@@ -36,9 +37,12 @@ public class PathLog {
                     String doing, double rpm, double aim, int hits, int balls) {
         if (out == null) return;
         try {
-            out.write(String.format(Locale.US, "%.3f,%s,%.3f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.1f,%.1f,%.1f,%.3f,%.3f,%.3f,%.3f,%.2f,%.2f,%.2f,%.2f,%.2f,%s,%.0f,%.0f,%d,%d\n",
-                    t, state, done, off, pose[0], pose[1], Math.toDegrees(pose[2]), target[0], target[1], Math.toDegrees(target[2]), wanted,
-                    vf, vl, w, power[0], power[1], power[2], volts, fixes[0], fixes[1], fixes[2], fixes[3], doing, rpm, aim, hits, balls));
+            line.clear().add(t, 3).add(state).add(done, 3).add(off, 2).add(pose[0], 2).add(pose[1], 2).add(Math.toDegrees(pose[2]), 2)
+                    .add(target[0], 2).add(target[1], 2).add(Math.toDegrees(target[2]), 2).add(wanted, 1).add(vf, 1).add(vl, 1).add(w, 3)
+                    .add(power[0], 3).add(power[1], 3).add(power[2], 3).add(volts, 2);
+            for (int i = 0; i < 4; i++) line.add(fixes[i], 2);
+            out.write(line.add(doing).add(rpm, 0).add(aim, 0).add(hits).add(balls).toString());
+            out.write('\n');
         } catch (IOException e) {
             out = null;
         }

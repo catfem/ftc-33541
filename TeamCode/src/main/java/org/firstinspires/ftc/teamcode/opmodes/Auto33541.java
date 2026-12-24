@@ -221,6 +221,7 @@ public class Auto33541 extends LinearOpMode {
         int stop = -1;                                                     // the stop the next numbers are for
         double[] planned = {Double.NaN, Double.NaN};
         StringBuilder shots = new StringBuilder();
+        String words = "";
         boolean wrongWay = false;
         while (opModeIsActive() && clock.seconds() < AUTO_STOP_S && !wrongWay
                 && (follower.getState() == PathFollower.State.DRIVING || follower.getState() == PathFollower.State.AT_STOP)) {
@@ -294,15 +295,16 @@ public class Auto33541 extends LinearOpMode {
             log.log(t, wrongWay ? "WRONG_WAY" : loc.hasPose() ? follower.getState().name() : "NO_POSITION", follower.getDone(), follower.getOff(), pose,
                     follower.getTarget(), follower.getWantedIps(), loc.getVx(), loc.getVy(), loc.getOmega(), power, robot.getVoltage(), loc.getFixes(),
                     events.describe(), robot.shooter.getCurrentRpm(), burst.getCurrentAim(), burst.getNextBall(), balls);
-            String state = wrongWay ? "stopped: " + loc.getPods().describe() : loc.hasPose() || atStop ? follower.describe() : "waiting: no position (Pinpoint)";
-            state += " | " + events.describe();
-            loc.publishView(state);
+            boolean tell = sinceTold.seconds() >= 0.1;                     // the words cost time: ten times a second is enough
+            if (tell) words = (wrongWay ? "stopped: " + loc.getPods().describe() : loc.hasPose() || atStop ? follower.describe() : "waiting: no position (Pinpoint)")
+                    + " | " + events.describe();
+            loc.publishView(words);
             FieldView.setRobot(robot.getVoltage(), balls, robot.light.getSign());
-            if (sinceTold.seconds() < 0.1) continue;                       // the words cost time: ten times a second is enough
+            if (!tell) continue;
             sinceTold.reset();
             robot.shotLight.publishView(robot.shooter.isEnabled());
             telemetry.addData(auto.name, "%.1f of 30 s", t);
-            telemetry.addData("Path", state);
+            telemetry.addData("Path", words);
             telemetry.addData("On the field", "x %.1f  y %.1f in  %.0f deg", pose[0], pose[1], Math.toDegrees(Localizer.wrap(pose[2])));
             if (plan.bursts() > 0) telemetry.addData("Shooter", feed.spinWait ? burst.spinUpStatus(feed.sinceTrigger()) : robot.shooter.getStatus());
             telemetry.addData("Balls", robot.balls.getStatus());

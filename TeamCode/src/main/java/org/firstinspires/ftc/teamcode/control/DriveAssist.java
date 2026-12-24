@@ -224,9 +224,9 @@ public class DriveAssist {
             if (sum > room) { fwd *= room / sum; left *= room / sum; }
             f = fwd;
             s = -left;
-            state = String.format(Locale.US, "HOLDING spot (%.1f in off%s%s)%s", off, shooting ? ", gentle: shooting" : "",
-                    spot.isFieldUsed() ? "" : ", pods only",
-                    blind ? " | can't push back: a pod counts nothing that way (see Pods)"
+            long tenths = Math.round(10 * off);                // every loop, also for the log: without String.format, which is slow
+            state = "HOLDING spot (" + tenths / 10 + "." + tenths % 10 + " in off" + (shooting ? ", gentle: shooting" : "")
+                    + (spot.isFieldUsed() ? "" : ", pods only") + ")" + (blind ? " | can't push back: a pod counts nothing that way (see Pods)"
                             : pinStage == 1 ? " | pressing on something? check 1: push nothing"
                             : pinStage == 2 ? " | pressing on something? check 2: back off" : "");
         } else {

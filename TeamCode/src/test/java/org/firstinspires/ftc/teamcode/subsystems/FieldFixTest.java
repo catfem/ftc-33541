@@ -216,6 +216,24 @@ public class FieldFixTest {
         assertEquals(0, s.fix.getMoved()[0], 2);
     }
 
+    /** ... and that the camera is wrong: knocked sideways or far off, it is not believed. */
+    @Test
+    public void atTheWallTheDriversWordCountsMoreThanAKnockedCamera() {
+        CameraSim s = putDown(2, 0, 0);
+        s.yawOff += 20;                                                               // degrees
+        s.fix.setByWall();
+        for (int i = 0; i < 200; i++) s.step(0, 0, 0);
+        assertFalse(s.fix.isOnField());
+        assertEquals("the start spot", 64.05, s.pose()[0], 0.01);
+        assertTrue(s.fix.getDoubt(), s.fix.getDoubt().contains("check its mount"));
+        s = putDown(2, 0, 0);                                                         // an old spot on the web page, but it stands at the wall
+        s.fix.setStart(new FieldStart(40, -40, Math.PI / 2), false);
+        s.fix.setByWall();
+        for (int i = 0; i < 60; i++) s.step(0, 0, 0);
+        assertTrue(s.fix.isOnField());
+        assertEquals(64.05, s.pose()[0], 0.6);
+    }
+
     /** One tag, a pattern that doesn't fit, tags at another height, a place outside the field: nothing moves. */
     @Test
     public void whatItIsNotSureOfDoesNotCount() {

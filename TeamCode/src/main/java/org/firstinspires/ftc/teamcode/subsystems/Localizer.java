@@ -401,18 +401,26 @@ public class Localizer {
     public double[] getElsewhere() { return fix.getElsewhere(); }
     public boolean hasCamera() { return limelight != null; }
 
-    /** Why the camera doesn't confirm where the robot is now, "" = it does: a sure picture just now, at the same place (LL_AGREE_*). */
+    /** The camera confirms where the robot is now: a sure picture just now, at the same place (LL_AGREE_*). */
+    public boolean isCameraSure() { return limelight != null && confirms(fix, clock.seconds() - fixT); }
+
+    static boolean confirms(FieldFix fix, double age) {
+        return fix.isOnField() && !fix.isApart() && age <= LL_AGREE_S && fix.getOff() <= LL_AGREE_IN;
+    }
+
+    /** Why it doesn't, "" = it does. For people: isCameraSure() is quicker. */
     public String getCameraDoubt() {
         if (limelight == null) return "no camera \"" + LIMELIGHT_NAME + "\" in the configuration";
         return cameraDoubt(fix, clock.seconds() - fixT);
     }
 
     static String cameraDoubt(FieldFix fix, double age) {
+        if (confirms(fix, age)) return "";
         String why = fix.getDoubt() == null ? "" : ": " + fix.getDoubt();
         if (!fix.isOnField()) return "it hasn't found the robot's place yet" + why;
         if (fix.isApart()) return String.format(Locale.US, "it sees the robot %.0f in from there", fix.getOff());
         if (age > LL_AGREE_S) return String.format(Locale.US, "not sure for %.0f s%s", age, why);
-        return fix.getOff() > LL_AGREE_IN ? String.format(Locale.US, "it sees the robot %.1f in from there", fix.getOff()) : "";
+        return String.format(Locale.US, "it sees the robot %.1f in from there", fix.getOff());
     }
 
     /** For the log: {x, y, heading (deg) of the robot from the last picture alone, how much too high its tags look (in), how many (below 0: seen, but not sure), 1 = on the field}. */

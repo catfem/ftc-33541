@@ -503,6 +503,15 @@ public class PitCheckTest {
         assertEquals("NOT DONE: 0 passed, 2 not done", check.getResult());
         next();
         next();
+        assertEquals("NOT DONE: 0 passed, 2 skipped", check.getResult());
+    }
+
+    @Test
+    public void whatIsNotFittedDoesNotCount() {
+        start(PitSteps.missing("Limelight", "limelight", true), PitSteps.missing("Light", "rgb", true));
+        next();
+        next();
+        assertTrue(check.isDone());
         assertEquals("READY: 0 passed, 2 skipped", check.getResult());
     }
 }

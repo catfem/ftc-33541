@@ -45,6 +45,7 @@ public class ComputerDrive33541 extends LinearOpMode {
                 : !drive.isAvailable() ? drive.getMissing() + " not in the robot configuration" : "";
         String page = "http://192.168.43.1:8080" + FieldViewWeb.PAGE;
         while (opModeInInit()) {
+            localizer.setStart(FieldView.getStart(), false);
             localizer.update();
             if (sinceTold.seconds() >= 0.25) {
                 sinceTold.reset();
