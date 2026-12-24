@@ -44,7 +44,7 @@ far past its range (`BallServos`).
 | dpad up / down | All 4 pollen 50 rpm faster / slower, on top of the planned speeds (the A / Y window stays; A or Y again = back to 0) |
 | Right trigger | Shooter off: load (intake + supply). Shooter on: a burst (below). Hold it until all 4 pollen are out. Turning the shooter on while loading starts a fresh spin-up wait: the supply never feeds before the flywheel is ready. **While the left stick drives, the robot turns to the hive by itself and each pollen waits until it is aimed** ([Shooting while driving](#shooting-while-driving-23-dec-night)). In a burst the intake gives the last pollen a short push ("Intake push") |
 | Left trigger | Reverse (unjam) |
-| X | Flowers (`flower1`, `flower2`, opposite ways) up / down. Down: 0.63 for both (`FLOWER_1_DOWN`, `FLOWER_2_DOWN`; the same since the servo was fixed, 24 Dec), held. Up: 0, driven there and released after 1 s (`FLOWER_HOLD_UP` = true: held). Both go up at START, nothing moves at INIT |
+| X | Flowers (`flower1`, `flower2`, opposite ways) up / down. Down: 0.66 for both (`FLOWER_1_DOWN`, `FLOWER_2_DOWN`; the same since the servo was fixed, 24 Dec), held. Up: 0, driven there and released after 1 s (`FLOWER_HOLD_UP` = true: held). Both go up at START, nothing moves at INIT |
 | Right stick click | Driver Station screen: short / with all details |
 | Right bumper (tap) | Auto aim on/off: turns the robot to the hive cell selected on gamepad 2 and stays on it, see [Auto aim](#auto-aim-22-dec-2026) |
 | START (tap, alone) | Speed by distance on/off (on at every INIT): the A speed follows how far the robot is from the hive, see [Shot light](#shot-light-21-dec-2026) |
@@ -2012,7 +2012,7 @@ mirrored, everything would look right to the robot.
 | Supply timing (`POLLEN_TRAVEL_S`) | the last full bursts in the logs on the hub, 12 or more; changed only if off by more than 15 ms | robot |
 | Pod counts per mm (`ODO_TICKS_PER_MM`) | drives 48 in out, **you measure with a tape** | both |
 | Color sensor (`COLOR_BALL_IN`) | nothing in front, then a pollen | both |
-| Gate and flower arms (`BALLIN_BRAKE`, `BALLIN_OPEN`, `FLOWER_*_DOWN`) | you move the servo in steps of 0.01 and look. Gate never above 0.25, arms never further down than on 22 Dec | you |
+| Gate and flower arms (`BALLIN_BRAKE`, `BALLIN_OPEN`, `FLOWER_*_DOWN`) | you move the servo in steps of 0.01 and look. Gate never above 0.25, arms never further down than the team had them (0.68 / 0.66) | you |
 | Camera mount | nothing to do: INIT with the back flat on the wall learns it; after moving the camera hold gamepad 1's left stick down there (see "Limelight: the hive's tags") | robot |
 
 ### What stays by hand, and why

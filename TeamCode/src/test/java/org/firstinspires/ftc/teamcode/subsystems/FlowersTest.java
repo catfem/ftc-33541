@@ -10,6 +10,8 @@ import com.qualcomm.robotcore.hardware.Servo;
 
 import org.junit.Test;
 
+import org.firstinspires.ftc.teamcode.calib.Item;
+
 import java.lang.reflect.Proxy;
 
 /** flower1 and flower2: up at START, opposite ways, hold when down, released when up. */
@@ -61,6 +63,7 @@ public class FlowersTest {
         assertEquals(FLOWER_1_DOWN, one.position, 0);
         assertEquals(FLOWER_2_DOWN, two.position, 0);
         assertEquals("both at the same position (team, 24 Dec)", one.position, two.position, 0);
+        assertTrue("Auto Calibrate can save it", Item.FLOWER_1.isBelievable(FLOWER_1_DOWN) && Item.FLOWER_2.isBelievable(FLOWER_2_DOWN));
         assertTrue(one.real() > from1);
         assertTrue(two.real() < from2);
         assertTrue("holds as long as it is down", one.holds && two.holds);

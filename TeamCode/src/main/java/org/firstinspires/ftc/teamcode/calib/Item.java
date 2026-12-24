@@ -34,9 +34,9 @@ public enum Item {
     /** The gate never above 0.25: its arm would press on the shooter's side plate. */
     GATE_CLOSED("gateClosed", "Gate closed", "", 2, Home.OTHER, 0, 0.10, () -> RobotConstants.BALLIN_BRAKE, v -> RobotConstants.BALLIN_BRAKE = v),
     GATE_OPEN("gateOpen", "Gate open", "", 2, Home.OTHER, 0.10, 0.25, () -> RobotConstants.BALLIN_OPEN, v -> RobotConstants.BALLIN_OPEN = v),
-    /** The arms never further than the team had them (0.68 / 0.65 on 22 Dec 2026). */
+    /** The arms never further than the team had them (0.68 on 22 Dec 2026, 0.66 on 24 Dec). */
     FLOWER_1("flower1Down", "Flower arm 1 down", "", 2, Home.OTHER, 0.40, 0.68, () -> RobotConstants.FLOWER_1_DOWN, v -> RobotConstants.FLOWER_1_DOWN = v),
-    FLOWER_2("flower2Down", "Flower arm 2 down", "", 2, Home.OTHER, 0.40, 0.65, () -> RobotConstants.FLOWER_2_DOWN, v -> RobotConstants.FLOWER_2_DOWN = v);
+    FLOWER_2("flower2Down", "Flower arm 2 down", "", 2, Home.OTHER, 0.40, 0.66, () -> RobotConstants.FLOWER_2_DOWN, v -> RobotConstants.FLOWER_2_DOWN = v);
 
     /** The file it is saved in: the odometry setup's, the shooter's, or the calibration's own. */
     public enum Home { ODOMETRY, SHOOTER, OTHER }
