@@ -391,19 +391,35 @@ public class BurstControllerTest {
         aimMoved = most - least;
     }
 
+    /** The average of five aims: how far one of them is shot over depends on where it lies between two steps of the reading (3-53 rpm). */
+    private double[] spinUps(double battery, double loop) throws java.io.IOException {
+        double sumOver = 0, sumArrived = 0, trim = POLLEN_TRIM_RPM[0];
+        try {
+            for (int k = -2; k <= 2; k++) {
+                POLLEN_TRIM_RPM[0] = trim + 16 * k;
+                spinUp(battery, loop);
+                assertTrue(arrived > 0);
+                sumOver += over / 5;
+                sumArrived += arrived / 5;
+            }
+        } finally {
+            POLLEN_TRIM_RPM[0] = trim;
+        }
+        return new double[]{sumOver, sumArrived};
+    }
+
     @Test public void theFlywheelStopsAtItsAimOnAFullBattery() throws java.io.IOException {
         for (double loop : new double[]{0.005, 0.010, 0.015}) for (double battery : new double[]{12.8, 13.7}) {
-            spinUp(battery, loop);
-            double now = over, soon = arrived;
+            double[] now = spinUps(battery, loop), before;
             SHOOTER_SEE_NOW = false;
             try {
-                spinUp(battery, loop);
+                before = spinUps(battery, loop);
             } finally {
                 SHOOTER_SEE_NOW = true;
             }
-            String what = battery + " V, loop " + loop + ": " + now + " rpm over, before " + over + "; there after " + soon + " s, before " + arrived;
-            assertTrue(what, now < 45 && now < over - (battery > 13 ? 20 : 3));
-            assertTrue(what, soon > 0 && soon <= arrived + loop);           // and at most one loop later
+            String what = battery + " V, loop " + loop + ": " + now[0] + " rpm over, before " + before[0] + "; there after " + now[1] + " s, before " + before[1];
+            assertTrue(what, now[0] < 40 && now[0] < before[0] - (battery > 13 ? 20 : 3));
+            assertTrue(what, now[1] <= before[1] + loop);                   // and at most one loop later
         }
     }
 
@@ -498,5 +514,15 @@ public class BurstControllerTest {
         lit.setSpot(48.29, 0, 700);                          // driving away: more than this battery gives, but it isn't empty
         assertTrue(battery(1, 12.0, false)[1] > SHOT_LIGHT_SHORT_RPM);
         assertFalse(lit.isBatteryLow());
+    }
+
+    /** The faster burst only on a battery that has the power for it, and no jump of the aims in between. */
+    @Test public void aWeakBatteryGivesUpNothingForTime() throws java.io.IOException {
+        for (double[] v : new double[][]{{11.8, BURST_GIVE_UP_WEAK}, {12.1, BURST_GIVE_UP_WEAK}, {12.3, (BURST_GIVE_UP_WEAK + BURST_GIVE_UP) / 2},
+                {12.5, BURST_GIVE_UP}, {13.7, BURST_GIVE_UP}}) {
+            burstWithAWindow();
+            battery(20, v[0], false);
+            assertEquals(v[0] + " V", v[1], lit.giveUp(), 0.008);
+        }
     }
 }

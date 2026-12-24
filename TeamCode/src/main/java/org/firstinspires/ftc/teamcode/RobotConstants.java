@@ -715,9 +715,12 @@ public class RobotConstants {
     public static String SHOT_WINDOW_BUILD = "dec25";
     /**
      * The share of the best chance that all 4 go in which a burst may give up to be faster (ShotWindow.planPerPollen; team,
-     * 25 Dec 2026: "while keeping fastest shooting ... get 4/4 and 95+%"). 0 = only the chance counts.
+     * 25 Dec 2026: "while keeping fastest shooting ... get 4/4 and 95+%"). 0 = only the chance counts. Simulated from 12.4 V at rest up:
+     * 0.05 is 0.05-0.16 s faster per burst than 0.005 and as many go in. On a weak battery that costs pollen (12.0 V: 86 -> 78 % all
+     * 4 in), so there it is BURST_GIVE_UP_WEAK: below BURST_WEAK_V (battery at rest), and in between up to BURST_STRONG_V.
      */
-    public static double BURST_GIVE_UP = 0.005;
+    public static double BURST_GIVE_UP = 0.05, BURST_GIVE_UP_WEAK = 0.005;
+    public static double BURST_WEAK_V = 12.2, BURST_STRONG_V = 12.4;
     /** One pollen takes this much speed (rpm) within this time (s) of its touch. */
     public static double POLLEN_TAKES_RPM = 330, POLLEN_CONTACT_S = 0.05;
     /**

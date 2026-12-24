@@ -451,8 +451,7 @@ public class ShotWindow {
      * All 4 in, and soon (team, 23 Dec 2026: "not only 4/4 in, keep shooting time lowest possible"). Between two pollen the
      * flywheel must win back what the last one took (POLLEN_TAKES_RPM), plus how much faster the next one has to leave. So
      * pollen 1 leaves near the top of its window and the later ones lower in theirs. Of all plans that give up at most
-     * BURST_GIVE_UP of the best chance that all 4 go in, this is the fastest: on a full battery it gives up nothing for the
-     * last hundredths, on a low one it does not shoot low just because more speed takes long.
+     * BURST_GIVE_UP of the best chance that all 4 go in, this is the fastest.
      * @param topRpm    the flywheel's speed at full power now      @param tau  its time constant (s)
      * @param feedTop   the same while the supply starts and pulls the battery down, for feedS seconds before each touch: the
      *                  flywheel gains next to nothing then, or even loses speed, so it must be there before
@@ -460,9 +459,19 @@ public class ShotWindow {
      */
     public Plan planPerPollen(String tag, double maxStart, double maxRest, double topRpm, double tau,
                               double feedTop, double feedS, double narrower) {
+        return planPerPollen(tag, maxStart, maxRest, topRpm, tau, feedTop, feedS, narrower, BURST_GIVE_UP, null);
+    }
+
+    /**
+     * ... giving up this share of the best chance (a weak battery: less, BurstController.giveUp).
+     * now = the plan so far (null: none). Often two plans are nearly as good, and the smallest change of the battery made it jump between them,
+     * 30 rpm on pollen 1, while the flywheel waited at its speed. So it stays until another one is clearly better: it gives up a fifth more than it may (KEEP_SHARE), or takes KEEP_S (s) longer.
+     */
+    public Plan planPerPollen(String tag, double maxStart, double maxRest, double topRpm, double tau,
+                              double feedTop, double feedS, double narrower, double giveUp, Plan now) {
         if (!known(tag)) return null;
         double[] sp = new double[4];
-        if (BURST_GIVE_UP <= 0) {
+        if (giveUp <= 0) {
             for (int k = 0; k < 4; k++) sp[k] = bestSpeed(tag, k, k == 0 ? maxStart : maxRest);
             return new Plan(sp, lo(tag), hi(tag), this, tag, narrower);
         }
@@ -485,17 +494,36 @@ public class ShotWindow {
         }
         // More weight on the time = faster and less sure: the most weight that still keeps enough of the chance.
         int[] best = path(ln, start, end, tau * SURE);
-        double enough = chance(ln, best) + Math.log(1 - BURST_GIVE_UP), a = SURE, b = HURRY;
+        double enough = chance(ln, best) + Math.log(1 - giveUp), a = SURE, b = HURRY;
         for (int t = 0; t < 8; t++) {
             double weight = t == 0 ? b : Math.sqrt(a * b);
             int[] p = path(ln, start, end, tau * weight);
             if (chance(ln, p) >= enough) { best = p; a = weight; } else b = weight;
         }
         for (int k = 0; k < 4; k++) sp[k] = speed[k][best[k]];
+        if (now != null) {
+            double same = 0;
+            boolean may = true;
+            for (int k = 0; k < 4; k++) {
+                may &= now.speeds[k] <= Math.min(k == 0 ? maxStart : maxRest, topRpm - 50);
+                same += Math.log(Math.max(1e-9, chanceIn(tag, now.speeds[k], k, narrower)));
+            }
+            if (may && same >= enough - KEEP_SHARE * giveUp && seconds(now.speeds, topRpm, tau, feedTop, lost) <= seconds(sp, topRpm, tau, feedTop, lost) + KEEP_S)
+                sp = now.speeds;
+        }
         return new Plan(sp, lo(tag), hi(tag), this, tag, narrower);
     }
     /** What a second counts against ln(chance): next to nothing, and more than any plan is worth. */
     private static final double SURE = 0.01, HURRY = 10;
+    private static final double KEEP_SHARE = 0.2, KEEP_S = 0.02;
+
+    /** The time (s) the flywheel needs between the pollen of a burst with these speeds, as planPerPollen counts it. */
+    private static double seconds(double[] v, double topRpm, double tau, double feedTop, double lost) {
+        double s = 0;
+        for (int k = 1; k < 4; k++)
+            s += Math.max(0, Math.log(topRpm - v[k - 1] + POLLEN_TAKES_RPM) - Math.log(Math.max(20, topRpm - v[k] - (v[k] - feedTop) * lost)));
+        return tau * s;
+    }
 
     /** ln(chance that all 4 go in) with these speeds. */
     private static double chance(double[][] ln, int[] path) {

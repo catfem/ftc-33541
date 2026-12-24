@@ -266,7 +266,7 @@ public class BurstController {
         aKnown = window.known("A");
         if (tag.equals("A")) {
             freeStart = aKnown ? planFor("A", SHOOTER_MAX_RPM, SHOOTER_MAX_RPM).start : Double.NaN;
-            fullStart = aKnown ? window.planPerPollen("A", SHOOTER_MAX_RPM, SHOOTER_MAX_RPM, SHOOTER_MAX_RPM, tau, SHOOTER_MAX_RPM, 0, 0).start
+            fullStart = aKnown ? window.planPerPollen("A", SHOOTER_MAX_RPM, SHOOTER_MAX_RPM, SHOOTER_MAX_RPM, tau, SHOOTER_MAX_RPM, 0, 0, BURST_GIVE_UP_WEAK, null).start
                     : Double.NaN;
         }
         planT = -10;                                         // re-plan now
@@ -767,6 +767,7 @@ public class BurstController {
         liveTarget = target;
         double top = model.steadyRpm(1.0, voltage);                    // full-power speed now
         topRpm = topRpm <= 0 ? top : 0.9 * topRpm + 0.1 * top;
+        calmTopRpm = startVolts > 0 ? model.steadyRpm(1.0, startVolts) : topRpm;
         tau = model.tau();
         double[] fed = fed(POLLEN_TRAVEL_S[1], 0, model, voltage, top);
         feedS = fed[0];
@@ -777,10 +778,11 @@ public class BurstController {
         // Again at once when the battery recovers (the robot stops driving): the flywheel then gets its new speed in time.
         if (!burstActive && (now - planT > 0.25 || !tagFor(target).equals(planTag) || Math.abs(topRpm - planTop) > PLAN_AGAIN_RPM)) {
             planTop = topRpm;
+            ShotWindow.Plan before = planT >= 0 && tagFor(target).equals(planTag) ? plan : null;      // (planT < 0: the window changed)
             planTag = tagFor(target);
             plan = !MODEL_CONTROL ? null
                     // the window counts in the wall's rpm, so the flywheel's limits do too
-                    : perPollen() ? planFor(planTag, reachStart() - getDistanceRpm(), reach() - getDistanceRpm())
+                    : perPollen() ? planFor(planTag, reachStart() - getDistanceRpm(), reach() - getDistanceRpm(), before)
                     : window.plan(planTag, reachStart() + 30);   // plan: at most top - 30
             planT = now;
             // The same plan with no battery limit: what the battery costs (driver warning).
@@ -891,10 +893,22 @@ public class BurstController {
 
     /** Every pollen's own speed for a burst with this battery (ShotWindow.planPerPollen), in the wall's rpm. */
     private ShotWindow.Plan planFor(String tag, double maxStart, double maxRest) {
-        double top = topRpm > 0 ? topRpm : 5000;
+        return planFor(tag, maxStart, maxRest, null);
+    }
+    private ShotWindow.Plan planFor(String tag, double maxStart, double maxRest, ShotWindow.Plan now) {
+        double top = calmTopRpm > 0 ? calmTopRpm : 5000;
         // While the supply starts the battery sags: the speed the flywheel would then go to
         return window.planPerPollen(tag, maxStart, maxRest, top - getDistanceRpm(), tau, top - feedLoss - getDistanceRpm(), feedS,
-                followsDistance() ? distance.narrower(range, bearing) : 0);
+                followsDistance() ? distance.narrower(range, bearing) : 0, giveUp(), now);
+    }
+
+    /** topRpm while the flywheel holds its speed: spinning up it pulls the battery down itself, and a plan made with that changes when it gets there. */
+    private double calmTopRpm = 0;
+
+    /** How much of the chance the plan may give up for time: on a weak battery nearly nothing (BURST_GIVE_UP). */
+    double giveUp() {
+        double strong = Range.clip((startVolts + SHOT_LIGHT_HOLD_V - BURST_WEAK_V) / (BURST_STRONG_V - BURST_WEAK_V), 0, 1);
+        return BURST_GIVE_UP_WEAK + strong * (BURST_GIVE_UP - BURST_GIVE_UP_WEAK);
     }
 
     /** The supply starts and brings a pollen from this far: {how long that takes (s), how much lower the flywheel's top speed is}. */
