@@ -21,13 +21,21 @@ public final class Auto {
     /**
      * Drawn for red, checked in the simulator on every robot of PathSim. The main start is flat against the audience wall in front of the
      * hive: from there the 4 preloaded pollen go into the raised cell, with its 3 nectar that makes 7 and the hive tips.
+     *
+     * More tips (25 Dec 2026): every further one needs 7 pollen = 2 loads, and then the other cell is up.
+     *  - 2 tips: garden corner, then the flower at the rear wall, both into the far cell. ~10 s are left, so it waits longer for full loads.
+     *  - 3 tips, alone: the flower at the red wall, the one at the rear wall (far cell tips), 4 of the pollen that just fell out of it, the garden
+     *    (near cell tips). That is every second of Auto: it may need longer than 30 s and says so, and it can't park.
      */
     public static final List<Auto> READY = Collections.unmodifiableList(Arrays.asList(
             new Auto("Tip + park", "64,-13,180", "100s;-36,-59,180,h,42,-60", true),
             new Auto("Tip + garden + park", "64,-13,180", "100s;48,-55,0,h;61,-62,0,hiw1;-54,-20,10,hs,12,-40,-34,-58;-36,-59,10,h", true),
             new Auto("Tip + leave", "64,-13,180", "100s;44,-40,180,h", true),
             new Auto("Side start: tip + park", "46,-64,90", "100;50,-22,165,hs;-36,-59,180,h,34,-60", true),
-            new Auto("Only shoot", "64,-13,180", "100s", true)));
+            new Auto("Only shoot", "64,-13,180", "100s", true),
+            new Auto("2 tips + park", "64,-13,180", "100s;48,-55,0,h;61,-62,0,hiw2;-48,-22,16,hs,12,-40,-30,-58;-57,-24,180,hiaw4;-53,-24,170,ha;-48,-22,16,hs;-36,-59,20,h", true),
+            new Auto("3 tips", "64,-13,180", "100s;26,-54,270,ha;24,-57,270,hiaw3;23,-55,270,ha;-39,-35,44,hs,7,-57,-6,-42;-57,-24,180,hiaw3;-53,-24,175,ha;-48,-16,6,hs;"
+                    + "-45,-15,12,hiw2;49,-46,135,hs,-34,-41,-13,-62;61,-62,10,hiw1;51,-47,136,hs", true)));
 
     public final String name, path;
     public final FieldStart start;

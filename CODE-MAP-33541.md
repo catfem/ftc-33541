@@ -168,16 +168,16 @@ Also: `runOpMode`, `deadband`
 
 #### Auto33541
 
-**"33541 Auto"** on the Driver Station. The autonomous. [opmodes/Auto33541.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/Auto33541.java), 336 lines.
+**"33541 Auto"** on the Driver Station. The autonomous. [opmodes/Auto33541.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/Auto33541.java), 337 lines.
 
 Uses: [`Auto`](#auto), [`AutoStore`](#autostore), [`BallGate`](#ballgate), [`BallSensor`](#ballsensor), [`BurstController`](#burstcontroller), [`DriveAssist`](#driveassist), [`Drivetrain`](#drivetrain), [`FeedControl`](#feedcontrol), [`FieldView`](#fieldview), [`Flowers`](#flowers), [`Intake`](#intake), [`Localizer`](#localizer), [`PathEvents`](#pathevents), [`PathFollower`](#pathfollower), [`PathLog`](#pathlog), [`PathPlan`](#pathplan), [`PodDirections`](#poddirections), [`PollenLog`](#pollenlog), [`Robot`](#robot), [`Shooter`](#shooter), [`ShooterLog`](#shooterlog), [`ShotLight`](#shotlight), [`ShotZone`](#shotzone), [`StatusLight`](#statuslight), [`Supply`](#supply)  
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`choose(now, was)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/Auto33541.java#L123) | The buttons; true: the choice changed. | itself |
-| [`problem(robot)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/Auto33541.java#L147) | Why it can't drive, null = it can. | itself |
-| [`run(robot, auto, clock)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/Auto33541.java#L207) | Drives it; returns how it went. | itself |
-| [`tell(text)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/Auto33541.java#L328) | Keeps the result on the screen until Auto ends. | itself |
+| [`choose(now, was)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/Auto33541.java#L124) | The buttons; true: the choice changed. | itself |
+| [`problem(robot)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/Auto33541.java#L148) | Why it can't drive, null = it can. | itself |
+| [`run(robot, auto, clock, burst)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/Auto33541.java#L208) | Drives it; returns how it went. | itself |
+| [`tell(text)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/Auto33541.java#L329) | Keeps the result on the screen until Auto ends. | itself |
 
 Also: `runOpMode`, `chosen`, `screen`, `warn`, `waitFor`
 
@@ -1132,19 +1132,19 @@ Autonomous.
 
 #### Auto
 
-One auto: its name, where the robot stands at INIT, and what it does from there (PathPlan's text). [control/Auto.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/Auto.java), 106 lines.
+One auto: its name, where the robot stands at INIT, and what it does from there (PathPlan's text). [control/Auto.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/Auto.java), 114 lines.
 
 Uses: [`FieldStart`](#fieldstart), [`PathPlan`](#pathplan)  
 Used by: [`Auto33541`](#auto33541), [`AutoStore`](#autostore), [`FieldView`](#fieldview), [`FieldViewWeb`](#fieldviewweb)
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`read(name, start, path)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/Auto.java#L49) | From texts (the page, the saved file), null: that is not an auto. | AutoStore, FieldView, FieldViewWeb |
-| [`forAlliance(blue)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/Auto.java#L58) | The same auto for this alliance. | Auto33541, AutoStore, FieldView |
-| [`atSpeed(percent)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/Auto.java#L61) | The same auto at this speed (percent). | Auto33541 |
-| [`onlyShoot()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/Auto.java#L64) | Only the burst at the start, if it begins with one (for a robot that can't drive or doesn't know where it is), else null. | Auto33541 |
-| [`score(plan)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/Auto.java#L72) | What it scores if every pollen goes in. | Auto33541, FieldView |
-| [`placement()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/Auto.java#L78) | How to put the robot on the field, in words a tape measure understands. | Auto33541, FieldView |
+| [`read(name, start, path)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/Auto.java#L57) | From texts (the page, the saved file), null: that is not an auto. | AutoStore, FieldView, FieldViewWeb |
+| [`forAlliance(blue)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/Auto.java#L66) | The same auto for this alliance. | Auto33541, AutoStore, FieldView |
+| [`atSpeed(percent)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/Auto.java#L69) | The same auto at this speed (percent). | Auto33541 |
+| [`onlyShoot()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/Auto.java#L72) | Only the burst at the start, if it begins with one (for a robot that can't drive or doesn't know where it is), else null. | Auto33541 |
+| [`score(plan)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/Auto.java#L80) | What it scores if every pollen goes in. | Auto33541, FieldView |
+| [`placement()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/Auto.java#L86) | How to put the robot on the field, in words a tape measure understands. | Auto33541, FieldView |
 
 Also: `isBlue`, `plan`, `capital`
 
@@ -1225,21 +1225,21 @@ Also: `nextEnd`, `speedAt`, `stop`, `getState`, `plan`, `getWantedIps`, `describ
 
 #### PathEvents
 
-What the intake, the supply and the shooter do along a path (team, 22 Dec 2026 [control/PathEvents.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathEvents.java), 115 lines.
+What the intake, the supply and the shooter do along a path (team, 22 Dec 2026 [control/PathEvents.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathEvents.java), 133 lines.
 
 Uses: [`PathFollower`](#pathfollower), [`PathPlan`](#pathplan)  
 Used by: [`Auto33541`](#auto33541)
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`update(dt, aimed, feeding, hits, left)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathEvents.java#L47) | Once per loop, after the follower. aimed    the robot stands and points at the hive feeding  the supply feeds the burst (it waits for the flywheel first) hits     pollen counted in this burst so far left     seconds until the robot must stand still a burst just ended: the pollen counted in it, else -1 | Auto33541 |
-| [`isArmsDown()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathEvents.java#L97) | The flower arms. | Auto33541 |
-| [`isCut()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathEvents.java#L99) | The time ran out: it left a stop early to get to the end. | Auto33541 |
-| [`isWaiting()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathEvents.java#L101) | It stands and waits. | itself |
-| [`isLoading()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathEvents.java#L103) | Intake and supply on, shooter off. | Auto33541 |
-| [`isSpinning()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathEvents.java#L105) | The flywheel is on. | Auto33541 |
-| [`isFiring()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathEvents.java#L107) | The burst: as if the right trigger were held. | Auto33541 |
-| [`describe()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathEvents.java#L110) | For the Driver Station, the page and the log. | Auto33541 |
+| [`update(dt, aimed, feeding, hits, left)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathEvents.java#L47) | Without a color sensor. | Auto33541 |
+| [`isArmsDown()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathEvents.java#L115) | The flower arms. | Auto33541 |
+| [`isCut()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathEvents.java#L117) | The time ran out: it left a stop early to get to the end. | Auto33541 |
+| [`isWaiting()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathEvents.java#L119) | It stands and waits. | itself |
+| [`isLoading()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathEvents.java#L121) | Intake and supply on, shooter off. | Auto33541 |
+| [`isSpinning()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathEvents.java#L123) | The flywheel is on. | Auto33541 |
+| [`isFiring()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathEvents.java#L125) | The burst: as if the right trigger were held. | Auto33541 |
+| [`describe()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathEvents.java#L128) | For the Driver Station, the page and the log. | Auto33541 |
 
 ### Web page
 

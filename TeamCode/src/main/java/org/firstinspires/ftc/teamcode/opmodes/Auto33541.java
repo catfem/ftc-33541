@@ -65,6 +65,7 @@ public class Auto33541 extends LinearOpMode {
         SHOT_SPEED_BY_DISTANCE = true;
         Robot robot = new Robot(hardwareMap);
         AutoStore.load(true);
+        BurstController burst = new BurstController();                      // now: it takes ~0.5 s on the hub, that was lost after START until 25 Dec
         name = AutoStore.getChosen().name;
         blue = AutoStore.isBlue();
         delay = AutoStore.getDelay();
@@ -104,7 +105,7 @@ public class Auto33541 extends LinearOpMode {
         FieldView.begin("33541 Auto: " + auto.name + (blue ? " (blue)" : " (red)"), auto.start);
         String result;
         if (delay > 0 && !waitFor(robot, clock, delay)) result = "stopped";
-        else result = run(robot, can, clock);
+        else result = run(robot, can, clock, burst);
         robot.stopAll();
         FieldView.end();
         tell((problem == null ? "" : "ONLY SHOT: " + problem + "\n") + result);
@@ -204,13 +205,12 @@ public class Auto33541 extends LinearOpMode {
     }
 
     /** Drives it; returns how it went. */
-    private String run(Robot robot, Auto auto, ElapsedTime clock) {
+    private String run(Robot robot, Auto auto, ElapsedTime clock, BurstController burst) {
         Localizer loc = robot.localizer;
         PathPlan plan = auto.plan();
         PathFollower follower = new PathFollower(plan);
         PathEvents events = new PathEvents(plan, follower);
         DriveAssist assist = new DriveAssist();
-        BurstController burst = new BurstController();
         FeedControl feed = new FeedControl();
         PathLog log = new PathLog(AppUtil.ROBOT_DATA_DIR);
         ShooterLog shooterLog = plan.bursts() > 0 ? new ShooterLog(AppUtil.ROBOT_DATA_DIR) : null;
@@ -262,7 +262,8 @@ public class Auto33541 extends LinearOpMode {
             // ------------------------------------------------ intake + supply + shooter + flower arms
             boolean aimed = atStop && (assist.isAimed() && Math.abs(loc.getOmega()) < HEADING_LOCK_RATE && loc.getSpeed() < HOLD_ENGAGE_SPEED_IPS
                     || plan.length() == 0 && !loc.hasPose());                                    // it can't aim: as it was put there
-            int counted = events.update(dt, aimed, feed.feeding, burst.getNextBall(), AUTO_STOP_S - t);
+            int counted = events.update(dt, aimed, feed.feeding, burst.getNextBall(), AUTO_STOP_S - t,
+                    robot.balls.isReading() ? robot.balls.size() : -1);
             if (counted >= 0) shots.append(shots.length() == 0 ? "" : " + ").append(counted);
             if (!events.isSpinning()) {
                 if (robot.shooter.isEnabled()) robot.shooter.stop();

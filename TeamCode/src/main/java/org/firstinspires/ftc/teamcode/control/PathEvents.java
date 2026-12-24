@@ -7,12 +7,15 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *
  *  - Intake on the way to a point: intake and supply load, like gamepad 1's right trigger with the shooter off, until
  *    PATH_INTAKE_MORE_S after that point (after the wait there, if it waits).
+ *    The color sensor (25 Dec 2026): 4 balls in = it doesn't wait there any longer. Fewer = the intake runs on while it drives, until the
+ *    flywheel must start: of 3 loaded only 2 came out, 3 times of 3 on 24 Dec, the last one was still at the intake.
  *  - Arms down on the way to a point: the flower arms, like gamepad 1's X; up again when it drives on from that point.
  *  - Wait at a point: it stands there that long, before the burst if it shoots there.
  *  - Shoot at a point: the flywheel starts PATH_SPINUP_S before the robot gets there (not while it loads: the shooter opens the
  *    ball gate). There the robot turns to the hive; once it is aimed, or after PATH_AIM_MAX_S, the burst goes off like with the
- *    right trigger held. When the burst is over the robot drives on: 4 pollen counted and AFTER_LAST_S more, 3 counted and none for
- *    PATH_LAST_GAP_S (in case the counter misses one), or AUTO_FEED_TIME of feeding.
+ *    right trigger held. When the burst is over the robot drives on: 4 pollen counted and AFTER_LAST_S more (AFTER_FULL_S if the color
+ *    sensor had counted 4 in), all but one counted and none for PATH_LAST_GAP_S (in case the counter misses one), or AUTO_FEED_TIME of feeding.
+ *    All = what the color sensor counted while loading; the preload isn't counted, that is 4.
  *  - Time guard: when the rest of the way needs all the time that is left (and SPARE_S), it stops waiting or shooting and
  *    drives on, so that it still leaves the wall and parks.
  *
@@ -22,6 +25,8 @@ public class PathEvents {
 
     /** After the 4th pollen is counted, feed on this long (s): a pollen counted twice still goes out. */
     private static final double AFTER_LAST_S = 0.5;
+    /** ... and if the color sensor said 4: 4 in and 4 out. (Real bursts of 24-25 Dec: with 4 in, 4 came out 108 times of 117.) */
+    private static final double AFTER_FULL_S = 0.2;
     private static final double SPARE_S = 0.7;
 
     private final PathPlan plan;
@@ -29,6 +34,8 @@ public class PathEvents {
     private boolean loading = false, spinning = false, firing = false, armsDown = false;
     private double moreS = 0, aimS = 0, feedS = -1, gapS = 0, waitS = 0;
     private int counted = 0;
+    /** Balls the color sensor counted in since the last burst, -1 = unknown (the preload, or no sensor). */
+    private int loaded = -1;
     private boolean cut = false;
 
     public PathEvents(PathPlan plan, PathFollower follower) {
@@ -36,15 +43,19 @@ public class PathEvents {
         this.follower = follower;
     }
 
+    /** Without a color sensor. */
+    public int update(double dt, boolean aimed, boolean feeding, int hits, double left) { return update(dt, aimed, feeding, hits, left, -1); }
+
     /**
      * Once per loop, after the follower.
      * @param aimed    the robot stands and points at the hive
      * @param feeding  the supply feeds the burst (it waits for the flywheel first)
      * @param hits     pollen counted in this burst so far
      * @param left     seconds until the robot must stand still
+     * @param balls    in the robot, by the color sensor; -1 = it isn't read
      * @return a burst just ended: the pollen counted in it, else -1
      */
-    public int update(double dt, boolean aimed, boolean feeding, int hits, double left) {
+    public int update(double dt, boolean aimed, boolean feeding, int hits, double left, int balls) {
         int ended = -1, stop = follower.getStop();
         if (follower.getState() == PathFollower.State.AT_STOP && plan.driveAfter[stop] > 0 && left < plan.driveAfter[stop] + SPARE_S) {
             if (firing) ended = hits;
@@ -56,7 +67,10 @@ public class PathEvents {
             feedS = Math.max(feedS, 0) + dt;
             gapS = hits > counted ? 0 : gapS + dt;
             counted = hits;
-            if (hits >= BALLS_PER_BURST && gapS >= AFTER_LAST_S || hits == BALLS_PER_BURST - 1 && gapS >= PATH_LAST_GAP_S || feedS >= AUTO_FEED_TIME) {
+            int all = loaded > 0 ? Math.min(loaded, BALLS_PER_BURST) : BALLS_PER_BURST;
+            boolean empty = hits >= BALLS_PER_BURST ? gapS >= (loaded >= BALLS_PER_BURST ? AFTER_FULL_S : AFTER_LAST_S)
+                    : hits >= Math.max(1, all - 1) && gapS >= PATH_LAST_GAP_S;
+            if (empty || feedS >= AUTO_FEED_TIME) {
                 ended = hits;
                 firing = false;
                 follower.goOn();
@@ -71,16 +85,20 @@ public class PathEvents {
         if (stop != follower.getStop()) waitS = 0;
         stop = follower.getStop();
         int at = follower.getAt(), shot = plan.nextShot(stop), next = shot < 0 ? -1 : plan.stops[shot];
+        if (there && at > 0 && plan.intake[at - 1] && loaded >= BALLS_PER_BURST) waitS = Math.max(waitS, plan.waits[stop]);      // full: go on
         boolean waiting = there && waitS < plan.waits[stop];
         if (waiting) waitS += dt;
 
+        if (ended >= 0) loaded = -1;
+        else if (loading && balls >= 0) loaded = balls;                    // (a reading that fails now and then doesn't matter)
         moreS = driving && plan.intake[at] || waiting && at > 0 && plan.intake[at - 1] ? PATH_INTAKE_MORE_S : moreS - dt;
-        loading = (there || driving) && moreS > 0;
+        // t[at + 1]: without the burst it may just have shot at this place
+        boolean spinUp = driving && next > at && !plan.loadsBetween(at, next) && plan.t[next] - plan.t[at + 1] <= PATH_SPINUP_S;
+        boolean notFull = driving && !spinUp && next > at && loaded >= 0 && loaded < BALLS_PER_BURST;
+        loading = (there || driving) && (moreS > 0 || notFull);
         armsDown = driving && plan.arms[at] || there && at > 0 && plan.arms[at - 1];
         there &= !waiting;
-        // t[at + 1]: without the burst it may just have shot at this place
-        spinning = !loading && (there && plan.shoots[stop] || waiting && plan.shoots[stop] && plan.waits[stop] - waitS <= PATH_SPINUP_S
-                || driving && next > at && !plan.loadsBetween(at, next) && plan.t[next] - plan.t[at + 1] <= PATH_SPINUP_S);
+        spinning = !loading && (there && plan.shoots[stop] || waiting && plan.shoots[stop] && plan.waits[stop] - waitS <= PATH_SPINUP_S || spinUp);
         if (there && !plan.shoots[stop]) {                                 // it only waited here
             follower.goOn();
         } else if (!there) {

@@ -78,6 +78,14 @@ public final class PathSim {
         double t0 = 9e9, t1, fx, fy, wallX = Double.NaN, wallGone = 9e9, stopAt = 9e9;
         /** The position is unknown from here to there (s). */
         double blind0 = 9e9, blind1;
+        /** Loading at a stop with a wait: the 1st ball so long after it got there, then one after the other (s). The floor and the garden: 3 to 4 were in when
+         *  it got there or within a second (6 autos, 23-24 Dec). A flower (arms down): 20 visits in TeleOp, 24-25 Dec. */
+        double floorFirst = 0.1, floorEach = 0.25, flowerFirst = 0.5, flowerEach = 0.6;
+        /** Loading away from the walls = what fell out of the hive that just tipped: on the floor so long after the burst (s; a guess, it was never timed). */
+        double fallS = 2;
+        /** So many balls are there to load, at every place; the color sensor works. */
+        int there = 4;
+        boolean sensor = true;
         /** The robot stands this much beside the auto's start, and knows it (the camera). */
         double besideX, besideY, besideH;
     }
@@ -138,6 +146,25 @@ public final class PathSim {
         final IntakePush push = new IntakePush();
         final FeedMotor line = new FeedMotor(), intake = new FeedMotor();
         double clock;
+        /** Loaded since the last burst; when it got to the place where it loads. */
+        int in;
+        double loadsFrom = -1, burstOver = 0;
+
+        /** The intake runs: at a stop with a wait the balls come one after the other, on the way to somewhere all at once. */
+        void load(double t, PathPlan plan, PathFollower follower, Trouble w) {
+            int stop = follower.getStop(), at = follower.getAt();
+            boolean there = follower.getState() == PathFollower.State.AT_STOP;
+            if (there && loadsFrom < 0) loadsFrom = t;
+            boolean waits = stop < plan.stops.length && plan.waits[stop] > 0 && plan.intake[plan.stops[stop] - 1];
+            int now = w.there;
+            if (loadsFrom >= 0) {
+                boolean flower = plan.arms[Math.max(0, at - 1)];
+                boolean spilled = !flower && Math.max(Math.abs(plan.x[at]), Math.abs(plan.y[at])) < 50;
+                double first = flower ? w.flowerFirst : spilled ? Math.max(w.floorFirst, burstOver + w.fallS - loadsFrom) : w.floorFirst, each = flower ? w.flowerEach : w.floorEach;
+                now = Math.min(w.there, (int) Math.floor((t - loadsFrom - first) / each) + 1);
+            } else if (waits) now = 0;
+            if (now > in) { balls = Math.min(4, balls + now - in); in = now; }
+        }
 
         Shooter(int balls) {
             this.balls = balls;
@@ -198,7 +225,7 @@ public final class PathSim {
 
     static Result drive(PathPlan plan, Robot r, Trouble trouble) { return drive(plan, r, trouble, 4); }
 
-    /** @param balls  in the robot at START; loading fills it up to 4 again */
+    /** @param balls  in the robot at START; loading fills it up again (Trouble.there) */
     static Result drive(PathPlan plan, Robot r, Trouble trouble, int balls) {
         Shooter shooter = plan.bursts() > 0 ? new Shooter(balls) : null;
         Random rng = new Random((long) r.seed);
@@ -261,7 +288,8 @@ public final class PathSim {
                 } else {
                     p = follower.update(dt, ex, ey, hh, vf, vl, pw, volts, pods);
                 }
-                int counted = events.update(dt, aimed, shooter != null && shooter.feeding, shooter == null ? 0 : shooter.burst.getNextBall(), trouble.stopAt - t);
+                int counted = events.update(dt, aimed, shooter != null && shooter.feeding, shooter == null ? 0 : shooter.burst.getNextBall(), trouble.stopAt - t,
+                        shooter != null && trouble.sensor && events.isLoading() ? shooter.in : -1);
                 if (events.isArmsDown()) out.armsS += dt;
                 if (events.isCut()) out.cut = true;
                 if (follower.getState() != PathFollower.State.AT_STOP) held = false;
@@ -269,6 +297,9 @@ public final class PathSim {
                     now[3] = t;
                     now[4] = counted;
                     now[8] = shooter.balls;
+                    shooter.in = 0;
+                    shooter.loadsFrom = -1;
+                    shooter.burstOver = t;
                     now = null;
                     held = false;
                     turnLoop.reset();
@@ -276,7 +307,7 @@ public final class PathSim {
                 if (events.isLoading()) out.loadS += dt;
                 if (events.isLoading() && events.isSpinning()) out.loadedIntoShooter = true;
                 if (shooter != null) {
-                    if (events.isLoading()) shooter.balls = 4;
+                    if (events.isLoading()) shooter.load(t, plan, follower, trouble);
                     double[] spot = {Double.NaN, Double.NaN};
                     int next = plan.nextShot(follower.getStop());
                     if (next >= 0) {

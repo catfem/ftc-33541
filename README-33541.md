@@ -1789,8 +1789,9 @@ hung in the Wi-Fi is known to be old and moves nothing. Gamepad 1's sticks alway
 
 ## Auto (23 Dec 2026)
 
-**33541 Auto** is the only autonomous OpMode. It drives one auto from a list: five ready-made ones, or your own from the web page. All are saved
-on the hub, so the page isn't needed in a match. It replaces "Auto: Shoot Preload" and "Auto: Drive Path". **Tested only in the simulator so far.**
+**33541 Auto** is the only autonomous OpMode. It drives one auto from a list: seven ready-made ones, or your own from the web page. All are saved
+on the hub, so the page isn't needed in a match. It replaces "Auto: Shoot Preload" and "Auto: Drive Path". "Tip + garden + park" ran on the robot on 24-25 Dec;
+**the 2 and 3 tip autos ran only in the simulator so far.**
 
 | Ready-made | Does | Points if all 4 go in | Time |
 |---|---|---|---|
@@ -1799,8 +1800,10 @@ on the hub, so the page isn't needed in a match. It replaces "Auto: Shoot Preloa
 | Tip + leave | shoots, drives 3 ft away from the wall | 23 | 4 s |
 | Side start: tip + park | starts at our own drivers' wall, for a partner that needs the other spot | 28 | 7 s |
 | Only shoot | shoots | 20 | 3 s |
+| 2 tips + park | tips the hive, loads the garden corner and then the flower at the rear wall, shoots both loads at the other cell, parks | 48 | 18–21 s |
+| 3 tips | tips the hive, flower at the red wall, flower at the rear wall (2nd tip), 4 of the pollen that just fell out, garden (3rd tip) | 63 | all 30 s, [see below](#2-and-3-tips-25-dec-2026) |
 
-They are drawn for red; blue gets them turned by half a turn, like the field. The garden pickup is a guess from the manual's drawing: try it slowly first.
+They are drawn for red; blue gets them turned by half a turn, like the field.
 
 **In a match:**
 
@@ -1822,14 +1825,40 @@ speed by distance work at once, the alliance is right, and stick up = away from 
   of the start; the other one is only up after the hive has tipped.
 - **The flywheel** starts 1.5 s before the shooting point (`PATH_SPINUP_S`), but not while the intake is on (the shooter opens the ball gate).
 - **It shoots** once it points at the hive and stands still, or after 2 s anyway (`PATH_AIM_MAX_S`), with the speed for the distance.
-- **The burst is over** 0.5 s after the 4th pollen is counted, 1 s after the 3rd if no 4th is seen (`PATH_LAST_GAP_S`), or after 3 s of feeding (`AUTO_FEED_TIME`).
+- **The burst is over** 0.5 s after the 4th pollen is counted (0.2 s if the color sensor counted 4 in), 1 s after the last but one if no more is seen (`PATH_LAST_GAP_S`),
+  or after 3 s of feeding (`AUTO_FEED_TIME`). "The last" is what the color sensor counted in: 4, or fewer if it loaded fewer.
+- **Loading** (25 Dec): with 4 balls in it drives on at once, however long the wait is. With fewer the intake runs on while it drives, until the flywheel must start.
+  Without the color sensor it waits the whole time, as before.
 - **Time runs out:** it leaves the burst or the wait early enough to still get to its last point. All motors are off 29.8 s after START (`AUTO_STOP_S`, G403).
 - **Something is in the way:** motors off for 0.7 s, then it tries again, 5 times. More than 18 in off the path: it stops.
 - **No position** (Pinpoint silent, no Odometry Setup) or a drive motor missing: it doesn't drive, but shoots the preload if the auto starts with that.
   Position gone on the way: it stands until it is back.
-- The color sensor doesn't stop the intake: plan for 4 balls at most (G407).
+- At a point it only drives through, the color sensor doesn't stop the intake: plan for 4 balls at most (G407).
 
 It writes `33541_path_<time>.csv` (place, wanted place, power, what it was doing), and the shooter and pollen logs (stage `AUTO`).
+
+### 2 and 3 tips (25 Dec 2026)
+
+**Only simulated, not on the robot yet.** Our robot alone, main start, red or blue. A tip needs 7 in the raised cell (team's number, the manual gives none), then the other cell is up.
+The first one is the preload with the 3 nectar that lie there. Every further one is 7 pollen = 2 loads, so one of 8 shots may miss. **The first tip has no spare: all 4 must go in.**
+Of the 10 bursts reported on 25 Dec 3 did that. If a tip fails, everything after it is shot at a cell that is down, and the robot doesn't notice.
+
+| Simulated, every shot in, 6 robots like ours | 2 tips + park | 3 tips |
+|---|---|---|
+| After START (0.3 s until the first loop counted in) | parked at 18–21 s | the 7th pollen for the 3rd tip leaves at 27–30 s, on the weak battery at 32.5 s |
+| In time (the motors stop at 29.8 s) | 6 of 6 | 2 tips: 6 of 6. **3 tips: 3 of 6**, two more miss it by 0.1–0.3 s |
+| A flower gives one pollen every 0.4 s instead of 0.6 s | | 5 of 6 |
+| ... every 0.8 s | | 1 of 6 |
+
+- **Why so tight:** 3 tips alone are 5 bursts and 4 loads at 4 places. The page and the Driver Station say "needs longer than the 30 s of Auto" for it: that counts every wait in full.
+- **2 tips** has ~9 s left, so it waits up to 2 s at the garden and 4 s at the flower for a full load.
+- **Never tried on the robot:** a flower in Auto (arms down on the way, the robot's middle 12 in from the flower's), and picking up what fell out of the hive.
+- **The pollen that fell out** (3 tips): the robot stands still at x -45, y -15 with the intake on, outside the place where they land (G409: don't catch them before they touch the
+  floor), and they have to roll to it. The simulator puts them there 2 s after the burst. That is a guess.
+- How the loading is simulated: garden 4 within 0.9 s (real autos: 3 or 4 were in), a flower's first pollen after 0.5 s and one every 0.6 s (27 visits in TeleOp, 24-25 Dec).
+- **Every auto gains about 0.5 s (estimated):** the shooter's tables are now read at INIT. Until now that happened after START: the logs of 24-25 Dec begin 0.8-0.9 s after it.
+- **Try it like this:** first "2 tips + park" at half speed (Y) without balls, a hand on STOP: does it stand right at the garden and at the flower, do the arms fit?
+  Then with pollen at full speed. "3 tips" only once most bursts are 4 of 4.
 
 ### Draw your own (web page, tab Auto)
 
@@ -1849,7 +1878,7 @@ Made after the example of [Pedro Pathing](https://pedropathing.com) (Bézier cur
 but written for this robot; the library is not installed. It uses our position, our gyro turning loop and the drive model fitted to our own logs.
 The forward pod must count both ways (it didn't on the morning of 22 Dec, it does since 12:46 that day): with a blind pod, driving backward runs on the prediction alone.
 
-Simulated (`PathSim ready` and `PathSim autos`: 5 ready-made autos for red and blue, 8 others, 6 robots like ours, one battery for driving and shooting):
+Simulated (`PathSim ready` and `PathSim autos`: 7 ready-made autos for red and blue, 8 others, 6 robots like ours, one battery for driving and shooting):
 all arrive, every burst empties the robot, at most 2.5° off the hive and 1.2 in off the point. From rest (at S) feeding starts after 1.1–1.3 s, at a point on the way
 after 0.2 s (typical) to 1.5 s (just after loading).
 

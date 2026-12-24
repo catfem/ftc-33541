@@ -40,14 +40,18 @@ public class AutoTest {
             assertNotNull(a.name, Auto.read(a.name, a.start.text(), a.path));
             assertEquals(blue, a.isBlue());
             assertEquals(blue, plan.blue);
-            assertEquals(a.name, "", plan.warning);
+            boolean three = a.name.startsWith("3");                        // alone that is all of Auto and a little more, and the screen must say so
+            assertEquals(a.name, three ? "needs longer than the 30 s of Auto" : "", plan.warning);
             assertEquals(a.name, "", plan.startNote);
-            assertTrue(a.name, plan.seconds < 20 && plan.tips == 1);
+            assertEquals(a.name, three ? 3 : a.name.startsWith("2") ? 2 : 1, plan.tips);
+            assertTrue(a.name, plan.seconds < (three ? 32.5 : plan.tips == 2 ? 24 : 20));
             assertEquals(a.name, a.path.contains("-36,-59") || a.path.contains("36,59"), plan.parks);
             assertNotNull(a.name, a.atSpeed(50).plan());
-            assertTrue(a.name, a.atSpeed(50).plan().seconds < 30);
+            assertTrue(a.name, plan.tips > 1 || a.atSpeed(50).plan().seconds < 30);
         }
         assertEquals("tip, leave, park: 28 points", Auto.score(Auto.READY.get(0).plan()));
+        assertEquals("2 tips, leave, park: 48 points", Auto.score(AutoStore.find("2 tips + park").plan()));
+        assertEquals("3 tips, leave: 63 points", Auto.score(AutoStore.find("3 tips").plan()));
     }
 
     @Test public void theOtherAllianceIsTheSameTurned() {

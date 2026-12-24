@@ -5,7 +5,18 @@ What is on the robot, what is new and waiting, what to try first, what is open. 
 [SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md) (the shooter's physics). The passdown of 21-22 Dec, with
 the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541.md`.
 
-## Newest, NOT on the robot yet: shots off the wall, shooting while driving (25 Dec)
+## Newest, NOT on the robot yet: autos with 2 and 3 tips (25 Dec)
+
+- **33541 Auto has two more:** "2 tips + park" (48 points, 18-21 s) and "3 tips" (63 points, needs all 30 s). Our robot alone, red and blue. README "2 and 3 tips".
+- **Simulated only, 318 tests.** 2 tips: 6 of 6 simulated robots, about 9 s left. 3 tips: 3 of 6 make the third in time, and only if every shot of the preload and 7 of 8 after it go in.
+- **The shots decide:** tip 1 needs all 4 preloaded in, the reported bursts of 25 Dec did that 3 times of 10.
+- **New for every auto:** it leaves a loading place as soon as the color sensor has counted 4, the intake runs on while driving if it has fewer, and it should start ~0.5 s sooner
+  (the shooter's tables are read at INIT, not after START).
+- **Never tried:** loading at a flower in Auto, picking up the pollen that fell out of the hive.
+- **Try it first:** "2 tips + park" at half speed (Y), no balls, a hand on STOP. Then "Tip + garden + park" at full speed (it uses the new loading too), then 2 tips with pollen.
+- On branch `claude/hive-tip-autos-91922f`, on top of the section below, so installing it installs both.
+
+## Also NOT on the robot yet: shots off the wall, shooting while driving (25 Dec)
 
 - **Why:** the version below ran on 25 Dec 05:17-05:30 (21 full bursts, 12.2-12.75 V). 10 reported: all 4 in 3 of 10, pollen 24 of 40, 11 LOW, 5 HIGH. Off the wall it overshot, while driving it was wild.
 - **Off the wall:** the speed table assumed a 68 degree launch, the reports fit about 71. At 28 in it now shoots about 4180 rpm instead of 4620, at 36 in 4100 instead of 4230. The wall's speed stays the learned one.
