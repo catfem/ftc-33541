@@ -351,7 +351,8 @@ burst. What changed, all of it set together in the simulator:
   the speed before the hit, less what a pollen takes (`POLLEN_TAKES_RPM`).
 - **The aims count the time too** (`BURST_TIME_WEIGHT`, `ShotWindow.planPerPollen`). Almost all of a
   burst is the flywheel winning back the speed each pollen took. So pollen 1 leaves near the top of
-  its window and the later ones lower in theirs. More weight = faster, but more LOW.
+  its window and the later ones lower in theirs. More weight = faster, but more LOW. (Until 25 Dec; now
+  "4 of 4 first, then the fastest", see "4 of 4 more often".)
 - **The aims follow the battery at once** when the robot stops driving, so the flywheel is ready
   when it aims (autos: at most 19 rpm short, before up to 100).
 
@@ -763,6 +764,43 @@ from 12.5 V up (0.88 / 0.87 s at 13 V while holding); below 12 V it is now ~20 %
 
 The three reported bursts (the run of 22:20, 40-45 in, 12.2-12.3 V): 6 of 12 IN, 3 HIGH, 3 LOW, with nearly the same speeds (4243-4329). In one burst all four left at 4286 rpm: HIGH, IN, IN, LOW. That is
 scatter, no speed can fix it. The red / orange battery light worked: first after 22 of the 25 minutes of the long run, with ~11 V while driving.
+
+### 4 of 4 more often (25 Dec 2026)
+
+Goal: all 4 in, 95 % of the bursts, as fast as possible, on every battery that isn't too low. **Reached in the simulator from about 12.4 V at rest up (94-98 %). Not shown on the robot:
+nothing of this is installed, and the real reports say less (below).**
+
+| Simulator, 200-240 bursts per voltage, no new reports | All 4 in, before (`8da4dca`) | now | Typical burst, before | now |
+|---|---|---|---|---|
+| 12.0 V at rest | 36 % | 86 % | 1.67 s | 2.27 s |
+| 12.2 V | 53 % | 90 % | 1.46 s | 1.91 s |
+| 12.4 V | 62 % | 94 % | 1.30 s | 1.63 s |
+| 12.8 V | 78 % | 97 % | 1.07 s | 1.25 s |
+| 13.2 V | 80 % | 95 % | 0.94 s | 1.06 s |
+| 13.6 V | 78 % | 95 % | 0.84 s | 0.92 s |
+| 13.9 V | 47 % | 98 % | 0.79 s | 0.85 s |
+
+After 20 reported bursts (120 bursts per voltage): 73 / 88 / 95 / 99 / 96 / 96 / 99 %, 0.01-0.17 s faster than the "now" above. Below 12 V it is bad (11.8 V: about 46 %, 11.6 V: about 2 %): the motor
+can't reach the speed. **Slower bursts are the price: 0.06-0.2 s from 12.8 V up, 0.3 s at 12.4 V, 0.6 s at 12.0 V.** Only waiting for the speed costs that time; nothing moves slower.
+Each number is the mean of two assumed scoring windows (one needs pollen 4 about 120 rpm faster, one doesn't), because the reports can't tell which one is true.
+
+What was wrong, all seen in the logs of 24 Dec:
+
+- **A count that was no pollen** (32 of 600 hits, replayed): the reading's jitter looked like a hit. The robot was then one pollen ahead, and the last one left without speed control. Now
+  60 ms after each hit the flywheel must have lost about 180 rpm (`SHOT_REAL_SHARE`), or the count goes back (`BurstController.uncount`).
+- **The speed it noted was too high**, by up to 40 rpm: it took the highest reading before the hit. Now it is the average before the hit, carried on to the touch: 0-15 rpm off. All reports since
+  19 Dec were stored with the old speeds, so the aims came from wrong numbers. They were worked out again from the logs and are now the start (`ShotWindow.START_REPORTS`), in a new file:
+  `SHOT_WINDOW_BUILD = "dec25"`. The robot's old file stays on the hub: `"dec19b"` brings it back.
+- **A report on a full battery lowered the aims twice:** the speed was stored after the battery rule had lowered it, and then the rule lowered it again.
+- **The plan traded pollen for time.** Now it takes the best chance for all 4 first, and then the fastest burst that is at most half a percent worse (`BURST_GIVE_UP`, was `BURST_TIME_WEIGHT`).
+- **Pollen 2-4 were cut off** 200 rpm under the battery's top speed. Now 100 (`POLLEN_HEADROOM_RPM`): this is most of the longer time on a weak battery, and most of the gain.
+- **The next pollen slipped through** when the supply stopped too late. It now stops 0.075 s ahead (`POLLEN_STOP_MARGIN_S`), looks for the hit, and goes on in small steps (`POLLEN_LOOK_STEP_S`).
+
+**While driving** it has its own numbers (`*_WALK_*`), because the place changes while it waits. Simulated, 432 bursts: all four on speed 413 -> 422, a burst 1.49 -> 1.34 s. (On the way there a held
+pollen could stay in the robot for good; only in builds of this night, never installed. `WalkingShotTest` checks it now.)
+
+**What the real reports say:** all 4 in 12 of 49 bursts (44 of them from 19 Dec, before the new grip). Between 4250 and 4410 rpm 70-80 % of the pollen went in, whatever the speed. If two equal shots
+still land that differently, no speed control makes 95 %. Only new reports can tell: **charge the battery, robot at the wall, 5-10 bursts, report each one on gamepad 2.**
 
 ### Where the burst time goes (19 Dec evening, old cross-bar, 4/4 tune)
 
@@ -2022,7 +2060,8 @@ Everything else changes only when:
   never pushed out) plus your own reports since (the last 120 pollen). Nothing is learned from
   bursts you don't report. The fit and the files are done beside the drive loop (since 23 Dec), so a report
   doesn't hold up the driving; the Driver Station shows what it learned a moment later. `SHOT_WINDOW_BUILD` other than `"dec19"` (e.g. `"dec19b"`, used while
-  the new cross-bar was on) starts a fresh window in its own file, without the base.
+  the new cross-bar was on) starts a window in its own file, without the base. **Since 25 Dec it is `"dec25"`:** it starts from the
+  120 reported pollen up to 24 Dec with their corrected speeds (`START_REPORTS`, in the code).
 - **A burst shot away from the wall is reported.** It moves the speed for that place and what is near it
   (`33541_shot_places.txt`). Close to the wall's spot it counts for the window too, the less the farther away.
 - **Only full bursts count, for all of this and for the auto adjust:** 4 pollen counted, and all 4 reported. With 3 of 3 nothing changes.
@@ -2041,7 +2080,8 @@ The settings are saved on the hub in `/sdcard/FIRST/settings/`:
 - `33541_shooter_pidf.txt`: model, gains, speeds, per-pollen trims (`pollenTrim1`–`4`)
 - `33541_shooter_window_dec19.txt`: your reports on the 19 Dec build (the analyzed 19 Dec base is
   in the code, not in this file; `33541_shooter_window.txt` is the old file, no longer read)
-- `33541_shooter_window_dec19b.txt`: the reports made with the new cross-bar (`SHOT_WINDOW_BUILD = "dec19b"`)
+- `33541_shooter_window_dec25.txt`: your reports since the build of 25 Dec (`SHOT_WINDOW_BUILD = "dec25"`)
+- `33541_shooter_window_dec19b.txt`: the reports from 19 to 24 Dec, with speeds up to 40 rpm too high; kept, no longer read
 - `33541_shot_places.txt`: the reports from away from the wall, with the place and the speed (the old `33541_shot_distance.txt` is no longer read)
 - `33541_odometry.txt`: the odometry setup
 - `33541_camera.txt`: the camera's own error, learned at the wall at INIT

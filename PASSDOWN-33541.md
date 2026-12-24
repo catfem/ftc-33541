@@ -1,24 +1,22 @@
-# FTC 33541 passdown, 24 Dec 2026
+# FTC 33541 passdown, 25 Dec 2026
 
 What is on the robot, what is new and waiting, what to try first, what is open. Full detail:
 [README-33541.md](README-33541.md) (controls, every tuning result, the simulators) and
 [SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md) (the shooter's physics). The passdown of 21-22 Dec, with
 the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541.md`.
 
-## In progress: from 70-80 % to 95 % (25 Dec 2026)
+## New, NOT on the robot yet: 4 of 4 more often (25 Dec 2026)
 
-- **Found and changed:** in about 10 of 73 real bursts of 24 Dec the robot counted a pollen that wasn't one (the reading's jitter). From then on it is
-  one ahead, and the last pollen leaves without speed control. Now 60 ms after each hit it checks that the flywheel really lost speed
-  (`SHOT_REAL_SHARE` 0.45); if not, the count goes back (`BurstController.uncount`). Not tried on the robot; no unit test of its own yet.
-- **Simulator, all 4 in, before -> after (window A / B, 200 bursts each):** 12.2 V 38/67 -> 42/66, 12.8 V 62/78 -> 62/80, 13.4 V 70/86 -> 78/87,
-  13.9 V 69/82 -> 66/80. So a clear gain only at 13.4 V. **95 % is not reached.**
-- **Simulator settings that match the 24 Dec logs:** `-Dmnoise=28 -Dline=0.072,0.082,0.072,0.064 -Dg19s=0.015`.
-- **Tried in the simulator:** stopping the supply earlier (`POLLEN_STOP_MARGIN_S` 0.075-0.095) mostly makes pollen 4 worse. Aims 70-80 rpm higher
-  give 88-92 %, but only if the assumed window is true: no report shows it, so it is NOT in the code.
-- **Real reports (49 bursts, 44 of them from 19 Dec):** all 4 in 12 of 49. Between 4250 and 4450 rpm 70-79 % of the pollen go in, whatever the speed;
-  pollen 4 about half. If that is still so, no speed control alone gives 95 %.
-- **Next:** the slow pollen 4 (false counts that stay; the supply let go again just as the pollen arrives); then the review of the whole code (not started);
-  then every battery level again.
+- **Simulated, all 4 in, installed build -> new:** 12.0 V 36 -> 86 %, 12.2 V 53 -> 90, 12.4 V 62 -> 94, 12.8 V 78 -> 97, 13.2 V 80 -> 95, 13.6 V 78 -> 95, 13.9 V 47 -> 98 %.
+  A burst standing takes 0.06-0.2 s longer from 12.8 V up (0.3 s at 12.4 V, 0.6 s at 12.0 V); while driving it is 0.15 s shorter. Table and reasons: README "4 of 4 more often".
+- **Not shown on the robot.** Real reports so far: all 4 in 12 of 49 bursts, 44 of them from 19 Dec, before the new grip. If equal shots still land that differently, no speed control gives 95 %.
+- **After installing, first of all:** charged battery (13.5 V or more at rest), robot at the wall, 5-10 bursts, **each reported on gamepad 2**. That shows the real rate, and the aims follow it.
+- **It starts from other aims:** about 4340 / 4376 / 4355 / 4440 rpm, from the old reports with corrected speeds, in a new file (`dec25`). If it shoots worse than before: `SHOT_WINDOW_BUILD = "dec19b"`
+  brings the robot's old reports back (their speeds are up to 40 rpm too high).
+- **In it too:** a jitter counted as a pollen is taken back; a full-battery report no longer lowers the aims twice; the supply can't hold a pollen for good while driving. 310 tests.
+- **Reviewed for it (25 Dec):** the shooter, feeding, counting, TeleOp, Auto, auto aim, shot light, position hold, position and camera code. Not read again since the review of 24 Dec: web page, Pit Check, Auto Calibrate.
+- **Simulator settings that match the 24 Dec logs:** `-Dloop=0.007 -Dmnoise=28 -Dline=0.072,0.082,0.072,0.064 -Dg19s=0.015`.
+- **Still weak:** below 12.4 V at rest, and pollen 4 above all. That is the motor's top speed: charge, or less drag (does the flywheel rub?).
 
 ## In one minute
 
@@ -27,7 +25,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
   - **The battery was never charged:** 13.46 V at 14:09, 11.3 V at 15:49, 7.8 V under load. That is why the shots were slow. Charge it before judging the new shooter.
   - Two runs started with a **wrong INIT spot** (15:08, 15:48). With the camera: stand still for 2-3 s in front of the hive after START, it puts the robot right.
   - Nobody reported a burst, so how many went in is not known.
-- **Ready, NOT on the robot yet: no more overshoot on a full battery** (24 Dec night), 304 tests, README "No more overshoot on a full battery". APK built, md5 f010f887.
+- **Ready, NOT on the robot yet: no more overshoot on a full battery** (24 Dec night), README "No more overshoot on a full battery". It is part of the same new build as the section above (APK md5 281542ba).
   - Logs of 24 Dec 17:50-22:28 (first charged battery, 73 bursts): the flywheel shot 60-80 rpm over its aim from 12.2 V up and swung by ~170 rpm while it waited.
   - Two causes: full power until the 30 ms old reading was there (`SHOOTER_SEE_NOW`), and a battery value that followed the flywheel's own push (`BATTERY_SAG_S`, `BATTERY_BACK_S`).
   - The high-battery rule is 50 instead of 180 rpm per volt. Reasoned, not measured. Simulated all 4 in: 73 -> 73 % at 13.6 V, 51 -> 68 % at 13.9 V, but 4-5 points worse at 13.5 V.
@@ -226,7 +224,7 @@ Controls: README "Controls (TeleOp)". Gamepad 1 drives and shoots, gamepad 2 rep
 
 ## Shooter: what we know
 
-- **Settings:** A 5000 / Y 4200 rpm; per-pollen burst; scoring window `dec19b`; trims 0. A follows the distance to the hive cell (gamepad 1 START = off).
+- **Settings:** A 5000 / Y 4200 rpm; per-pollen burst; scoring window `dec25` (the installed build: `dec19b`); trims 0. A follows the distance to the hive cell (gamepad 1 START = off).
 - **Real robot, 19 Dec: 2.94 of 4 in per burst.** Then the shooter's screws were tightened (only 2 had been tight) and random landings
   stopped. The new burst has only been simulated.
 - **Fastest gains now, no code:** a full battery (12.6 instead of 11.8 V: 0.5 s per burst; on 23 Dec afternoon it was at 11.5-12.2 V), and a few reported bursts with
@@ -347,7 +345,7 @@ noted); the order of the rows still holds:
 - **Read the logs:** `tools/burst_log.py`. Watch live: `tools/live_watch.py`.
 - **Settings on the hub** (`/sdcard/FIRST/settings/`):
   - `33541_shooter_pidf.txt`: model, gains, speeds, trims
-  - `33541_shooter_window_dec19b.txt`: gamepad 2 reports from the wall
+  - `33541_shooter_window_dec25.txt`: gamepad 2 reports from the wall (the installed build still writes `..._dec19b.txt`)
   - `33541_shot_places.txt`: gamepad 2 reports from everywhere else
   - `33541_odometry.txt`: the setup (must say `setup=pinpoint3`)
   - `33541_camera.txt`: the camera's own error, learned at the wall (new, only once a build after `d8a8cdc` ran with the camera)

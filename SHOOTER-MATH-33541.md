@@ -134,14 +134,26 @@ aim − 0 ≤ ω_arr ≤ the highest speed that scores as well as the aim, at le
    or held ≥ 0.6 s, or the flywheel stopped climbing below the aim
 ```
 
-Stop ahead: the supply stops 0.065 s of travel before pollen k+2 could touch behind the one on its way (`POLLEN_STOP_MARGIN_S`), and
-waits up to 0.05 s to see that one's hit. No hit: it runs on.
+Stop ahead (25 Dec): the supply stops 0.075 s of travel before pollen k+2 could touch behind the one on its way (`POLLEN_STOP_MARGIN_S`; 0.035 while
+driving), and waits up to 0.06 s to see that one's hit. No hit: 0.02 s of travel more, and it looks again, twice per pollen; then it runs on.
 
-The aims (`ShotWindow.planPerPollen`): the four that make `ln P(all 4 in) − 0.25 · seconds` largest (`BURST_TIME_WEIGHT`), where the
+The aims (`ShotWindow.planPerPollen`, 25 Dec): `best = max P(all 4 in)`; of all fours with `P ≥ (1 − 0.005) · best` (`BURST_GIVE_UP`) the fastest one, where the
 seconds between two pollen are what the flywheel needs from `aim(k) − 330` back to the speed that is still `aim(k+1)` after the supply's start.
+(Until then: the largest `ln P − 0.25 · seconds`, which gave pollen away for time.) Pollen 2-4 aim at most 100 rpm under the battery's top speed (200 while driving).
+
+The speed at the touch, for the reports and the log (25 Dec):
+
+```
+ω_touch = mean of the readings from 115 to 55 ms before the hit is seen, each carried on by the model to the touch
+```
+
+The highest reading in that time, as before, is up to 40 rpm too high: of ~12 readings with 28 rpm of jitter the highest one is ~1.6 · 28 = 45 rpm over the mean.
+
+Was it a pollen? 60 ms after the hit: `lost = ω the model expects without a pollen − mean reading`. A pollen takes ~330 rpm; `lost < 0.55 · 330 = 181` → the count goes back.
+Real logs, 600 hits: 568 pollen, 32 not; at 181 rpm 2 false ones stay and 4 of the real ones go.
 
 The window (`ShotWindow.fit`, 23 Dec): each window (low edge, width, softness; per pollen a shift z and a share q that falls short at any speed) weighs as much
-as it makes the reports likely, times the prior `N(width; 471, 50) · N(z; 0, 100) · e^(−q/0.3)`. 15% of all pollen land anywhere (`SHOT_STRAY`). The chance is
+as it makes the reports likely, times the prior `N(width; 471, 50) · N(z; 0, 100) · e^(−q/0.15)` (0.3 until 25 Dec). 15% of all pollen land anywhere (`SHOT_STRAY`). The chance is
 the average over all of them. For the 120 reports: edges 4097-4581 rpm on average; pollen 4: "q = 0.3" is ~70 times likelier than "needs 125 rpm more".
 
 Early stop (from 57da7c0): stop the supply at the first likely touch; if no sure hit in 0.06 s (0.1 until 24 Dec), run on.
