@@ -7,14 +7,16 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 
 ## New, NOT on the robot yet: 4 of 4 more often (25 Dec 2026)
 
-- **Simulated, all 4 in, installed build -> new:** 12.0 V 36 -> 86 %, 12.2 V 53 -> 90, 12.4 V 62 -> 94, 12.8 V 78 -> 97, 13.2 V 80 -> 95, 13.6 V 78 -> 95, 13.9 V 47 -> 98 %.
-  A burst standing takes 0.06-0.2 s longer from 12.8 V up (0.3 s at 12.4 V, 0.6 s at 12.0 V); while driving it is 0.15 s shorter. Table and reasons: README "4 of 4 more often".
+- **Simulated, all 4 in, installed build -> new:** 12.0 V 36 -> 84 %, 12.2 V 53 -> 90, 12.4 V 62 -> 92, 12.8 V 78 -> 97, 13.2 V 80 -> 96, 13.6 V 78 -> 98, 13.9 V 47 -> 97 %.
+  A burst standing takes 0.03-0.13 s longer from 12.8 V up (0.3 s at 12.4 V, 0.6 s at 12.0 V); while driving it is 0.15 s shorter. Table and reasons: README "4 of 4 more often".
 - **Not shown on the robot.** Real reports so far: all 4 in 12 of 49 bursts, 44 of them from 19 Dec, before the new grip. If equal shots still land that differently, no speed control gives 95 %.
 - **After installing, first of all:** charged battery (13.5 V or more at rest), robot at the wall, 5-10 bursts, **each reported on gamepad 2**. That shows the real rate, and the aims follow it.
 - **It starts from other aims:** about 4340 / 4376 / 4355 / 4440 rpm, from the old reports with corrected speeds, in a new file (`dec25`). If it shoots worse than before: `SHOT_WINDOW_BUILD = "dec19b"`
   brings the robot's old reports back (their speeds are up to 40 rpm too high).
-- **In it too:** a jitter counted as a pollen is taken back; a full-battery report no longer lowers the aims twice; the supply can't hold a pollen for good while driving. 310 tests.
-- **Reviewed for it (25 Dec):** the shooter, feeding, counting, TeleOp, Auto, auto aim, shot light, position hold, position and camera code. Not read again since the review of 24 Dec: web page, Pit Check, Auto Calibrate.
+- **In it too:** a jitter counted as a pollen is taken back; a full-battery report no longer lowers the aims twice; the supply can't hold a pollen for good while driving. 311 tests.
+- **Faster on a good battery:** from 12.8 V at rest a burst may give up 2 % of its best chance for time (`BURST_GIVE_UP`), 0.02-0.06 s from 13 V up. 5 % cost hits after learning.
+- **Lowest battery for about 95 %:** 12.4 V at rest, about 20-25 % left (rough: one real 25 minute run, 24 Dec 21:35, 13.80 -> 11.45 V). The light only says "charge" at about 11.4 V.
+- **Reviewed (25 Dec):** the whole robot code; no important issues found.
 - **Simulator settings that match the 24 Dec logs:** `-Dloop=0.007 -Dmnoise=28 -Dline=0.072,0.082,0.072,0.064 -Dg19s=0.015`.
 - **Still weak:** below 12.4 V at rest, and pollen 4 above all. That is the motor's top speed: charge, or less drag (does the flywheel rub?).
 
@@ -25,7 +27,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
   - **The battery was never charged:** 13.46 V at 14:09, 11.3 V at 15:49, 7.8 V under load. That is why the shots were slow. Charge it before judging the new shooter.
   - Two runs started with a **wrong INIT spot** (15:08, 15:48). With the camera: stand still for 2-3 s in front of the hive after START, it puts the robot right.
   - Nobody reported a burst, so how many went in is not known.
-- **Ready, NOT on the robot yet: no more overshoot on a full battery** (24 Dec night), README "No more overshoot on a full battery". It is part of the same new build as the section above (APK md5 281542ba).
+- **Ready, NOT on the robot yet: no more overshoot on a full battery** (24 Dec night), README "No more overshoot on a full battery". It is part of the same new build as the section above (APK md5 181a7b8b).
   - Logs of 24 Dec 17:50-22:28 (first charged battery, 73 bursts): the flywheel shot 60-80 rpm over its aim from 12.2 V up and swung by ~170 rpm while it waited.
   - Two causes: full power until the 30 ms old reading was there (`SHOOTER_SEE_NOW`), and a battery value that followed the flywheel's own push (`BATTERY_SAG_S`, `BATTERY_BACK_S`).
   - The high-battery rule is 50 instead of 180 rpm per volt. Reasoned, not measured. Simulated all 4 in: 73 -> 73 % at 13.6 V, 51 -> 68 % at 13.9 V, but 4-5 points worse at 13.5 V.

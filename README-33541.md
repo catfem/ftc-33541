@@ -767,21 +767,21 @@ scatter, no speed can fix it. The red / orange battery light worked: first after
 
 ### 4 of 4 more often (25 Dec 2026)
 
-Goal: all 4 in, 95 % of the bursts, as fast as possible, on every battery that isn't too low. **Reached in the simulator from about 12.4 V at rest up (94-98 %). Not shown on the robot:
+Goal: all 4 in, 95 % of the bursts, as fast as possible, on every battery that isn't too low. **Reached in the simulator from about 12.4 V at rest up (92-98 %). Not shown on the robot:
 nothing of this is installed, and the real reports say less (below).**
 
-| Simulator, 200-240 bursts per voltage, no new reports | All 4 in, before (`8da4dca`) | now | Typical burst, before | now |
+| Simulator, 300-400 bursts per voltage, no new reports | All 4 in, before (`8da4dca`) | now | Typical burst, before | now |
 |---|---|---|---|---|
-| 12.0 V at rest | 36 % | 86 % | 1.67 s | 2.27 s |
-| 12.2 V | 53 % | 90 % | 1.46 s | 1.91 s |
-| 12.4 V | 62 % | 94 % | 1.30 s | 1.63 s |
-| 12.8 V | 78 % | 97 % | 1.07 s | 1.25 s |
-| 13.2 V | 80 % | 95 % | 0.94 s | 1.06 s |
-| 13.6 V | 78 % | 95 % | 0.84 s | 0.92 s |
-| 13.9 V | 47 % | 98 % | 0.79 s | 0.85 s |
+| 12.0 V at rest | 36 % | 84 % | 1.67 s | 2.25 s |
+| 12.2 V | 53 % | 90 % | 1.46 s | 1.89 s |
+| 12.4 V | 62 % | 92 % | 1.30 s | 1.58 s |
+| 12.8 V | 78 % | 97 % | 1.07 s | 1.20 s |
+| 13.2 V | 80 % | 96 % | 0.94 s | 1.01 s |
+| 13.6 V | 78 % | 98 % | 0.84 s | 0.89 s |
+| 13.9 V | 47 % | 97 % | 0.79 s | 0.82 s |
 
-After 20 reported bursts (120 bursts per voltage): 73 / 88 / 95 / 99 / 96 / 96 / 99 %, 0.01-0.17 s faster than the "now" above. Below 12 V it is bad (11.8 V: about 46 %, 11.6 V: about 2 %): the motor
-can't reach the speed. **Slower bursts are the price: 0.06-0.2 s from 12.8 V up, 0.3 s at 12.4 V, 0.6 s at 12.0 V.** Only waiting for the speed costs that time; nothing moves slower.
+After 20 reported bursts: 12.4 V 92 % (1.54 s), 12.8 V 94 % (1.15 s), 13.0 V 95 % (1.06 s), 13.4 V 98 % (0.91 s), 13.8 V 94 % (0.82 s). Below 12 V it is bad (11.8 V: about 46 %, 11.6 V: about 2 %): the motor
+can't reach the speed. **Slower bursts are the price: 0.03-0.13 s from 12.8 V up, 0.3 s at 12.4 V, 0.6 s at 12.0 V.** Only waiting for the speed costs that time; nothing moves slower.
 Each number is the mean of two assumed scoring windows (one needs pollen 4 about 120 rpm faster, one doesn't), because the reports can't tell which one is true.
 
 What was wrong, all seen in the logs of 24 Dec:
@@ -792,11 +792,13 @@ What was wrong, all seen in the logs of 24 Dec:
   19 Dec were stored with the old speeds, so the aims came from wrong numbers. They were worked out again from the logs and are now the start (`ShotWindow.START_REPORTS`), in a new file:
   `SHOT_WINDOW_BUILD = "dec25"`. The robot's old file stays on the hub: `"dec19b"` brings it back.
 - **A report on a full battery lowered the aims twice:** the speed was stored after the battery rule had lowered it, and then the rule lowered it again.
-- **The plan traded pollen for time.** Now it takes the best chance for all 4 first, and then the fastest burst that is at most half a percent worse (`BURST_GIVE_UP`, was `BURST_TIME_WEIGHT`).
+- **The plan traded pollen for time.** Now it takes the best chance for all 4 first, and then the fastest burst that is at most 2 % worse on a good battery (`BURST_GIVE_UP`, from 12.8 V at rest)
+  and half a percent up to 12.4 V (`BURST_GIVE_UP_WEAK`), where every bit costs pollen. 5 % is faster still, but once it has learned from reports it costs hits (13.0 V: 92-96 -> 86 %).
+  It keeps its plan until another one is clearly better, so the aims don't jump between two that are nearly the same.
 - **Pollen 2-4 were cut off** 200 rpm under the battery's top speed. Now 100 (`POLLEN_HEADROOM_RPM`): this is most of the longer time on a weak battery, and most of the gain.
 - **The next pollen slipped through** when the supply stopped too late. It now stops 0.075 s ahead (`POLLEN_STOP_MARGIN_S`), looks for the hit, and goes on in small steps (`POLLEN_LOOK_STEP_S`).
 
-**While driving** it has its own numbers (`*_WALK_*`), because the place changes while it waits. Simulated, 432 bursts: all four on speed 413 -> 422, a burst 1.49 -> 1.34 s. (On the way there a held
+**While driving** it has its own numbers (`*_WALK_*`), because the place changes while it waits. Simulated, 432 bursts: all four on speed 413 -> 421, a burst 1.49 -> 1.34 s. (On the way there a held
 pollen could stay in the robot for good; only in builds of this night, never installed. `WalkingShotTest` checks it now.)
 
 **What the real reports say:** all 4 in 12 of 49 bursts (44 of them from 19 Dec, before the new grip). Between 4250 and 4410 rpm 70-80 % of the pollen went in, whatever the speed. If two equal shots

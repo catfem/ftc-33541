@@ -137,7 +137,7 @@ aim − 0 ≤ ω_arr ≤ the highest speed that scores as well as the aim, at le
 Stop ahead (25 Dec): the supply stops 0.075 s of travel before pollen k+2 could touch behind the one on its way (`POLLEN_STOP_MARGIN_S`; 0.035 while
 driving), and waits up to 0.06 s to see that one's hit. No hit: 0.02 s of travel more, and it looks again, twice per pollen; then it runs on.
 
-The aims (`ShotWindow.planPerPollen`, 25 Dec): `best = max P(all 4 in)`; of all fours with `P ≥ (1 − 0.005) · best` (`BURST_GIVE_UP`) the fastest one, where the
+The aims (`ShotWindow.planPerPollen`, 25 Dec): `best = max P(all 4 in)`; of all fours with `P ≥ (1 − g) · best` the fastest one (`g` = 0.02 from 12.8 V at rest, `BURST_GIVE_UP`; 0.005 up to 12.4 V, `BURST_GIVE_UP_WEAK`; a straight line in between), where the
 seconds between two pollen are what the flywheel needs from `aim(k) − 330` back to the speed that is still `aim(k+1)` after the supply's start.
 (Until then: the largest `ln P − 0.25 · seconds`, which gave pollen away for time.) Pollen 2-4 aim at most 100 rpm under the battery's top speed (200 while driving).
 
