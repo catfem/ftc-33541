@@ -8,7 +8,11 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 ## In one minute
 
 - **On the robot now:** commit `d8c2ccc` (branch `team33541-auto-calibration`), installed 24 Dec 15:48 (hub and laptop file identical, md5 e98c587d). Not pushed. It is `8720289` (15:04) with both flower arms down at 0.66; `4eaafb4` (15:44, one TeleOp run) had them at 0.63.
-- **`limelight` is in the robot configuration since 24 Dec 15:22.** 8 runs with `8720289` from 15:06 to 15:43, those from 15:23 on with that configuration: logs on the hub, not read yet.
+- **`limelight` is in the robot configuration since 24 Dec 15:22, and the camera works.** Logs of 24 Dec 14:00-15:49 pulled and read (README "The first real runs with it"):
+  - **The battery was never charged:** 13.46 V at 14:09, 11.3 V at 15:49, 7.8 V under load. That is why the shots were slow. Charge it before judging the new shooter.
+  - Two runs started with a **wrong INIT spot** (15:08, 15:48). With the camera: stand still for 2-3 s in front of the hive after START, it puts the robot right.
+  - Found, **not fixed yet:** pollen 2 is stopped for ~60 ms for nothing (`POLLEN_TRAVEL_S[1]` 0.072 s, real ~0.084); the light flickers red in a burst on a low battery.
+  - Nobody reported a burst, so how many went in is not known.
 - **New in it, not tried yet (24 Dec afternoon).** 296 tests, all simulators, and the real TeleOp, Auto and Computer Drive on a fake robot:
   - **Shooter:** no more false supply stops before a pollen (3.8 -> 0.6 in a real burst, replayed). README "No false stops". The rest of the slow shots is the battery and a flywheel that got ~2.5 % heavier to turn: **charge, and check if it rubs.**
   - **Auto aim** looks straight at the hive and aims ahead only while the trigger is held: smoother driving. README "Auto aim".

@@ -657,6 +657,38 @@ A lower fall (60 / 85) is as good in the simulator, but has 1.8 false touches in
 
 At 11.8 V no program helps much: charge the battery first.
 
+### The first real runs with it (24 Dec 2026, 15:06 to 15:48)
+
+18 runs of one afternoon on **one battery charge**: 8 with the old build (`d8a8cdc`, 14:00-14:27), 10 with this one. Nobody reported a burst on gamepad 2, so
+how many went IN is not known. "4 hits" below = 4 pollen left the flywheel.
+
+| | Old build | New build |
+|---|---|---|
+| Battery at rest | 13.46 -> 12.4 V | 12.6 -> 11.3 V (under load down to 7.8 V) |
+| Bursts of 4 hits, typical | 1.15 s (23 bursts) | 1.40 s (10 bursts) |
+| Pollen to pollen, robot standing | 0.31 s, the flywheel alone needs 0.24 | 0.43 s, the flywheel alone needs 0.34 |
+| ... so on top of what the battery allows | 74 ms | 63 ms |
+| Auto, first burst, same place, 12.0 V | 1.44 and 1.44 s | 1.22 s |
+| Supply interrupted before pollen 1 / 2 / 3, per burst | 0.48 / 0.61 / 0.48 | 0.08 / 0.92 / 0.33 |
+| Auto aim while driving, error (rms) | 18 deg (5 s of driving) | 3.5 deg (32 s) |
+| Turn power shaking | 5.6 per s | 1.4 per s |
+| Loop time in TeleOp | 4.3-5.4 ms | 3.7-4.2 ms |
+
+- **Slower only because of the battery.** At 11.3 V the flywheel climbs half as fast as at 12.7 V. At the same voltage the new build is a little faster, but
+  that is too few bursts to be sure.
+- **Pollen 2 is stopped for nothing in 11 of 12 bursts, ~60 ms.** Not a false touch (the speed doesn't fall): the supply stops because pollen 2 "must have touched"
+  (`POLLEN_STOP_MARGIN_S`). `POLLEN_TRAVEL_S` says 72 ms for pollen 2, the logs say 84 / 86 / 76 / 89 ms (86 bursts in four sets since 23 Dec 15:46). Not changed yet.
+- **One pollen 4 came 0.7 s after the supply had started** (15:26, burst 2: 2.27 s): the supply ran at full speed and nothing came until the intake's push. It hung on the way.
+- **The light goes red for a moment in the middle of a burst** (17-33 % of the time on the low battery): every start of the supply pulls the battery down by ~1 V, and
+  the light takes that for a battery that can't give the speed (`SHOT_LIGHT_SHORT_RPM`). Not changed yet.
+- **The camera works** (in the configuration since 15:22). 15:24: found the hive on the way and moved the robot by 5 in, then 88 % of the run on the field's place; after 300-400 in of
+  driving the pods were 2-3 in off when it saw the tags again; standing, the place stays within 0.4 in. Its own error is 2.3 in too far, as measured on 23 Dec.
+  15:48: the robot thought it stood **120 in and 87 deg** from where it was (wrong INIT spot). The camera put it right, but only after it stood still in front of the hive: it
+  had seen the tags for 18 s in short looks.
+- **15:08, still without the camera:** also a wrong INIT spot. The walls had pulled the robot back by 33 in, then the wall fix gave up (as it should on a field without walls)
+  and the robot thought it was outside of the field for the rest of that run.
+- **No wobble when standing:** 670 looks of 2 s, the heading moves 0.0 deg in most and less than 0.4 deg in 9 of 10 of the long runs.
+
 ### Where the burst time goes (19 Dec evening, old cross-bar, 4/4 tune)
 
 From the 17:50 log (14 bursts with all 4 seen): pollen 1 → pollen 4 seen takes **~800 ms**
