@@ -513,12 +513,15 @@ public class PhySim2 {
         return b;
     }
 
+    static final double FALLBACK = d("fallback", 0);
     static BallReport.Status[] land() {
         BallReport.Status[] st = new BallReport.Status[4];
         for (int k = 0; k < 4; k++) {
             double base = LAND_TRUE ? trueExit[k] + BIAS[k] : !Double.isNaN(measExit[k]) ? measExit[k] : trueExit[k];
             double x = base - farther + VPUSH * (voltAt[k] - 12.4) + (B19 && stackAt[k] ? STACK * vfAt[k] : 0) + SHIFT[k] + SIGMA * g();
             st[k] = x < LO + SPOT_LO ? BallReport.Status.LOW : x > HI + SPOT_HI ? BallReport.Status.HIGH : BallReport.Status.IN;
+            // -Dfallback=share: that many of the pollen up to 225 rpm too fast hit the cell's top edge and drop in front of it: LOW
+            if (FALLBACK > 0 && st[k] == BallReport.Status.HIGH && x < HI + SPOT_HI + 225 && rnd3.nextDouble() < FALLBACK) st[k] = BallReport.Status.LOW;
             if (rnd3.nextDouble() < RANDOM) {                                // lands at random (19 Dec fit)
                 double u = rnd3.nextDouble();
                 st[k] = u < 1 / 3.0 ? BallReport.Status.LOW : u < 2 / 3.0 ? BallReport.Status.IN : BallReport.Status.HIGH;

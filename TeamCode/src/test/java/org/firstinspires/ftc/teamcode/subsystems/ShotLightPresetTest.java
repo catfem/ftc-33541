@@ -12,8 +12,8 @@ public class ShotLightPresetTest {
     private final ShotLight light = new ShotLight();
 
     private static final double INIT_X = 72 - 7.95;       // back against the wall
-    /** At 4400 rpm: how far the best straight-on spot is from the opening, from INIT, and from the pivot. */
-    private static final double BEST = straight(4400), FORWARD = INIT_X - 15.76 - BEST, SPOT_X = 15.76 + BEST;
+    /** At 4150 rpm: how far the best straight-on spot is from the opening, from INIT, and from the pivot. */
+    private static final double BEST = straight(4150), FORWARD = INIT_X - 15.76 - BEST, SPOT_X = 15.76 + BEST;
 
     private static double straight(double rpm) {
         for (int i = 0; i < SimShotDatabase.RPM.length; i++) if (SimShotDatabase.RPM[i] == rpm) return straight(i, 0);
@@ -99,6 +99,7 @@ public class ShotLightPresetTest {
             double initial = controller.getShotStartRpm(0);
             assertTrue(initial > 0);
             double aim = controller.getShotStartRpm(4400);
+            light.setAhead(aim - 4150);                      // this robot's window lies that much higher
             assertEquals(aim, controller.getShotStartRpm(0), 0);
             light.updatePreset(aim, FORWARD, 0, 0, false, null);
             light.publishView(false);
@@ -127,11 +128,11 @@ public class ShotLightPresetTest {
     @Test public void theOpeningFacesOutwardSoOnlyShotsFromInFrontAreGreen() {
         for (double deg : new double[]{-150, -120, -90, -75, -45, -30, 0, 30, 45, 75, 90, 130, 175}) {
             double bearing = Math.toRadians(deg);
-            double x = INIT_X - 15.76 - 44 * Math.cos(bearing);
-            double y = -44 * Math.sin(bearing);
-            light.updatePreset(4400, x, y, bearing, false, null);
+            double x = INIT_X - 15.76 - 49 * Math.cos(bearing);
+            double y = -49 * Math.sin(bearing);
+            light.updatePreset(4150, x, y, bearing, false, null);
             assertEquals(deg + " deg", Math.abs(deg) <= 45, light.isGreen());
-            light.updatePreset(4400, x, y, 0, false, null);
+            light.updatePreset(4150, x, y, 0, false, null);
             assertEquals(deg + " deg", Math.abs(deg) <= 45, light.isGreen());
         }
     }
@@ -244,43 +245,54 @@ public class ShotLightPresetTest {
         assertTrue(light.describe().contains("no good spot at"));
         light.updatePreset(Double.NaN, forward, 0, 0, false, null);
         assertTrue(light.describe().contains("select A or Y"));
-        light.updatePreset(4412, FORWARD, 0, 0, false, null);
-        assertTrue(light.describe().contains(" 4400 rpm"));
-        light.updatePreset(4413, FORWARD, 0, 0, false, null);
-        assertTrue(light.describe().contains(" 4425 rpm"));
+        light.updatePreset(4162, FORWARD, 0, 0, false, null);
+        assertTrue(light.describe().contains(" 4150 rpm"));
+        light.updatePreset(4163, FORWARD, 0, 0, false, null);
+        assertTrue(light.describe().contains(" 4175 rpm"));
+    }
+
+    /** The tables are flown at 4130 rpm for the wall; a robot whose own window lies 200 rpm higher needs 200 rpm more everywhere. */
+    @Test public void theTablesFollowTheRobotsOwnWindow() {
+        light.setAhead(200);
+        light.updatePreset(4350, FORWARD, 0, 0, false, null);
+        assertTrue(light.isGreen());
+        assertTrue(light.describe().contains(" 4350 rpm"));
+        light.updatePreset(4500, FORWARD, 0, 0, false, null);
+        assertFalse(light.isGreen());
+        assertTrue(light.describe(), light.describe().contains("(there are at 3900-4375)"));
     }
 
     @Test public void webStartRotatesAndTranslatesTheRobotToTheFixedRedPoint() {
         FieldStart start = FieldStart.parse("40,-20,90");
-        // The best spot at 4400 rpm, facing the cell, seen from a robot placed at (40,-20) facing +Y.
-        light.updatePreset(4400, 7.25, 40 - SPOT_X, Math.PI / 2, false, start);
+        // The best spot at 4150 rpm, facing the cell, seen from a robot placed at (40,-20) facing +Y.
+        light.updatePreset(4150, 7.25, 40 - SPOT_X, Math.PI / 2, false, start);
         assertTrue(light.isGreen());
         assertTrue(light.describe().contains("web INIT"));
         assertTrue(light.describe().contains(String.format(java.util.Locale.US, "range %.1f in", BEST)));
-        light.updatePreset(4400, FORWARD, -40, 0, false, start);
+        light.updatePreset(4150, FORWARD, -40, 0, false, start);
         assertFalse(light.isGreen());
     }
 
     @Test public void limelightWinsOverWebPlacementAndBlueMirrorsBothCellPoses() {
         FieldStart start = FieldStart.parse("40,-20,90");
-        light.updatePreset(4400, SPOT_X, -12.75, Math.PI, true, start);
+        light.updatePreset(4150, SPOT_X, -12.75, Math.PI, true, start);
         assertTrue(light.isGreen());
         assertTrue(light.describe().contains("Limelight"));
         light.toggleAlliance();
-        light.updatePreset(4400, SPOT_X, -12.75, Math.PI, true, start);
+        light.updatePreset(4150, SPOT_X, -12.75, Math.PI, true, start);
         assertFalse(light.isGreen());
-        light.updatePreset(4400, -SPOT_X, 12.75, 0, true, null);
+        light.updatePreset(4150, -SPOT_X, 12.75, 0, true, null);
         assertTrue(light.isGreen());
         light.nextCell();
-        light.updatePreset(4400, SPOT_X, 12.75, -Math.PI, true, null);
+        light.updatePreset(4150, SPOT_X, 12.75, -Math.PI, true, null);
         assertTrue(light.isGreen());
     }
 
     @Test public void centreIsAPlacementAndClearingRestoresTheSimFrame() {
         FieldStart centre = FieldStart.parse("0,0,0");
-        light.updatePreset(4400, SPOT_X, -12.75, Math.PI, false, centre);
+        light.updatePreset(4150, SPOT_X, -12.75, Math.PI, false, centre);
         assertTrue(light.isGreen());
-        light.updatePreset(4400, SPOT_X, -12.75, Math.PI, false, FieldStart.parse("clear"));
+        light.updatePreset(4150, SPOT_X, -12.75, Math.PI, false, FieldStart.parse("clear"));
         assertFalse(light.isGreen());
         assertNull(FieldStart.parse("-73,1,90"));
         assertNull(FieldStart.parse("0,10,NaN"));

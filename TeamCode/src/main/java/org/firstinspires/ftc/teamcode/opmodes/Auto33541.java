@@ -274,6 +274,7 @@ public class Auto33541 extends LinearOpMode {
             double[] standing = atStop ? robot.shotLight.spot(loc) : null, spot = standing != null ? standing : planned;
             burst.setSpot(spot[0], spot[1]);
             feed.update(events.isLoading() || events.isFiring(), false, robot, burst);
+            robot.shotLight.setAhead(burst.aheadOfTables());
             robot.shotLight.update(loc, burst.getShotStartRpm(robot.shooter.getTargetRpm()), burst.followsDistance(), burst.getShortRpm(), burst.isBatteryLow());
             robot.showLight(feed.feeding || robot.shooter.isReady() || burst.isStartReady());
 

@@ -5,7 +5,8 @@
 //         the lip, a roof edge or a wall and still end inside (hive.cjs: 3-D bounces), or hop out again.
 // Shot:   the pollen leaves the CAD's exit 10.6 in up and flies with drag and topspin.
 // Fit:    launch angle and exit speed are not measured. Hundreds of
-//         combinations are weighed by how well they explain the team's 120 reported pollen; the
+//         combinations are weighed by how well they explain the team's 120 reported pollen from the wall (old grip) and
+//         the 48 from 40-46 in (new grip, 24-25 Dec), and that the shots from 24-36 in on 25 Dec flew over the hive; the
 //         presets average over the ones that do, so a spot is good only if it is good for all of them.
 // Window: the lowest and the highest speed that go in, at every distance and angle: from the side the opening is
 //         narrower and its roof lower, so it is not the wall's window moved by some rpm.
@@ -37,6 +38,8 @@ const EXIT_AHEAD = -2.5, EXIT_LEFT = 0, EXIT_Z = 10.6;
 const BACK = 7.95, FRONT = 12.8, HALF_WIDTH = 7.3;
 const INIT_X = WALL - BACK;                           // back against the wall, facing its hive
 
+const SEEN_OVER = 0.5;                                // how much such a shot counts against a reported one
+
 // ---- the team's reports since the new window (19-21 Dec): speed read, In / Low / High, pollen 0-3
 const REPORTS = (
     '4286L3 4414I0 4329I1 4329L2 4371I3 4414I0 4286I1 4329I2 4371I3 4457I0 4329I1 4329I2 4371I3 4457H0 4414I0 ' +
@@ -52,13 +55,28 @@ const REPORTS = (
 // The team shot all of them with the robot's back against the field wall, straight at the hive: robot
 // centre to the floor under the hive's pivot, in inches.
 const REPORT_SPOT_IN = INIT_X;
+// Since the new grip (23 Dec) the reports come with the place: [robot centre to opening (in), pollen 1-4]. 24 Dec: 25 rpm less than
+// logged, it read too high then. The place read READS_NEAR in too close to the hive: 60.3 in from the middle with the back on the wall.
+const PLACED = [
+    [45.0, '4261H 4261I 4261I 4261L'], [45.1, '4218I 4304L 4218L 4218I'], [39.8, '4261H 4261I 4261I 4218H'],
+    [46.4, '4237I 4325L 4329L 4407L'], [46.5, '4292I 4313I 4384L 4415I'], [45.1, '4276I 4350L 4328H 4379H'],
+    [45.7, '4176L 4255L 4192H 4223H'], [45.7, '4180I 4249I 4215I 4200I'], [45.0, '4198I 4212I 4212I 4209I'],
+    [45.2, '4214I 4257L 4221I 4220L'], [43.6, '4218L 4250I 4227I 4256H'], [43.2, '4185I 4242I 4223I 4270I'],
+    [39.9, '4178I 4175I 4169I 4198L'],
+    // 25 Dec, standing, not reported pollen by pollen: the team saw them go over the hive
+    [36.5, '4162h 4168h 4160h 4220h'], [34.4, '4232h 4238h'], [34.3, '4341h 4288h 4260h 4254h'], [27.8, '4483h 4549h 4568h 4631h'],
+].flatMap(([range, shots]) => shots.split(' ').map((s, pollen) => ({ range, rpm: parseInt(s, 10), result: s.at(-1).toUpperCase(), pollen, counts: s.at(-1) === 'h' ? SEEN_OVER : 1 })));
+const READS_NEAR = [0.5, 2, 3.5];
+// A pollen up to this much (rpm) too fast hits the cell's top edge, and this share of those drops in front of it (hive.cjs says so,
+// and so do the reports: above 4300 rpm from 45 in 6 LOW, 2 HIGH, 2 IN). It was reported LOW. As in RobotConstants.
+const FALLS_BACK = 0.5, FALLS_BACK_RPM = 225;
 const SIGMA = [40, 210];                              // landing scatter (rpm), fitted; 21 Dec fit: 134
 const STRAY = 0.3;                                    // up to this share lands badly at any speed, fitted
 const BOUNCE = [0.35, 0.45, 0.55], GRIP = 0.25;       // off the hive's panels: not measured, fitted (more than 0.57 would hop out again)
 
 const RPM0 = 3600, RPM_STEP = 40, RPM_N = 56;         // rolling-speed grid (share x rpm)
 const SHOTS = 64, AIM = [[-4, 0.25], [0, 0.5], [4, 0.25]];   // fitted shots; aim error (deg) and weight
-const SPEEDS = Array.from({ length: 33 }, (_, i) => 4000 + 25 * i);
+const SPEEDS = Array.from({ length: 41 }, (_, i) => 3700 + 25 * i);
 const MIN_R = 14, MAX_R = 80, BEARING_STEP = 2.5, BEARINGS = 360 / BEARING_STEP;
 const SPOT_STEP = 10;                                 // a best spot every this many degrees
 // Green: at least 90% of what the best spot at that speed gets, and never under 2 of 4.
@@ -125,31 +143,36 @@ function stays(side, up, vh, vz, cos, sin, turn, bounce) {
 function fitShots() {
     const random = rng(33541), gauss = () => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
     const mean = [0, 1, 2, 3].map(k => {
-        const a = REPORTS.filter(r => r.pollen === k);
+        const a = PLACED.filter(r => r.pollen === k && r.counts === 1);
         return a.reduce((s, r) => s + r.rpm, 0) / a.length;
     });
     const all = [];
     for (let n = 0; n < 700; n++) {
         // Launch 68 +- 2.3 deg, spin 0.81 +- 0.12: exit2d.py's contact model over unknown grip, bounce and
-        // stiffness, keeping the cases whose exit speed can reach the hive.
-        const angle = 67.8 + 2.3 * gauss(), spin = Math.min(1, 0.81 + 0.12 * gauss()), cd = 0.45 + 0.15 * random();
+        // stiffness, keeping the cases whose exit speed can reach the hive. Sampled wide and weighed by that (guess), so that the
+        // reports can say steeper.
+        const angle = 60 + 18 * random(), guess = (angle - 67.8) ** 2 / (2 * 2.3 ** 2), spin = Math.min(1, 0.81 + 0.12 * gauss()), cd = 0.45 + 0.15 * random();
         const bounce = Math.floor(BOUNCE.length * random()), sigma = SIGMA[0] + (SIGMA[1] - SIGMA[0]) * random(), stray = STRAY * random();
         const flights = Array.from({ length: RPM_N }, (_, i) => flight(RPM0 + i * RPM_STEP, angle, spin, cd));
         // straight in front of the cell: which rolling speeds go in
         for (const off of [-1, 0, 1]) {                // the wall and the CAD are good to about an inch
             const distance = REPORT_SPOT_IN - EXIT_AHEAD + off;
-            let lo = NaN, hi = NaN;
-            flights.forEach((f, i) => {
-                if (straightIn(f, distance, bounce) === 0) { if (isNaN(lo)) lo = i; hi = i; }
-            });
-            if (isNaN(lo)) continue;
-            for (let share = 0.90; share <= 1.12; share += 0.01) {
-                const a = (RPM0 + (lo - 0.5) * RPM_STEP) / share, b = (RPM0 + (hi + 0.5) * RPM_STEP) / share;
-                if (Math.abs((a + b) / 2 - 4380) > 250) continue;
-                const [cost, shift] = explain(a, b, sigma, stray);
-                all.push({ angle, spin, cd, bounce, sigma, stray, share, distance, lo: a, hi: b, cost,
-                    // pollen k lands as if it left this much faster than pollen 1's speed
-                    offset: mean.map((m, k) => m - mean[0] + shift[k]) });
+            const wall = straightWindow(flights, distance, bounce);
+            if (!wall) continue;
+            // the wall reports, whatever that grip's exit speed was
+            let old = 0;
+            for (let share = 0.90; share <= 1.12; share += 0.02) old += Math.exp(-explain(REPORTS, () => wall.map(e => e / share), sigma, stray)[0]);
+            if (old <= 0) continue;
+            for (const near of READS_NEAR) {
+                const at = new Map(PLACED.map(r => [r.range, null]));
+                for (const range of at.keys()) at.set(range, straightWindow(flights, range + near + CELL_X - EXIT_AHEAD, bounce));
+                for (let share = 0.90; share <= 1.14; share += 0.02) {
+                    const windows = new Map([...at].map(([range, w]) => [range, w && w.map(e => e / share)]));
+                    const [cost, shift] = explain(PLACED, r => windows.get(r.range), sigma, stray);
+                    all.push({ angle, spin, cd, bounce, sigma, stray, share, distance, lo: wall[0] / share, hi: wall[1] / share, cost: cost - Math.log(old) + guess,
+                        // pollen k lands as if it left this much faster than pollen 1's speed
+                        offset: mean.map((m, k) => m - mean[0] + shift[k]) });
+                }
             }
         }
     }
@@ -181,20 +204,28 @@ function straightIn(f, distance, bounce) {
     return -1;
 }
 
-// -log likelihood of the reports for a scoring window lo..hi (pollen 1's speed), with each later
-// pollen's own shift (drawn toward 0), and those shifts.
-function explain(lo, hi, sigma, stray) {
+// The rolling speeds that go in from there: [lowest, highest], or null.
+function straightWindow(flights, distance, bounce) {
+    let lo = NaN, hi = NaN;
+    flights.forEach((f, i) => { if (straightIn(f, distance, bounce) === 0) { if (isNaN(lo)) lo = i; hi = i; } });
+    return isNaN(lo) ? null : [RPM0 + (lo - 0.5) * RPM_STEP, RPM0 + (hi + 0.5) * RPM_STEP];
+}
+
+// -log likelihood of the reports for their scoring windows (windowOf(report) = [low, high] of pollen 1's speed, null: nothing goes in
+// from there), with each later pollen's own shift (drawn toward 0), and those shifts.
+function explain(reports, windowOf, sigma, stray) {
     let cost = 0;
     const shifts = [0];
     for (let k = 0; k < 4; k++) {
         let best = Infinity, bestShift = 0;
         for (let shift = k ? -200 : 0; shift <= (k ? 200 : 0); shift += 25) {
             let c = shift * shift / (2 * 100 * 100);
-            for (const r of REPORTS) {
+            for (const r of reports) {
                 if (r.pollen !== k) continue;
-                const low = phi((lo - r.rpm - shift) / sigma), high = 1 - phi((hi - r.rpm - shift) / sigma);
-                const p = r.result === 'L' ? [low, 0.45] : r.result === 'H' ? [high, 0.25] : [1 - low - high, 0.3];
-                c -= Math.log(Math.max(1e-9, (1 - stray) * p[0] + stray * p[1]));
+                const w = windowOf(r), low = w ? phi((w[0] - r.rpm - shift) / sigma) : 0.6, high = w ? 1 - phi((w[1] - r.rpm - shift) / sigma) : 0.4;
+                const back = w ? FALLS_BACK * (high - 1 + phi((w[1] + FALLS_BACK_RPM - r.rpm - shift) / sigma)) : 0;
+                const p = r.result === 'L' ? [low + back, 0.45] : r.result === 'H' ? [high - back, 0.25] : [1 - low - high, 0.3];
+                c -= (r.counts ?? 1) * Math.log(Math.max(1e-9, (1 - stray) * p[0] + stray * p[1]));
             }
             if (c < best) { best = c; bestShift = shift; }
         }
@@ -438,7 +469,7 @@ async function main() {
     const t0 = Date.now(), shots = fitShots();
     const spread = f => { const a = shots.map(f).sort((x, y) => x - y); return [0.16, 0.5, 0.84].map(q => a[Math.floor(q * a.length)]); };
     const show = (name, f, digits) => console.log(name.padEnd(34), spread(f).map(v => v.toFixed(digits)).join(' / '));
-    console.log(`${REPORTS.length} reports; fitted shot, 16% / middle / 84%:`);
+    console.log(`${REPORTS.length} + ${PLACED.length} reports; fitted shot, 16% / middle / 84%:`);
     show('launch angle (deg)', s => s.angle, 1);
     show('exit speed / rolling speed', s => s.share, 3);
     show('landing scatter (rpm)', s => s.sigma, 0);
@@ -497,11 +528,12 @@ async function main() {
         console.log(`${rpm} rpm | best ${best.toFixed(2)} of 4 | ` + (straight ? `straight ${straight[1]} in, green ${ranges[0]}-${ranges.at(-1)} in` : 'nothing straight on') +
             ` | spots ${cells.map(c => c.spots.length + (c.spots.length ? ` (${c.spots[0][0]}..${c.spots.at(-1)[0]} deg)` : '')).join(' + ')}`);
     });
-    if (!process.argv.includes('--dry')) write(presets, anySpeed, tables, wall, width, unsure);
+    const wallRpm = wallWindow.map(w => (w[0] + w[1]) / 2).sort((x, y) => x - y)[shots.length >> 1];
+    if (!process.argv.includes('--dry')) write(presets, anySpeed, tables, wall, width, unsure, wallRpm);
     console.log(`${presets.length} speeds, ${presets.reduce((n, p) => n + p.cells[0].spots.length + p.cells[1].spots.length, 0)} spots, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 }
 
-function write(presets, anySpeed, tables, wall, width, unsure) {
+function write(presets, anySpeed, tables, wall, width, unsure, wallRpm) {
     const file = path.resolve(__dirname, '../../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/SimShotDatabase.java');
     const cell = c => c.arcs.map(a => a.join(' ')).join(';') + '|' + c.spots.map(s => s.join(' ')).join(';');
     const lines = text => text.match(/.{1,100}/g).map(t => `            + "${t}"`).join('\n').replace('            + ', '              ');
@@ -531,6 +563,8 @@ public final class SimShotDatabase {
     /** Between the lowest and the highest speed that go in straight on from WALL_RANGE_IN (rpm): the hive's shape and the
      *  bounces off its edges say so, for the fitted shots. */
     public static final double WALL_WINDOW_RPM = ${width.toFixed(0)};
+    /** The middle of it by these flights. The robot learns its own (ShotWindow): RPM below is meant against this. */
+    public static final double WALL_RPM = ${wallRpm.toFixed(0)};
     /** The lowest and the highest speed that go in from everywhere, rpm more than there. Rows: range, from SPEED_R0 every
      *  SPEED_R_STEP; columns: bearing, from SPEED_B0 every SPEED_B_STEP degrees. */
     static final double SPEED_R0 = ${AIM_R0}, SPEED_R_STEP = ${AIM_R_STEP}, SPEED_B0 = ${AIM_B0}, SPEED_B_STEP = ${AIM_B_STEP};

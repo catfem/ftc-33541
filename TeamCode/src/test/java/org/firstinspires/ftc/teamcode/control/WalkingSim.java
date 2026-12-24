@@ -51,6 +51,8 @@ final class WalkingSim {
     }
 
     static double maxWait = 6;
+    /** The driver starts to drive then (s; the trigger is pulled at 1.0). In the logs of 25 Dec 2026 0.3 s before the trigger to 0.1 s after it. */
+    static double driveAt = 0.8;
     private static final boolean TRACE = Boolean.getBoolean("trace");
 
     /** mode 0 = heading held (as before), 1 = auto aim on, no waiting, 2 = WalkingShot, 3 = WalkingShot with auto aim on before the trigger (-DleadAlways=true: as before 24 Dec). */
@@ -67,7 +69,7 @@ final class WalkingSim {
         double[] before = new double[4], startT = {Double.NaN, Double.NaN, Double.NaN, Double.NaN};
         double keep = b[2], volts = r.voc, t = 0, pendAt = 0, nextLoop = 0, lastLoop = 0, tryT = -1, readT = -1, nextHist = 0;
         double px = 0, py = 0, ph = 0, pvx = 0, pvy = 0, pw = 0;
-        final double pressT = 1.0, driveT = 0.8;            // the flywheel is up before
+        final double pressT = 1.0, driveT = driveAt;        // the flywheel is up before
         int left = 4;
         ArrayDeque<double[]> hist = new ArrayDeque<>();
         shooter.rpm = 4000;
@@ -93,6 +95,7 @@ final class WalkingSim {
                 boolean pressed = t >= pressT, room = pose[0] > cx + 28 && pose[0] < 61 && Math.abs(pose[1]) < 60;
                 double st = t < driveT || !room ? 0 : stick * d.push(t - driveT), a = Math.toRadians(d.way(t - driveT));
                 boolean drives = st > 0;
+                if (mode >= 2 && pressed && !(shooter.feeding && shooter.burst.getNextBall() >= 4)) st *= WalkingShot.share(st, volts, shooter.burst.strength());
                 // TeleOp
                 walk.update(dt, mode >= 2 && pressed, drives, false, speed);
                 double[] aim = mode == 1 || walk.isOn() ? light.presetAim(pose, vf, vl, t)
@@ -178,8 +181,11 @@ final class WalkingSim {
         for (Drive d : DRIVES) for (double stick : sticks) for (double off : new double[]{0, 50, 150}) for (int i = 0; i < PathSim.ALU.length; i++) {
             if (System.getProperty("one") != null && !System.getProperty("one").equals(d.name + "|" + stick + "|" + off)) continue;
             if (args.length > 1 && i != Integer.parseInt(args[1])) continue;
+            if (System.getProperty("off") != null && off != Double.parseDouble(System.getProperty("off"))) continue;
             if (Boolean.getBoolean("quick") && (i % 2 == 1 || off == 50 || stick == 0.3 || stick == 0.75)) continue;
             PathSim.Robot r = PathSim.ALU[i];
+            if (System.getProperty("voc") != null) r.voc = Double.parseDouble(System.getProperty("voc"));
+            driveAt = Double.parseDouble(System.getProperty("driveAt", "" + driveAt));
             Result a = shoot(r, d, stick, Math.toRadians(off), mode);
             System.out.printf(Locale.US, "R|%s|%.2f|%.0f|%.0f|%.3f|%.1f%n", d.name, stick, off, r.seed, a.feedS, a.way);
             for (Pollen p : a.pollen) System.out.printf(Locale.US, "P|%s|%.2f|%.0f|%d|%.3f|%.2f|%.2f|%.4f|%.1f|%.1f|%.0f|%.0f|%.1f|%.1f|%.0f%n",

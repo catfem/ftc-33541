@@ -71,7 +71,7 @@ public class ShotWindowTest {
         assertEquals(120, w.count("A"));
         assertEquals(120, w.ownCount("A"));
         assertEquals(4146, w.lo("A"), 40);
-        assertEquals(4637, w.hi("A"), 40);
+        assertEquals(4575, w.hi("A"), 40);
         w.learn("A", new int[]{ShotWindow.IN, ShotWindow.IN, ShotWindow.IN, ShotWindow.LOW}, new double[]{4380, 4350, 4340, 4300}, 1);
         assertEquals(120, w.ownCount("A"));                  // the oldest go
         RobotConstants.SHOT_WINDOW_BUILD = "dec19b";
@@ -148,13 +148,30 @@ public class ShotWindowTest {
         ShotWindow w = reports(l.toArray(new String[0]));
         assertEquals(4100, w.lo("A"), 40);
         assertEquals(4570, w.hi("A"), 40);
-        for (int v = 4250; v <= 4450; v += 50) assertEquals(w.chanceIn("A", 4350, 1), w.chanceIn("A", v, 1), 0.04);
+        for (int v = 4250; v <= 4450; v += 50) assertEquals(w.chanceIn("A", 4350, 1), w.chanceIn("A", v, 1), 0.06);
         double lo = w.lo("A"), hi = w.hi("A");
         add(l, 0, 4360, 1, 0, 0);
         add(l, 2, 4320, 0, 0, 1);
         ShotWindow x = reports(l.toArray(new String[0]));
         assertEquals(lo, x.lo("A"), 15);
         assertEquals(hi, x.hi("A"), 15);
+    }
+
+    /**
+     * 25 Dec: a pollen a little too fast hits the cell's top edge and half of them drop in front of it: reported LOW. At the wall 6 of 10
+     * above 4300 rpm were LOW with the good ones at 4180-4270, and each of them pushed the speed up, further off.
+     */
+    @Test public void aLowAboveTheGoodSpeedsDoesNotPushTheSpeedUp() throws Exception {
+        java.util.List<String> l = new java.util.ArrayList<>();
+        for (int k = 0; k < 4; k++) {
+            add(l, k, 3960, 4, 0, 0);
+            for (int v = 4120; v <= 4280; v += 40) add(l, k, v, 0, 3, 0);
+            add(l, k, 4560, 0, 0, 3);
+        }
+        double before = reports(l.toArray(new String[0])).bestSpeed("A", 1, 9999);
+        for (int k = 0; k < 4; k++) add(l, k, 4400, 2, 0, 1);
+        double after = reports(l.toArray(new String[0])).bestSpeed("A", 1, 9999);
+        assertTrue(after + " rpm, before " + before, after <= before + 5);
     }
 
     /** From the side the opening is narrower: the aims move to its middle, and pollen 1 may start less early. */

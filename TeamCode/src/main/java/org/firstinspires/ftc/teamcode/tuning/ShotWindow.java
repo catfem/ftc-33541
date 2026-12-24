@@ -48,6 +48,11 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * rpm: more speed does not help those. "This share of pollen k falls short whatever its speed" explains the reports ~70
  * times better than "pollen k needs more speed", so both are fitted (short[k], shift[k]) and pollen 4 no longer waits for a
  * speed that brings nothing.
+ *
+ * FALLS BACK (25 Dec 2026): a LOW is not always too slow. A pollen a little too fast hits the top edge of the cell and in the
+ * simulation (tools/physim/hive.cjs) more than half of those drop in front of it, which looks LOW. The reports since the new
+ * grip say the same: from 45 in, above 4300 rpm, 6 LOW, 2 HIGH, 2 IN. So up to SHOT_FALLS_BACK_RPM over the high edge a LOW is
+ * as likely as SHOT_FALLS_BACK says; before, every such LOW made the next burst faster still.
  */
 public class ShotWindow {
 
@@ -296,8 +301,9 @@ public class ShotWindow {
         fit(tag);
         if (Double.isNaN(fitLo)) return 1;                   // no window yet: says nothing
         int k = pos >= 0 && pos < 4 ? pos : 1;
-        return status == LOW ? (1 - fitShort[k]) * seen(1 - at(over[k], rpm - narrower), STRAY_OUT) + fitShort[k]
-                : (1 - fitShort[k]) * seen(at(past[k], rpm + narrower), STRAY_OUT);
+        double fast = at(past[k], rpm + narrower), back = SHOT_FALLS_BACK * (fast - at(past[k], rpm + narrower - SHOT_FALLS_BACK_RPM));
+        return status == LOW ? (1 - fitShort[k]) * seen(1 - at(over[k], rpm - narrower) + back, STRAY_OUT) + fitShort[k]
+                : (1 - fitShort[k]) * seen(fast - back, STRAY_OUT);
     }
 
     /** What the reports see of a chance: SHOT_STRAY of the pollen land anywhere, this share of those the same way. */
@@ -353,6 +359,7 @@ public class ShotWindow {
         if (maxIn == 0) return;
 
         int width = (int) Math.round(SimShotDatabase.WALL_WINDOW_RPM / U), widthStep = (int) Math.max(1, Math.round(0.8 * SHOT_WIDTH_SURE_RPM / U));
+        int falls = (int) Math.round(SHOT_FALLS_BACK_RPM / U);
         int shiftStep = 3, shifts = (int) (2.5 * SHIFT_PRIOR / U / shiftStep);
         int first = minIn - width - 3 * widthStep, last = maxIn + 3 * widthStep;
         int from = first - shifts * shiftStep, n = last + width + 3 * widthStep + shifts * shiftStep - from + 1;
@@ -370,7 +377,8 @@ public class ShotWindow {
                     double p = -q / SHORT_PRIOR;
                     for (double[] o : mine.get(k)) {
                         double in = step[s][clip((int) o[0] - e)], out = step[s][clip((int) o[0] - e - wide)];
-                        p += o[2] * Math.log(2 * ((1 - q) * (o[1] == LOW ? seen(1 - in, STRAY_OUT) : o[1] == HIGH ? seen(out, STRAY_OUT)
+                        double back = SHOT_FALLS_BACK * (out - step[s][clip((int) o[0] - e - wide - falls)]);
+                        p += o[2] * Math.log(2 * ((1 - q) * (o[1] == LOW ? seen(1 - in + back, STRAY_OUT) : o[1] == HIGH ? seen(out - back, STRAY_OUT)
                                 : seen(in * (1 - out), STRAY_IN)) + (o[1] == LOW ? q : 0)));
                     }
                     p = Math.exp(p);

@@ -52,8 +52,9 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *                     the flywheel is at ITS aim (see BurstController), until released.
  *                     B in a burst stops the feed too; loading starts with the next press.
  *                     WHILE THE LEFT STICK DRIVES (speed by distance on, position known): the robot turns to the hive by
- *                     itself, aims beside it for the drift, and each pollen waits until it is aimed. Driving goes on as
- *                     before; the right stick takes the turning back until the trigger is let go (control/WalkingShot)
+ *                     itself, aims beside it for the drift, and each pollen waits until it is aimed. The left stick drives
+ *                     slowly (SHOT_WALK_MAX_IPS) until the 4th pollen is out or the trigger is let go; the right stick takes
+ *                     the turning back until the trigger is let go (control/WalkingShot)
  *   left trigger      hold: intake + supply reverse (spit out / unjam)
  *   right bumper      auto aim ON / OFF: the robot turns to the hive cell of the half it is in and stays on
  *                     it, also while the left stick drives (trigger held: it aims ahead, the pollen drifts along with it).
@@ -102,6 +103,9 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  */
 @TeleOp(name = "33541 TeleOp", group = "33541")
 public class TeleOp33541 extends LinearOpMode {
+
+    /** How much of the left stick counts (WalkingShot.share): less than 1 while a burst has pollen left. */
+    private double share = 1;
 
     @Override
     public void runOpMode() {
@@ -194,6 +198,12 @@ public class TeleOp33541 extends LinearOpMode {
             if (turn != 0) autoAim = false;
             double driveScale = gamepad1.left_bumper ? DRIVE_SLOW_SCALE : 1.0;
             double forward = driveScale * deadband(-gamepad1.left_stick_y), sideways = driveScale * deadband(gamepad1.left_stick_x);
+            share = 1;
+            if (feed.shooting && !(feed.feeding && burst.getNextBall() >= BALLS_PER_BURST)) {      // pollen left: slowly
+                share = WalkingShot.share(Math.hypot(forward, sideways), robot.getVoltage(), burst.strength());
+                forward *= share;
+                sideways *= share;
+            }
             walk.update(walkClock.seconds(), feed.shooting && burst.followsDistance(), forward != 0 || sideways != 0, turn != 0, robot.localizer.getSpeed());
             walkClock.reset();
             double[] aim = autoAim || walk.isOn() ? robot.shotLight.aim(robot.localizer, feed.shooting) : null;
@@ -247,6 +257,7 @@ public class TeleOp33541 extends LinearOpMode {
             cellButtonDown = gamepad2.left_stick_button;
             if (gamepad2.right_stick_button && !allianceButtonDown) robot.shotLight.toggleAlliance();
             allianceButtonDown = gamepad2.right_stick_button;
+            robot.shotLight.setAhead(burst.aheadOfTables());
             robot.shotLight.update(robot.localizer, burst.getShotStartRpm(robot.shooter.getTargetRpm()),
                     burst.followsDistance(), burst.getShortRpm(), burst.isBatteryLow());
             boolean ready = robot.shooter.isReady() || burst.isStartReady();
@@ -384,7 +395,7 @@ public class TeleOp33541 extends LinearOpMode {
                         walk.waitsFor().isEmpty() ? walk.isOn() ? " | shooting while driving" : "" : " | WAITS: " + walk.waitsFor()));
         if (robot.localizer.hasCamera()) telemetry.addData("Camera", robot.localizer.describeCamera());
         telemetry.addData("Balls", robot.balls.getStatus());
-        telemetry.addData("Drive", "%s%s", gamepad1.left_bumper ? "SLOW, " : "", assist.getState());
+        telemetry.addData("Drive", "%s%s", gamepad1.left_bumper ? "SLOW, " : share < 1 ? "SLOW until the pollen are out, " : "", assist.getState());
         telemetry.addData("Flowers", robot.flowers.isDown() ? "DOWN" : "up");
         telemetry.addData("Battery", "%.1f V | loop %.0f ms", robot.getVoltage(), loopMs);
         telemetry.addData("Last burst", burst.getLastBurstInfo());

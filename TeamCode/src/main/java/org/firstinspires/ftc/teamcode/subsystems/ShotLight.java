@@ -247,7 +247,12 @@ public class ShotLight {
         state = () -> "YELLOW: only the math says yes, the camera doesn't confirm it (" + doubt.get() + ") | " + math.get();
     }
 
-    void updatePreset(double rpm, double x, double y, double heading, boolean fieldFix, FieldStart start) {
+    /** The robot's window at the wall lies this much higher (rpm) than the one of the preset tables. */
+    public void setAhead(double rpm) { ahead = rpm; }
+    private double ahead = 0;
+
+    void updatePreset(double startRpm, double x, double y, double heading, boolean fieldFix, FieldStart start) {
+        double rpm = startRpm - ahead;
         double[] speeds = SimShotDatabase.RPM;
         int closest = -1;
         double bestDifference = Double.POSITIVE_INFINITY;
@@ -263,11 +268,11 @@ public class ShotLight {
             zone = null;
             state = () -> "YELLOW: " + presetName(fieldFix, start) + (Double.isNaN(rpm) ? " | select A or Y"
                     : String.format(Locale.US, " | no good spot at %.0f rpm (there are at %.0f-%.0f)",
-                            rpm, speeds[0], speeds[speeds.length - 1]));
+                            startRpm, speeds[0] + ahead, speeds[speeds.length - 1] + ahead));
             return;
         }
         int table = 2 * closest + (farSide ? 1 : 0);
-        double speed = speeds[closest];
+        double speed = speeds[closest] + ahead;
         show(() -> presetName(fieldFix, start) + String.format(Locale.US, " %.0f rpm", speed), presetZone(
                 fieldPose(x, y, heading, fieldFix, start), SimShotDatabase.ARCS[table], SimShotDatabase.SPOTS[table]));
     }

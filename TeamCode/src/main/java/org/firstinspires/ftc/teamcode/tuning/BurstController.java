@@ -7,6 +7,7 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.control.FeedMotor;
 import org.firstinspires.ftc.teamcode.control.FlywheelModel;
 import org.firstinspires.ftc.teamcode.subsystems.DistanceSpeed;
+import org.firstinspires.ftc.teamcode.subsystems.SimShotDatabase;
 import org.firstinspires.ftc.teamcode.subsystems.Shooter;
 
 import java.util.ArrayDeque;
@@ -906,10 +907,10 @@ public class BurstController {
     private double calmTopRpm = 0;
 
     /** How much of the chance the plan may give up for time: on a weak battery nearly nothing (BURST_GIVE_UP). */
-    double giveUp() {
-        double strong = Range.clip((startVolts + SHOT_LIGHT_HOLD_V - BURST_WEAK_V) / (BURST_STRONG_V - BURST_WEAK_V), 0, 1);
-        return BURST_GIVE_UP_WEAK + strong * (BURST_GIVE_UP - BURST_GIVE_UP_WEAK);
-    }
+    double giveUp() { return BURST_GIVE_UP_WEAK + strength() * (BURST_GIVE_UP - BURST_GIVE_UP_WEAK); }
+
+    /** The battery at rest: 0 = weak (BURST_WEAK_V or less), 1 = strong (BURST_STRONG_V or more). */
+    public double strength() { return Range.clip((startVolts + SHOT_LIGHT_HOLD_V - BURST_WEAK_V) / (BURST_STRONG_V - BURST_WEAK_V), 0, 1); }
 
     /** The supply starts and brings a pollen from this far: {how long that takes (s), how much lower the flywheel's top speed is}. */
     private double[] fed(double far, double push, FlywheelModel model, double voltage, double top) {
@@ -1285,6 +1286,11 @@ public class BurstController {
     public double getCurrentAim() { return currentAim; }
 
     private double previewRpm = Double.NaN;
+
+    /** How much higher this robot's window at the wall lies than the one of the preset tables (rpm; 0 while it knows none). */
+    public double aheadOfTables() {
+        return window.known("A") ? (window.lo("A") + window.hi("A")) / 2 - SimShotDatabase.WALL_RPM : 0;
+    }
 
     /** Preview A before spin-up, then remember the last first-pollen aim through shooter stops. */
     public double getShotStartRpm(double target) {

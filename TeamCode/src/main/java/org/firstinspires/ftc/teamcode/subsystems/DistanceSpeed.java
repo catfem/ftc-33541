@@ -23,7 +23,7 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * LEARNING (23 Dec 2026): every gamepad 2 report is kept with the place it was shot from and the speed each pollen really left
  * with. For every place (4 in x 15 deg) the learned part is the most likely correction (Bayes): how well it explains the
  * reports from around there (REACH_IN, REACH_DEG), against how sure the table is there
- * (SimShotDatabase.UNSURE: good at 44 in, a guess closer than 32 in). So a few LOW move a place much where the table is a guess
+ * (SimShotDatabase.UNSURE: good at 48 in, a guess closer than 30 in). So a few LOW move a place much where the table is a guess
  * and little where it is good, an IN says "right as it is", and one odd pollen can't throw it off. Left and right of the
  * cell are the same shot. A place never moves the wall's speeds; near the wall the report teaches the scoring window too
  * (wallShare), because what changed there (a new grip layer) changed the shot everywhere.
@@ -90,6 +90,9 @@ public class DistanceSpeed {
         return f <= 0 ? 0 : f * (tableRpm(range, bearing) + learned(range, bearing));
     }
 
+    /** What the table alone adds here. */
+    private static double added(double range, double bearing) { return inFront(range, bearing) * tableRpm(range, bearing); }
+
     private static double tableRpm(double range, double bearing) {
         return (table(SimShotDatabase.LOWEST, range, bearing) + table(SimShotDatabase.HIGHEST, range, bearing)) / 2;
     }
@@ -128,7 +131,7 @@ public class DistanceSpeed {
     public void learn(double range, double bearing, int[] codes, double[] exits) {
         for (int k = 0; k < codes.length; k++) {
             if (codes[k] != ShotWindow.IN && codes[k] != ShotWindow.LOW && codes[k] != ShotWindow.HIGH || Double.isNaN(exits[k])) continue;
-            shots.add(new Shot(range, bearing, codes[k], exits[k] - inFront(range, bearing) * tableRpm(range, bearing), k, 1));
+            shots.add(new Shot(range, bearing, codes[k], exits[k] - added(range, bearing), k, 1));
         }
         while (shots.size() > MAX_SHOTS) shots.remove(0);
     }
@@ -203,6 +206,44 @@ public class DistanceSpeed {
 
     // ------------------------------------------------------------------ the file
 
+    /**
+     * Until 25 Dec 2026 the file held each speed less what the table of then added ("shot" lines), and that table was wrong close in: it
+     * thought of a flatter shot and added up to 300 rpm where 150 less are needed. This is what it added straight on, from 26 in every
+     * 2 in. Now the file holds the real speeds ("exit" lines), so another table can use them too.
+     */
+    private static final double[] ADDED_BEFORE = {412, 300, 154, 44, -20, -56, -72, -72, -65, -54, -32, -4, 27, 60, 98, 142, 186, 234};
+
+    private static double addedBefore(double range, double bearing) {
+        double r = clamp((range - 26) / 2, ADDED_BEFORE.length - 1);
+        int i = Math.min((int) r, ADDED_BEFORE.length - 2);
+        return inFront(range, bearing) * (ADDED_BEFORE[i] + (r - i) * (ADDED_BEFORE[i + 1] - ADDED_BEFORE[i]));
+    }
+
+    /** One line of the file: a reported pollen. Anything else, or a broken line, is left out. */
+    void read(String line) {
+        String[] p = line.trim().split("\\s+");
+        if (p.length != 7 || !p[0].equals("exit") && !p[0].equals("shot")) return;
+        try {
+            int status = p[3].equals("IN") ? ShotWindow.IN : p[3].equals("LOW") ? ShotWindow.LOW : p[3].equals("HIGH") ? ShotWindow.HIGH : 99;
+            int pos = Integer.parseInt(p[5]);
+            double range = Double.parseDouble(p[1]), bearing = Double.parseDouble(p[2]), rpm = Double.parseDouble(p[4]), counts = clamp(Double.parseDouble(p[6]), 1);
+            if (p[0].equals("shot")) rpm += addedBefore(range, bearing);
+            if (status != 99 && pos >= 0 && pos < 4 && !Double.isNaN(range + bearing + rpm + counts))
+                shots.add(new Shot(range, bearing, status, rpm - added(range, bearing), pos, counts));
+        } catch (NumberFormatException ignored) {
+            // skip a broken line
+        }
+    }
+
+    /** The file's text: every reported pollen with the speed it really left with. */
+    String text() {
+        StringBuilder sb = new StringBuilder("# reported pollen: range (in), bearing (deg), landed, its speed (rpm), pollen 0-3, how much it still counts\n");
+        for (Shot o : shots)
+            sb.append(String.format(Locale.US, "exit %.1f %.0f %s %.0f %d %.3f\n", o.range, o.bearing,
+                    o.status == ShotWindow.IN ? "IN" : o.status == ShotWindow.LOW ? "LOW" : "HIGH", o.rpm + added(o.range, o.bearing), o.pos, o.counts));
+        return sb.toString();
+    }
+
     private static File file() {
         return AppUtil.getInstance().getSettingsFile(FILE_NAME);
     }
@@ -212,17 +253,7 @@ public class DistanceSpeed {
         try {
             File f = file();
             if (!f.exists()) return;
-            for (String line : ReadWriteFile.readFile(f).split("\n")) {
-                String[] p = line.trim().split("\\s+");
-                if (p.length != 7 || !p[0].equals("shot")) continue;
-                try {
-                    int status = p[3].equals("IN") ? ShotWindow.IN : p[3].equals("LOW") ? ShotWindow.LOW : p[3].equals("HIGH") ? ShotWindow.HIGH : 99;
-                    int pos = Integer.parseInt(p[5]);
-                    if (status != 99 && pos >= 0 && pos < 4) shots.add(new Shot(Double.parseDouble(p[1]), Double.parseDouble(p[2]), status, Double.parseDouble(p[4]), pos, clamp(Double.parseDouble(p[6]), 1)));
-                } catch (NumberFormatException ignored) {
-                    // skip a broken line
-                }
-            }
+            for (String line : ReadWriteFile.readFile(f).split("\n")) read(line);
         } catch (RuntimeException ignored) {
             // corrupt file: what was read, or the table alone
         }
@@ -231,12 +262,8 @@ public class DistanceSpeed {
     /** Beside the drive loop: a slow write must not hold it up. */
     public void save() {
         if (!ShooterGainStore.persist) return;
-        StringBuilder sb = new StringBuilder("# reported pollen: range (in), bearing (deg), landed, rpm less the table's, pollen 0-3, how much it still counts\n");
-        for (Shot o : shots)
-            sb.append(String.format(Locale.US, "shot %.1f %.0f %s %.0f %d %.3f\n", o.range, o.bearing,
-                    o.status == ShotWindow.IN ? "IN" : o.status == ShotWindow.LOW ? "LOW" : "HIGH", o.rpm, o.pos, o.counts));
         try {
-            ReadWriteFile.writeFile(file(), sb.toString());
+            ReadWriteFile.writeFile(file(), text());
         } catch (RuntimeException ignored) {
             // can't save: keep going
         }

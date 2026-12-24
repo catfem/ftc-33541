@@ -54,8 +54,9 @@ public class DistanceSpeedTest {
     @Test public void theWallKeepsItsTunedSpeedAndTheRestChangesSmoothly() {
         DistanceSpeed d = new DistanceSpeed();
         assertEquals(0, d.rpm(WALL, 0), 3);
-        assertTrue(d.rpm(28, 0) > 100);                  // steep shot: faster up close
-        assertTrue(d.rpm(40, 0) < -40);                  // slowest in the middle
+        assertTrue(d.rpm(28, 0) < -100);                 // 25 Dec: "the non-wall shot overshot", it was +300 here
+        assertTrue(d.rpm(34, 0) < -180);                 // slowest here
+        assertTrue(d.rpm(40, 0) < -120);
         assertTrue(d.rpm(64, 45) > 150);                 // and faster again far out
         for (double bearing = -90; bearing <= 90; bearing += 5) for (double r = 10; r < 90; r += 0.5) {
             assertTrue(Math.abs(d.rpm(r, bearing)) <= 450);
@@ -67,7 +68,7 @@ public class DistanceSpeedTest {
         assertEquals(0, d.rpm(40, 120), 0);              // behind the cell: nothing to follow
         assertEquals(0, d.narrower(WALL, 0), 3);
         assertTrue(d.narrower(34, 0) < -30);             // straight on and close the opening looks taller
-        assertTrue(d.narrower(32, 60) > 60);             // from the side its roof comes down
+        assertTrue(d.narrower(26, 60) > 60);             // from the side its roof comes down: close in that cuts the window
         assertEquals(0, d.rpm(Double.NaN, 0), 0);
     }
 
@@ -109,6 +110,23 @@ public class DistanceSpeedTest {
         for (int n = 0; n < 40; n++) for (double r = 26; r <= 68; r += 6) report(d, w, r, 0, LOW, LOW, LOW, LOW);
         assertEquals(table.rpm(WALL, 0), d.rpm(WALL, 0), 45);    // only what the line to 52 in (+600 there) adds
         for (double r = 24; r < 72; r += 0.5) assertTrue(Math.abs(d.rpm(r, 0) - table.rpm(r, 0)) <= 600);
+    }
+
+    /** A new table must not move what was reported: the file holds the speeds the pollen really left with. */
+    @Test public void theFileHoldsTheRealSpeeds() {
+        ShotWindow w = wallWindow();
+        DistanceSpeed d = new DistanceSpeed(), again = new DistanceSpeed();
+        report(d, w, 36, 10, LOW, IN, IN, HIGH);
+        for (String line : d.text().split("\n")) again.read(line);
+        again.fit(w);
+        assertEquals(d.text(), again.text());
+        assertEquals(d.rpm(36, 10), again.rpm(36, 10), 1);
+        // A line of before 25 Dec: 4400 rpm at the wall's scale, 28 in straight on, where the table of then added 300.
+        DistanceSpeed old = new DistanceSpeed();
+        old.read("shot 28.0 0 HIGH 4400 2 0.500");
+        assertTrue(old.text(), old.text().contains("exit 28.0 0 HIGH 4700 2 0.500"));
+        for (String broken : new String[]{"", "# x", "exit 28 0 IN 4400", "exit a 0 IN 4400 0 1", "exit 28 0 MISS 4400 0 1", "exit 28 0 IN 4400 7 1"}) old.read(broken);
+        assertEquals(2, old.text().split("\n").length);
     }
 
     /** An IN is worth something too: what was right stays, one odd pollen doesn't throw it off. */
@@ -409,8 +427,8 @@ public class DistanceSpeedTest {
                     assertEquals(r, spot[0], 1e-9);
                     assertEquals(0, spot[1], 1e-9);
                     light.updateAnySpeed(4400, 0, x, y, 0, true, null);
-                    if (r < 29.4) assertFalse(r + " in", light.isGreen());
-                    if (r > 29.6) assertTrue(r + " in", light.isGreen());
+                    if (r < 25.4) assertFalse(r + " in", light.isGreen());
+                    if (r > 25.6) assertTrue(r + " in", light.isGreen());
                 }
                 // 30 in out at 40 deg counter-clockwise from the way the opening faces
                 double a = Math.toRadians(40) + (side > 0 ? 0 : Math.PI);

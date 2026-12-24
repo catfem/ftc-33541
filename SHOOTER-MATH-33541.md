@@ -617,31 +617,42 @@ our exit                    10.6 in up
 
 **Since 23 Dec evening the cell is a room, not a hole** (`tools/physim/hive.cjs`): floor, two side walls, two roof halves and a back wall, 20 in wide, 12 in deep.
 A pollen that touches the rim or a wall bounces (0.35-0.55 of its speed back, some grip, with its spin), and IN means that it stays inside. Bounces make the opening
-~20% bigger, mostly under the sloped roof. Fitted to the 120 reports of 19–21 Dec (92 IN, 18 LOW, 10 HIGH), middle of the fit with its 16–84% range:
+~20% bigger, mostly under the sloped roof. **Fit of 25 Dec**, to the 120 wall reports of 19–21 Dec and 66 pollen of 24–25 Dec with the place they were shot from (the overshooting bursts from
+28–36 in, which nobody reported on the gamepad, count as HIGH at half weight). Middle of the fit with its 16–84% range:
 
 ```
-launch angle                68.0°   (65.2–70.3)
-exit speed / rolling speed  1.01    (0.99–1.02)     rolling speed = roller surface speed / 2
-landing scatter             143 rpm (107–178)       plus up to 30% strays that land anywhere
-scoring window              4136–4602 rpm           (4059–4178, 4563–4660)
-pollen 2, 3, 4 land like    −41, −106, −135 rpm     compared with pollen 1
+launch angle                71.0°   (69.1–72.9)     22 Dec: 68.0 (65.2–70.3), from wall reports only
+exit speed / rolling speed  1.08    (1.06–1.08)     rolling speed = roller surface speed / 2
+landing scatter             100 rpm (51–137)        plus up to 30% strays that land anywhere
+scoring window              3906–4321 rpm           (3833–3944, 4241–4389), with the new grip
+pollen 2, 3, 4 land like    18, 27, 95 rpm          compared with pollen 1
 robot centre to opening     48.3 in                 back against the wall: 72 − 7.95 − 15.76
 ```
+
+**Too fast can look LOW.** A pollen up to ~225 rpm above the window hits the cell's top edge, and in `hive.cjs` 50–60% of those drop in front of the hive. So for a pollen that left with v:
+
+```
+P(LOW | v) = P(v < lo) + 0.5 · P(hi < v < hi + 225)          (SHOT_FALLS_BACK, SHOT_FALLS_BACK_RPM)
+P(HIGH | v) = P(v > hi) − 0.5 · P(hi < v < hi + 225)
+```
+
+The ten reports of 25 Dec are about 70 times likelier with it (ln evidence −47.8 → −43.6), the 120 old ones equally likely either way.
 
 **Speed against distance is a U, not a line.** Close in, the steep shot has to be fast to still be
 climbing over the lip. Far out, it has to be fast to reach. Best speed for the burst, straight on, as a
 change from the speed at the wall (robot centre to opening; middle of `SimShotDatabase.LOWEST` and `HIGHEST`):
 
 ```
-28 in   +300 rpm      36 in   −56 rpm      44 in   −54 rpm
-30 in   +154          38 in   −72          46 in   −32
-32 in   +44          40 in   −72          48.3 in    0   (back against the wall)
-34 in   −20          42 in   −65
+26 in    −51 rpm      34 in  −217 rpm      42 in  −126 rpm
+28 in   −151          36 in  −208          44 in   −89
+30 in   −201          38 in  −189          46 in   −50
+32 in   −217          40 in  −162          48.3 in    0   (back against the wall)
 ```
 
+(Until 25 Dec, with 68°: 28 in +300, 30 in +154, 32 in +44, 36 in −56, 40 in −72. Those shots overshot.)
+
 The burst uses `aim = wall aim + table(distance, angle) + learned(distance)` for every pollen. How sure
-the table is (16–84% of the fitted shots): 36–48 in within ~110 rpm, 32 in −150 to +238, 30 in −100 to +425,
-28 in −25 to +700 (fit of 22 Dec). Closer than 30 in the best speed gets fewer than 2 of 4 in.
+the table is, by distance: `SimShotDatabase.UNSURE` (±70 rpm or better from 36 to 48 in, ±140 at 30 in, ±190 at 28 in, ±260 at 26 in). Closer than 26 in the best speed gets fewer than 2 of 4 in.
 A second, separately written flight check (RK4) agreed on 484 of 486 test shots (22 Dec, before the bounces).
 
 ---

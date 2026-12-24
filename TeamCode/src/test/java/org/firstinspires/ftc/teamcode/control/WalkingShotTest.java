@@ -76,7 +76,7 @@ public class WalkingShotTest {
     }
 
     /**
-     * The whole robot: the pollen leave aimed and with their speed, whatever way it drives, and the driver loses next to no way. A
+     * The whole robot: the pollen leave aimed and with their speed, whatever way it drives; it drives slowly until the last is out. A
      * rare one is late: the driver turns round just as it reaches the wheel, and nothing holds it any more. A rare one follows the last too
      * closely and leaves slow (25 Dec, all six robots, 432 bursts: 10 of 1728; 19 with the version of 24 Dec).
      */
@@ -102,7 +102,7 @@ public class WalkingShotTest {
         }
         assertTrue(slow + " of " + all + " left too slow", slow <= 0.03 * all);
         assertTrue(late + " of " + all + " left more than " + SHOT_WALK_ON_DEG + " deg off", late <= 0.05 * all);
-        assertTrue(way + " in, before " + wayBefore, way > 0.9 * wayBefore);
+        assertTrue(way + " in, without a limit " + wayBefore, way > 0.4 * wayBefore);
     }
 
     /** 25 Dec: held and let go again and again, a pollen crept on by 5 ms of travel each time and never came out (20 of 432 bursts). */
@@ -119,6 +119,26 @@ public class WalkingShotTest {
             }
         }
         assertTrue(time / n + " s per burst", time / n < 1.6);
+    }
+
+    /** 25 Dec, the team: "restrict the moving speed while opening shooter". */
+    @Test public void theStickDrivesSlowlyWhilePollenAreLeft() {
+        double free = DRIVE_FREE_RPM / 60 * 2 * Math.PI * DRIVE_WHEEL_RADIUS_MM / 25.4;                 // in/s at 12 V
+        assertEquals(1, WalkingShot.share(0, 12, 1), 0);
+        assertEquals(1, WalkingShot.share(0.15, 12, 1), 0);                    // slow anyway: all of the stick
+        double strong = WalkingShot.share(1, 12, 1), weak = WalkingShot.share(1, 12, 0);
+        assertEquals(SHOT_WALK_MAX_IPS / free, strong - 0.1, 1e-9);            // 0.1: what it takes to move at all
+        assertEquals(SHOT_WALK_MAX_WEAK_IPS / free, weak - 0.1, 1e-9);
+        assertTrue(weak < strong);
+        assertEquals(strong, 0.6 * WalkingShot.share(0.6, 12, 1), 1e-9);       // the same speed however far it is pushed
+        assertTrue(WalkingShot.share(1, 10, 0) > weak);                        // fewer volts: more of the stick for the same speed
+        double max = SHOT_WALK_MAX_IPS;
+        try {
+            org.firstinspires.ftc.teamcode.RobotConstants.SHOT_WALK_MAX_IPS = 0;
+            assertEquals(1, WalkingShot.share(1, 12, 1), 0);                   // 0: no limit
+        } finally {
+            org.firstinspires.ftc.teamcode.RobotConstants.SHOT_WALK_MAX_IPS = max;
+        }
     }
 
     /** Before: the heading held, nothing knew of the drift. */

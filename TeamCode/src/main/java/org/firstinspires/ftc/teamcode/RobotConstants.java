@@ -268,6 +268,14 @@ public class RobotConstants {
      */
     public static double SHOT_WALK_DEG = 6, SHOT_WALK_IN = 0.5, SHOT_WALK_WAIT_S = 0.6, SHOT_WALK_ON_DEG = 9, SHOT_WALK_OVER_RPM = 40;
     /**
+     * While the right trigger is held with the shooter on and pollen are left, the left stick drives at most this fast (in/s; 0 = no
+     * limit): MAX from BURST_STRONG_V up, WEAK up to BURST_WEAK_V (battery at rest). Team, 25 Dec 2026: "restrict the moving speed
+     * while opening shooter". In those logs the robot drove 28-65 in/s in the bursts and the right speed changed faster than the
+     * flywheel can follow. Simulated, trigger and stick together, all 4 in / burst: 13.2 V no limit 73 % 1.32 s, 26 in/s 88 % 1.09 s,
+     * 16 in/s 96 % 1.01 s, 12 in/s 97 % 0.98 s; 12.0 V 66 % 1.46 s, 76 % 1.33 s, 84 % 1.28 s, 89 % 1.26 s; 8 in/s is worse again.
+     */
+    public static double SHOT_WALK_MAX_IPS = 16, SHOT_WALK_MAX_WEAK_IPS = 12;
+    /**
      * Red when the speed needed here is this much above what the battery gives (rpm): fewer than 2 of 4 go in then (simulator, at the wall:
      * 11.4 V at rest), the same limit as the edge of the green area.
      */
@@ -730,6 +738,8 @@ public class RobotConstants {
      * (SimShotDatabase.WALL_WINDOW_RPM), sure to about SHOT_WIDTH_SURE_RPM.
      */
     public static double SHOT_STRAY = 0.15, SHOT_WIDTH_SURE_RPM = 50;
+    /** A pollen up to this much (rpm) too fast hits the cell's top edge, and this share of those falls down in front of it: reported LOW. */
+    public static double SHOT_FALLS_BACK = 0.5, SHOT_FALLS_BACK_RPM = 225;
     /**
      * THE SHOT CHANGED (a new grip layer, tightened screws): when a reported burst fits a window that moved by about CHANGE_RPM
      * better than the learned one, the older reports count less, by up to FADES. CHANGE_CHANCE: how likely that is before

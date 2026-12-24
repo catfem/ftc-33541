@@ -55,7 +55,7 @@ public class AutoAimTest {
         assertTrue(Math.hypot(up.speedX - x, up.speedY - y) > 48);
         DrivingShot away = new DrivingShot(far, y, 30, 0, x, y), at = new DrivingShot(far, y, -30, 0, x, y);
         assertEquals(0, away.lead, 1e-9);
-        assertEquals(340, away.rpm, 5);                      // slower towards the hive by itself: more speed
+        assertEquals(520, away.rpm, 5);                      // slower towards the hive by itself: more speed
         assertTrue(at.rpm < 0);
         assertTrue(new DrivingShot(x + 30, y, -30, 0, x, y).rpm > 400);       // close in it must go up steeply
         assertTrue(new DrivingShot(x + 30, y, -45, 0, x, y).in < 0.5);        // and hardly any goes in

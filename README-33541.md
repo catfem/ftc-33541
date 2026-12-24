@@ -561,14 +561,14 @@ At 48 in 8 deg costs about 0.6 of the 4 pollen. The middle of the opening is wit
 
 ### Shooting while driving (23 Dec, night)
 
-**Only simulated, not on the robot yet.** Hold the right trigger while the left stick drives (shooter on, speed by distance on, position known):
+Hold the right trigger while the left stick drives (shooter on, speed by distance on, position known):
 
 - **The robot turns to the hive by itself** and you keep driving. The right stick takes the turning back until the trigger is let go. Auto aim need not be on.
 - **It aims beside the hive on purpose:** a pollen flies 0.6-0.9 s and drifts along with the robot, at 30 in/s across about 18 in. The flywheel's speed counts
   that in too: driving away it needs more, driving at the hive from far less, from close up much more (`DrivingShot`, from 6 in/s on).
 - **Each pollen waits until it is aimed:** within 6° to start, 9° during the burst, and only where at least half can go in. If you turn round or stop, a pollen on its
   way is held again. Let go of the stick and it waits at most 0.6 s more, so a wrong position never blocks the burst. The screen says "WAITS: ..." and why.
-- **Your sticks are never slowed down.** At full stick the turning needs motor power too: up to ~17 % less way while the robot turns far.
+- **Until the 4th pollen is out the left stick drives slowly** (since 25 Dec, 16 in/s, 12 on a weak battery: [why](#the-first-runs-of-it-shots-off-the-wall-went-too-far-and-shooting-while-driving-25-dec-2026)). The table below is from before that.
 - **Standing nothing changes:** no turning by itself, no waiting, the same bursts to the last digit (`PhySim2`, 12 and 13 V, at the wall and from 40 in / 30°).
 - The light now counts the drive as well (before it did not, although this page said so): red = driving this fast this way, few go in.
 - Nothing is learned from these bursts ("the robot drove while it shot").
@@ -765,10 +765,50 @@ from 12.5 V up (0.88 / 0.87 s at 13 V while holding); below 12 V it is now ~20 %
 The three reported bursts (the run of 22:20, 40-45 in, 12.2-12.3 V): 6 of 12 IN, 3 HIGH, 3 LOW, with nearly the same speeds (4243-4329). In one burst all four left at 4286 rpm: HIGH, IN, IN, LOW. That is
 scatter, no speed can fix it. The red / orange battery light worked: first after 22 of the 25 minutes of the long run, with ~11 V while driving.
 
+### The first runs of it: shots off the wall went too far, and shooting while driving (25 Dec 2026)
+
+Logs of 25 Dec 05:17-05:30 (four runs, 21 full bursts, battery 12.2-12.75 V, so not full). **10 bursts were reported: all 4 in 3 of 10, pollen 24 of 40 in, 11 LOW, 5 HIGH.** The team: "the non-wall shot overshot",
+"the shot while moving needed further tune, and on low battery it might need to restrict the moving speed", "did the learning keep or not".
+
+**1. Off the wall the speed was far too high.** The speed table assumed a launch of 68°. The new reports and the overshooting bursts fit a steeper one, about 71° (69-73°), and a steep shot close in needs LESS speed, not more. So the
+table was flown again (`shot_presets.cjs`, now with every reported burst from its real place). For what this robot has learned, straight on:
+
+| From the opening (in) | 28 | 32 | 36 | 40 | 44 | 48 (wall) |
+|---|---|---|---|---|---|---|
+| Change against the wall, before (rpm) | +300 | +44 | -56 | -72 | -54 | -4 |
+| Now | -151 | -217 | -208 | -162 | -89 | -6 |
+
+At 28 in that is about 4180 rpm now, it was about 4620. **Nobody measured the launch angle and no close burst was ever reported on gamepad 2**, so closer than 30 in it is still a good guess: report bursts from there too.
+
+**2. "LOW" was sometimes "too fast".** At 43-46 in, above 4300 rpm, 6 of 10 were reported LOW while the good ones left with 4180-4270. A pollen up to ~225 rpm too fast hits the top edge of the cell, and in the flight simulation
+half of those drop in front of the hive. The learning took each of them for "too slow" and went faster. Now a LOW can mean both (`SHOT_FALLS_BACK`, `ShotWindow`). It explains the ten new reports about 70 times better, the old ones just
+as well. **If you see a pollen hit the top edge and fall in front, report it HIGH.**
+
+**3. While driving the robot was too fast for its flywheel.** The trigger and the stick came at the same moment. In the 0.2 s until the first pollen the robot went from 0 to 30 in/s, the right speed fell by 100-250 rpm, and the flywheel
+can only coast down: pollen 1 left 110-180 rpm too fast. **Now the left stick drives at most 16 in/s (`SHOT_WALK_MAX_IPS`), 12 in/s on a weak battery (`SHOT_WALK_MAX_WEAK_IPS`, 12.4 V at rest and less), while the right trigger is held with the
+shooter on and pollen are left.** After the 4th pollen, or when you let go of the trigger, the stick is free again. 0 = no limit. The Driver Station says "SLOW until the pollen are out".
+
+| Simulated, trigger and stick together (216 bursts each) | All 4 in, no limit | with it | Burst, no limit | with it |
+|---|---|---|---|---|
+| 12.0 V at rest | 66 % | 89 % | 1.46 s | 1.26 s |
+| 12.6 V | 64 % | 92 % | 1.44 s | 1.13 s |
+| 13.2 V | 73 % | 96 % | 1.32 s | 1.01 s |
+
+Slower than 12 in/s gets worse again (8 in/s at 12.0 V: 81 %, 1.46 s). If the robot already drives at full speed when the trigger is pulled, more pollen miss: 51 % -> 70 % in the same simulation. **Let the stick go a moment before you pull, or drive slowly.**
+
+**4. The learning was kept: yes.** The last report was at 05:29, and both files on the hub hold it (`33541_shooter_window_dec25.txt`, `33541_shot_places.txt`). Old reports count less with every new one (0.3 after ten). Not learned: bursts nobody
+reports, bursts shot while driving, bursts with fewer than 4. `AutoAdjust` (what the robot corrects by itself) starts again when the app starts. The places file now holds the real speeds, so a new table can't move old reports; the file on
+the hub is converted by itself.
+
+**Standing bursts, simulated from what the robot has learned** (code of this morning -> now, half of the slightly too fast ones reported LOW): if the hive's window is where the old reports say, the same (12.4 V 96 -> 94 %, 13.2 V 86 -> 91 %)
+and up to 0.2 s shorter; if it is about 150 rpm lower, as the new reports hint, 26 -> 48 % and 5 -> 26 % before any new report. Then only reports move it further. 315 tests.
+
+With speed by distance off, the light compares the A speed with the tables by the robot's own window (`ShotLight.setAhead`).
+
 ### 4 of 4 more often (25 Dec 2026)
 
-Goal: all 4 in, 95 % of the bursts, as fast as possible, on every battery that isn't too low. **Reached in the simulator from about 12.4 V at rest up (92-98 %). Not shown on the robot:
-it is on the robot since 25 Dec 04:58 and not tried yet, and the real reports so far say less (below).**
+Goal: all 4 in, 95 % of the bursts, as fast as possible, on every battery that isn't too low. **Reached in the simulator from about 12.4 V at rest up (92-98 %). Not on the robot:
+its first ten reported bursts (25 Dec, 12.2-12.75 V) got all 4 in 3 times, see [the first runs of it](#the-first-runs-of-it-shots-off-the-wall-went-too-far-and-shooting-while-driving-25-dec-2026).**
 
 | Simulator, 300-400 bursts per voltage, no new reports | All 4 in, before (`8da4dca`) | now | Typical burst, before | now |
 |---|---|---|---|---|
@@ -1938,18 +1978,17 @@ team tuned (0 change). Everywhere else each of the 4 pollen gets the same change
 
 | Distance to the opening (in) | 28 | 30 | 32 | 34 | 36 | 38 | 40 | 42 | 44 | 46 | 48 (wall) |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Speed change (rpm) | +300 | +154 | +44 | −20 | −56 | −72 | −72 | −65 | −54 | −32 | −4 |
-| Window that goes in, straight on (rpm wide) | 505 | 559 | 577 | 575 | 563 | 550 | 538 | 531 | 518 | 496 | 474 |
-| The same from 40° to the side | 305 | 388 | 450 | 476 | 491 | 502 | 502 | 497 | 489 | 477 | 464 |
+| Speed change (rpm) | −151 | −201 | −217 | −217 | −208 | −189 | −162 | −126 | −89 | −50 | −6 |
+| Window that goes in, straight on (rpm wide) | 530 | 527 | 515 | 505 | 491 | 474 | 458 | 440 | 418 | 400 | 385 |
+| The same from 40° to the side | 409 | 451 | 464 | 466 | 467 | 458 | 445 | 433 | 421 | 407 | 396 |
 
-(23 Dec: with the hive's real shape and the bounces, `tools/physim/hive.cjs`. The burst uses the middle and the width. Expected with one speed for all 4: 2.0 of 4 at 30 in, 2.7 at 34 in, 3.0 from 38 to 46 in.)
+(25 Dec: a launch of about 71° instead of 68°, with the hive's real shape and the bounces, `tools/physim/hive.cjs`. The burst uses the middle and the width.)
 
 
 - **Distances** are from the robot centre to the middle of the raised opening, along the floor. The
   wall is the farthest straight-on spot. At an angle the robot can stand farther away, up to 69 in,
-  and needs up to about 300 rpm more there.
-- **Closer than 30 in (46 in from the hive's pivot) no speed scores 2 of 4.** The shot is steep
-  (68°), so the pollen hit the lip while still climbing. The light is red there.
+  and needs up to about 400 rpm more there.
+- **Closer than 26 in (42 in from the hive's pivot) the light is red:** the pollen hit the lip while still climbing.
 - **Beside the hive (70-80° and more), under it and beyond 66-74 in the change fades to 0:** nothing goes in from there.
 - **The light** is green (without the camera's yes: yellow) wherever the right speed gets 2 of 4 or more in, and the Driver Station shows that
   speed. It turns red if the battery can't give it, and says how many rpm are missing.
@@ -1960,14 +1999,14 @@ team tuned (0 change). Everywhere else each of the 4 pollen gets the same change
 - **Far and close bursts take longer.** A faster flywheel needs longer to recover: about 0.75 s from
   32–48 in, 1.1 s from 28 in or from 60 in at an angle (simulated, 12.9 V battery).
 
-**Reports teach the place** (rewritten in the night of 23 Dec, `subsystems/DistanceSpeed`). Close in, the table is unsure by several hundred rpm (at 28 in the
-fits range from −25 to +700), because nobody has measured the launch angle. So report bursts from there on gamepad 2. How it learns:
+**Reports teach the place** (rewritten in the night of 23 Dec, `subsystems/DistanceSpeed`). Close in, the table is unsure (about ±190 rpm at 28 in,
+±260 at 26 in), because nobody has measured the launch angle. So report bursts from there on gamepad 2. How it learns:
 [Shots from the side](#shots-from-the-side-away-from-the-wall-and-while-driving-23-dec-night). A burst with fewer than 4 pollen counted or
 reported, with no position, from where nothing can go in, or shot while the robot drove teaches nothing: the Driver Station says "NOT learned" and why.
 Submitting again replaces the report, share/back undoes it. Saved in `33541_shot_places.txt`.
 
-**The fixed-speed presets.** With speed by distance off, there are 569 best spots at 25 speeds
-(4,125–4,800 rpm, up to every 25). Each speed and cell has its own green area. The light uses the planned
+**The fixed-speed presets.** With speed by distance off, there are 496 best spots at 20 speeds
+(3,700–4,175 rpm, every 25, for a wall speed of 4,130; moved by how much the robot's own is higher). Each speed and cell has its own green area. The light uses the planned
 first pollen's speed, rounded to the nearest preset within 25 rpm. Outside that range the light says
 in yellow that the speed has no good spot. Both kinds use:
 
