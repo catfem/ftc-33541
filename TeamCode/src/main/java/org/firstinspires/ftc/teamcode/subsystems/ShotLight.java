@@ -10,9 +10,10 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
 /**
  * Can a burst score from where the robot stands? StatusLight shows it (and other things) on the RGB light:
  *
- *   GREEN  - robot centre inside the shooting area. Aim is reported separately.
+ *   GREEN  - robot centre inside the shooting area, and the camera confirms the place (SHOT_LIGHT_NEEDS_CAMERA). Aim is reported separately.
  *   RED    - robot centre outside the shooting area
- *   YELLOW - the robot doesn't know: no position (Odometry Setup not saved), or no good spot at this speed
+ *   YELLOW - only the math says so, the camera doesn't confirm it. Blinking: the robot doesn't know: no position (Odometry Setup not
+ *            saved), or no good spot at this speed
  *
  * The area is calculated (SimShotDatabase: the hive's real shape, the bounces and our shot; tools/physim/hive.cjs). With
  * the speed following the distance (BurstController.followsDistance) green is every spot some speed scores from, not one
@@ -30,6 +31,8 @@ public class ShotLight {
     private String state = "";
     private double vx = 0, vy = 0;                           // the robot's speed (forward, left, in/s) for the light
     private boolean green = false;
+    /** Why the camera doesn't confirm the place (Localizer.getCameraDoubt), "" = it does, or nobody asks it. */
+    private String cameraDoubt = "";
     /** The cell that is NOT up at the start of a match. */
     private boolean farSide;
     private boolean blueAlliance;
@@ -68,9 +71,11 @@ public class ShotLight {
     public void nextCell() { farSide = !farSide; }
     boolean isFarSide() { return farSide; }
 
-    public boolean isGreen() { return green; }
+    /** The math and the camera agree: a burst scores from here. */
+    public boolean isGreen() { return green && cameraDoubt.isEmpty(); }
     public StatusLight.Sign getSign() {
-        return !SHOT_LIGHT_ON ? StatusLight.Sign.OFF : zone == null ? StatusLight.Sign.UNKNOWN : green ? StatusLight.Sign.SHOOT : StatusLight.Sign.NO_SHOT;
+        return !SHOT_LIGHT_ON ? StatusLight.Sign.OFF : zone == null ? StatusLight.Sign.UNKNOWN : !green ? StatusLight.Sign.NO_SHOT
+                : cameraDoubt.isEmpty() ? StatusLight.Sign.SHOOT : StatusLight.Sign.MATH_ONLY;
     }
 
     /**
@@ -122,10 +127,20 @@ public class ShotLight {
 
     /**
      * Auto aim: {how far to turn so the shot goes at the cell's middle (rad, + = left), how fast that
-     * changes while the robot drives (rad/s)}, or null (no position). While it drives it aims beside the cell (DrivingShot).
+     * changes while the robot drives (rad/s)}, or null (no position).
+     * @param shoots  the trigger is held: while it drives it aims beside the cell then, ahead of the pollen's drift (DrivingShot). Not
+     *                shooting it aims straight at the cell. Before 24 Dec 2026 it always aimed beside it: with every touch of the left stick
+     *                the robot swung 15-20 deg to one side and back.
      */
-    public double[] aim(Localizer loc) {
-        return loc.hasPose() ? presetAim(pose(loc), loc.getVx(), loc.getVy(), System.nanoTime() / 1e9) : null;
+    public double[] aim(Localizer loc, boolean shoots) {
+        return loc.hasPose() ? presetAim(pose(loc), loc.getVx(), loc.getVy(), System.nanoTime() / 1e9, shoots) : null;
+    }
+
+    /** The same from this field pose at time t (s). */
+    public double[] presetAim(double[] pose, double vx, double vy, double t, boolean shoots) {
+        if (shoots) return presetAim(pose, vx, vy, t);
+        leadT = Double.NaN;                                  // the trigger pulled: the whole lead at once
+        return aim(pose, cellX(), cellY(), SHOOTER_FACING_DEG, AIM_EXIT_RIGHT_IN, vx, vy);
     }
 
     /** The lead of the last loops, running after it by SHOT_LEAD_RATE_S, and when that was (s). */
@@ -202,6 +217,13 @@ public class ShotLight {
                 fixed ? loc.getY() : loc.getOdomY(), fixed ? loc.getHeading() : loc.getOdomHeading(), fixed, FieldView.getStart());
         else updatePreset(startRpm, fixed ? loc.getX() : loc.getOdomX(), fixed ? loc.getY() : loc.getOdomY(),
                 fixed ? loc.getHeading() : loc.getOdomHeading(), fixed, FieldView.getStart());
+        confirm(SHOT_LIGHT_NEEDS_CAMERA ? loc.getCameraDoubt() : "");
+    }
+
+    /** @param doubt why the camera doesn't confirm the robot's place, "" = it does */
+    void confirm(String doubt) {
+        cameraDoubt = doubt;
+        if (green && !doubt.isEmpty()) state = "YELLOW: only the math says yes, the camera doesn't confirm it (" + doubt + ") | " + state;
     }
 
     void updatePreset(double rpm, double x, double y, double heading, boolean fieldFix, FieldStart start) {

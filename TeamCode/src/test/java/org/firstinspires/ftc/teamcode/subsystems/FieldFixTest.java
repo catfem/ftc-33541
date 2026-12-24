@@ -7,6 +7,8 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import static org.firstinspires.ftc.teamcode.RobotConstants.*;
+
 import org.firstinspires.ftc.teamcode.web.FieldStart;
 import org.junit.Before;
 import org.junit.Test;
@@ -54,6 +56,24 @@ public class FieldFixTest {
             n++;
         }
         assertEquals(16, n);
+    }
+
+    /** Green light: the camera must have been sure just now, and see the robot where the math has it. */
+    @Test
+    public void theCameraConfirmsOnlyWhatItSeesNow() {
+        FieldFix fix = new FieldFix();
+        assertTrue(Localizer.cameraDoubt(fix, 0), Localizer.cameraDoubt(fix, 0).startsWith("it hasn't found"));
+        for (int i = 0; i < LL_FIRST; i++) fix.picture(real(), 0, 0, 0, true);
+        assertTrue(fix.isOnField());
+        assertEquals("", Localizer.cameraDoubt(fix, 0.05));
+        assertTrue(Localizer.cameraDoubt(fix, LL_AGREE_S + 1).startsWith("not sure for 3 s"));
+        fix.picture(real(), LL_AGREE_IN + 1.5, 0, 0, false);                             // the pods went on, the camera saw it stand
+        assertTrue(Localizer.cameraDoubt(fix, 0.05), Localizer.cameraDoubt(fix, 0.05).contains("in from there"));
+        for (int i = 0; i < 60; i++) fix.picture(real(), LL_AGREE_IN + 1.5, 0, 0, false);
+        assertEquals("", Localizer.cameraDoubt(fix, 0.05));
+        fix.picture(real(), LL_AGREE_IN + 41.5, 0, 0, false);                            // carried
+        assertTrue(fix.isApart());
+        assertTrue(Localizer.cameraDoubt(fix, 0.05), Localizer.cameraDoubt(fix, 0.05).startsWith("it sees the robot 40 in from there"));
     }
 
     @Test

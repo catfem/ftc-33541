@@ -196,7 +196,7 @@ public class TeleOp33541 extends LinearOpMode {
             double forward = driveScale * deadband(-gamepad1.left_stick_y), sideways = driveScale * deadband(gamepad1.left_stick_x);
             walk.update(walkClock.seconds(), feed.shooting && burst.followsDistance(), forward != 0 || sideways != 0, turn != 0, robot.localizer.getSpeed());
             walkClock.reset();
-            double[] aim = autoAim || walk.isOn() ? robot.shotLight.aim(robot.localizer) : null;
+            double[] aim = autoAim || walk.isOn() ? robot.shotLight.aim(robot.localizer, feed.shooting) : null;
             assist.drive(
                     forward,
                     sideways,

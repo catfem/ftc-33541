@@ -70,6 +70,7 @@ public class FieldFix {
         onField = elsewhere = false;
         rot = x = y = moved = movedDeg = 0;
         facing = apart = 0;
+        off = 0;
         again();
     }
 
@@ -282,6 +283,8 @@ public class FieldFix {
     public double[] getElsewhere() { return elsewhere ? says : null; }
     /** The camera moved the start by this much from the start spot: {in, deg}. */
     public double[] getMoved() { return new double[]{moved, movedDeg}; }
+    /** The last pictures say it stands somewhere else altogether (not believed yet: LL_AGAIN). */
+    public boolean isApart() { return apart > 0; }
     /** Why the last picture didn't count, null = it did. */
     public String getDoubt() { return doubt; }
     /** So many pictures didn't count. */

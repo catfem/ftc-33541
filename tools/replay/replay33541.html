@@ -483,7 +483,7 @@ function drawField(i) {
 }
 
 // ================================================================ this moment
-const LIGHTS = { SPIT_OUT: "#ff4d4d", STUCK: "#ff8a3d", COUNTED: "#ffffff", FULL_SHOOT: "#a05cff", FULL: "#a05cff", SPEEDING_UP: "#3d8bff", SHOOT: "#2fe07a", NO_SHOT: "#ff4d4d", UNKNOWN: "#ffe04d", OFF: "#000000" };
+const LIGHTS = { SPIT_OUT: "#ff4d4d", STUCK: "#ff8a3d", COUNTED: "#ffffff", FULL_SHOOT: "#a05cff", FULL_MATH_ONLY: "#a05cff", FULL: "#a05cff", SPEEDING_UP: "#3d8bff", SHOOT: "#2fe07a", MATH_ONLY: "#ffe04d", NO_SHOT: "#ff4d4d", UNKNOWN: "#ffe04d", OFF: "#000000" };
 function drawNow(i) {
   const { log: { num, text }, at, path } = run, v = name => num[name] ? num[name][i] : NaN, has = name => num[name] && isFinite(num[name][i]);
   $("nx").textContent = fmt(at.x[i], 1); $("ny").textContent = fmt(at.y[i], 1);
@@ -491,7 +491,7 @@ function drawNow(i) {
   $("nb").textContent = has("balls") ? fmt(v("balls"), 0) : "-";
   const rows = [], add = (name, text, color) => rows.push([name, text, color]);
   const light = text.light && text.light[i];
-  if (light) add("Light", light.toLowerCase().replace("_", " "), LIGHTS[light]);
+  if (light) add("Light", light.toLowerCase().replace(/_/g, " "), LIGHTS[light]);
   const doing = text.drive && text.drive[i] || path && path.text.doing && path.text.doing[rowAt(path.num.t, T)];
   if (doing) add("Doing", doing);
   if (num.rpm) add("Flywheel", fmt(v("rpm"), 0) + (v("wanted") > 0 ? " of " + fmt(v("wanted"), 0) : "") + " rpm" + (has("power") ? ", power " + fmt(v("power"), 2) : ""));

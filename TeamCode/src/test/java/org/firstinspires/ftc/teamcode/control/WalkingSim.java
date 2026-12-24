@@ -53,7 +53,7 @@ final class WalkingSim {
     static double maxWait = 6;
     private static final boolean TRACE = Boolean.getBoolean("trace");
 
-    /** mode 0 = heading held (as before), 1 = auto aim on, no waiting, 2 = WalkingShot. */
+    /** mode 0 = heading held (as before), 1 = auto aim on, no waiting, 2 = WalkingShot, 3 = WalkingShot with auto aim on before the trigger (-DleadAlways=true: as before 24 Dec). */
     static Result shoot(PathSim.Robot r, Drive d, double stick, double startOff, int mode) {
         ShotLight light = new ShotLight();
         PathSim.Shooter shooter = new PathSim.Shooter(4);
@@ -94,8 +94,9 @@ final class WalkingSim {
                 double st = t < driveT || !room ? 0 : stick * d.push(t - driveT), a = Math.toRadians(d.way(t - driveT));
                 boolean drives = st > 0;
                 // TeleOp
-                walk.update(dt, mode == 2 && pressed, drives, false, speed);
-                double[] aim = mode == 1 || walk.isOn() ? light.presetAim(pose, vf, vl, t) : null;
+                walk.update(dt, mode >= 2 && pressed, drives, false, speed);
+                double[] aim = mode == 1 || walk.isOn() ? light.presetAim(pose, vf, vl, t)
+                        : mode == 3 ? light.presetAim(pose, vf, vl, t, pressed || Boolean.getBoolean("leadAlways")) : null;
                 double err = aim != null ? aim[0] : PathPlan.wrap(keep - hh);
                 if (aim != null) keep = hh;
                 double turn = turnLoop.power(err, pw, aim != null ? aim[1] : 0, true, !drives, dt);
@@ -106,7 +107,7 @@ final class WalkingSim {
                     l = -way[1];
                 }
                 double[] spot = light.presetSpot(pose, vf, vl);
-                boolean waits = mode == 2 && walk.waits(shooter.feeding, aim, light.canGoIn(pose, vf, vl));
+                boolean waits = mode >= 2 && walk.waits(shooter.feeding, aim, light.canGoIn(pose, vf, vl));
                 shooter.burst.setWalking(walk.isOn(), waits);
                 shooter.loop(t, volts, true, false, pressed, waits, spot);
                 if (TRACE && t > 0.7) System.out.printf(Locale.US, "T %.3f v %3.0f,%3.0f aim %5.1f on %b wait %b | feed %b sup %b hits %d rpm %4.0f aim %4.0f drive %4.0f range %.0f%n", t - pressT, pvx, pvy,

@@ -220,6 +220,13 @@ public class RobotConstants {
     // 0.280 gives 1104 us on a standard hub servo port, just above the 1100 us cutoff.
     public static double LIGHT_OFF = 0.0, LIGHT_RED = 0.280, LIGHT_ORANGE = 0.333, LIGHT_YELLOW = 0.388, LIGHT_GREEN = 0.500,
             LIGHT_BLUE = 0.611, LIGHT_VIOLET = 0.722, LIGHT_WHITE = 1.0;
+    /**
+     * The light turns green only when the camera and the math agree (team, 24 Dec 2026): the math says a burst scores from here, and the
+     * camera was sure where the robot is within the last LL_AGREE_S (s), no more than LL_AGREE_IN (in) from there. Only the math: yellow.
+     * Without a camera it never turns green then; false = the math alone decides.
+     */
+    public static boolean SHOT_LIGHT_NEEDS_CAMERA = true;
+    public static double LL_AGREE_S = 2, LL_AGREE_IN = 4;
     /** Two colors in turn: each this long (s). White this long for every ball the color sensor counts in (s). */
     public static double LIGHT_BLINK_S = 0.25, LIGHT_COUNTED_S = 0.15;
     /** After INIT, until START: through all the colors and back in this long (s). 0 = just yellow. */

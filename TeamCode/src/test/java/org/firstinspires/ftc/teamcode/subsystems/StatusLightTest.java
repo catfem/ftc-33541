@@ -20,6 +20,16 @@ public class StatusLightTest {
         assertEquals(Sign.FULL_SHOOT, loading(Sign.SHOOT, 4));
     }
 
+    /** Team, 24 Dec 2026: green only when the camera and the math agree. */
+    @Test public void onlyTheMathIsYellow() {
+        assertEquals("yellow", Sign.MATH_ONLY.color);
+        assertEquals(Sign.MATH_ONLY, loading(Sign.MATH_ONLY, 3));
+        assertEquals(Sign.FULL_MATH_ONLY, loading(Sign.MATH_ONLY, 4));
+        assertEquals(Sign.SPEEDING_UP, shooting(Sign.MATH_ONLY, 4, false));
+        assertEquals(Sign.MATH_ONLY, shooting(Sign.MATH_ONLY, 4, true));
+        for (Sign s : Sign.values()) assertEquals(s.name(), s == Sign.SHOOT || s == Sign.FULL_SHOOT, "green".equals(s.color) || "green".equals(s.second));
+    }
+
     @Test public void withTheShooterOnGreenMeansShootNow() {
         assertEquals(Sign.SPEEDING_UP, shooting(Sign.SHOOT, 4, false));
         assertEquals(Sign.SHOOT, shooting(Sign.SHOOT, 4, true));

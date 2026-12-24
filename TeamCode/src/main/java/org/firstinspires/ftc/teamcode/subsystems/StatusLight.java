@@ -19,11 +19,13 @@ public class StatusLight {
         STUCK("orange", null, "the supply is stuck (or its encoder cable is out)"),
         COUNTED("white", null, "a ball went in"),
         FULL_SHOOT("purple", "green", "4 of 4 balls, and a burst scores from here"),
+        FULL_MATH_ONLY("purple", "yellow", "4 of 4 balls; the math says a burst scores from here, the camera doesn't confirm it"),
         FULL("purple", null, "4 of 4 balls"),
         SPEEDING_UP("blue", null, "wait: the flywheel is not at its speed yet"),
-        SHOOT("green", null, "a burst scores from here"),
+        SHOOT("green", null, "a burst scores from here: the math and the camera agree"),
+        MATH_ONLY("yellow", null, "the math says a burst scores from here, the camera doesn't confirm it"),
         NO_SHOT("red", null, "no burst scores from here"),
-        UNKNOWN("yellow", null, "it doesn't know if it can score from here"),
+        UNKNOWN("yellow", "off", "it doesn't know if it can score from here: no position"),
         OFF("off", null, "off (SHOT_LIGHT_ON = false)");
 
         public final String color, second, means;
@@ -55,7 +57,7 @@ public class StatusLight {
 
     /**
      * Every loop.
-     * @param shot    SHOOT, NO_SHOT, UNKNOWN or OFF: what the place says (ShotLight.getSign)
+     * @param shot    SHOOT, MATH_ONLY, NO_SHOT, UNKNOWN or OFF: what the place says (ShotLight.getSign)
      * @param wrong   the opponent's nectar is in the robot
      * @param atSpeed the flywheel is ready, or a burst runs
      */
@@ -73,7 +75,7 @@ public class StatusLight {
         boolean loaded = balls == MAX_BALLS && !shooterOn;
         if (stuck && !loaded) return Sign.STUCK;         // full: the supply pushes against the closed gate, of course it stands
         if (counted) return Sign.COUNTED;
-        if (loaded) return shot == Sign.SHOOT ? Sign.FULL_SHOOT : Sign.FULL;
+        if (loaded) return shot == Sign.SHOOT ? Sign.FULL_SHOOT : shot == Sign.MATH_ONLY ? Sign.FULL_MATH_ONLY : Sign.FULL;
         return shooterOn && !atSpeed && shot != Sign.NO_SHOT ? Sign.SPEEDING_UP : shot;
     }
 

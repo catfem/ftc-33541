@@ -204,6 +204,21 @@ public class ShotLightPresetTest {
         }
     }
 
+    @Test public void greenNeedsTheCamera() {
+        double rpm = SimShotDatabase.RPM[0], forward = INIT_X - 15.76 - straight(0, 0);
+        light.updatePreset(rpm, forward, 0, 0, false, null);
+        light.confirm("not sure for 3 s");
+        assertFalse(light.isGreen());
+        assertEquals(StatusLight.Sign.MATH_ONLY, light.getSign());
+        assertTrue(light.describe(), light.describe().startsWith("YELLOW: only the math"));
+        light.updatePreset(rpm, forward, 0, 0, false, null);
+        light.confirm("");
+        assertEquals(StatusLight.Sign.SHOOT, light.getSign());
+        light.updatePreset(rpm, forward + 100, 0, 0, false, null);
+        light.confirm("");
+        assertEquals("the camera alone isn't enough", StatusLight.Sign.NO_SHOT, light.getSign());
+    }
+
     @Test public void nearestRpmIsUsedAndUnknownRpmClearsGreen() {
         double first = SimShotDatabase.RPM[0], forward = INIT_X - 15.76 - straight(0, 0);
         light.updatePreset(first - 24, forward, 0, 0, false, null);

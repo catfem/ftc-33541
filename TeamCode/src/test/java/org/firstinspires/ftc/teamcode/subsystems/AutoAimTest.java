@@ -80,6 +80,19 @@ public class AutoAimTest {
         assertTrue(Math.abs(light.presetAim(pose, 0, 30, t)[1] - light.presetAim(pose, 0, 30)[1]) < 0.02);
     }
 
+    /** 24 Dec 2026: not shooting, every touch of the left stick swung the robot 15-20 deg beside the hive and back. */
+    @Test public void withoutTheTriggerItAimsStraightAtTheHive() {
+        ShotLight light = new ShotLight();
+        double[] pose = {SimShotDatabase.CELL_OFFSET_IN + 46, SimShotDatabase.RED_INIT_Y, Math.PI};
+        double t = 0;
+        for (double v = 0; v <= 30; v += 1.5, t += 0.02) assertEquals(0, light.presetAim(pose, 0, v, t, false)[0], 1e-9);
+        double[] straight = light.presetAim(pose, 0, 30, t, false), shoots = light.presetAim(pose, 0, 30, t + 0.02, true);
+        assertEquals("how fast the hive passes by", 30.0 / 46, Math.abs(straight[1]), 0.01);
+        assertArrayEquals("the whole lead at once", light.presetAim(pose, 0, 30), shoots, 1e-9);
+        assertTrue(Math.abs(shoots[0]) > Math.toRadians(10));
+        assertArrayEquals(straight, light.presetAim(pose, 0, 30, t + 0.04, false), 1e-9);
+    }
+
     @Test public void everyReferenceAimsAtTheSamePlace() {
         ShotLight light = new ShotLight();
         FieldStart start = FieldStart.parse("40,-20,90");

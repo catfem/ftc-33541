@@ -244,7 +244,7 @@ public class Auto33541 extends LinearOpMode {
             boolean atStop = follower.getState() == PathFollower.State.AT_STOP;
             wrongWay = !loc.isDirectionOk() && !atStop;
             if (atStop) {
-                assist.drive(0, 0, 0, feed.shooting, plan.nextShot(stop) == stop ? robot.shotLight.aim(loc) : null, loc, robot.drive);
+                assist.drive(0, 0, 0, feed.shooting, plan.nextShot(stop) == stop ? robot.shotLight.aim(loc, feed.shooting) : null, loc, robot.drive);
                 power = new double[]{robot.drive.getPowerForward(), robot.drive.getPowerLeft(), -robot.drive.getPowerTurn()};
             } else if (wrongWay || !loc.hasPose()) {
                 robot.drive.stop();
