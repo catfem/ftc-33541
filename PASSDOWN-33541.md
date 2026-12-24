@@ -7,7 +7,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 
 ## In one minute
 
-- **On the robot now:** commit `4eaafb4` (branch `team33541-auto-calibration`), installed 24 Dec 15:44 over `8720289` (15:04; hub and laptop file identical, md5 547f580d). Not pushed. Only difference: both flower arms go down to 0.63.
+- **On the robot now:** commit `d8c2ccc` (branch `team33541-auto-calibration`), installed 24 Dec 15:48 (hub and laptop file identical, md5 e98c587d). Not pushed. It is `8720289` (15:04) with both flower arms down at 0.66; `4eaafb4` (15:44, one TeleOp run) had them at 0.63.
 - **`limelight` is in the robot configuration since 24 Dec 15:22.** 8 runs with `8720289` from 15:06 to 15:43, those from 15:23 on with that configuration: logs on the hub, not read yet.
 - **New in it, not tried yet (24 Dec afternoon).** 296 tests, all simulators, and the real TeleOp, Auto and Computer Drive on a fake robot:
   - **Shooter:** no more false supply stops before a pollen (3.8 -> 0.6 in a real burst, replayed). README "No false stops". The rest of the slow shots is the battery and a flywheel that got ~2.5 % heavier to turn: **charge, and check if it rubs.**
