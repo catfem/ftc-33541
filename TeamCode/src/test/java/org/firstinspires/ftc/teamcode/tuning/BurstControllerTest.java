@@ -130,7 +130,7 @@ public class BurstControllerTest {
             if (t > dipT && t <= dipT + 0.02) rpm -= dip * STEP / 0.02;
             if (touched < pollen && line.getMoved() - atTouch >= (touched == 0 ? first : real[touched])) {
                 left[touched++] = rpm;
-                touchT = t;
+                touchT = lastTouch = t;
                 atTouch = line.getMoved();
             }
             last.addLast(new double[]{t, rpm});
@@ -245,6 +245,88 @@ public class BurstControllerTest {
         }
         assertTrue("stops " + now + ", before " + before, now < before);
     }
+
+    // ------------------------------------------------------------------ a full battery (24 Dec 2026, evening)
+
+    private double over, arrived, aimMoved;
+
+    /**
+     * The flywheel from standing to 2.5 s later, no trigger. The battery gives less the more the flywheel pulls, the reading is a 50 ms
+     * average in steps, and a planned power is set at the start of the next loop, as on the robot. Fills over (rpm above the aim after
+     * it got there), arrived (s) and aimMoved (rpm).
+     */
+    private void spinUp(double battery, double loop) throws java.io.IOException {
+        burstWithAWindow();
+        ArrayDeque<double[]> last = new ArrayDeque<>();
+        double rpm = 0, u = 0, planned = 0, volts = battery, next = 0, least = 9999, most = 0, aim = 0;
+        over = arrived = 0;
+        for (double t = 0; t < 1; t += loop) lit.update(t, false, 0, 0, 0, battery, HUB, false, false);      // the shooter off
+        for (double t = 1; t < 3.5; t += STEP) {
+            volts = battery - BATTERY_OHMS * org.firstinspires.ftc.teamcode.subsystems.Shooter.batteryAmps(u, rpm, battery);
+            rpm = HUB.predict(rpm, u, STEP, volts);
+            if (aim > 0 && rpm >= aim - BURST_READY_TOL_RPM && arrived == 0) arrived = t - 1;
+            if (arrived > 0) {
+                over = Math.max(over, rpm - aim);
+                least = Math.min(least, aim);
+                most = Math.max(most, aim);
+            }
+            last.addLast(new double[]{t, rpm});
+            while (last.peekFirst()[0] < t - 0.05) last.removeFirst();
+            if (t < next) continue;
+            next = t + loop;
+            double sum = 0;
+            for (double[] r : last) sum += r[1];
+            u = planned;
+            planned = lit.update(t, true, 5000, Math.round(sum / last.size() / 42.857) * 42.857, u, volts, HUB, false, false);
+            aim = lit.getCurrentAim();
+        }
+        aimMoved = most - least;
+    }
+
+    @Test public void theFlywheelStopsAtItsAimOnAFullBattery() throws java.io.IOException {
+        for (double loop : new double[]{0.005, 0.010, 0.015}) for (double battery : new double[]{12.8, 13.7}) {
+            spinUp(battery, loop);
+            double now = over, soon = arrived;
+            SHOOTER_SEE_NOW = false;
+            try {
+                spinUp(battery, loop);
+            } finally {
+                SHOOTER_SEE_NOW = true;
+            }
+            String what = battery + " V, loop " + loop + ": " + now + " rpm over, before " + over + "; there after " + soon + " s, before " + arrived;
+            assertTrue(what, now < 45 && now < over - (battery > 13 ? 20 : 3));
+            assertTrue(what, soon > 0 && soon <= arrived + loop);           // and at most one loop later
+        }
+    }
+
+    @Test public void theFlywheelsOwnPushDoesNotMoveTheAim() throws java.io.IOException {
+        for (double loop : new double[]{0.005, 0.010, 0.020}) {
+            spinUp(13.7, loop);
+            assertTrue("loop " + loop + ": the aim moved " + aimMoved + " rpm", aimMoved < 12);            // was 70-110
+            assertEquals("loop " + loop, BATTERY_START_RPM_PER_V * (13.7 - SHOT_LIGHT_HOLD_V - BATTERY_START_REF_V), lit.startBatteryTrim(), 5);
+        }
+    }
+
+    /** AutoAdjust lets pollen 2-4 wait for more speed: then the flywheel has to go there, or the supply stands until the longest wait. */
+    @Test public void aPollenThatWaitsForMoreSpeedGetsIt() {
+        target = 4300;
+        try {
+            for (double loop : new double[]{0.006, 0.012}) {
+                AutoAdjust.forget();
+                shoot(4, loop, 3);
+                double normal = lastTouch;
+                AutoAdjust.forget();
+                for (int i = 0; i < 2; i++) for (int k = 1; k < 4; k++) AutoAdjust.shared().left(k, 4300, 4200);
+                assertEquals(60, AutoAdjust.shared().getExtra(1), 1);
+                shoot(4, loop, 3);
+                assertEquals("loop " + loop, 4, touched);
+                assertTrue("loop " + loop + ": pollen 4 after " + lastTouch + " s, normally " + normal, lastTouch < normal + 0.5);
+            }
+        } finally {
+            target = 4600;
+        }
+    }
+    private double lastTouch;
 
     // ------------------------------------------------------------------ the battery for the light
 

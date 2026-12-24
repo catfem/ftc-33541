@@ -12,10 +12,15 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
   - **The battery was never charged:** 13.46 V at 14:09, 11.3 V at 15:49, 7.8 V under load. That is why the shots were slow. Charge it before judging the new shooter.
   - Two runs started with a **wrong INIT spot** (15:08, 15:48). With the camera: stand still for 2-3 s in front of the hive after START, it puts the robot right.
   - Nobody reported a burst, so how many went in is not known.
-- **New in it, not tried yet (24 Dec evening)**, 299 tests, README "Pollen 2 is let through, and the light knows the battery":
+- **Ready, NOT on the robot yet: no more overshoot on a full battery** (24 Dec night), 304 tests, README "No more overshoot on a full battery". APK built, md5 f010f887.
+  - Logs of 24 Dec 17:50-22:28 (first charged battery, 73 bursts): the flywheel shot 60-80 rpm over its aim from 12.2 V up and swung by ~170 rpm while it waited.
+  - Two causes: full power until the 30 ms old reading was there (`SHOOTER_SEE_NOW`), and a battery value that followed the flywheel's own push (`BATTERY_SAG_S`, `BATTERY_BACK_S`).
+  - The high-battery rule is 50 instead of 180 rpm per volt. Reasoned, not measured. Simulated all 4 in: 73 -> 73 % at 13.6 V, 51 -> 68 % at 13.9 V, but 4-5 points worse at 13.5 V.
+  - **Try it first:** a full battery (13.5 V or more at rest), robot at the wall, 5 bursts, each reported on gamepad 2. Only reports can say if the aims are right up there.
+- **New in `8da4dca` (24 Dec evening), ran on the robot 24 Dec 19:32-22:28**, 299 tests, README "Pollen 2 is let through, and the light knows the battery":
   - Pollen 2 was stopped for ~60 ms for nothing in 11 of 12 bursts: `POLLEN_TRAVEL_S` {0.068, 0.090, 0.067, 0.072}. Simulated 0.03-0.04 s shorter bursts, as many in.
   - The light no longer flickers red in a burst. It judges the battery without the motors' dips, also with the shooter off, and **now says red at the wall below ~11.4 V at rest**.
-- **Also new in it, not tried yet:** with an empty battery (below ~11.4 V at rest) the light flashes red / orange instead of solid red (team, 24 Dec evening). 301 tests. README "The RGB light".
+- **Also new in it, seen working in the log of 21:35:** with an empty battery (below ~11.4 V at rest) the light flashes red / orange instead of solid red (team, 24 Dec evening). 301 tests. README "The RGB light".
 - **On the robot since 24 Dec 15:04, first runs that afternoon.** 296 tests, all simulators, and the real TeleOp, Auto and Computer Drive on a fake robot:
   - **Shooter:** no more false supply stops before a pollen (false touches 3.8 -> 0.6 in a real burst, replayed; pollen 2 had a second cause, see above). README "No false stops". The rest of the slow shots is the battery and a flywheel that got ~2.5 % heavier to turn: **charge, and check if it rubs.**
   - **Auto aim** looks straight at the hive and aims ahead only while the trigger is held: smoother driving. README "Auto aim".

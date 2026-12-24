@@ -167,6 +167,16 @@ public class PollenDetector {
     public double getLastImpactRpm() { return lastImpactRpm; }
     /** The speed (rpm) a pollen took that came alone, in the one loop it is known; otherwise NaN. */
     public double getTook() { return took; }
+    /** The flywheel's speed now: the reading shows it SHOT_SENSOR_LAG ago, the powers since then are added with the model. */
+    public double speedNow(double now, double read, FlywheelModel model) {
+        double rpm = read, from = now - SHOT_SENSOR_LAG;
+        double[] on = null;                                  // {since, power, volts}: on until the next one
+        for (double[] p : powers) {
+            if (on != null && p[0] > from) rpm = model.predict(rpm, on[1], p[0] - Math.max(from, on[0]), on[2]);
+            on = p;
+        }
+        return on == null || on[0] >= now ? rpm : model.predict(rpm, on[1], now - Math.max(from, on[0]), on[2]);
+    }
     /** Power and volts that the reading shows at that time (SHOT_SENSOR_LAG before it). */
     public double[] powerSeen(double now) { return powerAt(now - SHOT_SENSOR_LAG); }
     /** RPM per pollen of the last finished hit (the calibrator's statistics). */

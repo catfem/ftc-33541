@@ -630,10 +630,17 @@ public class RobotConstants {
      * Battery-dynamic start speed (17 Dec 2026): on a high battery the motor pushes harder while
      * the pollen touches the wheel (pollen 1-2 went HIGH at 13.75 V with speeds that went IN at
      * ~13.2 V). Above BATTERY_START_REF_V the start speed is lowered this many rpm per volt.
-     * 0 = off.
+     * 0 = off. 50 since 24 Dec 2026, before: 180, a first guess: most of what flew too high then was the flywheel shooting over its
+     * aim (SHOOTER_SEE_NOW). What is left is the push itself, 34-52 rpm per volt (SHOOTER-MATH-33541.md).
      */
-    public static double BATTERY_START_RPM_PER_V = 180;
+    public static double BATTERY_START_RPM_PER_V = 50;
     public static double BATTERY_START_REF_V     = 13.2;
+    /**
+     * The battery for that: what it gives while the flywheel just holds its speed, calmed over this many seconds when it sags and
+     * recovers. Until 24 Dec 2026 it followed the battery within 0.05 s: every push of the flywheel itself (0.4 V) moved the aim by
+     * 70 rpm, and the aim moved the power again.
+     */
+    public static double BATTERY_SAG_S = 3, BATTERY_BACK_S = 0.5;
     /**
      * NO SUPPLY STOPS, NO SLOW FEED (18 Dec 2026, team decision). Once the flywheel holds pollen 1's
      * start speed (within BURST_READY_TOL_RPM for BURST_READY_SETTLE_S; after BURST_READY_MAX_S it
@@ -807,6 +814,17 @@ public class RobotConstants {
      * model carries the speed on, the readings correct it within about this time (s). 0 = the raw reading, as before 24 Dec 2026.
      */
     public static double SHOOTER_SMOOTH_S = 0.03;
+    /**
+     * The reading is SHOT_SENSOR_LAG old: the burst adds what the motor has done since then. Without it the flywheel got full power
+     * until the READING was there and shot 40-120 rpm over its aim on a full battery (24 Dec 2026, 13 V and more), again and again
+     * while it waited. false = as before.
+     */
+    public static boolean SHOOTER_SEE_NOW = true;
+    /**
+     * ... and between pollen it gets full power until it is this far below where it should go (rpm; waiting for a burst: 15, that is
+     * calmer). Simulated: with 15 here too a burst takes 0.02 s longer at 12.6 V.
+     */
+    public static double POLLEN_FULL_UNTIL_RPM = 0;
 
     // ---------------------------------------------------------------- shot detection
     // Pollen detection (tuning/PollenDetector): flywheel speed MISSING vs the model's prediction.

@@ -487,6 +487,16 @@ public class BurstController {
         return Math.max(0, startVolts - BATTERY_START_REF_V) * BATTERY_START_RPM_PER_V;
     }
 
+    /** What the battery gives while the flywheel holds its speed: the flywheel's own push is taken out, the drive's sag counts slowly. */
+    private void rememberVolts(double now, double rpm, double power, double voltage) {
+        double dt = Range.clip(now - voltsT, 0, 0.3);
+        voltsT = now;
+        if (voltage < 7) return;                             // not a reading
+        double calm = voltage + BATTERY_OHMS * Math.max(0, Shooter.batteryAmps(power, rpm, voltage)) - SHOT_LIGHT_HOLD_V;
+        startVolts = startVolts <= 0 ? calm : startVolts + (calm - startVolts) * (1 - Math.exp(-dt / (calm < startVolts ? BATTERY_SAG_S : BATTERY_BACK_S)));
+    }
+    private double voltsT = 0;
+
     // ================================================================ per loop
 
     /** Call once per loop after the shooter target and the supply are set. */
@@ -532,15 +542,18 @@ public class BurstController {
      * the intake's push more: the supply gets going slower and the flywheel gains next to nothing on the way.
      */
     private double speedOnArrival(double now, double rpm, double voltage, FlywheelModel model, int k) {
-        double from = rpm, up = k == 0 ? startRpm(liveTarget) + startSag() : most[k];
+        double from = rpm, up = k == 0 ? startRpm(liveTarget) + startSag() : goal(k);
         if (k > 0 && now - lastHit < POLLEN_DROP_S && !Double.isNaN(exits[k - 1])) {
             // The reading still falls: count from the speed before the hit, less what a pollen takes.
             double since = Math.max(0, now - (lastHit - POLLEN_SEEN_S) - POLLEN_CONTACT_S);
             from = model.predict(exits[k - 1] - adjust.getTakes(), 1, since, voltage);
-        } else if (rpm < up - 15) from = Math.min(up, model.predict(rpm, 1, SHOT_SENSOR_LAG, voltage));
+        } else if (!SHOOTER_SEE_NOW && rpm < up - 15) from = Math.min(up, model.predict(rpm, 1, SHOT_SENSOR_LAG, voltage));
         return line.arrive(Math.max(0.01, POLLEN_TRAVEL_S[k] - (k == 0 ? 0 : movedOn())), model, from, up, voltage,
                 k == 0 || ranS < INTAKE_PUSH_S ? INTAKE_PUSH_POWER : 0)[1] - (k == 0 ? 0 : adjust.getExtra(k));
     }
+
+    /** The flywheel goes this far for pollen k: what scores as well, and as far as its supply waits for (AutoAdjust, "extra"). */
+    private double goal(int k) { return Math.max(most[k], aims[k] + adjust.getExtra(k)); }
 
     /**
      * The flywheel's speed without the reading's jitter (SHOOTER_SMOOTH_S). Not while a pollen pulls it down, and not until the
@@ -567,9 +580,8 @@ public class BurstController {
         final double read = rpm;
         rpm = smooth(now, read, model);
         rpmNow = rpm;
-        // Battery for the start speed: smoothed (~1 s) and only between bursts, so a burst's sag
-        // doesn't move it and the start is fixed once the supply starts.
-        if (!feeding && voltage > 7) startVolts = startVolts <= 0 ? voltage : 0.9 * startVolts + 0.1 * voltage;
+        // Battery for the start speed: only between bursts, so a burst's sag doesn't move it and the start is fixed once the supply starts.
+        if (!feeding) rememberVolts(now, read, shooterOn ? power : 0, voltage);
         rememberTop(now, model, shooterOn ? voltage : voltage - SHOT_LIGHT_HOLD_V);
         currentAim = Double.NaN;
         if (held && !wasHeld) triggerT = now;                  // trigger pressed (shooter on)
@@ -637,6 +649,7 @@ public class BurstController {
                 || movedOn() > 0.5 * POLLEN_TRAVEL_S[hits]);
         boolean newHit = detector.update(now, read, power, voltage, model,
                 now - lastFeedTime < SHOT_FEED_WINDOW) > 0;
+        if (SHOOTER_SEE_NOW) rpm = rpmNow = detector.speedNow(now, rpm, model);
         // The supply's own start pulls the flywheel down a little too: a pollen can't be SEEN this soon, even if it lay at the roller.
         if (newHit && burstActive && hits == 0 && fromRest && now - feedStart < POLLEN_FIRST_SEEN_S) {
             newHit = false;
@@ -801,8 +814,8 @@ public class BurstController {
             // Each pollen its own aim: the supply lets it go there. The flywheel speeds on at full power to the highest that
             // scores as well: a late pollen then leaves the next one less to win back.
             currentAim = aims[Math.min(hits, N - 1)];
-            double up = hits < N ? most[hits] : aims[N - 1];
-            fullPower = rpm < up - 15;
+            double up = hits < N ? goal(hits) : aims[N - 1];
+            fullPower = rpm < up - (SHOOTER_SEE_NOW ? POLLEN_FULL_UNTIL_RPM : 15);
             return fullPower ? 1.0 : hold(model, up, rpm, voltage);
         }
         double u;

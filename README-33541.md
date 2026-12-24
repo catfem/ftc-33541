@@ -717,6 +717,53 @@ The real logs through both versions, robot inside the area: red in the middle of
 and still 31 s in the last run (11.3 V: right). While driving fast it can still turn red for a moment: the shot really needs more speed then.
 Only the light and the Driver Station's text use this. The shooting goes by the battery of the moment, as before.
 
+### No more overshoot on a full battery (24 Dec 2026, night)
+
+Team: "it now over shoot or nonstable on higher voltage / fresher battery". 21 logs of 24 Dec 17:50 to 22:28, 73 bursts, the first ones on a charged battery
+(13.80 V at rest, 11.4 V after 25 minutes). It was right, and it had two causes:
+
+| Battery when the flywheel gets there | Real spin-ups | Shot over its aim by (reading) | Estimated for the new code, same logs |
+|---|---|---|---|
+| 12.6 V and more | 4 | +78 rpm | about +5 rpm |
+| 12.2-12.6 V | 8 | +64 rpm | about +21 rpm |
+| below 12.2 V | 13 | +33 rpm | about +2 rpm |
+
+- **Full power until the reading was there.** The hub's speed reading is ~30 ms old. On a full battery the flywheel gains 60-70 rpm in that time, on a weak one 30. It shot
+  over, coasted down, got full power again: 4243-4414 rpm two or three times a second for as long as it waited, so pollen 1 left with whatever speed it just had. Now the burst adds
+  what the motor has done since the reading (`SHOOTER_SEE_NOW`). On the real logs that is 39 rpm off instead of 68. Between pollen, full power goes on until the aim itself
+  (`POLLEN_FULL_UNTIL_RPM`), or a burst would take 0.02 s longer.
+- **The battery value was not smooth.** Above 13.2 V every aim is lowered a little. The voltage for that was smoothed per loop, "~1 s" when a loop was slow, 0.05 s with today's 5 ms loops. So
+  the flywheel's own push (0.4 V) moved the aim by 110 rpm (4333 -> 4222), and the aim moved the power again. Now it is the battery without the flywheel's push, calmed over 3 s down and
+  0.5 s up (`BATTERY_SAG_S`, `BATTERY_BACK_S`): the aim moves by a few rpm.
+- **That rule is smaller now: 50 instead of 180 rpm per volt** (`BATTERY_START_RPM_PER_V`). 180 was a first guess of 17 Dec, from shots ~100 rpm too high at 13.75 V. Most of that was
+  this overshoot. What is left is the harder push while the pollen touches: 34-52 rpm per volt (SHOOTER-MATH-33541.md).
+- **Found on the way:** AutoAdjust can let a pollen wait for a little more speed, but the flywheel was never told to go there. Only the overshoot brought it there; without it the supply would
+  have stood for 0.6 s.
+
+| Simulator, 720-960 bursts each | All 4 in | Typical burst | Slow burst (1 of 10) | Scatter of pollen 1 |
+|---|---|---|---|---|
+| 12.2 V at rest | 53 -> 59 % | 1.44 -> 1.46 s | 1.53 -> 1.55 s | 11 -> 10 rpm |
+| 12.8 V | 68 -> 70 % | 1.04 -> 1.05 s | 1.13 -> 1.14 s | 10 -> 8 rpm |
+| 13.6 V | 73 -> 73 % | 0.84 -> 0.79 s | 0.99 -> 0.88 s | 21 -> 9 rpm |
+| 13.9 V | 51 -> 68 % | 0.78 -> 0.73 s | 0.92 -> 0.81 s | 20 -> 9 rpm |
+
+**Not measured: how much faster a full battery throws at the same flywheel speed.** Since 23 Dec no burst above 12.3 V (while shooting) was reported. So the simulator ran with three guesses,
+600 bursts each:
+
+| All 4 in | 0 rpm per volt | 50 rpm per volt | 100 rpm per volt |
+|---|---|---|---|
+| 13.5 V | 69 -> 64 % | 84 -> 79 % | 89 -> 85 % |
+| 13.8 V | 40 -> 61 % | 68 -> 80 % | 79 -> 87 % |
+
+At 13.5 V it is 4-5 points **worse** in all three: there the overshoot happened to help, because the aims themselves are a little low in the simulator (+15 rpm on every aim is worth as much with
+the old code as with the new). **The aims come from the reports: report 3-5 bursts on a full battery.**
+
+The simulator got the real battery sag of the flywheel (0.35 V between full power and holding, it had 0.05) and the robot's delay of one loop. With that its bursts take as long as the real ones
+from 12.5 V up (0.88 / 0.87 s at 13 V while holding); below 12 V it is now ~20 % too slow (`-Dwheelamps=0`: the old sag, better there).
+
+The three reported bursts (the run of 22:20, 40-45 in, 12.2-12.3 V): 6 of 12 IN, 3 HIGH, 3 LOW, with nearly the same speeds (4243-4329). In one burst all four left at 4286 rpm: HIGH, IN, IN, LOW. That is
+scatter, no speed can fix it. The red / orange battery light worked: first after 22 of the 25 minutes of the long run, with ~11 V while driving.
+
 ### Where the burst time goes (19 Dec evening, old cross-bar, 4/4 tune)
 
 From the 17:50 log (14 bursts with all 4 seen): pollen 1 → pollen 4 seen takes **~800 ms**

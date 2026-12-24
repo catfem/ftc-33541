@@ -68,6 +68,10 @@ import java.util.*;
  *   -Dhang=p (in p of the bursts pollen 4 hangs between intake and supply until the intake has pulled it 0.03-0.2 s at
  *   full speed: a guess; the log of 14:03 only says that it stayed there in 6 of 14)
  *   -Dssagon=1 -Dssag=V (the supply's battery sag only while the supply runs)
+ *   24 Dec, evening: -Dwait=1 (with -Dcold=1: spin-up, overshoot, how steady it waits; off aim per pollen)
+ *   -Dwheelamps=0 (the flywheel's battery sag as before: too small between full power and holding)
+ *   -Dpdelay=0 (a planned power works at once, not from the next loop on)
+ *   -Dvpush=rpm per V (a battery above 12.4 V throws that much faster at the same speed)
  * Today's flywheel, 13.0 V, cold, real window (README-33541.md: seeds 900-947 x 120 bursts, last half):
  *   sh tools/physim/run.sh learn 120 900 13.0 -Dplant=today -Dcold=1 -Dlo=4320 -Dhi=4960 -Dsigma=200
  *      -Dbias=0,0,0,-160 -Dcollide=0.35 -Dtight=0.08 -Dlate3=0.09 -Dlate4=0.14
@@ -234,6 +238,21 @@ public class PhySim2 {
         double r = NOMINAL_VOLTAGE / MOTOR_STALL_AMPS, ke = (NOMINAL_VOLTAGE - MOTOR_FREE_AMPS * r) / (MOTOR_FREE_RPM * 2 * Math.PI / 60);
         return power * (power * rvolts - ke * meas / SHOOTER_GEAR_RATIO * 2 * Math.PI / 60) / r;
     }
+    // The flywheel's own pull on the battery by the motor's datasheet (24 Dec evening logs: 13.73 V at rest, 12.2 when it starts, 13.19 at
+    // full power near the aim, 13.55 holding it). -Dwheelamps=0: as before, hardly any difference between full power and holding.
+    // -Dvpush=rpm per V: a higher battery pushes harder while the pollen touches (contact 50 ms x A/12: ~50 rpm/V, against the 12.4 V the reports were made at)
+    // The robot sets a planned power at the start of the next loop, after reading the speed (-Dpdelay=0: at once, as before 24 Dec evening)
+    static final boolean PDELAY = d("pdelay", 1) > 0;
+    static double pending = 0;
+    static final double VPUSH = d("vpush", 0);
+    static final double[] voltAt = new double[4], aimNow = new double[4];
+    static final List<List<Double>> offT = new ArrayList<>(), offS = new ArrayList<>();
+    static { for (int k = 0; k < 4; k++) { offT.add(new ArrayList<>()); offS.add(new ArrayList<>()); } }
+    static final boolean WHEEL_AMPS = d("wheelamps", 1) > 0;
+    static double wheelAmps() {
+        double r = NOMINAL_VOLTAGE / MOTOR_STALL_AMPS, ke = (NOMINAL_VOLTAGE - MOTOR_FREE_AMPS * r) / (MOTOR_FREE_RPM * 2 * Math.PI / 60);
+        return power * (power * volts - ke * rpm / SHOOTER_GEAR_RATIO * 2 * Math.PI / 60) / r;
+    }
     static double motorAmps(double p, double speed) { return p <= 0 ? 0 : p * (6.4 * Math.max(0, p - speed) + 1.05); }
     static double intakeSpeed = 0, hangs = 0;
 
@@ -263,7 +282,7 @@ public class PhySim2 {
             nextMeas = t + 0.010 + rnd.nextDouble() * 0.008;
         }
         boolean sagging = SSAG_ON ? feeding && supplyOn : feeding;
-        volts = VOC - 1.6 * power * Math.max(0, 1 - rpm / top(VOC)) - (SUPPLY_AMPS <= 0 ? sagging ? SUPPLY_SAG : 0 : feeding && supplyOn ? SUPPLY_AMPS * 0.166 * (9.2 * (1 - supplySpeed) + 1.5) : 0)
+        volts = VOC - (WHEEL_AMPS ? 0.166 * Math.max(0, wheelAmps()) : 1.6 * power * Math.max(0, 1 - rpm / top(VOC))) - (SUPPLY_AMPS <= 0 ? sagging ? SUPPLY_SAG : 0 : feeding && supplyOn ? SUPPLY_AMPS * 0.166 * (9.2 * (1 - supplySpeed) + 1.5) : 0)
                 - (pushing > 0 ? ISAG * 0.166 * pushing * (9.2 * Math.max(0, pushing - intakeSpeed) + 1.5) : 0)
                 - (contactLeft > 0 ? 0.30 : 0) + (rnd.nextDouble() - 0.5) * 0.06;
         if (LINE != null) {
@@ -276,14 +295,47 @@ public class PhySim2 {
         } else if (VREAD <= 0 || t >= nextVread) { rvolts = volts; nextVread = t + VREAD; }
         if (MODEL_CONTROL) model.applyGains();
         pid.setCoefficients(SHOOTER_KP, SHOOTER_KI, SHOOTER_KD, SHOOTER_KF, SHOOTER_KS);
+        if (PDELAY) power = pending;
         double p = burst.update(t, true, target, meas, power, rvolts, model, feeding, held);
         if (!Double.isNaN(planned) && Double.isNaN(p)) pid.reset();
         planned = p;
         pid.setOutputRange(0, rvolts / 12.0);
-        power = !Double.isNaN(p) ? Math.max(0, Math.min(1, p))
+        pending = !Double.isNaN(p) ? Math.max(0, Math.min(1, p))
                 : Math.max(0, Math.min(1, pid.calculate(target, meas) * 12.0 / rvolts));
+        if (!PDELAY) power = pending;
+        hold(feeding);
         if (log != null) log.log(t, stage, power, rvolts, meas, target, feeding, burst.getLogBurst(), burst.getNextBall(),
                 burst.getLastExit(), burst.getCurrentAim(), burst.isDisturbed(t), burst.getLastHitGapMs(), feeding && supplyOn ? 1 : 0);
+    }
+
+    // --- -Dwait=1: how steady the flywheel waits at the start speed, and how far from its aim each pollen leaves (24 Dec 2026)
+    static double hAt = -1, hAim0, hPeak, hPeakTrue, hPrevP; static boolean hOn = false, hCold = false, hCounts = false;
+    static final List<Double> hErr = new ArrayList<>(), hTrue = new ArrayList<>(), hAim = new ArrayList<>(), hOver = new ArrayList<>(), hOverTrue = new ArrayList<>(), hAimMove = new ArrayList<>(), hArrive = new ArrayList<>();
+    static double hStart, hTime = 0, hAimMin; static int hSwitch = 0;
+    static void hold(boolean feeding) {
+        double aim = burst.getCurrentAim();
+        if (feeding || Double.isNaN(aim)) { hOn = false; return; }
+        if (meas < 300) hCold = true;
+        if (!hOn || meas < 300) { hOn = true; hAt = -1; hPeak = 0; hStart = t; }
+        if (hAt < 0 && meas >= aim - 30) { hAt = t; hAim0 = aim; hAimMin = aim; hPeak = hPeakTrue = 0; if (hCold) hArrive.add(t - hStart); hCounts = hCold; hCold = false; }
+        if (hAt < 0 || !hCounts) return;
+        if (t < hAt + 0.35) { hPeak = Math.max(hPeak, meas); hPeakTrue = Math.max(hPeakTrue, rpm); hAimMin = Math.min(hAimMin, aim); }
+        else if (hPeak > 0) { hOver.add(hPeak - hAim0); hOverTrue.add(hPeakTrue - hAim0); hAimMove.add(hAimMin - hAim0); hPeak = 0; }
+        if (t > hAt + 0.5) {
+            hErr.add(meas - aim); hTrue.add(rpm - aim); hAim.add(aim);
+            if ((power >= .99) != (hPrevP >= .99)) hSwitch++;
+            hTime += LOOP;
+        }
+        hPrevP = power;
+    }
+    static double pc(List<Double> l, double q) { if (l.isEmpty()) return Double.NaN; List<Double> m = new ArrayList<>(l); java.util.Collections.sort(m); return m.get((int) Math.min(m.size() - 1, q * m.size())); }
+    static double sd(List<Double> l) { double m = 0, v = 0; for (double x : l) m += x / l.size(); for (double x : l) v += (x - m) * (x - m) / l.size(); return Math.sqrt(v); }
+    static void holdReport() {
+        System.out.printf(Locale.US, "OFF AIM true %+.0f %+.0f %+.0f %+.0f (10-90%% %+.0f..%+.0f %+.0f..%+.0f %+.0f..%+.0f %+.0f..%+.0f) seen %+.0f %+.0f %+.0f %+.0f%n", pc(offT.get(0), .5), pc(offT.get(1), .5), pc(offT.get(2), .5), pc(offT.get(3), .5),
+                pc(offT.get(0), .1), pc(offT.get(0), .9), pc(offT.get(1), .1), pc(offT.get(1), .9), pc(offT.get(2), .1), pc(offT.get(2), .9), pc(offT.get(3), .1), pc(offT.get(3), .9),
+                pc(offS.get(0), .5), pc(offS.get(1), .5), pc(offS.get(2), .5), pc(offS.get(3), .5));
+        System.out.printf(Locale.US, "WAIT arrive %.3f s | over seen %+.0f (90%% %+.0f) true %+.0f (90%% %+.0f) aim moved %+.0f | hold seen sd %.0f %+.0f..%+.0f true sd %.1f %+.0f..%+.0f | switches %.1f/s | aim sd %.1f%n",
+                pc(hArrive, .5), pc(hOver, .5), pc(hOver, .9), pc(hOverTrue, .5), pc(hOverTrue, .9), pc(hAimMove, .5), sd(hErr), pc(hErr, .05), pc(hErr, .95), sd(hTrue), pc(hTrue, .05), pc(hTrue, .95), hSwitch / Math.max(.001, hTime), sd(hAim));
     }
 
     static double g() { return rnd.nextGaussian(); }
@@ -301,11 +353,11 @@ public class PhySim2 {
     static void runBurst() {
         double e;
         if (!AUTO.isEmpty()) {           // a new Auto run: from rest, trigger held from the start
-            rpm = 0; meas = 0; hist.clear(); power = 0; planned = Double.NaN; pid.reset();
+            rpm = 0; meas = 0; hist.clear(); power = pending = 0; planned = Double.NaN; pid.reset();
             burst = newBurst();
             e = t;
         } else if (COLD) {               // shooter was off: from rest, A, then the trigger
-            rpm = 0; meas = 0; hist.clear(); power = 0;
+            rpm = 0; meas = 0; hist.clear(); power = pending = 0;
             e = t + Math.max(0.8, Math.min(2.6, 1.55 + 0.4 * g()));
         } else e = t + 2.0;
         while (t < e) loop(false, false, "TELEOP");
@@ -351,6 +403,7 @@ public class PhySim2 {
         double end = Double.NaN, feedT = t, ran1 = 0;
         while (Double.isNaN(end) || t < end) {
             // TeleOp order (FeedControl): the planned wait, else feed
+            if (next < 4 && !Double.isNaN(burst.getCurrentAim())) for (int k = next; k < 4; k++) if (burst.getNextBall() <= k) aimNow[k] = burst.getCurrentAim();
             boolean hold = burst.holdSupply();          // per-pollen control (FeedControl's order)
             if (hold && !wasHold) {
                 holdStart = t;
@@ -410,7 +463,7 @@ public class PhySim2 {
                 if (B19) { prog19 = 0; stackAt[next] = !hold; vfAt[next] = vf; }
                 lineAt = lineMoved;
                 arrT[next] = t;
-                trueExit[next] = rpm;
+                offT.get(next).add(rpm - aimNow[next]); trueExit[next] = rpm; voltAt[next] = VOC - 0.18;
                 if (next >= 1 && !Double.isNaN(restartT[next])) travelK.get(next).add(t - restartT[next]);
                 double dd = DROP * wear() * DROPK[next] * (1 - DROPS + 2 * DROPS * rnd.nextDouble()) / INERTIA;
                 contactLeft = dd; contactRate = dd / CONTACT;
@@ -425,7 +478,7 @@ public class PhySim2 {
             loop(true, true, "TELEOP");
             vmin = Math.min(vmin, volts);
             int h = burst.getNextBall();
-            if (h > seen && h <= 4) { measExit[h - 1] = burst.getLastExit(); detT[h - 1] = t; seen = h; }
+            if (h > seen && h <= 4) { measExit[h - 1] = burst.getLastExit(); offS.get(h - 1).add(measExit[h - 1] - aimNow[h - 1]); detT[h - 1] = t; seen = h; }
         }
         pushing = 0;
         e = t + 0.3;
@@ -464,7 +517,7 @@ public class PhySim2 {
         BallReport.Status[] st = new BallReport.Status[4];
         for (int k = 0; k < 4; k++) {
             double base = LAND_TRUE ? trueExit[k] + BIAS[k] : !Double.isNaN(measExit[k]) ? measExit[k] : trueExit[k];
-            double x = base - farther + (B19 && stackAt[k] ? STACK * vfAt[k] : 0) + SHIFT[k] + SIGMA * g();
+            double x = base - farther + VPUSH * (voltAt[k] - 12.4) + (B19 && stackAt[k] ? STACK * vfAt[k] : 0) + SHIFT[k] + SIGMA * g();
             st[k] = x < LO + SPOT_LO ? BallReport.Status.LOW : x > HI + SPOT_HI ? BallReport.Status.HIGH : BallReport.Status.IN;
             if (rnd3.nextDouble() < RANDOM) {                                // lands at random (19 Dec fit)
                 double u = rnd3.nextDouble();
@@ -611,6 +664,7 @@ public class PhySim2 {
                                 : burst.getLastAction()));
         }
         if (!System.getProperty("quiet", "").equals("1")) for (String l : lines) System.out.println(l);
+        if (System.getProperty("wait") != null) holdReport();
         System.out.printf(Locale.US, "%s VOC %.2f dropx %.2f win %+.0f: %.2f IN/burst (last half %.2f) | p1-4 IN %.0f%% %.0f%% %.0f%% %.0f%% | seen below p1 %.0f %.0f %.0f | gaps %.0f %.0f %.0f ms | collisions %d%n",
                 mode, VOC, DROPX, d("win", 0), (double) totalIn / bursts, (double) lateIn / Math.max(1, nLate),
                 100.0 * inByPos[0] / bursts, 100.0 * inByPos[1] / bursts, 100.0 * inByPos[2] / bursts, 100.0 * inByPos[3] / bursts,

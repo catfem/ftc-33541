@@ -871,7 +871,9 @@ HIGH either way. The battery changes the time: simulated per-pollen bursts (8 ×
 1. *The voltage read is up to 0.25 s old.* A burst's 0.67 V sag makes the 60 ms prediction
    57 rpm/V × 0.67 = 38 rpm too fast at full power. Simulated with reads every 0.25 s vs every
    loop: 2.62 vs 2.65 IN at 12.9 V, 2.67 vs 2.66 at 12.2 V. That's within noise, so it doesn't matter.
-2. *The high-battery trim lowers every per-pollen aim.* `BATTERY_START_RPM_PER_V` = 180 rpm per
+2. *The high-battery trim lowers every per-pollen aim.* (**24 Dec 2026: now 50 rpm per volt, and the
+   battery value no longer follows the flywheel's own push.** README "No more overshoot on a full
+   battery". What follows is why.) `BATTERY_START_RPM_PER_V` was 180 rpm per
    volt above 13.2 V (`startBatteryTrim`) was fitted on 17 Dec for the nonstop start speed, where
    a higher battery means more speed regained between pollen. `pollenAim()` also subtracts it.
    For one pollen the physics gives a much smaller effect:
