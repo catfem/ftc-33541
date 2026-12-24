@@ -1,6 +1,6 @@
 # Code map: FTC 33541
 
-What the robot can do (39 things), and how the code behind it is connected: 90 classes, 1170 functions, 2198 calls.
+What the robot can do (41 things), and how the code behind it is connected: 90 classes, 1170 functions, 2198 calls.
 The calls are read from the compiled code, the descriptions from the comments in it. **Don't edit this file:** `python tools/codemap/codemap.py` writes it.
 
 To click through it: open [`tools/codemap/code-map.html`](tools/codemap/code-map.html) in a browser (works without internet).
@@ -23,6 +23,7 @@ To click through it: open [`tools/codemap/code-map.html`](tools/codemap/code-map
 | **Pin guard** | By itself | It lets go within about 1 s when it would press on a robot that stays there (rule G421). Pushed by others, it holds on. | `DriveAssist.drive` → `DriveAssist.pinGuard` → `DriveAssist.fightOn` |
 | **Auto aim** | GP1 right bumper: on / off. The right stick takes over | It turns to the hive cell of its half and stays on it while the left stick drives. It aims ahead only while the trigger is held. | `ShotLight.followRobot` → `ShotLight.aim` → `ShotLight.presetAim` → `DriveAssist.drive` → `TurnLoop.power` |
 | **Shooting while driving** | Hold GP1 right trigger while driving | It aims beside the hive for the drift, and each pollen waits until the aim is good. Reports of these bursts teach only the speed while driving. | `WalkingShot.update` → `ShotLight.driving` → `DrivingShot.DrivingShot` → `DrivingSpeed.rpm` → `DrivingSpeed.learn` → `WalkingShot.waits` → `BurstController.setWalking` |
+| **Slow while shooting** | By itself, while GP1 right trigger is held with the shooter on | The left stick drives slowly until the 4th pollen is out, slower still on a weak battery. | `WalkingShot.share` → `DriveAssist.drive` |
 | **Battery care** | By itself | A sharp change of direction takes no more current than the battery gives. | `Drivetrain.reversalCap` → `Drivetrain.batteryAmps` → `Robot.getKnownAmps` |
 
 ### Know where it is
@@ -44,7 +45,7 @@ To click through it: open [`tools/codemap/code-map.html`](tools/codemap/code-map
 | **Burst of 4 pollen** | Hold GP1 right trigger with the shooter on | Each pollen has its own speed. The supply stops when a pollen touches the wheel and goes on in time for the next. | `FeedControl.update` → `BurstController.update` → `PollenDetector.update` → `BurstController.pollenAim` → `BurstController.hold` → `Supply.feed` |
 | **Speed for the place** | GP1 START alone: on / off | How fast the flywheel turns follows the distance and the angle to the hive. | `ShotLight.spot` → `BurstController.setSpot` → `BurstController.followSpot` → `DistanceSpeed.rpm` → `DistanceSpeed.tableRpm` |
 | **Self-correcting** | By itself, in full bursts | It notices a weaker flywheel, or pollen that take more speed, and adds what is missing. | `AutoAdjust.wheel` → `AutoAdjust.pollenTook` → `AutoAdjust.left` → `AutoAdjust.real` |
-| **Learning from reports** | GP2 A / X / Y / B = in / low / high / miss, right bumper = send, share = undo | Where pollen 1 to 4 landed teaches the speed for that place. Only full bursts count. | `BallReport.update` → `BurstController.applyReport` → `ShotWindow.learn` → `DistanceSpeed.learn` → `BurstController.undoReport` |
+| **Learning from reports** | GP2 A / X / Y / B = in / low / high / miss, right bumper = send, share = undo | Where pollen 1 to 4 landed teaches the speed for that place, or, shot while driving, only the speed while driving. Only full bursts count. | `BallReport.update` → `BurstController.applyReport` → `ShotWindow.learn` → `DistanceSpeed.learn` → `DrivingSpeed.learn` → `BurstController.undoReport` |
 
 ### Pollen in and out
 
@@ -70,7 +71,8 @@ To click through it: open [`tools/codemap/code-map.html`](tools/codemap/code-map
 
 | Function | How to use it | What it does | Goes through |
 |---|---|---|---|
-| **Auto** | Choose with GP1 at INIT, or on the web page | It drives the path and shoots, loads and waits at its stops. | `Auto33541.choose` → `Auto.plan` → `PathPlan.parse` → `PathFollower.update` → `PathEvents.update` → `FeedControl.update` |
+| **Auto** | Choose with GP1 at INIT, or on the web page | It drives the path and shoots, loads and waits at its stops. Seven are ready, with one, two or three hive tips. | `Auto33541.choose` → `Auto.plan` → `PathPlan.parse` → `PathFollower.update` → `PathEvents.update` → `FeedControl.update` |
+| **Loading in Auto** | By itself, with the color sensor | With 4 balls in it drives on at once. With fewer, the intake runs on while it drives. | `BallCounter.update` → `BallSensor.isReading` → `PathEvents.update` → `FeedControl.update` |
 | **Your own autos** | Web page, tab Auto | Drawn autos are kept on the robot. | `AutoStore.save` → `AutoStore.choose` → `AutoStore.getChosen` |
 | **Something in the way** | By itself | Blocked or off its path, it tries again and then stops. | `PathFollower.update` → `PathFollower.stop` → `PathFollower.describe` |
 

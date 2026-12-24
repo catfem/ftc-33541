@@ -21,6 +21,8 @@ FEATURES = [
          ['ShotLight.followRobot', 'ShotLight.aim', 'ShotLight.presetAim', 'DriveAssist.drive', 'TurnLoop.power'], TELEOP),
         ('Shooting while driving', 'Hold GP1 right trigger while driving', 'It aims beside the hive for the drift, and each pollen waits until the aim is good. Reports of these bursts teach only the speed while driving.',
          ['WalkingShot.update', 'ShotLight.driving', 'DrivingShot.DrivingShot', 'DrivingSpeed.rpm', 'DrivingSpeed.learn', 'WalkingShot.waits', 'BurstController.setWalking'], TELEOP),
+        ('Slow while shooting', 'By itself, while GP1 right trigger is held with the shooter on', 'The left stick drives slowly until the 4th pollen is out, slower still on a weak battery.',
+         ['WalkingShot.share', 'DriveAssist.drive'], TELEOP),
         ('Battery care', 'By itself', 'A sharp change of direction takes no more current than the battery gives.', ['Drivetrain.reversalCap', 'Drivetrain.batteryAmps', 'Robot.getKnownAmps'], TELEOP),
     ]),
     ('Know where it is', [
@@ -44,8 +46,8 @@ FEATURES = [
          ['ShotLight.spot', 'BurstController.setSpot', 'BurstController.followSpot', 'DistanceSpeed.rpm', 'DistanceSpeed.tableRpm'], TELEOP),
         ('Self-correcting', 'By itself, in full bursts', 'It notices a weaker flywheel, or pollen that take more speed, and adds what is missing.',
          ['AutoAdjust.wheel', 'AutoAdjust.pollenTook', 'AutoAdjust.left', 'AutoAdjust.real'], TELEOP),
-        ('Learning from reports', 'GP2 A / X / Y / B = in / low / high / miss, right bumper = send, share = undo', 'Where pollen 1 to 4 landed teaches the speed for that place. Only full bursts count.',
-         ['BallReport.update', 'BurstController.applyReport', 'ShotWindow.learn', 'DistanceSpeed.learn', 'BurstController.undoReport'], TELEOP),
+        ('Learning from reports', 'GP2 A / X / Y / B = in / low / high / miss, right bumper = send, share = undo', 'Where pollen 1 to 4 landed teaches the speed for that place, or, shot while driving, only the speed while driving. Only full bursts count.',
+         ['BallReport.update', 'BurstController.applyReport', 'ShotWindow.learn', 'DistanceSpeed.learn', 'DrivingSpeed.learn', 'BurstController.undoReport'], TELEOP),
     ]),
     ('Pollen in and out', [
         ('Loading', 'Hold GP1 right trigger with the shooter off', 'Intake and supply run, the gate keeps pollen off the flywheel.', ['FeedControl.update', 'Intake.in', 'Supply.intake', 'BallGate.update'], TELEOP),
@@ -66,8 +68,10 @@ FEATURES = [
          ['ComputerDrive33541.runOpMode', 'WebDrive.open', 'WebDrive.read', 'DriveAssist.drive'], 'ComputerDrive33541'),
     ]),
     ('Drive by itself', [
-        ('Auto', 'Choose with GP1 at INIT, or on the web page', 'It drives the path and shoots, loads and waits at its stops.',
+        ('Auto', 'Choose with GP1 at INIT, or on the web page', 'It drives the path and shoots, loads and waits at its stops. Seven are ready, with one, two or three hive tips.',
          ['Auto33541.choose', 'Auto.plan', 'PathPlan.parse', 'PathFollower.update', 'PathEvents.update', 'FeedControl.update'], AUTO),
+        ('Loading in Auto', 'By itself, with the color sensor', 'With 4 balls in it drives on at once. With fewer, the intake runs on while it drives.',
+         ['BallCounter.update', 'BallSensor.isReading', 'PathEvents.update', 'FeedControl.update'], AUTO),
         ('Your own autos', 'Web page, tab Auto', 'Drawn autos are kept on the robot.', ['AutoStore.save', 'AutoStore.choose', 'AutoStore.getChosen'], None),
         ('Something in the way', 'By itself', 'Blocked or off its path, it tries again and then stops.', ['PathFollower.update', 'PathFollower.stop', 'PathFollower.describe'], AUTO),
     ]),
