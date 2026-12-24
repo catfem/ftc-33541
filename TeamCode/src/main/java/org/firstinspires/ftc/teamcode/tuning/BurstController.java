@@ -657,7 +657,8 @@ public class BurstController {
         }
         if (burstActive && newHit) learnTook = true;          // only pollen of a burst: slowing down can look like a hit
         if (!Double.isNaN(detector.getTook())) {
-            if (learnTook) adjust.pollenTook(detector.getTook());
+            if (burstActive && hits > 0 && detector.getLost() < SHOT_REAL_SHARE * adjust.getTakes()) uncount();
+            else if (learnTook) adjust.pollenTook(detector.getTook());
             learnTook = false;
         }
         double[] seen = detector.powerSeen(now);
@@ -670,6 +671,8 @@ public class BurstController {
         boolean tooSoon = hits == 0 && movedOn() < POLLEN_TRAVEL_S[0] - POLLEN_FIRST_EARLY_S;
         if (early && !tooSoon && Double.isNaN(earlyStopT) && detector.isTouchLikely() && line.getMoved() - movedAtFalse >= POLLEN_STOP_AGAIN_S) earlyStopT = now;
         if (burstActive && newHit) {
+            beforeHit = new double[]{lastHit, movedAtTouch, lastBurstS, lastHitGapMs, lastExitRpm};
+            adjustBeforeHit = adjust.state();
             lastHitGapMs = 1000 * (now - (hits == 0 ? feedStart : lastHit));
             if (early) earlyChances++;                       // the supply ran up to this pollen's hit
             if (hits < N && !Double.isNaN(earlyStopT) && now > earlyStopT) {
@@ -743,8 +746,8 @@ public class BurstController {
             }
         }
 
-        // Burst over: all pollen out, or trigger released.
-        if (burstActive && (hits >= BALLS_PER_BURST || !held)) {
+        // Burst over: all pollen out (and the last one was a pollen), or trigger released.
+        if (burstActive && (hits >= BALLS_PER_BURST && !detector.isUnsure() || !held)) {
             burstActive = false;
             finishBurst(target);
         }
@@ -832,6 +835,33 @@ public class BurstController {
         // Never above the start speed: a late pollen must not leave faster than pollen 1.
         return rpm < startAim - 15 ? u : Math.min(u, hold(model, startAim, rpm, voltage));
     }
+
+    /**
+     * The last hit took no speed from the flywheel: it was the reading's jitter, not a pollen (24 Dec 2026: in 10 of 73 real bursts). Back
+     * to before it. The pollen that is really on its way comes now, and at the end none is left that leaves without its aim.
+     */
+    private void uncount() {
+        hits--;
+        falseHits++;
+        if (!Double.isNaN(earlyMs[hits])) { sumEarlyMs -= earlyMs[hits]; nEarly--; }
+        if (!Double.isNaN(leadMs[hits])) { sumLeadMs -= leadMs[hits]; nLead--; }
+        exits[hits] = gapMs[hits] = earlyMs[hits] = leadMs[hits] = Double.NaN;
+        if (hits + 1 < N) waitMs[hits + 1] = releaseT[hits + 1] = Double.NaN;
+        lastHit = beforeHit[0];
+        movedAtTouch = beforeHit[1];
+        lastBurstS = beforeHit[2];
+        lastHitGapMs = beforeHit[3];
+        lastExitRpm = beforeHit[4];
+        lastBurstHits = hits;
+        adjust.back(adjustBeforeHit);
+        released = true;
+        rightSpeed = false;
+        holdSince = earlyStopT = Double.NaN;
+        aheadStop = stoppedAhead = false;
+        movedAtFalse = line.getMoved();
+    }
+    private double[] beforeHit, adjustBeforeHit;
+    private int falseHits = 0;
 
     /** Every pollen's own speed for a burst with this battery (ShotWindow.planPerPollen), in the wall's rpm. */
     private ShotWindow.Plan planFor(String tag, double maxStart, double maxRest) {
@@ -1225,6 +1255,10 @@ public class BurstController {
     public String getLastAction() { return lastAction; }
     /** 0-based index of the next pollen in the current burst. */
     public int getNextBall() { return Math.min(hits, N); }
+    /** Pollen of this burst that have really left: one just seen counts once it is sure (60 ms). */
+    public int getGone() { return Math.min(burstActive && hits > 0 && detector.isUnsure() ? hits - 1 : hits, N); }
+    /** Counts of this run that turned out to be no pollen. */
+    public int getFalseHits() { return falseHits; }
 
     private static String ms(double v) { return Double.isNaN(v) ? "--" : String.format(Locale.US, "%.0f", v); }
 

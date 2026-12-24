@@ -41,7 +41,7 @@ public class PollenDetector {
     private double lastDrop = Double.NaN;
     // What the last pollen took, TOOK_S after its hit was seen (by then the reading shows all of it); aloneT: that hit
     private static final double TOOK_S = 0.06;
-    private double aloneT = Double.NaN, aloneBefore, took = Double.NaN;
+    private double aloneT = Double.NaN, aloneBefore, took = Double.NaN, lost = Double.NaN;
     // AutoAdjust: what one pollen takes now, as a share of the normal (SHOT_POLLEN_RPM)
     private double takes = 1;
     private boolean nextPossible = true;
@@ -53,7 +53,7 @@ public class PollenDetector {
         missing = 0;
         on = false;
         touch = false;
-        aloneT = took = Double.NaN;
+        aloneT = took = lost = Double.NaN;
     }
 
     /** The hit just reported can't be a pollen (the caller knows): the next one is looked for from here on, as if it hadn't been. */
@@ -96,14 +96,14 @@ public class PollenDetector {
             seen.addLast(new double[]{now, missing, rpm});
             while (seen.size() > 2 && seen.peekFirst()[0] < now - KEEP_S) seen.pollFirst();
 
-            double from = Math.max(now - SHOT_LOOK_S, endT), lost = missing - at(from, 1), peak = rpm;
+            double from = Math.max(now - SHOT_LOOK_S, endT), gone = missing - at(from, 1), peak = rpm;
             for (double[] r : seen) if (r[0] >= now - PEAK_S) peak = Math.max(peak, r[2]);
             boolean gapOk = now - lastHitT >= SHOT_MIN_GAP_S;
 
             touch = !on && recentlyFed && gapOk && peak - rpm >= SHOT_TOUCH_FALL_RPM
                     && missing - at(Math.max(now - Math.max(0.02, dt), endT), 1) > SHOT_TOUCH_ON_RPM;
             if (!on) {
-                if (recentlyFed && gapOk && lost > SHOT_ON_RPM && peak - rpm >= SHOT_MIN_FALL_RPM) {
+                if (recentlyFed && gapOk && gone > SHOT_ON_RPM && peak - rpm >= SHOT_MIN_FALL_RPM) {
                     on = true;
                     onSince = now;
                     before = at(from, 1);
@@ -113,7 +113,7 @@ public class PollenDetector {
                     lastImpactRpm = peak;            // speed right before the pollen touched
                 }
             } else {
-                if (gapOk && lost > SHOT_ON_RPM && missing - before >= takes * (eventHits * SHOT_POLLEN_RPM + (nextPossible ? SHOT_NEXT_RPM : SHOT_NEXT_SURE_RPM))) {
+                if (gapOk && gone > SHOT_ON_RPM && missing - before >= takes * (eventHits * SHOT_POLLEN_RPM + (nextPossible ? SHOT_NEXT_RPM : SHOT_NEXT_SURE_RPM))) {
                     eventHits++;                     // the next one right behind it
                     aloneT = Double.NaN;
                     hits = 1;
@@ -127,9 +127,10 @@ public class PollenDetector {
                 }
             }
         }
-        took = Double.NaN;
+        took = lost = Double.NaN;
         if (now >= aloneT + TOOK_S) {
             took = at(aloneT + TOOK_S, 1) - aloneBefore;
+            lost = mean(aloneT + 0.6 * TOOK_S, now) - mean(aloneT - SHOT_LOOK_S - 0.03, aloneT - SHOT_LOOK_S + 0.01);
             aloneT = Double.NaN;
         }
         prevT = now;
@@ -145,6 +146,14 @@ public class PollenDetector {
             a = b;
         }
         return a[column];
+    }
+
+    /** The missing speed on average between two times: one reading jitters by 34 rpm. */
+    private double mean(double a, double b) {
+        double sum = 0;
+        int n = 0;
+        for (double[] r : seen) if (r[0] >= a && r[0] <= b) { sum += r[1]; n++; }
+        return n > 0 ? sum / n : at(b, 1);
     }
 
     private double[] powerAt(double t) {
@@ -167,6 +176,13 @@ public class PollenDetector {
     public double getLastImpactRpm() { return lastImpactRpm; }
     /** The speed (rpm) a pollen took that came alone, in the one loop it is known; otherwise NaN. */
     public double getTook() { return took; }
+    /**
+     * TOOK_S after a hit: what the flywheel really lost, from averages before and after; otherwise NaN. The reading jitters so much that
+     * it looks like a pollen now and then, but only a pollen leaves the flywheel slower.
+     */
+    public double getLost() { return lost; }
+    /** The last hit was seen less than TOOK_S ago: getLost() still has to say if it was a pollen. */
+    public boolean isUnsure() { return !Double.isNaN(aloneT); }
     /** The flywheel's speed now: the reading shows it SHOT_SENSOR_LAG ago, the powers since then are added with the model. */
     public double speedNow(double now, double read, FlywheelModel model) {
         double rpm = read, from = now - SHOT_SENSOR_LAG;

@@ -841,6 +841,11 @@ public class RobotConstants {
     public static double SHOT_NEXT_RPM     = 125;
     /** The same when the supply has not run far enough to bring another one: only clearly two. */
     public static double SHOT_NEXT_SURE_RPM = 220;
+    /**
+     * 60 ms after a hit the flywheel must have lost at least this share of what a pollen takes, or it was no pollen and the count goes back
+     * (replay of the 24 Dec 2026 logs: nearly all of 340 hits lost 175-425 rpm, about 25 lost under 125: the reading jitters by 34 rpm). 0 = every hit counts.
+     */
+    public static double SHOT_REAL_SHARE   = 0.45;
     /** Two pollen are never counted closer than this (s): the same pollen still drags the wheel (double counts came after 56-59 ms). */
     public static double SHOT_MIN_GAP_S    = 0.068;
     /** The hub's velocity reacts this late (s) to a power change (~50 ms average). */

@@ -5,6 +5,21 @@ What is on the robot, what is new and waiting, what to try first, what is open. 
 [SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md) (the shooter's physics). The passdown of 21-22 Dec, with
 the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541.md`.
 
+## In progress: from 70-80 % to 95 % (25 Dec 2026)
+
+- **Found and changed:** in about 10 of 73 real bursts of 24 Dec the robot counted a pollen that wasn't one (the reading's jitter). From then on it is
+  one ahead, and the last pollen leaves without speed control. Now 60 ms after each hit it checks that the flywheel really lost speed
+  (`SHOT_REAL_SHARE` 0.45); if not, the count goes back (`BurstController.uncount`). Not tried on the robot; no unit test of its own yet.
+- **Simulator, all 4 in, before -> after (window A / B, 200 bursts each):** 12.2 V 38/67 -> 42/66, 12.8 V 62/78 -> 62/80, 13.4 V 70/86 -> 78/87,
+  13.9 V 69/82 -> 66/80. So a clear gain only at 13.4 V. **95 % is not reached.**
+- **Simulator settings that match the 24 Dec logs:** `-Dmnoise=28 -Dline=0.072,0.082,0.072,0.064 -Dg19s=0.015`.
+- **Tried in the simulator:** stopping the supply earlier (`POLLEN_STOP_MARGIN_S` 0.075-0.095) mostly makes pollen 4 worse. Aims 70-80 rpm higher
+  give 88-92 %, but only if the assumed window is true: no report shows it, so it is NOT in the code.
+- **Real reports (49 bursts, 44 of them from 19 Dec):** all 4 in 12 of 49. Between 4250 and 4450 rpm 70-79 % of the pollen go in, whatever the speed;
+  pollen 4 about half. If that is still so, no speed control alone gives 95 %.
+- **Next:** the slow pollen 4 (false counts that stay; the supply let go again just as the pollen arrives); then the review of the whole code (not started);
+  then every battery level again.
+
 ## In one minute
 
 - **On the robot now:** commit `8da4dca` (branch `team33541-auto-calibration`), installed 24 Dec 18:44 (hub and laptop file identical, md5 1a59ce12). Not pushed. Before it: `89e6866` (18:16, never run), `d8c2ccc` (15:48), which was `8720289` (15:04) with both flower arms down at 0.66; `4eaafb4` (15:44, one TeleOp run) had them at 0.63.
