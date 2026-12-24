@@ -85,3 +85,6 @@ tools/physim/out/
 
 # logs copied from the robot (pull-logs.ps1)
 robot-logs/
+
+# Python
+__pycache__/
