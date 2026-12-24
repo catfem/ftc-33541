@@ -397,6 +397,7 @@ public class BurstControllerTest {
         try {
             for (int k = -2; k <= 2; k++) {
                 POLLEN_TRIM_RPM[0] = trim + 16 * k;
+                AutoAdjust.forget();                         // what it learned from the last spin-up would move this one's aims
                 spinUp(battery, loop);
                 assertTrue(arrived > 0);
                 sumOver += over / 5;
@@ -518,11 +519,11 @@ public class BurstControllerTest {
 
     /** The faster burst only on a battery that has the power for it, and no jump of the aims in between. */
     @Test public void aWeakBatteryGivesUpNothingForTime() throws java.io.IOException {
-        for (double[] v : new double[][]{{11.8, BURST_GIVE_UP_WEAK}, {12.1, BURST_GIVE_UP_WEAK}, {12.3, (BURST_GIVE_UP_WEAK + BURST_GIVE_UP) / 2},
-                {12.5, BURST_GIVE_UP}, {13.7, BURST_GIVE_UP}}) {
+        for (double[] v : new double[][]{{11.8, BURST_GIVE_UP_WEAK}, {12.3, BURST_GIVE_UP_WEAK}, {12.6, (BURST_GIVE_UP_WEAK + BURST_GIVE_UP) / 2},
+                {12.9, BURST_GIVE_UP}, {13.7, BURST_GIVE_UP}}) {
             burstWithAWindow();
             battery(20, v[0], false);
-            assertEquals(v[0] + " V", v[1], lit.giveUp(), 0.008);
+            assertEquals(v[0] + " V", v[1], lit.giveUp(), 0.002);
         }
     }
 }
