@@ -235,7 +235,7 @@ public class TeleOp33541 extends LinearOpMode {
             if (gamepad1.start) startAlone = (startAlone || !prev.start) && !gamepad1.a && !gamepad1.b;
             else if (prev.start && startAlone) SHOT_SPEED_BY_DISTANCE = !SHOT_SPEED_BY_DISTANCE;
             double[] standing = robot.shotLight.spot(robot.localizer);
-            burst.setSpot(standing == null ? Double.NaN : standing[0], standing == null ? Double.NaN : standing[1], standing == null ? 0 : standing[2]);
+            burst.setSpot(standing);
 
             // ------------------------------------------------ intake + supply + burst, report
             feed.update(gamepad1, robot, burst, walk, walk.waits(feed.feeding, aim, robot.shotLight.canGoIn(robot.localizer)));

@@ -565,13 +565,13 @@ Hold the right trigger while the left stick drives (shooter on, speed by distanc
 
 - **The robot turns to the hive by itself** and you keep driving. The right stick takes the turning back until the trigger is let go. Auto aim need not be on.
 - **It aims beside the hive on purpose:** a pollen flies 0.6-0.9 s and drifts along with the robot, at 30 in/s across about 18 in. The flywheel's speed counts
-  that in too: driving away it needs more, driving at the hive from far less, from close up much more (`DrivingShot`, from 6 in/s on).
+  that in too: driving away it needs more, driving at the hive from far less, from close up much more (`DrivingShot`, from 2 in/s on, all of it from 4; 6 and 12 until 25 Dec).
 - **Each pollen waits until it is aimed:** within 6° to start, 9° during the burst, and only where at least half can go in. If you turn round or stop, a pollen on its
   way is held again. Let go of the stick and it waits at most 0.6 s more, so a wrong position never blocks the burst. The screen says "WAITS: ..." and why.
 - **Until the 4th pollen is out the left stick drives slowly** (since 25 Dec, 16 in/s, 12 on a weak battery: [why](#the-first-runs-of-it-shots-off-the-wall-went-too-far-and-shooting-while-driving-25-dec-2026)). The table below is from before that.
 - **Standing nothing changes:** no turning by itself, no waiting, the same bursts to the last digit (`PhySim2`, 12 and 13 V, at the wall and from 40 in / 30°).
 - The light now counts the drive as well (before it did not, although this page said so): red = driving this fast this way, few go in.
-- Nothing is learned from these bursts ("the robot drove while it shot").
+- **These bursts have their own learning** since 25 Dec: [why and how](#the-long-run-of-25-dec-shots-while-driving-learn-for-themselves). Before, a report of one taught nothing.
 
 Pollen in, of 4 (six robots of ~12 kg, 648 drives, shot at 30-60 in; 0.3 / 0.5 / 0.75 / 1 = how far the left stick is pushed). Before = heading held, trigger pulled while driving:
 
@@ -816,6 +816,49 @@ cases, within 0.2 %), and it predicts the team's 13 newest real bursts as well a
 and up to 0.2 s shorter; if it is about 150 rpm lower, as the new reports hint, 26 -> 48 % and 5 -> 26 % before any new report. Then only reports move it further. 318 tests.
 
 With speed by distance off, the light compares the A speed with the tables by the robot's own window (`ShotLight.setAhead`).
+
+### The long run of 25 Dec: shots while driving learn for themselves
+
+Logs of 25 Dec 06:58-07:24 (`64da183`, two TeleOp runs, 62 bursts, 13.1 down to 11.4 V). The team: "the walking shot maybe need a special learning, it cannot be used as same", "while walking shot, the voltage will gave to
+chassis, so shooter will get less power". **30 bursts were reported completely: all 4 in 8 of 30 (27 %), pollen 84 of 120 (70 %), 28 LOW, 8 HIGH.** The version before: all 4 in 3 of 10, pollen 24 of 40 (60 %).
+
+| Standing, reported | Bursts | All 4 in | Pollen in | LOW | HIGH |
+|---|---|---|---|---|---|
+| Closer than 34 in | 6 | 0 | 13 of 24 | 4 | 7 |
+| 34-42 in | 16 | 5 | 50 of 64 | 13 | 1 |
+| Farther than 42 in | 7 | 3 | 21 of 28 | 7 | 0 |
+
+Pollen 4 is the weakest: 17 of 29 in, 11 LOW (the others 22-23 of 29). Only one burst shot while driving was reported: 29 in from the hive, driving at it with 6.5 in/s, LOW LOW LOW LOW.
+
+**Why shots while driving miss, from the logs:**
+
+1. **The calculated part was hardly there.** It began at 6 in/s and was complete at 12, but with a burst asked for the robot really drives only 5-7 in/s. In that reported burst about 130 rpm were missing. Now from 2 in/s, complete at 4
+   (`SHOT_LEAD_FROM_IPS`). Standing doesn't notice: held by the hold, the robot is faster than 2 in/s in 0.06 % of the time.
+2. **The next pollen slips in.** In 3 of 8 bursts while driving a pollen left ~80 ms after the one before, about 350 rpm too slow; in none of 52 standing. **Not changed**, see below.
+3. **Nothing was learned from these bursts.** Now it is.
+
+**Voltage: true.** From the same battery the voltage while feeding is 11.35 V driving and 11.73 V standing (middle values), at the lowest 10.2 and 10.7 V. The pollen still left at their aim (+14 rpm driving, +18 standing): the control makes
+up for it, but the flywheel needs longer (e.g. 89 instead of 62 ms per pollen), and on a weak battery the highest speed is lower.
+
+**Their own learning** (`subsystems/DrivingSpeed`, file `33541_shot_driving.txt`). Speed while driving = what is right standing there + the calculated part + what the reports of bursts shot while driving say. Two numbers per distance, because
+there are few reports: one for driving at all, one for driving at the hive (the other way round when driving away).
+
+- A burst counts as shot while driving when at least 2 pollen left at 3 in/s or more. **Its report changes only this learning, and a report of a standing burst never changes it.** Neither can spoil the other.
+- As before: only full bursts, all 4 reported; undo (gamepad 2 share / back) takes this back too. A burst during which the robot was pushed or the position jumped still teaches nothing ("the robot moved while it shot").
+- The pollen log has four new columns: where each pollen left (`left_range`, `left_bearing`) and how fast the robot drove (`to`, `left`).
+- **It needs several reports.** Simulated, the speed's error after 0 / 4 / 12 / 20 reported bursts when the calculation is far off: 182 / 115 / 73 / 58 rpm. When the calculation is right already, reports make it a little worse
+  (all 4 in 26.3 -> 25.0-25.8 % in that test, whose best is 27 %): the price of learning from few pollen.
+
+**Simulated while driving** (at the speeds from the logs, the pollen spaced +-25 ms, 162 bursts each, nothing learned yet):
+
+| Battery | Before | Now | Now, with a longer supply stop |
+|---|---|---|---|
+| 11.6 V | 87 %, 1.82 s | 87 %, 1.83 s | 92 %, 2.03 s |
+| 12.2 V | 85 %, 1.70 s | 87 %, 1.72 s | 94 %, 1.93 s |
+| 13.0 V | 86 %, 1.49 s | 88 %, 1.51 s | 91 %, 1.73 s |
+
+(All 4 in, and the time until the 4th is out.) **The simulator is too kind:** standing, only 28 % of the reported bursts had all 4 in. Use it to compare, not as a promise. The last column is `POLLEN_STOP_MARGIN_WALK_S` = 0.065 instead of 0.035:
+the supply stops earlier behind each pollen, so fewer slip in, but a burst while driving takes 0.2 s longer. Slower only with the team's yes, so it stays 0.035 for now. 328 tests.
 
 ### 4 of 4 more often (25 Dec 2026)
 
@@ -2043,8 +2086,9 @@ team tuned (0 change). Everywhere else each of the 4 pollen gets the same change
 **Reports teach the place** (rewritten in the night of 23 Dec, `subsystems/DistanceSpeed`). Close in, the table is unsure (about ±190 rpm at 28 in,
 ±260 at 26 in), because nobody has measured the launch angle. So report bursts from there on gamepad 2. How it learns:
 [Shots from the side](#shots-from-the-side-away-from-the-wall-and-while-driving-23-dec-night). A burst with fewer than 4 pollen counted or
-reported, with no position, from where nothing can go in, or shot while the robot drove teaches nothing: the Driver Station says "NOT learned" and why.
-Submitting again replaces the report, share/back undoes it. Saved in `33541_shot_places.txt`.
+reported, with no position, or from where nothing can go in teaches nothing: the Driver Station says "NOT learned" and why.
+Submitting again replaces the report, share/back undoes it. Saved in `33541_shot_places.txt`. A burst shot while driving teaches only `subsystems/DrivingSpeed`:
+[the long run of 25 Dec](#the-long-run-of-25-dec-shots-while-driving-learn-for-themselves).
 
 **The fixed-speed presets.** With speed by distance off, there are 496 best spots at 20 speeds
 (3,700–4,175 rpm, every 25, for a wall speed of 4,130; moved by how much the robot's own is higher). Each speed and cell has its own green area. The light uses the planned
@@ -2165,6 +2209,7 @@ The settings are saved on the hub in `/sdcard/FIRST/settings/`:
 - `33541_shooter_window_dec25.txt`: your reports since the build of 25 Dec (`SHOT_WINDOW_BUILD = "dec25"`)
 - `33541_shooter_window_dec19b.txt`: the reports from 19 to 24 Dec, with speeds up to 40 rpm too high; kept, no longer read
 - `33541_shot_places.txt`: the reports from away from the wall, with the place and the speed (the old `33541_shot_distance.txt` is no longer read)
+- `33541_shot_driving.txt`: the reports of bursts shot while driving
 - `33541_odometry.txt`: the odometry setup
 - `33541_camera.txt`: the camera's own error, learned at the wall at INIT
 - `33541_calibration.txt`, `33541_before_calibration.txt`: Auto Calibrate, and the numbers from before it

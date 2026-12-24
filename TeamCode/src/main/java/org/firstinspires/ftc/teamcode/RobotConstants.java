@@ -256,8 +256,8 @@ public class RobotConstants {
     public static double AIM_EXIT_RIGHT_IN = 0;
     /** "AIMED" on the Driver Station: within this angle (deg). The simulated burst wants +-4. */
     public static double AIM_DONE_DEG = 2.5;
-    /** SHOOTING WHILE DRIVING (subsystems/DrivingShot): aim and speed count on the pollen drifting along with the robot, from this speed on (in/s; all of it from twice that). */
-    public static double SHOT_LEAD_FROM_IPS = 6;
+    /** SHOOTING WHILE DRIVING (subsystems/DrivingShot): aim and speed count on the pollen drifting along with the robot, from this speed on (in/s; all of it from twice that). 6 until 25 Dec 2026: with a burst asked for the robot drives only 5-7 in/s. */
+    public static double SHOT_LEAD_FROM_IPS = 2;
     /** Auto aim while driving: how fast the aim beside the cell swings over is measured over this time (s), and counts up to this much (rad/s). */
     public static double SHOT_LEAD_RATE_S = 0.1, SHOT_LEAD_RATE_MAX = 3;
     /**
@@ -775,7 +775,11 @@ public class RobotConstants {
      * too slow in 98 / 98 / 97 % of the bursts, before (0.065, 0.05 s, no more looks) in 94 / 92 / 94 %; 0.03-0.05 s longer.
      */
     public static double POLLEN_STOP_MARGIN_S = 0.075;
-    /** While the robot drives: a pollen stopped for nothing waits long there (aim and battery change). Simulated: 1.34 s per burst, with 0.075 1.67 s. */
+    /**
+     * The same while the robot drives: less, because a pollen stopped for nothing waits longer there. In the logs of 25 Dec 2026 the next
+     * pollen slipped in ~80 ms behind, 350 rpm too slow, in 3 of 8 bursts while driving and in none of 52 standing. 0.065 would stop most of
+     * them, but a burst while driving takes 0.2 s longer (README "The long run of 25 Dec"): not changed without the team's yes.
+     */
     public static double POLLEN_STOP_MARGIN_WALK_S = 0.035;
     public static double POLLEN_AHEAD_WAIT_S  = 0.06;
     public static double POLLEN_LOOK_STEP_S   = 0.02;

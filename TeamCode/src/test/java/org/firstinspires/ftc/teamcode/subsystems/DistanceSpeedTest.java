@@ -367,7 +367,7 @@ public class DistanceSpeedTest {
         String window = b.describeWindow(5000);
         b.applyReport(low);
         assertEquals(window, b.describeWindow(5000));
-        assertTrue(b.getLastAction(), b.getLastAction().contains("the robot drove while it shot"));
+        assertTrue(b.getLastAction(), b.getLastAction().contains("the robot moved while it shot"));
     }
 
     /** From nobody knows where, or from where nothing goes in: that says nothing about the wall, nor about that place. */

@@ -5,13 +5,16 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
 /**
  * SHOOTING WHILE DRIVING: a pollen keeps the robot's speed, so in its 0.6-0.9 s of flight it drifts away from where it was aimed
  * (30 in/s sideways: ~18 in, past the hive). This says where to aim instead, and how fast the flywheel must turn. From simulated
- * flights with the launches fitted to the team's reports (tools/physim/driving_shots.cjs); never tried on the robot.
+ * flights with the launches fitted to the team's reports (tools/physim/driving_shots.cjs). What the reports of real bursts shot while
+ * driving say comes on top (DrivingSpeed).
  *
  *  - Sideways: aimed that far beside the cell, against the drive; the speed is that of a place a little further off.
  *  - Away from the hive or at it: RPM more than standing there. From 0 to 55 deg beside the cell it is the same.
  *  - IN = how many of 100 go in at best. Close in and driving at the hive, or far out and driving away, few do at any speed.
  *
- * Nothing below SHOT_LEAD_FROM_IPS, all of it from twice that: the hold's small corrections must not swing the robot.
+ * Nothing below SHOT_LEAD_FROM_IPS, all of it from twice that: the hold's small corrections must not swing the robot. (6 until 25 Dec
+ * 2026: but with a burst asked for our robot drives only 5-7 in/s, so it shot nearly as if it stood. Driving at the hive at 6.5 in/s
+ * from 29 in all 4 were LOW; from there ~130 rpm more are needed.)
  * No hardware in here. Field inches, + = left, radians.
  */
 public final class DrivingShot {
@@ -47,6 +50,8 @@ public final class DrivingShot {
     public final double speedX, speedY, rpm;
     /** Aimed this far beside the cell (rad, + = left of it). */
     public final double lead;
+    /** So fast at the hive and to the left of it (in/s), as far as it counts. */
+    public final double to, left;
     /** The share that goes in at best (0 to 1), of what goes in standing at the best place. */
     public final double in;
 
@@ -57,13 +62,15 @@ public final class DrivingShot {
         if (!driving) {
             aimX = speedX = x;
             aimY = speedY = y;
-            rpm = lead = 0;
+            rpm = lead = to = left = 0;
             in = 1;
             return;
         }
         dx /= r;
         dy /= r;
-        double all = Math.min(1, v / SHOT_LEAD_FROM_IPS - 1), to = all * (vx * dx + vy * dy), left = all * (vy * dx - vx * dy);
+        double all = Math.min(1, v / SHOT_LEAD_FROM_IPS - 1);
+        to = all * (vx * dx + vy * dy);
+        left = all * (vy * dx - vx * dy);
         double along = 0, side = 0, far = r;
         for (int i = 0; i < 4; i++) {                        // it flies longer from further off
             double t = flightS(far);
@@ -77,9 +84,12 @@ public final class DrivingShot {
         speedX = x - SIDE_SPEED * side * dy;
         speedY = y + SIDE_SPEED * side * dx;
         double from = Math.hypot(r, SIDE_SPEED * side);
-        rpm = table(RPM, from, -to);
+        rpm = rpm(from, to);
         in = table(IN, from, -to) / 100;
     }
+
+    /** RPM more than standing, from this far away when it drives this fast at the hive. */
+    static double rpm(double from, double to) { return table(RPM, from, -to); }
 
     /** How long a pollen flies that comes down this far away (s). */
     static double flightS(double r) { return 0.58 + 0.008 * Math.max(0, Math.min(r, 90) - 42); }

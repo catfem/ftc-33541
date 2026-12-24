@@ -19,8 +19,8 @@ FEATURES = [
          ['DriveAssist.drive', 'DriveAssist.pinGuard', 'DriveAssist.fightOn'], TELEOP),
         ('Auto aim', 'GP1 right bumper: on / off. The right stick takes over', 'It turns to the hive cell of its half and stays on it while the left stick drives. It aims ahead only while the trigger is held.',
          ['ShotLight.followRobot', 'ShotLight.aim', 'ShotLight.presetAim', 'DriveAssist.drive', 'TurnLoop.power'], TELEOP),
-        ('Shooting while driving', 'Hold GP1 right trigger while driving', 'It aims beside the hive for the drift, and each pollen waits until the aim is good.',
-         ['WalkingShot.update', 'ShotLight.driving', 'DrivingShot.DrivingShot', 'WalkingShot.waits', 'BurstController.setWalking'], TELEOP),
+        ('Shooting while driving', 'Hold GP1 right trigger while driving', 'It aims beside the hive for the drift, and each pollen waits until the aim is good. Reports of these bursts teach only the speed while driving.',
+         ['WalkingShot.update', 'ShotLight.driving', 'DrivingShot.DrivingShot', 'DrivingSpeed.rpm', 'DrivingSpeed.learn', 'WalkingShot.waits', 'BurstController.setWalking'], TELEOP),
         ('Battery care', 'By itself', 'A sharp change of direction takes no more current than the battery gives.', ['Drivetrain.reversalCap', 'Drivetrain.batteryAmps', 'Robot.getKnownAmps'], TELEOP),
     ]),
     ('Know where it is', [
@@ -82,7 +82,7 @@ FEATURES = [
     ('Remember', [
         ('Logs', 'By itself. Copy them with pull-logs.ps1, watch them with tools/live_watch.py, play them with tools/replay', 'Every loop, every pollen and every driven path.',
          ['ShooterLog.log', 'PollenLog.pollen', 'PathLog.log'], None),
-        ('Saved numbers', 'By itself', 'What was measured or learned is still there after a restart.', ['OdometryStore.load', 'ShooterGainStore.load', 'ShotWindow.load', 'DistanceSpeed.load', 'CameraStore.load'], None),
+        ('Saved numbers', 'By itself', 'What was measured or learned is still there after a restart.', ['OdometryStore.load', 'ShooterGainStore.load', 'ShotWindow.load', 'DistanceSpeed.load', 'DrivingSpeed.load', 'CameraStore.load'], None),
     ]),
 ]
 
@@ -90,7 +90,7 @@ GROUPS = [
     ('Programs', 'Chosen on the Driver Station', 'TeleOp33541 Auto33541 ComputerDrive33541 PitCheck33541 AutoCalibrate33541 OdometrySetup33541 ShooterTest33541 ShooterCalibrate33541 MotorTest33541 HardwareCheck33541 ColorSensorTest33541 RgbTest33541'),
     ('Drive and aim', 'Sticks to wheels', 'DriveAssist TurnLoop HoldSpot WalkingShot Drivetrain'),
     ('Position', 'Where the robot is', 'Localizer PinpointReader PodDirections PodCount PositionBlend FieldWalls FieldFix HiveTags CameraRest CarriedPose FieldStart'),
-    ('Shooter', 'Flywheel, burst, learning', 'FeedControl BurstController Shooter FlywheelModel PIDFController PollenDetector FeedMotor IntakePush AutoAdjust ShotWindow DistanceSpeed BallReport'),
+    ('Shooter', 'Flywheel, burst, learning', 'FeedControl BurstController Shooter FlywheelModel PIDFController PollenDetector FeedMotor IntakePush AutoAdjust ShotWindow DistanceSpeed DrivingSpeed BallReport'),
     ('Pollen', 'In, held, counted', 'Intake Supply BallGate BallSensor BallCounter Flowers'),
     ('Shot area and light', 'Can it score from here?', 'ShotLight ShotZone DrivingShot SimShotDatabase StatusLight'),
     ('Paths', 'Autonomous', 'Auto AutoStore PathPlan PathFollower PathEvents'),

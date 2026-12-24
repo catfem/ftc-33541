@@ -7,6 +7,7 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.control.FeedMotor;
 import org.firstinspires.ftc.teamcode.control.FlywheelModel;
 import org.firstinspires.ftc.teamcode.subsystems.DistanceSpeed;
+import org.firstinspires.ftc.teamcode.subsystems.DrivingSpeed;
 import org.firstinspires.ftc.teamcode.subsystems.SimShotDatabase;
 import org.firstinspires.ftc.teamcode.subsystems.Shooter;
 
@@ -109,8 +110,9 @@ public class BurstController {
         final String tag, error;
         final ShotWindow window;
         final DistanceSpeed places;
-        Learned(int number, String tag, ShotWindow window, DistanceSpeed places, String error) {
-            this.number = number; this.tag = tag; this.window = window; this.places = places; this.error = error;
+        final DrivingSpeed driving;
+        Learned(int number, String tag, ShotWindow window, DistanceSpeed places, DrivingSpeed driving, String error) {
+            this.number = number; this.tag = tag; this.window = window; this.places = places; this.driving = driving; this.error = error;
         }
     }
     private ShotWindow.Plan plan = null;
@@ -133,7 +135,16 @@ public class BurstController {
     // ---- speed by distance: where the robot stands (NaN: unknown), and where the last burst was shot
     private final DistanceSpeed distance = new DistanceSpeed();
     private DistanceSpeed placeLearner;
-    /** Both learners before each learned report, the newest last. */
+    /** The same for bursts shot while driving: their reports teach only this, and no other report does. */
+    private final DrivingSpeed driving = new DrivingSpeed();
+    private DrivingSpeed drivingLearner;
+    /** How fast it drives now, at the hive and to the left of it (in/s, DrivingShot), and where every pollen left {range, bearing, to, left}. */
+    private double drivesTo = 0, drivesLeft = 0;
+    private final double[][] leftAt = new double[N][];
+    private double[][] lastLeftAt = new double[N][];
+    /** From this many pollen shot while driving on it is a burst shot while driving. */
+    private static final int DROVE_FROM = 2;
+    /** All learners before each learned report, the newest last. */
     private final ArrayDeque<Object[]> before = new ArrayDeque<>();
     private double range = Double.NaN, bearing = Double.NaN;
     private double burstRange = Double.NaN, burstBearing = Double.NaN, burstDistanceRpm = 0, burstPlaceRpm = 0;
@@ -259,6 +270,9 @@ public class BurstController {
         distance.load();
         distance.fit(window);
         placeLearner = distance.copy();
+        driving.load();
+        driving.fit(window, distance);
+        drivingLearner = driving.copy();
         windowChanged("A");
     }
 
@@ -287,11 +301,15 @@ public class BurstController {
                 change.run();
                 learner.save();
                 placeLearner.save();
+                drivingLearner.save();
                 learner.prepare(tag);
-                if (tag.equals("A")) placeLearner.fit(learner);  // the places go with the window
-                learned.set(new Learned(number, tag, learner.copy(), placeLearner.copy(), null));
+                if (tag.equals("A")) {                       // the places go with the window, driving with both
+                    placeLearner.fit(learner);
+                    drivingLearner.fit(learner, placeLearner);
+                }
+                learned.set(new Learned(number, tag, learner.copy(), placeLearner.copy(), drivingLearner.copy(), null));
             } catch (RuntimeException e) {                   // out of a thread of its own it would close the robot app
-                learned.set(new Learned(number, tag, null, null, e.toString()));
+                learned.set(new Learned(number, tag, null, null, null, e.toString()));
             }
         });
         if (simClock != null) takeLearned();
@@ -305,6 +323,7 @@ public class BurstController {
         if (l.window != null) {
             window = l.window;
             distance.take(l.places);
+            driving.take(l.driving);
             windowChanged(l.tag);
         }
         if (isLearning()) return;                            // a newer report is still on its way
@@ -327,6 +346,18 @@ public class BurstController {
         this.range = range;
         this.bearing = bearing;
         this.driveRpm = driveRpm;
+        drivesTo = drivesLeft = 0;
+    }
+
+    /** All of it as ShotLight.spot says: {range, bearing, driveRpm, speed at the hive, speed to the left of it}; null: no position. */
+    public void setSpot(double[] spot) {
+        if (spot == null) {
+            setSpot(Double.NaN, Double.NaN, 0);
+            return;
+        }
+        setSpot(spot[0], spot[1], spot[2]);
+        drivesTo = spot[3];
+        drivesLeft = spot[4];
     }
 
     /** Shooting while driving (WalkingShot), every loop before update(): it is on, and the next pollen must wait for the aim. */
@@ -345,7 +376,7 @@ public class BurstController {
 
     /** Rpm added to every pollen's aim for the distance (0: at the wall, or not following it). */
     public double getDistanceRpm() {
-        return followsDistance() ? distance.rpm(range, bearing) + driveRpm : 0;
+        return followsDistance() ? distance.rpm(range, bearing) + driveRpm + driving.rpm(range, drivesTo, drivesLeft) : 0;
     }
 
     /** Gamepad 1 dpad up / down: how much the driver moved the target from the A / Y speed (rpm). */
@@ -621,6 +652,7 @@ public class BurstController {
             hits = 0;
             Arrays.fill(exits, Double.NaN);
             Arrays.fill(gapMs, Double.NaN);
+            Arrays.fill(leftAt, null);
             liveBurstNo = bursts + 1;
             lastExitRpm = Double.NaN;
             readySince = steadySince = -1;
@@ -696,6 +728,7 @@ public class BurstController {
                 }
                 gapMs[hits] = lastHitGapMs;
                 exits[hits] = detector.getLastImpactRpm();
+                leftAt[hits] = new double[]{range, bearing, drivesTo, drivesLeft};
                 lastExitRpm = exits[hits];
                 // let go because its speed was right (not after the longest wait): did it get that speed?
                 if (rightSpeed) adjust.left(hits, aims[hits], exits[hits]);
@@ -1012,7 +1045,7 @@ public class BurstController {
                 pollenLog.pollen(now(), bursts, k + 1, aims[k], perPollen() ? POLLEN_TRIM_RPM[k] : Double.NaN,
                         exits[k], gapMs[k], waitMs[k], leadMs[k], startVolts, target, earlyMs[k],
                         burstRange, burstBearing, burstDistanceRpm,
-                        adjust.getTakes(), adjust.getStrength(), adjust.getExtra(k));
+                        adjust.getTakes(), adjust.getStrength(), adjust.getExtra(k), leftAt[k]);
             }
         }
         lastCounted = got;
@@ -1024,6 +1057,7 @@ public class BurstController {
         lastPlaceRpm = burstPlaceRpm;
         lastTrim = burstTrim;
         lastMoved = burstMoved;
+        lastLeftAt = leftAt.clone();
         lastTag = planTag;                                   // planTag is fixed while a burst runs
         lastAction = got + " pollen in " + getLastBurstInfo() + (got < N ? " - not all 4: nothing adjusted or learned" : " - report them on gamepad 2 (RB = submit)");
     }
@@ -1069,11 +1103,16 @@ public class BurstController {
         tell = null;
         if (again) goBack(steps.pollLast());
         double share = tag.equals("A") ? DistanceSpeed.wallShare(lastRange, lastBearing) : 1;
-        final boolean toWindow = share > 0, toPlace = tag.equals("A") && share < SAME_AS_WALL && DistanceSpeed.canScore(lastRange, lastBearing);
+        int drove = 0;
+        for (double[] p : lastLeftAt) if (p != null && DrivingSpeed.drove(p[2], p[3])) drove++;
+        final boolean toDriving = tag.equals("A") && drove >= DROVE_FROM;
+        final boolean toWindow = !toDriving && share > 0,
+                toPlace = !toDriving && tag.equals("A") && share < SAME_AS_WALL && DistanceSpeed.canScore(lastRange, lastBearing);
         boolean full = lastCounted == N;
         for (int i = 0; i < N; i++) full &= i < st.length && st[i] != BallReport.Status.NONE;
         String why = !full ? String.format(Locale.US, "not a full burst (%d counted, %d reported)", lastCounted, reported)
-                : lastMoved && tag.equals("A") ? "the robot drove while it shot"
+                : toDriving ? null
+                : lastMoved && tag.equals("A") ? "the robot moved while it shot"
                 : toWindow || toPlace ? null : Double.isNaN(lastRange + lastBearing)
                 ? "no position, so nobody knows where that burst was shot from"
                 : String.format(Locale.US, "the position says %.0f in, %+.0f deg, and nothing goes in from there", lastRange, lastBearing);
@@ -1094,7 +1133,9 @@ public class BurstController {
         final String learnedText = String.format(Locale.US, "Report %d/%d IN learned", in, reported);
         lastAction = learnedText + "...";
         final double was = distance.rpm(range, bearing);
+        final double[][] places = lastLeftAt;
         tell = () -> {
+            if (toDriving) return learnedText + " for shots WHILE DRIVING only: " + driving.describe(range);
             String here = toPlace ? String.format(Locale.US, " for %.0f in, %+.0f deg: %+.0f rpm there%s", range, bearing,
                     distance.rpm(range, bearing) - was, toWindow ? "" : " (wall speeds unchanged)") : "";
             if (!toWindow) return learnedText + here;
@@ -1106,14 +1147,19 @@ public class BurstController {
                     : String.format(Locale.US, ". Window %.0f-%.0f -> next start %.0f, expect %.1f IN", p.lo, p.hi, p.start, p.expectedIn));
         };
         teach(tag, () -> {
-            before.addLast(new Object[]{learner.copy(), placeLearner.copy()});
+            before.addLast(new Object[]{learner.copy(), placeLearner.copy(), drivingLearner.copy()});
             if (before.size() > STEPS_BACK) before.pollFirst();
+            if (toDriving) {
+                drivingLearner.learn(places, codes, speeds);
+                return;
+            }
             double changed = learner.changed(tag, codes, wallSpeeds, tag.equals("A") ? placeLearner.narrower(range, bearing) : 0);
             if (toWindow) {
                 learner.fade(tag, 1 - FADES * changed * share);
                 learner.learn(tag, codes, wallSpeeds, share);
             }
             if (tag.equals("A") && !Double.isNaN(range + bearing)) placeLearner.fade(range, bearing, share, changed);
+            if (tag.equals("A")) drivingLearner.fade(share * changed);
             if (toPlace) placeLearner.learn(range, bearing, codes, speeds);
         });
     }
@@ -1126,6 +1172,7 @@ public class BurstController {
             Object[] old = before.pollLast();
             learner = (ShotWindow) old[0];
             placeLearner = (DistanceSpeed) old[1];
+            drivingLearner = (DrivingSpeed) old[2];
         });
     }
 
@@ -1206,6 +1253,7 @@ public class BurstController {
                             range, bearing, getDistanceRpm(), getShortRpm() > 0
                                     ? String.format(Locale.US, " | !! %.0f rpm more than this battery gives", getShortRpm()) : "")
                     : "  Speed by distance OFF: the wall's speeds");
+            t.addLine("  while driving: " + driving.describe(Double.isNaN(range) ? 40 : range));
             t.addLine("  pollen   aim  trim  last  wait   IN/LOW/HIGH");
             for (int k = 0; k < N; k++) {
                 t.addLine(String.format(Locale.US, "    %d    %5.0f %+5.0f %5s %5s   %3d/%3d/%3d", k + 1,

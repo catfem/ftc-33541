@@ -173,6 +173,7 @@ final class WalkingSim {
     public static void main(String[] args) throws ReflectiveOperationException {
         int mode = Integer.parseInt(args[0]);
         PathSim.window(true);
+        PathSim.Shooter.spread = Double.parseDouble(System.getProperty("spread", "0"));
         for (String set : System.getProperty("set", "").split(";")) if (!set.isEmpty()) {
             java.lang.reflect.Field field = org.firstinspires.ftc.teamcode.RobotConstants.class.getField(set.split("=")[0]);
             field.setDouble(null, Double.parseDouble(set.split("=")[1]));
@@ -185,6 +186,7 @@ final class WalkingSim {
             if (Boolean.getBoolean("quick") && (i % 2 == 1 || off == 50 || stick == 0.3 || stick == 0.75)) continue;
             PathSim.Robot r = PathSim.ALU[i];
             if (System.getProperty("voc") != null) r.voc = Double.parseDouble(System.getProperty("voc"));
+            if (System.getProperty("stick") != null) r.stick = Double.parseDouble(System.getProperty("stick"));   // 0.17: 5-7 in/s at 0.24 of the stick, as in the logs of 25 Dec
             driveAt = Double.parseDouble(System.getProperty("driveAt", "" + driveAt));
             Result a = shoot(r, d, stick, Math.toRadians(off), mode);
             System.out.printf(Locale.US, "R|%s|%.2f|%.0f|%.0f|%.3f|%.1f%n", d.name, stick, off, r.seed, a.feedS, a.way);

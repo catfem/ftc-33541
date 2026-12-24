@@ -94,7 +94,7 @@ public class ShotLight {
     public double[] presetSpot(double[] pose, double vx, double vy) {
         DrivingShot d = driving(pose, vx, vy);
         double[] at = spot(d.speedX, d.speedY);
-        return new double[]{at[0], at[1], d.rpm};
+        return new double[]{at[0], at[1], d.rpm, d.to, d.left};
     }
 
     /** A shot from here at this speed can go in (WalkingShot waits until then). */

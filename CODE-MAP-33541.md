@@ -1,6 +1,6 @@
 # Code map: FTC 33541
 
-What the robot can do (39 things), and how the code behind it is connected: 89 classes, 1151 functions, 2163 calls.
+What the robot can do (39 things), and how the code behind it is connected: 90 classes, 1170 functions, 2198 calls.
 The calls are read from the compiled code, the descriptions from the comments in it. **Don't edit this file:** `python tools/codemap/codemap.py` writes it.
 
 To click through it: open [`tools/codemap/code-map.html`](tools/codemap/code-map.html) in a browser (works without internet).
@@ -22,7 +22,7 @@ To click through it: open [`tools/codemap/code-map.html`](tools/codemap/code-map
 | **Counter hit** | By itself, with both sticks released. GP1 dpad right: on / off | Pushed away while it stands, it drives back to its spot. | `DriveAssist.drive` → `HoldSpot.update` → `PodCount.getX` → `HoldSpot.power` → `Drivetrain.driveRobotCentric` |
 | **Pin guard** | By itself | It lets go within about 1 s when it would press on a robot that stays there (rule G421). Pushed by others, it holds on. | `DriveAssist.drive` → `DriveAssist.pinGuard` → `DriveAssist.fightOn` |
 | **Auto aim** | GP1 right bumper: on / off. The right stick takes over | It turns to the hive cell of its half and stays on it while the left stick drives. It aims ahead only while the trigger is held. | `ShotLight.followRobot` → `ShotLight.aim` → `ShotLight.presetAim` → `DriveAssist.drive` → `TurnLoop.power` |
-| **Shooting while driving** | Hold GP1 right trigger while driving | It aims beside the hive for the drift, and each pollen waits until the aim is good. | `WalkingShot.update` → `ShotLight.driving` → `DrivingShot.DrivingShot` → `WalkingShot.waits` → `BurstController.setWalking` |
+| **Shooting while driving** | Hold GP1 right trigger while driving | It aims beside the hive for the drift, and each pollen waits until the aim is good. Reports of these bursts teach only the speed while driving. | `WalkingShot.update` → `ShotLight.driving` → `DrivingShot.DrivingShot` → `DrivingSpeed.rpm` → `DrivingSpeed.learn` → `WalkingShot.waits` → `BurstController.setWalking` |
 | **Battery care** | By itself | A sharp change of direction takes no more current than the battery gives. | `Drivetrain.reversalCap` → `Drivetrain.batteryAmps` → `Robot.getKnownAmps` |
 
 ### Know where it is
@@ -89,7 +89,7 @@ To click through it: open [`tools/codemap/code-map.html`](tools/codemap/code-map
 | Function | How to use it | What it does | Goes through |
 |---|---|---|---|
 | **Logs** | By itself. Copy them with pull-logs.ps1, watch them with tools/live_watch.py, play them with tools/replay | Every loop, every pollen and every driven path. | `ShooterLog.log` → `PollenLog.pollen` → `PathLog.log` |
-| **Saved numbers** | By itself | What was measured or learned is still there after a restart. | `OdometryStore.load` → `ShooterGainStore.load` → `ShotWindow.load` → `DistanceSpeed.load` → `CameraStore.load` |
+| **Saved numbers** | By itself | What was measured or learned is still there after a restart. | `OdometryStore.load` → `ShooterGainStore.load` → `ShotWindow.load` → `DistanceSpeed.load` → `DrivingSpeed.load` → `CameraStore.load` |
 
 ## One loop of TeleOp
 
@@ -649,79 +649,79 @@ Also: `stopBoth`, `pushIntake`
 
 #### BurstController
 
-One burst of 4 pollen, and the gamepad 2 reports that teach it. [tuning/BurstController.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java), 1330 lines.
+One burst of 4 pollen, and the gamepad 2 reports that teach it. [tuning/BurstController.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java), 1378 lines.
 
-Uses: [`AutoAdjust`](#autoadjust), [`DistanceSpeed`](#distancespeed), [`FeedMotor`](#feedmotor), [`FlywheelModel`](#flywheelmodel), [`PollenDetector`](#pollendetector), [`PollenLog`](#pollenlog), [`Shooter`](#shooter), [`ShooterGainStore`](#shootergainstore), [`ShotWindow`](#shotwindow)  
+Uses: [`AutoAdjust`](#autoadjust), [`DistanceSpeed`](#distancespeed), [`DrivingSpeed`](#drivingspeed), [`FeedMotor`](#feedmotor), [`FlywheelModel`](#flywheelmodel), [`PollenDetector`](#pollendetector), [`PollenLog`](#pollenlog), [`Shooter`](#shooter), [`ShooterGainStore`](#shootergainstore), [`ShotWindow`](#shotwindow)  
 Used by: [`Auto33541`](#auto33541), [`BallReport`](#ballreport), [`FeedControl`](#feedcontrol), [`ShooterTest33541`](#shootertest33541), [`TeleOp33541`](#teleop33541)
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`windowChanged(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L266) | This window was loaded or taught: is there one for A, and pollen 1's best speed from it. | itself |
-| [`inBackground(r)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L277) | Beside the drive loop; in the PC simulation, with its own time, at once. | itself |
-| [`teach(tag, change)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L283) | The learners take this change, save it and work out a new window and places, which the loop then takes (takeLearned). | itself |
-| [`takeLearned()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L301) | Every loop outside a burst: is a new window ready? | itself |
-| [`isLearning()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L317) | A report is still being learned (a moment, beside the drive loop). | BallReport, itself |
-| [`setSpot(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L323) | Where the robot stands: inches from its centre to the cell's opening, and degrees off the way the opening faces (NaN, NaN: unknown). | Auto33541, ShooterTest33541, TeleOp33541 |
-| [`setWalking(walking, waits)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L333) | Shooting while driving (WalkingShot), every loop before update(): it is on, and the next pollen must wait for the aim. | FeedControl |
-| [`followsDistance()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L341) | The aims follow the distance now. | Auto33541, TeleOp33541, itself |
-| [`getDistanceRpm()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L347) | Rpm added to every pollen's aim for the distance (0: at the wall, or not following it). | itself |
-| [`driverRpm(target)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L352) | Gamepad 1 dpad up / down: how much the driver moved the target from the A / Y speed (rpm). | itself |
-| [`getShortRpm()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L360) | How far pollen 1's best speed here is above what the flywheel reaches on this battery (rpm, 0: it does). | Auto33541, TeleOp33541, itself |
-| [`isBatteryLow()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L363) | Not even a burst at the wall gets its speed from this battery: charge it (the light then flashes red / orange). | Auto33541, TeleOp33541 |
-| [`shortRpm(more)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L368) | more rpm on top of the wall's speed | itself |
-| [`rememberTop(now, model, voltage)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L381) | Every loop, shooter on or off: what this battery gives between the dips and the pushes of the motors. | itself |
-| [`perPollen()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L395) | Per-pollen speed control on (RobotConstants.BURST_PER_POLLEN, needs MODEL_CONTROL). | TeleOp33541, itself |
-| [`setPollenLog(log)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L400) | Writes one row per pollen per burst, and the reports (null = none). | Auto33541, ShooterTest33541, TeleOp33541 |
-| [`holdSupply()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L407) | Per-pollen control: true while the supply must hold the next pollen (the flywheel is not at its aim yet), or the pollen being shot likely touches the roller (POLLEN_EARLY_STOP). | FeedControl, itself |
-| [`adjustTrim(k, delta)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L413) | Gamepad 2 dpad up / down: pollen k's trim (saved). | BallReport |
-| [`isStartReady()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L433) | Shooter on, trigger not held, flywheel holding pollen 1's start speed: a burst starts at once. | Auto33541, TeleOp33541, itself |
-| [`startWaitInfo(shooterOn, held)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L438) | Driver's shooter line while waiting at the start speed ("" when not waiting there). | TeleOp33541 |
-| [`startReady(sinceTrigger, target)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L448) | The same, for the shooter's target now: false while the target differs from the one the last update() measured readiness for (A / Y / dpad this loop), so a stale "ready" can't start it. | FeedControl |
-| [`stuckBelow(aim)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L467) | True when the flywheel has stopped climbing at full power below `aim` (STUCK_S without moving one speed step): it can't get there now (roller rubbing, weak battery, flywheel model out of date), so waiting longer won't help. | itself |
-| [`spinUpStatus(sinceTrigger)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L476) | Spin-up line for the driver: what the supply is waiting for. | Auto33541, ShooterTest33541, TeleOp33541 |
-| [`getLastBurstS()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L483) | Last burst: trigger -> the last pollen seen (~0.05 s after it touched the flywheel), s. |  |
-| [`getLastBurstInfo()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L486) | Last burst's time for the driver | TeleOp33541, itself |
-| [`startBatteryTrim()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L491) | Start speed trim for a high battery: -BATTERY_START_RPM_PER_V per volt above the reference. | itself |
-| [`rememberVolts(now, rpm, power, voltage)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L497) | What the battery gives while the flywheel holds its speed: the flywheel's own push is taken out, the drive's sag counts slowly. | itself |
-| [`update(shooter, feeding, held)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L509) | Call once per loop after the shooter target and the supply are set. | FeedControl |
-| [`movedAt(t)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L534) | How far the line had moved at that time. | itself |
-| [`movedOn()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L544) | How far the line has moved since the last pollen touched (pollen 1: since the supply's start). | itself |
-| [`speedOnArrival(now, rpm, voltage, model, k)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L550) | The flywheel's speed when the held pollen touches it, if the supply starts now. | itself |
-| [`goal(k)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L562) | The flywheel goes this far for pollen k: what scores as well, and as far as its supply waits for (AutoAdjust, "extra"). | itself |
-| [`smooth(now, read, model)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L568) | The flywheel's speed without the reading's jitter (SHOOTER_SMOOTH_S). | itself |
-| [`uncount()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L865) | The last hit took no speed from the flywheel: the reading's jitter looked like a pollen, or one pollen like two (24 Dec 2026: in 10 of 73 real bursts). | itself |
-| [`planFor(tag, maxStart, maxRest)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L896) | Every pollen's own speed for a burst with this battery (ShotWindow.planPerPollen), in the wall's rpm. | itself |
-| [`giveUp()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L910) | How much of the chance the plan may give up for time: on a weak battery nearly nothing (BURST_GIVE_UP). | itself |
-| [`strength()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L913) | The battery at rest: 0 = weak (BURST_WEAK_V or less), 1 = strong (BURST_STRONG_V or more). | TeleOp33541, itself |
-| [`fed(far, push, model, voltage, top)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L916) | The supply starts and brings a pollen from this far: {how long that takes (s), how much lower the flywheel's top speed is}. | itself |
-| [`startSag()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L923) | How much speed the flywheel loses between the supply's start and pollen 1 at full power (rpm), as far as it can wait faster. | itself |
-| [`reachStart()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L933) | The most pollen 1 (the start speed) may aim for, BURST_START_HEADROOM_RPM below full power. | itself |
-| [`reach()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L945) | Per-pollen: the most pollen 2-4 may aim for, POLLEN_HEADROOM_RPM below full power now. | itself |
-| [`pollenAim(k, target)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L953) | Per-pollen aim of pollen k: the window's best speed for it (no window yet: the A / Y speed), plus its trim, the driver's change and the distance's, minus the high-battery trim; at most what the flywheel can reach. | itself |
-| [`isDisturbed()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L964) | True while a pollen is (or just was) touching the flywheel (log column "dist"). | Auto33541, ShooterTest33541, TeleOp33541 |
-| [`followSpot()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L973) | The robot drives during the burst: the pollen that haven't left yet get the speed for where it is now. | itself |
-| [`notFull()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L992) | Not all 4 pollen: nothing is adjusted from it. | itself |
-| [`applyReport(st)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1038) | A report of the last burst (IN / LOW / HIGH / MISS per pollen). | BallReport |
-| [`goBack(step)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1124) | The learners as they were before this report. | itself |
-| [`count(codes, d)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1133) | Per-pollen counter: adds (+1) or takes back (-1) one report's IN / LOW / HIGH per pollen. | itself |
-| [`undoReport()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1145) | Back to how it was before the last learned report: the window, the places, and what AutoAdjust took from that burst and the ones after it. | BallReport |
-| [`setPreset(far)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1165) | Gamepad 1 A (far = false) or Y (far = true) was pressed: plan from and learn into that window. | Auto33541, TeleOp33541 |
-| [`tagFor(target)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1170) | Window: the A / Y button pressed (setPreset); none pressed | itself |
-| [`describeWindow(target)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1178) | One-line summary of the window and its plan, for the init screen. | TeleOp33541 |
-| [`getAdjust()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1269) | What the shooter adjusted by itself (AutoAdjust). |  |
-| [`getLogBurst()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1273) | Burst number for the log while its supply is still running, else 0. | Auto33541, ShooterTest33541, TeleOp33541 |
-| [`getLastExit()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1275) | RPM right before the last pollen hit (its exit speed). | Auto33541, ShooterTest33541, TeleOp33541 |
-| [`getLastExits()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1277) | The speeds of the last finished burst, and the last four the window has learned (tests). |  |
-| [`getLastHitGapMs()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1280) | ms between the last detected pollen and the one before it (pollen 1: since the supply started). | Auto33541, ShooterTest33541, TeleOp33541 |
-| [`getAims()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1282) | The last burst's planned speed per pollen (rpm, as the robot sees it; NaN without a window). |  |
-| [`getLastWaitMs()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1284) | The last finished burst: ms the supply held each pollen (NaN: not held / pollen 1). |  |
-| [`getCurrentAim()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1286) | Planned speed for the next pollen, NaN when not planning. | Auto33541, ShooterTest33541, TeleOp33541 |
-| [`aheadOfTables()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1291) | How much higher this robot's window at the wall lies than the one of the preset tables (rpm; 0 while it knows none). | Auto33541, TeleOp33541 |
-| [`getShotStartRpm(target)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1296) | Preview A before spin-up, then remember the last first-pollen aim through shooter stops. | Auto33541, TeleOp33541 |
-| [`getNextBall()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1310) | 0-based index of the next pollen in the current burst. | Auto33541, FeedControl, ShooterTest33541, TeleOp33541 |
-| [`getGone()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1312) | Pollen of this burst that have really left: one just seen counts once it is sure (60 ms). | FeedControl |
-| [`getFalseHits()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1314) | Counts of this run that turned out to be no pollen. |  |
-| [`getEarlyStops()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1319) | Early stops (POLLEN_EARLY_STOP): pollen 1-3 stopped early, chances, avg ms before the hit, false. |  |
+| [`windowChanged(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L280) | This window was loaded or taught: is there one for A, and pollen 1's best speed from it. | itself |
+| [`inBackground(r)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L291) | Beside the drive loop; in the PC simulation, with its own time, at once. | itself |
+| [`teach(tag, change)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L297) | The learners take this change, save it and work out a new window and places, which the loop then takes (takeLearned). | itself |
+| [`takeLearned()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L319) | Every loop outside a burst: is a new window ready? | itself |
+| [`isLearning()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L336) | A report is still being learned (a moment, beside the drive loop). | BallReport, itself |
+| [`setSpot(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L342) | Where the robot stands: inches from its centre to the cell's opening, and degrees off the way the opening faces (NaN, NaN: unknown). | Auto33541, ShooterTest33541, TeleOp33541 |
+| [`setWalking(walking, waits)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L364) | Shooting while driving (WalkingShot), every loop before update(): it is on, and the next pollen must wait for the aim. | FeedControl |
+| [`followsDistance()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L372) | The aims follow the distance now. | Auto33541, TeleOp33541, itself |
+| [`getDistanceRpm()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L378) | Rpm added to every pollen's aim for the distance (0: at the wall, or not following it). | itself |
+| [`driverRpm(target)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L383) | Gamepad 1 dpad up / down: how much the driver moved the target from the A / Y speed (rpm). | itself |
+| [`getShortRpm()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L391) | How far pollen 1's best speed here is above what the flywheel reaches on this battery (rpm, 0: it does). | Auto33541, TeleOp33541, itself |
+| [`isBatteryLow()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L394) | Not even a burst at the wall gets its speed from this battery: charge it (the light then flashes red / orange). | Auto33541, TeleOp33541 |
+| [`shortRpm(more)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L399) | more rpm on top of the wall's speed | itself |
+| [`rememberTop(now, model, voltage)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L412) | Every loop, shooter on or off: what this battery gives between the dips and the pushes of the motors. | itself |
+| [`perPollen()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L426) | Per-pollen speed control on (RobotConstants.BURST_PER_POLLEN, needs MODEL_CONTROL). | TeleOp33541, itself |
+| [`setPollenLog(log)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L431) | Writes one row per pollen per burst, and the reports (null = none). | Auto33541, ShooterTest33541, TeleOp33541 |
+| [`holdSupply()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L438) | Per-pollen control: true while the supply must hold the next pollen (the flywheel is not at its aim yet), or the pollen being shot likely touches the roller (POLLEN_EARLY_STOP). | FeedControl, itself |
+| [`adjustTrim(k, delta)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L444) | Gamepad 2 dpad up / down: pollen k's trim (saved). | BallReport |
+| [`isStartReady()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L464) | Shooter on, trigger not held, flywheel holding pollen 1's start speed: a burst starts at once. | Auto33541, TeleOp33541, itself |
+| [`startWaitInfo(shooterOn, held)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L469) | Driver's shooter line while waiting at the start speed ("" when not waiting there). | TeleOp33541 |
+| [`startReady(sinceTrigger, target)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L479) | The same, for the shooter's target now: false while the target differs from the one the last update() measured readiness for (A / Y / dpad this loop), so a stale "ready" can't start it. | FeedControl |
+| [`stuckBelow(aim)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L498) | True when the flywheel has stopped climbing at full power below `aim` (STUCK_S without moving one speed step): it can't get there now (roller rubbing, weak battery, flywheel model out of date), so waiting longer won't help. | itself |
+| [`spinUpStatus(sinceTrigger)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L507) | Spin-up line for the driver: what the supply is waiting for. | Auto33541, ShooterTest33541, TeleOp33541 |
+| [`getLastBurstS()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L514) | Last burst: trigger -> the last pollen seen (~0.05 s after it touched the flywheel), s. |  |
+| [`getLastBurstInfo()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L517) | Last burst's time for the driver | TeleOp33541, itself |
+| [`startBatteryTrim()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L522) | Start speed trim for a high battery: -BATTERY_START_RPM_PER_V per volt above the reference. | itself |
+| [`rememberVolts(now, rpm, power, voltage)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L528) | What the battery gives while the flywheel holds its speed: the flywheel's own push is taken out, the drive's sag counts slowly. | itself |
+| [`update(shooter, feeding, held)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L540) | Call once per loop after the shooter target and the supply are set. | FeedControl |
+| [`movedAt(t)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L565) | How far the line had moved at that time. | itself |
+| [`movedOn()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L575) | How far the line has moved since the last pollen touched (pollen 1: since the supply's start). | itself |
+| [`speedOnArrival(now, rpm, voltage, model, k)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L581) | The flywheel's speed when the held pollen touches it, if the supply starts now. | itself |
+| [`goal(k)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L593) | The flywheel goes this far for pollen k: what scores as well, and as far as its supply waits for (AutoAdjust, "extra"). | itself |
+| [`smooth(now, read, model)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L599) | The flywheel's speed without the reading's jitter (SHOOTER_SMOOTH_S). | itself |
+| [`uncount()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L898) | The last hit took no speed from the flywheel: the reading's jitter looked like a pollen, or one pollen like two (24 Dec 2026: in 10 of 73 real bursts). | itself |
+| [`planFor(tag, maxStart, maxRest)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L929) | Every pollen's own speed for a burst with this battery (ShotWindow.planPerPollen), in the wall's rpm. | itself |
+| [`giveUp()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L943) | How much of the chance the plan may give up for time: on a weak battery nearly nothing (BURST_GIVE_UP). | itself |
+| [`strength()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L946) | The battery at rest: 0 = weak (BURST_WEAK_V or less), 1 = strong (BURST_STRONG_V or more). | TeleOp33541, itself |
+| [`fed(far, push, model, voltage, top)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L949) | The supply starts and brings a pollen from this far: {how long that takes (s), how much lower the flywheel's top speed is}. | itself |
+| [`startSag()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L956) | How much speed the flywheel loses between the supply's start and pollen 1 at full power (rpm), as far as it can wait faster. | itself |
+| [`reachStart()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L966) | The most pollen 1 (the start speed) may aim for, BURST_START_HEADROOM_RPM below full power. | itself |
+| [`reach()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L978) | Per-pollen: the most pollen 2-4 may aim for, POLLEN_HEADROOM_RPM below full power now. | itself |
+| [`pollenAim(k, target)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L986) | Per-pollen aim of pollen k: the window's best speed for it (no window yet: the A / Y speed), plus its trim, the driver's change and the distance's, minus the high-battery trim; at most what the flywheel can reach. | itself |
+| [`isDisturbed()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L997) | True while a pollen is (or just was) touching the flywheel (log column "dist"). | Auto33541, ShooterTest33541, TeleOp33541 |
+| [`followSpot()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1006) | The robot drives during the burst: the pollen that haven't left yet get the speed for where it is now. | itself |
+| [`notFull()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1025) | Not all 4 pollen: nothing is adjusted from it. | itself |
+| [`applyReport(st)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1072) | A report of the last burst (IN / LOW / HIGH / MISS per pollen). | BallReport |
+| [`goBack(step)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1170) | The learners as they were before this report. | itself |
+| [`count(codes, d)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1180) | Per-pollen counter: adds (+1) or takes back (-1) one report's IN / LOW / HIGH per pollen. | itself |
+| [`undoReport()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1192) | Back to how it was before the last learned report: the window, the places, and what AutoAdjust took from that burst and the ones after it. | BallReport |
+| [`setPreset(far)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1212) | Gamepad 1 A (far = false) or Y (far = true) was pressed: plan from and learn into that window. | Auto33541, TeleOp33541 |
+| [`tagFor(target)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1217) | Window: the A / Y button pressed (setPreset); none pressed | itself |
+| [`describeWindow(target)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1225) | One-line summary of the window and its plan, for the init screen. | TeleOp33541 |
+| [`getAdjust()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1317) | What the shooter adjusted by itself (AutoAdjust). |  |
+| [`getLogBurst()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1321) | Burst number for the log while its supply is still running, else 0. | Auto33541, ShooterTest33541, TeleOp33541 |
+| [`getLastExit()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1323) | RPM right before the last pollen hit (its exit speed). | Auto33541, ShooterTest33541, TeleOp33541 |
+| [`getLastExits()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1325) | The speeds of the last finished burst, and the last four the window has learned (tests). |  |
+| [`getLastHitGapMs()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1328) | ms between the last detected pollen and the one before it (pollen 1: since the supply started). | Auto33541, ShooterTest33541, TeleOp33541 |
+| [`getAims()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1330) | The last burst's planned speed per pollen (rpm, as the robot sees it; NaN without a window). |  |
+| [`getLastWaitMs()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1332) | The last finished burst: ms the supply held each pollen (NaN: not held / pollen 1). |  |
+| [`getCurrentAim()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1334) | Planned speed for the next pollen, NaN when not planning. | Auto33541, ShooterTest33541, TeleOp33541 |
+| [`aheadOfTables()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1339) | How much higher this robot's window at the wall lies than the one of the preset tables (rpm; 0 while it knows none). | Auto33541, TeleOp33541 |
+| [`getShotStartRpm(target)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1344) | Preview A before spin-up, then remember the last first-pollen aim through shooter stops. | Auto33541, TeleOp33541 |
+| [`getNextBall()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1358) | 0-based index of the next pollen in the current burst. | Auto33541, FeedControl, ShooterTest33541, TeleOp33541 |
+| [`getGone()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1360) | Pollen of this burst that have really left: one just seen counts once it is sure (60 ms). | FeedControl |
+| [`getFalseHits()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1362) | Counts of this run that turned out to be no pollen. |  |
+| [`getEarlyStops()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1367) | Early stops (POLLEN_EARLY_STOP): pollen 1-3 stopped early, chances, avg ms before the hit, false. |  |
 
 Also: `now`, `Learned`, `Step`, `plan`, `startRpm`, `hold`, `finishBurst`, `addTelemetry`, `getStartTrimInfo`, `getBurstsDone`, `learnedSpeeds`, `getLastAction`, `ms`, `getEarlyChances`, `getAvgEarlyMs`, `getEarlyFalse`, `nan`
 
@@ -865,7 +865,7 @@ Also: `back`
 
 THE ONE LEARNER of the robot. [tuning/ShotWindow.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java), 736 lines.
 
-Used by: [`BurstController`](#burstcontroller), [`DistanceSpeed`](#distancespeed)
+Used by: [`BurstController`](#burstcontroller), [`DistanceSpeed`](#distancespeed), [`DrivingSpeed`](#drivingspeed)
 
 | Function | What it does | Called from |
 |---|---|---|
@@ -880,7 +880,7 @@ Used by: [`BurstController`](#burstcontroller), [`DistanceSpeed`](#distancespeed
 | [`lo(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L277) | Lower edge (pollen 2 speed; pollen k: minus shift(k)): 50% chance of LOW (vs IN). | BurstController, itself |
 | [`hi(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L280) | Upper edge (pollen 2 speed; pollen k: minus shift(k)): 50% chance of HIGH (vs IN). | BurstController, itself |
 | [`chanceIn(tag, rpm, pos)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L288) | Chance that pollen `pos` (0-3; -1 = like pollen 2) leaving at this speed goes IN | itself |
-| [`chance(tag, status, rpm, pos, narrower)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L299) | Chance that a pollen leaving at this speed is reported LOW / IN / HIGH, with the window's edges this much farther in. | DistanceSpeed, itself |
+| [`chance(tag, status, rpm, pos, narrower)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L299) | Chance that a pollen leaving at this speed is reported LOW / IN / HIGH, with the window's edges this much farther in. | DistanceSpeed, DrivingSpeed, itself |
 | [`seen(p, stray)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L310) | What the reports see of a chance | itself |
 | [`shift(tag, k)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L314) | rpm added to pollen k's speed before it is judged against the window (pollen 2 = 0). | BurstController |
 | [`shortShare(tag, k)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L321) | Share of pollen k that falls short whatever its speed. |  |
@@ -906,16 +906,16 @@ Also: `Obs`, `seed`, `trim`, `shiftOf`, `sig`, `at`, `clip`, `offset`, `all`, `f
 How much faster (+) or slower (-) the flywheel must turn from a spot than with the robot's back against the wall, straight at the hive. [subsystems/DistanceSpeed.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java), 305 lines.
 
 Uses: [`ShotWindow`](#shotwindow)  
-Used by: [`BurstController`](#burstcontroller), [`ShotLight`](#shotlight)
+Used by: [`BurstController`](#burstcontroller), [`DrivingSpeed`](#drivingspeed), [`ShotLight`](#shotlight)
 
 | Function | What it does | Called from |
 |---|---|---|
 | [`like(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L75) | How much a shot from here is like one from the wall (1), where the scoring window was learned. | itself |
 | [`wallShare(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L84) | How much a report from here counts for the scoring window: 1 at the wall, 0 where it is another shot (or an unknown place). | BurstController |
-| [`canScore(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L90) | Could a burst go in from here at all? | BurstController, ShotLight |
-| [`rpm(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L98) | Rpm to add to the wall's speeds here: how far the middle of the window that scores has moved, plus what the reports taught. | BurstController |
+| [`canScore(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L90) | Could a burst go in from here at all? | BurstController, DrivingSpeed, ShotLight |
+| [`rpm(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L98) | Rpm to add to the wall's speeds here: how far the middle of the window that scores has moved, plus what the reports taught. | BurstController, DrivingSpeed |
 | [`added(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L104) | What the table alone adds here. | itself |
-| [`narrower(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L114) | How much farther in than at the wall each edge of that window is (rpm; less than 0: it is wider). | BurstController, itself |
+| [`narrower(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L114) | How much farther in than at the wall each edge of that window is (rpm; less than 0: it is wider). | BurstController, DrivingSpeed, itself |
 | [`learned(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L132) | The reports' part here. | itself |
 | [`learn(range, bearing, codes, exits)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L141) | One report of a burst shot from here | BurstController |
 | [`fade(range, bearing, share, changed)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L153) | The shot changed (ShotWindow.changed: this sure) before a burst from here: the older reports from around here count less, and as much of all the others as a shot from here is like one from the wall (share), where it changed for all. | BurstController |
@@ -930,6 +930,29 @@ Used by: [`BurstController`](#burstcontroller), [`ShotLight`](#shotlight)
 | [`save()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L296) | Beside the drive loop: a slow write must not hold it up. | BurstController |
 
 Also: `Shot`, `near`, `tableRpm`, `inFront`, `table`, `samePlace`, `clamp`, `addedBefore`, `file`, `load`
+
+#### DrivingSpeed
+
+What the reports of bursts shot WHILE DRIVING taught (team, 25 Dec 2026 [subsystems/DrivingSpeed.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java), 212 lines.
+
+Uses: [`DistanceSpeed`](#distancespeed), [`DrivingShot`](#drivingshot), [`ShotWindow`](#shotwindow)  
+Used by: [`BurstController`](#burstcontroller)
+
+| Function | What it does | Called from |
+|---|---|---|
+| [`drove(to, left)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L57) | Did it drive when this pollen left? | BurstController, itself |
+| [`drives(to, left)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L60) | How much of ALWAYS counts: nothing standing, all of it from SHOT_LEAD_FROM_IPS x 2 on. | itself |
+| [`rpm(range, to, left)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L64) | Rpm to add from this far away at this speed (DrivingShot.to, left). | BurstController, itself |
+| [`learn(spots, codes, exits)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L73) | One report: per pollen where it left {range, bearing, to, left}, how it landed, its speed (NaN: not known). | BurstController |
+| [`fade(changed)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L87) | The shot itself changed (a new grip layer; ShotWindow.changed: this sure): the older reports count less. | BurstController |
+| [`take(learner)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L103) | The drive loop takes over what the learner worked out. | BurstController |
+| [`fit(window, places)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L108) | Works both numbers out again, on top of what is right standing (window A, places). | BurstController |
+| [`likely(range, says, far, half)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L124) | The mean of both over everything they may be. | itself |
+| [`describe(range)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L155) | For the Driver Station: what it adds from here, sideways and at the hive. | BurstController |
+| [`read(line)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L164) | One line of the file: a reported pollen. | itself |
+| [`save()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L203) | Beside the drive loop: a slow write must not hold it up. | BurstController |
+
+Also: `Shot`, `along`, `copy`, `count`, `text`, `file`, `load`
 
 #### BallReport
 
@@ -1095,14 +1118,15 @@ Also: `wrap`
 
 #### DrivingShot
 
-SHOOTING WHILE DRIVING: a pollen keeps the robot's speed, so in its 0.6-0.9 s of flight it drifts away from where it was aimed (30 in/s sideways: ~18 in, past the hive). [subsystems/DrivingShot.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingShot.java), 95 lines.
+SHOOTING WHILE DRIVING: a pollen keeps the robot's speed, so in its 0.6-0.9 s of flight it drifts away from where it was aimed (30 in/s sideways: ~18 in, past the hive). [subsystems/DrivingShot.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingShot.java), 105 lines.
 
-Used by: [`ShotLight`](#shotlight)
+Used by: [`DrivingSpeed`](#drivingspeed), [`ShotLight`](#shotlight)
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`DrivingShot(x, y, vx, vy, cellX, cellY)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingShot.java#L54) | vx its speed on the field (in/s)    cellX the cell's place | ShotLight |
-| [`flightS(r)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingShot.java#L85) | How long a pollen flies that comes down this far away (s). | itself |
+| [`DrivingShot(x, y, vx, vy, cellX, cellY)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingShot.java#L59) | vx its speed on the field (in/s)    cellX the cell's place | ShotLight |
+| [`rpm(from, to)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingShot.java#L92) | RPM more than standing, from this far away when it drives this fast at the hive. | DrivingSpeed, itself |
+| [`flightS(r)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingShot.java#L95) | How long a pollen flies that comes down this far away (s). | itself |
 
 Also: `table`
 
@@ -1566,7 +1590,7 @@ Also: `setExtra`, `log`, `close`, `isOk`, `getFile`, `getLines`
 
 #### PollenLog
 
-PER-POLLEN SPEED LOG: one row per pollen of every burst, and one row per pollen of every gamepad 2 report. [tuning/PollenLog.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/PollenLog.java), 97 lines.
+PER-POLLEN SPEED LOG: one row per pollen of every burst, and one row per pollen of every gamepad 2 report. [tuning/PollenLog.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/PollenLog.java), 100 lines.
 
 Used by: [`Auto33541`](#auto33541), [`BurstController`](#burstcontroller), [`ShooterTest33541`](#shootertest33541), [`TeleOp33541`](#teleop33541)
 
@@ -1677,7 +1701,7 @@ Also: `stopAll`
 
 #### RobotConstants
 
-FTC 33541 - every hardware name and tuning number lives here. [RobotConstants.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/RobotConstants.java), 952 lines.
+FTC 33541 - every hardware name and tuning number lives here. [RobotConstants.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/RobotConstants.java), 956 lines.
 
 
 ### Old Shooter Bot

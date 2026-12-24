@@ -135,6 +135,8 @@ public final class PathSim {
         }
     }
 
+    private static final Random SPACING = new Random(5);
+
     /** Flywheel, supply and the pollen in it. */
     static final class Shooter {
         final FlywheelModel model = new FlywheelModel(13272.8, 2781.9, 104.6);
@@ -149,6 +151,9 @@ public final class PathSim {
         /** Loaded since the last burst; when it got to the place where it loads. */
         int in;
         double loadsFrom = -1, burstOver = 0;
+        /** The travel of the supply every pollen needs, and by how much it differs from burst to burst (s; the logs of 24-25 Dec: 0.015, and then these on average). */
+        static double spread = 0;
+        final double[] need = spread > 0 ? new double[]{0.072, 0.082, 0.072, 0.064} : new double[]{0.072, 0.072, 0.068, 0.072};
 
         /** The intake runs: at a stop with a wait the balls come one after the other, on the way to somewhere all at once. */
         void load(double t, PathPlan plan, PathFollower follower, Trouble w) {
@@ -168,6 +173,7 @@ public final class PathSim {
 
         Shooter(int balls) {
             this.balls = balls;
+            if (spread > 0) for (int k = 0; k < 4; k++) need[k] = Math.max(0.03, need[k] + spread * SPACING.nextGaussian());
             BurstController.simClock = () -> clock;
         }
 
@@ -205,7 +211,6 @@ public final class PathSim {
             rpm += (power <= 0.02 ? rpm > 500 ? -(rpm - 500) / 1.65 : 0 : full) * DT;
             line.update(t, supply ? 1 : 0, volts);
             intake.update(t, loading ? 1 : pushing ? INTAKE_PUSH_POWER : 0, volts);
-            double[] need = {0.072, 0.072, 0.068, 0.072};
             if (balls <= 0 || loading) touchedAt = line.getMoved();   // pollen 1 counts from the supply's start
             if (balls > 0 && line.getMoved() - touchedAt >= need[Math.min(3, burst.getNextBall())]) {
                 touchedAt = line.getMoved();
