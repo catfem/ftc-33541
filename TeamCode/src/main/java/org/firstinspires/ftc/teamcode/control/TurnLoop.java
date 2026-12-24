@@ -60,6 +60,4 @@ public class TurnLoop {
     public double power(double err, double omega, double targetRate, boolean mayPush, double dt) {
         return power(err, omega, targetRate, mayPush, false, dt);
     }
-
-    public boolean isResting() { return resting; }
 }

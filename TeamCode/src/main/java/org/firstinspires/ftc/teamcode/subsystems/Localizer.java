@@ -536,7 +536,7 @@ public class Localizer {
     public String describeCamera() {
         if (limelight == null) return "none";
         boolean now = clock.seconds() - tagsT < 0.5;
-        String sees = now ? tags.getSeen() + " tags: " + tags.describe() : "no hive tags";
+        String sees = now ? tags.getSeen() + " tags" + (tags.getUsed() < tags.getSeen() ? " (" + tags.getUsed() + " count)" : "") + ": " + tags.describe() : "no hive tags";
         if (now && fix.getDoubt() != null) sees = "NOT SURE, so not used: " + fix.getDoubt() + " | " + sees;
         return sees + " | " + fix.describe() + cameraRest.describe() + (Math.abs(tags.getHeightOff()) > 1.5 && tags.getUsed() > 0
                 ? String.format(Locale.US, " | !! the tags look %+.1f in too high: check LL Pitch and LL Up", tags.getHeightOff()) : "");
@@ -566,13 +566,7 @@ public class Localizer {
                 getSpeed(), omega, state);
     }
 
-    /** An odometry-frame point / heading in the field frame (what getX / getY / getHeading use). */
-    public double toFieldX(double odomX, double odomY) {
-        return fix.toX(odomX, odomY);
-    }
-    public double toFieldY(double odomX, double odomY) {
-        return fix.toY(odomX, odomY);
-    }
+    /** An odometry-frame heading in the field frame (what getHeading uses). */
     public double toFieldHeading(double odomHeading) { return wrap(odomHeading + fix.getRot()); }
 
     public static double wrap(double a) {

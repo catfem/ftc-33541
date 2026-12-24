@@ -96,8 +96,10 @@ public class FieldFix {
             if (doubt != null) unsure++;
             return false;
         }
+        boolean agree = tags.leaveOut(onField && apart == 0 ? oh + rot : Double.NaN);
         boolean sag = Math.abs(tags.getHeightOff() - high) > LL_SURE_HIGH_IN;
         doubt = doubt(tags, ox, oy, oh, sag && (onField || !atInit));
+        if (doubt == null && !agree) doubt = "one of the " + tags.getUsed() + " tags is wrong, and it can't tell which";
         if (doubt != null) {
             unsure++;
             return false;
@@ -114,7 +116,10 @@ public class FieldFix {
             boolean enough = !Double.isNaN(h) && collect(tags, ox, oy, oh, false);
             if (++apart < LL_AGAIN || !enough) return false;
             double cam = Math.atan2(sumS, sumC) - turned;
-            if (Math.abs(wrap(cam - rot)) > Math.toRadians(LL_START_DEG)) turnTo(cam);
+            if (Math.abs(wrap(cam - rot)) > Math.toRadians(LL_START_DEG)) {
+                if (pictures < LL_ALONE) return false;       // against the gyro
+                turnTo(cam);
+            }
             put(tags.robotAt(oh + rot, tooFar), ox, oy);
             apart = 0;
             again();
@@ -179,9 +184,8 @@ public class FieldFix {
     }
 
     private boolean first(HiveTags tags, double ox, double oy, double oh, boolean atInit) {
-        double seen = Math.atan2(sumS, sumC), up = sumHigh / pictures, in = onlyNear || byWall ? LL_AUTO_IN : LL_START_IN, deg = onlyNear ? LL_AUTO_DEG : LL_START_DEG;
-        boolean sag = 2 * sagged > pictures;
-        again();
+        double seen = Math.atan2(sumS, sumC), up = sumHigh / pictures, in = onlyNear || byWall || !atInit ? LL_AUTO_IN : LL_START_IN, deg = onlyNear ? LL_AUTO_DEG : LL_START_DEG;
+        boolean sag = 2 * sagged > pictures;                 // (driven already: the pods may be further off by now)
         double[] near = null;
         double best = in;
         double[] spot = start == null ? null : new double[]{start.x, start.y, start.heading};
@@ -194,6 +198,11 @@ public class FieldFix {
             best = Math.hypot(p[0] - sx, p[1] - sy);
             near = new double[]{s[0], s[1], s[2], sx, sy};
         }
+        if (near == null && pictures < LL_ALONE) {
+            doubt = "it stands somewhere else than the start spot? The camera looks again";
+            return false;
+        }
+        again();
         boolean wall = near != null && atInit && onWall(near) && Math.abs(wrap(seen - turned - near[2])) <= Math.toRadians(LL_START_DEG);
         if (wall && !taught) learn(tags, oh, near, seen, up, sag);
         else if (sag) {

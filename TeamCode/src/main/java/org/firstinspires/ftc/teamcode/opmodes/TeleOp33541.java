@@ -56,7 +56,7 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *                     before; the right stick takes the turning back until the trigger is let go (control/WalkingShot)
  *   left trigger      hold: intake + supply reverse (spit out / unjam)
  *   right bumper      auto aim ON / OFF: the robot turns to the hive cell of the half it is in and stays on
- *                     it, also while the left stick drives (then it aims ahead: the pollen drifts along with the robot).
+ *                     it, also while the left stick drives (trigger held: it aims ahead, the pollen drifts along with it).
  *                     The right stick turns it off.
  *   START (alone)     speed by distance ON / OFF. ON: the A speed follows how far (and at what angle)
  *                     the robot is from the cell of the half it is in; with the back against the
@@ -82,8 +82,8 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *
  * Light ("rgb", goBILDA RGB Indicator Light, subsystems/StatusLight), the most important first: RED FLASHING = spit a ball out
  * (the opponent's nectar), ORANGE = the supply is stuck, WHITE (short) = a ball counted in, PURPLE = 4 of 4 balls
- * (PURPLE / GREEN: and a burst scores from here), BLUE = wait for the flywheel, GREEN = a burst from here can go in,
- * RED = it can't, YELLOW = no position. After INIT all its colors in turn until START.
+ * (PURPLE / GREEN: and a burst scores from here), BLUE = wait for the flywheel, GREEN = a burst from here can go in: the math and
+ * the camera agree, YELLOW = only the math says so, RED = it can't, YELLOW BLINKING = no position. After INIT all its colors in turn until START.
  *
  * With the Limelight ("limelight" in the configuration) the tags under the hive's raised cell say where the robot stands, already before START and
  * whenever it sees them: position, distance, aim and shot light follow them, and a robot that wasn't put on its INIT spot is found. At INIT in front of

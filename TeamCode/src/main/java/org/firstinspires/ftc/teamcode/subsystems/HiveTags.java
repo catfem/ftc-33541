@@ -44,7 +44,7 @@ public class HiveTags {
 
     private static final int MOST = LAST - FIRST + 1;
     private final int[] ids = new int[MOST];
-    private final double[] forward = new double[MOST], left = new double[MOST], up = new double[MOST], x = new double[MOST], y = new double[MOST];
+    private final double[] forward = new double[MOST], left = new double[MOST], up = new double[MOST], tall = new double[MOST], x = new double[MOST], y = new double[MOST];
     private int seen = 0, used = 0;
     private double heading = Double.NaN, heightOff = 0, fit = 0;
     private String state = "";
@@ -74,7 +74,7 @@ public class HiveTags {
             if (n == 0) continue;
             double high = sum / n - place(first, true)[2], low = sum / n - place(first, false)[2];
             boolean raised = Math.abs(high) < Math.abs(low);
-            double off = raised ? high : low;
+            double off = raised ? high : low, z = place(first, raised)[2];
             boolean ok = Math.abs(off) <= LL_HEIGHT_IN;
             s.append(s.length() == 0 ? "" : ", ").append(first < 38 ? "red " : "blue ").append(isAudience(first) ? "audience cell " : "far cell ")
                     .append(ok ? raised ? "UP" : "down" : "tipping?");
@@ -82,14 +82,57 @@ public class HiveTags {
             for (int i = 0; i < seen; i++) if (ids[i] >= first && ids[i] < first + 4) {
                 double[] p = place(ids[i], raised);
                 keep(i, p);
-                heightOff += off;
+                tall[used - 1] = up[used - 1] - z;
             }
         }
         state = s.toString();
-        if (used == 0) return 0;
-        heightOff /= used;
-        fitHeading();
+        if (used > 0) fit();
         return used;
+    }
+
+    /**
+     * ONE TAG THAT SAYS SOMETHING ELSE THAN THE OTHERS DOESN'T COUNT (24 Dec 2026). A flat tag fits two poses, and the camera may take the
+     * wrong one for a while: then this tag looks too near or too far, and pulls the robot's place along. The four tags lie on one line: the one that
+     * three others do without is left out. What is left and still isn't a line (or only two tags) is compared with the gyro: facing this way (rad;
+     * NaN = not known yet) every tag says where the robot is, and one LL_TAG_OFF_IN or more from the others is left out. Never as many as stay.
+     * @return false = the tags don't agree, and it can't be said which one is wrong
+     */
+    public boolean leaveOut(double heading) {
+        int may = (used - 1) / 2;
+        if (used == 4 && fit > LL_TAG_LINE_IN) {
+            int worst = 0;
+            double best = 1e9;
+            for (int i = 0; i < used; i++) {
+                double f = fitWithout(i)[1];
+                if (f < best) { best = f; worst = i; }
+            }
+            if (best < fit / 3) { drop(worst); may--; }
+        }
+        if (used < 2 || used > 2 && fit <= LL_TAG_LINE_IN) return true;
+        if (Double.isNaN(heading)) return used != 3;             // (two tell no heading, and the start needs one)
+        while (true) {
+            double c = Math.cos(heading), s = Math.sin(heading), mx = 0, my = 0, most = 0;
+            int worst = 0;
+            for (int i = 0; i < used; i++) {
+                mx += (x[i] - forward[i] * c + left[i] * s) / used;
+                my += (y[i] - forward[i] * s - left[i] * c) / used;
+            }
+            for (int i = 0; i < used; i++) {
+                double off = Math.hypot(x[i] - forward[i] * c + left[i] * s - mx, y[i] - forward[i] * s - left[i] * c - my) * used / (used - 1);
+                if (off > most) { most = off; worst = i; }
+            }
+            if (most <= LL_TAG_OFF_IN) return true;
+            if (may-- <= 0) return false;
+            drop(worst);
+        }
+    }
+
+    private void drop(int i) {
+        used--;
+        for (int k = i; k < used; k++) {
+            ids[k] = ids[k + 1]; forward[k] = forward[k + 1]; left[k] = left[k + 1]; up[k] = up[k + 1]; tall[k] = tall[k + 1]; x[k] = x[k + 1]; y[k] = y[k + 1];
+        }
+        fit();
     }
 
     /** The tags that can be used move to the front of the lists. */
@@ -97,7 +140,7 @@ public class HiveTags {
         int id = ids[i];
         double f = forward[i], l = left[i], u = up[i];
         for (int k = i; k > used; k--) {
-            ids[k] = ids[k - 1]; forward[k] = forward[k - 1]; left[k] = left[k - 1]; up[k] = up[k - 1];
+            ids[k] = ids[k - 1]; forward[k] = forward[k - 1]; left[k] = left[k - 1]; up[k] = up[k - 1]; tall[k] = tall[k - 1]; x[k] = x[k - 1]; y[k] = y[k - 1];
         }
         ids[used] = id; forward[used] = f; left[used] = l; up[used] = u;
         x[used] = p[0];
@@ -108,22 +151,31 @@ public class HiveTags {
      * The heading that lays the tags as seen onto the tags as they are, and how well they fit then. The heading is weak (4 tags, 13 in wide):
      * the real camera's wandered 10 deg within 15 s while the robot stood still.
      */
-    private void fitHeading() {
-        double mf = 0, ml = 0, mx = 0, my = 0, a = 0, b = 0, wide = 0;
-        for (int i = 0; i < used; i++) { mf += forward[i] / used; ml += left[i] / used; mx += x[i] / used; my += y[i] / used; }
-        for (int i = 0; i < used; i++) {
+    private void fit() {
+        double[] f = fitWithout(-1);
+        heading = f[0];
+        fit = f[1];
+        heightOff = 0;
+        for (int i = 0; i < used; i++) heightOff += tall[i] / used;
+    }
+
+    /** ... with one tag left out (-1: none): {heading (NaN: too few tags), how well they fit (in)}. */
+    private double[] fitWithout(int out) {
+        double mf = 0, ml = 0, mx = 0, my = 0, a = 0, b = 0, wide = 0, fit = 0;
+        int n = out < 0 ? used : used - 1;
+        for (int i = 0; i < used; i++) if (i != out) { mf += forward[i] / n; ml += left[i] / n; mx += x[i] / n; my += y[i] / n; }
+        for (int i = 0; i < used; i++) if (i != out) {
             double f = forward[i] - mf, l = left[i] - ml, dx = x[i] - mx, dy = y[i] - my;
             a += f * dx + l * dy;
             b += f * dy - l * dx;
             wide = Math.max(wide, Math.hypot(dx, dy));
         }
         double h = Math.atan2(b, a), c = Math.cos(h), s = Math.sin(h);
-        for (int i = 0; i < used; i++) {
+        for (int i = 0; i < used; i++) if (i != out) {
             double f = forward[i] - mf, l = left[i] - ml, ex = x[i] - mx - f * c + l * s, ey = y[i] - my - f * s - l * c;
-            fit += (ex * ex + ey * ey) / used;
+            fit += (ex * ex + ey * ey) / n;
         }
-        fit = Math.sqrt(fit);
-        if (used >= 3 && wide >= 4) heading = h;
+        return new double[]{n >= 3 && wide >= 4 ? h : Double.NaN, Math.sqrt(fit)};
     }
 
     /** How far the tags as seen are from the pattern they have on the hive (in, about its middle). The real camera: 0.18 to 0.43. */

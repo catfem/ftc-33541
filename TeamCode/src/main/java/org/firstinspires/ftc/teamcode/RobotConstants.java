@@ -131,7 +131,7 @@ public class RobotConstants {
     /**
      * The prediction the pods are weighed against (subsystems/PositionBlend): what the drive does with full power at
      * 12 V (in/s) before friction, how quickly it gets there (s), and the power that friction eats. Fitted to the real
-     * drives of 22 Dec with the aluminium robot (12 kg); it follows a changed robot by itself, per run. false = pods alone.
+     * drives of 22 Dec with the aluminium robot (11.35 kg); it follows a changed robot by itself, per run. false = pods alone.
      */
     public static boolean ODO_PREDICT = true;
     public static double ODO_PREDICT_FORWARD_IPS = 71, ODO_PREDICT_FORWARD_LAG_S = 0.305, ODO_PREDICT_FORWARD_FRICTION = 0.15;
@@ -169,6 +169,8 @@ public class RobotConstants {
     public static double LL_GAIN = 0.10, LL_HEADING_GAIN = 0.0004, LL_HEADING_FIRST = 600;
     /** The first pictures must agree with each other. The place is the camera's; the start spot's heading is kept if it is within this (deg) of the camera's. */
     public static int LL_FIRST = 15;
+    /** So many (~2 s) before the camera alone decides, against the start spot or the gyro's heading: a flipped tag stays flipped for a while. */
+    public static int LL_ALONE = 100;
     public static double LL_START_IN = 5, LL_START_DEG = 12;
     /** Auto: the camera may move the start by this much (in, deg). More = wrong spot or wrong alliance: not used, the Driver Station says so. */
     public static double LL_AUTO_IN = 12, LL_AUTO_DEG = 15;
@@ -180,6 +182,11 @@ public class RobotConstants {
      */
     public static int LL_SURE_TAGS = 2;
     public static double LL_SURE_FIT_IN = 0.8, LL_SURE_DEG = 12, LL_SURE_HIGH_IN = 1.5, LL_SURE_STEADY_IN = 1.5, LL_SURE_OUTSIDE_IN = 6;
+    /**
+     * THE FLIP (HiveTags.leaveOut): a flat tag fits two poses, and the camera may take the wrong one. The tags are this well (in) on one line, or
+     * one of them is wrong and left out; and this far (in) from what the others say, facing as the gyro says, it is left out too.
+     */
+    public static double LL_TAG_LINE_IN = 0.45, LL_TAG_OFF_IN = 1.5;
     /** Off by more than this (in): not believed, until so many pictures in a row say so. */
     public static double LL_JUMP_IN = 8;
     public static int LL_AGAIN = 25;
@@ -773,8 +780,7 @@ public class RobotConstants {
      * the next pollen then stays back. 19 Dec test (39 bursts): the supply stopped a median 61 ms
      * after the touch and 28 of 105 pollen 2-4 came in during the hold anyway (they left ~4100-4330,
      * IN 52%; held ones IN 66%); when it happened to stop within 40 ms, 1 of 19 did, and the pollen
-     * being shot still went IN 13 of 14. Replayed on the real logs: 173 of 183 touches flagged, a
-     * median 18 ms (up to ~80) before the sure hit, 3 false flags in ~105 bursts.
+     * being shot still went IN 13 of 14. How sure the flag is: see SHOT_TOUCH_ON_RPM.
      */
     public static boolean POLLEN_EARLY_STOP = true;
     /** Early stop and no sure hit within this (s): not a pollen, the supply runs on. */

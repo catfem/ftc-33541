@@ -30,6 +30,17 @@ class CameraSim {
     boolean camera = true;
     /** This share of the pictures is bad. */
     double badShare = 0;
+    /** It sees only one tag of every cell. */
+    boolean onlyOne = false;
+    /**
+     * This share of the time one tag of every cell is read 2 to 12 in too near or too far, for 1.5 s: a flipped tag (two poses fit a flat
+     * plate), or a corner covered by a pollen. And this share of the tags can't be seen at all, others every 0.7 s.
+     */
+    static double stuckShare = 0, coverShare = 0;
+    private final Random faults;
+    private double stuckUntil = 0, coverUntil = 0, stuckBy = 0;
+    private int stuckTag = -1;
+    private final boolean[] covered = new boolean[4];
     private final double[] wander = new double[HiveTags.LAST + 1];
     /** When each hive tips (s), 1.5 s long: red, blue. */
     double[] tipsAt = {1e9, 1e9};
@@ -43,6 +54,7 @@ class CameraSim {
 
     CameraSim(long seed) {
         random = new Random(seed);
+        faults = new Random(seed * 13 + 5);
         pitchOff = 1.8 + 0.4 * random.nextGaussian();
         scale = 1.02 + 0.005 * random.nextGaussian();
         for (int id = HiveTags.FIRST; id <= HiveTags.LAST; id++) wander[id] = WANDER_IN * random.nextGaussian();
@@ -80,8 +92,17 @@ class CameraSim {
         if (Math.hypot(vx, vy) > RobotConstants.LL_MAX_SPEED_IPS || Math.abs(w) > RobotConstants.LL_MAX_TURN_RADPS) return;
         tags.clear();
         double late = DELAY_ERROR_S * random.nextGaussian(), rx = x - vx * late, ry = y - vy * late, rh = h - w * late;
-        boolean bad = random.nextDouble() < badShare, single = bad && random.nextBoolean();
+        boolean bad = random.nextDouble() < badShare, single = bad && random.nextBoolean() || onlyOne;
         int wrongOne = random.nextInt(4), added = 0;
+        if (t > stuckUntil) {
+            stuckUntil = t + 1.5;
+            stuckTag = faults.nextDouble() < stuckShare ? faults.nextInt(4) : -1;
+            stuckBy = (faults.nextBoolean() ? 1 : -1) * (2 + 10 * faults.nextDouble());
+        }
+        if (t > coverUntil) {
+            coverUntil = t + 0.7;
+            for (int i = 0; i < 4; i++) covered[i] = faults.nextDouble() < coverShare;
+        }
         double wrongBy = (random.nextBoolean() ? 1 : -1) * (3 + 17 * random.nextDouble());
         double c = Math.cos(rh), s = Math.sin(rh), p = Math.toRadians(PITCH + pitchOff), a = Math.toRadians(PITCH), yaw = Math.toRadians(yawOff);
         for (int id = HiveTags.FIRST; id <= HiveTags.LAST; id++) {
@@ -95,12 +116,13 @@ class CameraSim {
             double fy = f * Math.cos(yaw) + l * Math.sin(yaw), ly = -f * Math.sin(yaw) + l * Math.cos(yaw);
             double z = fy * Math.cos(p) + u * Math.sin(p), v = -fy * Math.sin(p) + u * Math.cos(p);
             if (z < 5 || Math.toDegrees(Math.atan2(Math.abs(v), z)) > HALF_V || Math.toDegrees(Math.atan2(Math.abs(ly), z)) > HALF_H) continue;
-            if (single && added > 0) continue;
+            if (single && added > 0 || covered[(id - HiveTags.FIRST) % 4]) continue;
             added++;
             int first = id - (id - HiveTags.FIRST) % 4;
             double mean = (wander[first] + wander[first + 1] + wander[first + 2] + wander[first + 3]) / 4;       // together they stay
             double k = scale * (1 + Math.pow(far / 64, 2) * (NOISE_IN * random.nextGaussian() + wander[id] - mean) / far);
             if (bad && (single || (id - first) == wrongOne)) k *= 1 + wrongBy / far;
+            if ((id - first) == stuckTag) k *= 1 + stuckBy / far;
             z *= k; v *= k; ly *= k;
             // and what its page's numbers make of it
             tags.add(id, z * Math.cos(a) - v * Math.sin(a) + LENS_AHEAD, ly, z * Math.sin(a) + v * Math.cos(a) + LENS_UP);

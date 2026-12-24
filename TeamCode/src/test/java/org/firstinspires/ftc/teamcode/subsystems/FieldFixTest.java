@@ -24,7 +24,10 @@ public class FieldFixTest {
     private static final double CELL_X = SimShotDatabase.CELL_OFFSET_IN, CELL_Y = SimShotDatabase.RED_INIT_Y;
 
     @Before
-    public void nothingLearned() { FieldFix.forgetLearned(); }
+    public void nothingLearned() {
+        FieldFix.forgetLearned();
+        CameraSim.stuckShare = CameraSim.coverShare = 0;
+    }
 
     /** The real camera, 23 Dec 2026, middle of 40 pictures: {id, ahead, left, up} in metres from the robot's turning point. */
     private static HiveTags real() {
@@ -138,6 +141,8 @@ public class FieldFixTest {
             s.y = 5;
             s.h = Math.atan2(CELL_Y - 5, CELL_X - 50) + 0.1;
             for (int i = 0; i < 60; i++) s.step(0, 0, 0);
+            assertFalse("the camera alone: not after a short look", s.fix.isOnField());
+            for (int i = 0; i < 90; i++) s.step(0, 0, 0);
             double[] e = s.wrong(CELL_X, CELL_Y);
             assertTrue(s.fix.isOnField());
             assertNotNull(s.fix.getElsewhere());
@@ -177,7 +182,7 @@ public class FieldFixTest {
         for (int seed = 0; seed < 20; seed++) for (double off : new double[]{2.5, 4, 9}) {
             CameraSim s = putDown(seed, off, 0);
             if (off < 5) s.fix.setStart(new FieldStart(64.05, -12.75, Math.PI), seed % 2 == 0);     // Auto and TeleOp
-            for (int i = 0; i < 60; i++) s.step(0, 0, 0);
+            for (int i = 0; i < (off < 5 ? 60 : 150); i++) s.step(0, 0, 0);
             assertTrue(s.fix.isOnField());
             assertEquals("seed " + seed + ", " + off + " in off the wall", s.x, s.pose()[0], 0.6);
             if (off < 5) assertEquals(off, s.fix.getMoved()[0], 2.6);                              // sideways too: the heading is the start's
@@ -234,7 +239,7 @@ public class FieldFixTest {
         assertEquals(64.05, s.pose()[0], 0.6);
     }
 
-    /** One tag, a pattern that doesn't fit, tags at another height, a place outside the field: nothing moves. */
+    /** One tag, a pattern that doesn't fit (two tags wrong: one alone is left out), tags at another height, a place outside the field: nothing moves. */
     @Test
     public void whatItIsNotSureOfDoesNotCount() {
         double[][] seen = {{31, 53.39, 1.93, 49.21}, {32, 53.66, -3.70, 49.49}, {30, 52.48, 5.63, 48.43}, {33, 53.46, -7.48, 49.37}};
@@ -243,22 +248,77 @@ public class FieldFixTest {
         double x = fix.getX(), y = fix.getY(), rot = fix.getRot();
         assertNull(fix.getDoubt());
         for (int kind = 0; kind < 4; kind++) {
-            HiveTags tags = new HiveTags();
-            tags.clear();
-            for (int i = 0; i < (kind == 0 ? 1 : 4); i++)
-                tags.add((int) seen[i][0], seen[i][1] + (kind == 1 && i == 2 ? 6 : 0) + (kind == 3 ? 15 : 3), seen[i][2], seen[i][3] + (kind == 2 ? 2 : 0));
-            assertTrue(tags.solve() > 0);
-            for (int i = 0; i < 100; i++) assertFalse(fix.picture(tags, 0, 0, 0, false));
+            for (int k = 0; k < 100; k++) {
+                HiveTags tags = new HiveTags();
+                tags.clear();
+                for (int i = 0; i < (kind == 0 ? 1 : 4); i++)
+                    tags.add((int) seen[i][0], seen[i][1] + (kind == 1 && i % 2 == 0 ? 6 : 0) + (kind == 3 ? 15 : 3), seen[i][2], seen[i][3] + (kind == 2 ? 2 : 0));
+                assertTrue(tags.solve() > 0);
+                assertFalse(fix.picture(tags, 0, 0, 0, false));
+            }
             assertNotNull("" + kind, fix.getDoubt());
             assertArrayEquals(new double[]{x, y, rot}, new double[]{fix.getX(), fix.getY(), fix.getRot()}, 0);
         }
         assertEquals(400, fix.getUnsure());
     }
 
+    /** A flat tag fits two poses: when the camera takes the wrong one, the tag looks too near or too far. The other three say so. */
+    @Test
+    public void aFlippedTagIsLeftOut() {
+        double[][] seen = {{31, 53.39, 1.93, 49.21}, {32, 53.66, -3.70, 49.49}, {30, 52.48, 5.63, 48.43}, {33, 53.46, -7.48, 49.37}};
+        for (int wrong = 0; wrong < 4; wrong++) for (double by : new double[]{-0.2, -0.1, -0.06, 0.06, 0.1, 0.2}) {
+            FieldFix.forgetLearned();
+            FieldFix fix = new FieldFix();
+            for (int i = 0; i < 60; i++) fix.picture(real(), 0, 0, 0, true);
+            double x = fix.getX(), y = fix.getY(), rot = fix.getRot();
+            for (int i = 0; i < 100; i++) {
+                HiveTags tags = new HiveTags();
+                tags.clear();
+                for (int k = 0; k < 4; k++) { double q = k == wrong ? 1 + by : 1; tags.add((int) seen[k][0], q * seen[k][1], q * seen[k][2], q * seen[k][3]); }
+                assertEquals(4, tags.solve());
+                assertTrue(fix.picture(tags, 0, 0, 0, false));
+                assertEquals(3, tags.getUsed());
+            }
+            assertEquals(wrong + " by " + by, 0, Math.hypot(fix.getX() - x, fix.getY() - y), 0.7);              // (with it: up to 2.7)
+            assertEquals(0, Math.toDegrees(fix.getRot() - rot), 0.6);
+        }
+    }
+
+    @Test
+    public void twoTagsThatDisagreeDoNotCount() {
+        FieldFix fix = new FieldFix();
+        for (int i = 0; i < 60; i++) fix.picture(real(), 0, 0, 0, true);
+        for (double by : new double[]{0, 0.05}) {
+            HiveTags tags = new HiveTags();
+            tags.clear();
+            tags.add(31, 53.39, 1.93, 49.21);
+            tags.add(32, (1 + by) * 53.66, (1 + by) * -3.70, (1 + by) * 49.49);
+            assertEquals(2, tags.solve());
+            assertEquals(by == 0, fix.picture(tags, 0, 0, 0, false));
+            if (by > 0) assertTrue(fix.getDoubt(), fix.getDoubt().contains("one of the 2 tags is wrong"));
+        }
+    }
+
+    /** One tag flipped for 1.5 s at a time, most of the time, and tags covered: before 24 Dec it stood up to 20 in and 28 deg wrong. */
+    @Test
+    public void flippedTagsDoNotSwingTheRobot() {
+        CameraSim.stuckShare = 0.8;
+        CameraSim.coverShare = 0.3;
+        double[] e = CameraSim.standing(60, 0);
+        assertTrue("place " + e[1] + " in", e[1] < 5);
+        assertTrue("heading " + e[3] + " deg", e[3] < 6);
+        double[][] start = CameraSim.startErrors(60, 4, 0, 1.5);
+        assertTrue("start " + start[2][2] + " deg", start[2][2] < 8);
+        CameraSim.stuckShare = 0.5;
+        CameraSim.coverShare = 0;
+        double[] shots = CameraSim.all(100, true);
+        assertTrue(shots[1] + " in, " + shots[4] + " deg", shots[1] < 1 && shots[4] < 2.5);
+    }
+
     @Test
     public void unsureFromTheStartTheSpotCounts() {
         CameraSim s = new CameraSim(7);
-        s.badShare = 1;
+        s.onlyOne = true;
         for (int i = 0; i < 200; i++) s.step(0, 0, 0);
         assertFalse(s.fix.isOnField());
         assertTrue("" + s.fix.getUnsure(), s.fix.getUnsure() > 100);
