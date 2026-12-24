@@ -667,7 +667,7 @@ public class BurstController {
             if (learnTook) adjust.pollenTook(detector.getTook());
             learnTook = false;
         }
-        if (burstActive && hits > 0 && SHOT_REAL_SHARE > 0 && detector.getLost() < SHOT_REAL_SHARE * adjust.getTakes()) uncount();
+        if (burstActive && hits > 0 && SHOT_REAL_SHARE > 0 && detector.getLost() < SHOT_REAL_SHARE * POLLEN_TAKES_RPM) uncount();
         double[] seen = detector.powerSeen(now);
         adjust.wheel(now, !feeding && !burstActive && !detector.isInContact() && now - lastHit > 0.2 && now - lastFeedTime > 0.2,
                 read, seen[1], seen[2], model);

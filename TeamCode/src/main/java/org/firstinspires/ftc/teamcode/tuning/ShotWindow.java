@@ -468,8 +468,8 @@ public class ShotWindow {
         }
         int n = (int) ((hi(tag) - lo(tag) + 200) / PLAN_STEP) + 1;
         double[][] speed = new double[4][n], ln = new double[4][n];
-        double[][][] wait = new double[4][n][n];             // s from pollen k-1 at speed j to pollen k at speed i
-        double[] start = new double[n];
+        // from pollen k-1 at speed j to pollen k at speed i: tau x (start[k-1][j] - end[k][i]) s, never less than 0
+        double[][] start = new double[4][n], end = new double[4][n];
         double lost = Math.exp(feedS / tau) - 1;
         for (int k = 0; k < 4; k++) {
             double max = Math.min(k == 0 ? maxStart : maxRest, topRpm - 50), low = Math.min(lo(tag) - shiftOf(k) - 100, max);
@@ -478,17 +478,17 @@ public class ShotWindow {
                 ln[k][i] = Math.log(Math.max(1e-9, chanceIn(tag, speed[k][i], k, narrower)));
                 if (k == 0) continue;
                 // the supply may start when the flywheel is here; full power from a to b takes tau x ln((top - a) / (top - b))
-                double there = speed[k][i] + (speed[k][i] - feedTop) * lost, end = Math.log(Math.max(20, topRpm - there));
-                for (int j = 0; j < n; j++) wait[k][i][j] = Math.max(0, tau * (start[j] - end));
+                double there = speed[k][i] + (speed[k][i] - feedTop) * lost;
+                end[k][i] = Math.log(Math.max(20, topRpm - there));
             }
-            for (int i = 0; i < n; i++) start[i] = Math.log(topRpm - speed[k][i] + POLLEN_TAKES_RPM);
+            for (int i = 0; i < n; i++) start[k][i] = Math.log(topRpm - speed[k][i] + POLLEN_TAKES_RPM);
         }
         // More weight on the time = faster and less sure: the most weight that still keeps enough of the chance.
-        int[] best = path(ln, wait, SURE);
+        int[] best = path(ln, start, end, tau * SURE);
         double enough = chance(ln, best) + Math.log(1 - BURST_GIVE_UP), a = SURE, b = HURRY;
         for (int t = 0; t < 8; t++) {
             double weight = t == 0 ? b : Math.sqrt(a * b);
-            int[] p = path(ln, wait, weight);
+            int[] p = path(ln, start, end, tau * weight);
             if (chance(ln, p) >= enough) { best = p; a = weight; } else b = weight;
         }
         for (int k = 0; k < 4; k++) sp[k] = speed[k][best[k]];
@@ -502,19 +502,28 @@ public class ShotWindow {
         return ln[0][path[0]] + ln[1][path[1]] + ln[2][path[2]] + ln[3][path[3]];
     }
 
-    /** The 4 speeds with the highest  ln(chance that all 4 go in) - weight x seconds. */
-    private static int[] path(double[][] ln, double[][][] wait, double weight) {
+    /**
+     * The 4 speeds with the highest  ln(chance that all 4 go in) - weight x seconds. A faster pollen k-1 leaves less to win back: from
+     * speed j = free on there is no wait at all. So one pass each way finds the best j for every i (this runs in the drive loop).
+     */
+    private static int[] path(double[][] ln, double[][] start, double[][] end, double weight) {
         int n = ln[0].length;
         int[][] from = new int[4][n];
+        int[] waits = new int[n], none = new int[n];         // the best j up to here if it waits, from here on if it doesn't
         double[] score = ln[0];
         for (int k = 1; k < 4; k++) {
-            double[] next = new double[n];
-            for (int i = 0; i < n; i++) {
+            double[] s = start[k - 1], next = new double[n];
+            for (int j = 1; j < n; j++) waits[j] = score[j] - weight * s[j] > score[waits[j - 1]] - weight * s[waits[j - 1]] ? j : waits[j - 1];
+            none[n - 1] = n - 1;
+            for (int j = n - 2; j >= 0; j--) none[j] = score[j] >= score[none[j + 1]] ? j : none[j + 1];
+            for (int i = 0, free = 0; i < n; i++) {
+                while (free < n && s[free] > end[k][i]) free++;
                 double best = -Double.MAX_VALUE;
-                for (int j = 0; j < n; j++) {
-                    double s = score[j] - weight * wait[k][i][j];
-                    if (s > best) { best = s; from[k][i] = j; }
+                if (free > 0) {
+                    int j = from[k][i] = waits[free - 1];
+                    best = score[j] - weight * (s[j] - end[k][i]);
                 }
+                if (free < n && score[none[free]] > best) best = score[from[k][i] = none[free]];
                 next[i] = best + ln[k][i];
             }
             score = next;

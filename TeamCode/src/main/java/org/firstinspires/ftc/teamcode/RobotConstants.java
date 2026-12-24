@@ -854,7 +854,7 @@ public class RobotConstants {
     /** The same when the supply has not run far enough to bring another one: only clearly two. */
     public static double SHOT_NEXT_SURE_RPM = 220;
     /**
-     * 60 ms after a hit the flywheel must have lost at least this share of what a pollen takes, or it was no pollen and the count goes back
+     * 60 ms after a hit the flywheel must have lost at least this share of what a pollen normally takes, or it was no pollen and the count goes back
      * (14 real logs of 23-24 Dec 2026: 564 real pollen lost 187 rpm or more, most of 59 false hits under 150: the reading jitters by 34 rpm). 0 = every hit counts.
      */
     public static double SHOT_REAL_SHARE   = 0.55;
