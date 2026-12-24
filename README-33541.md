@@ -687,7 +687,7 @@ how many went IN is not known. "4 hits" below = 4 pollen left the flywheel.
   had seen the tags for 18 s in short looks.
 - **15:08, still without the camera:** also a wrong INIT spot. The walls had pulled the robot back by 33 in, then the wall fix gave up (as it should on a field without walls)
   and the robot thought it was outside of the field for the rest of that run.
-- **No wobble when standing:** 670 looks of 2 s, the heading moves 0.0 deg in most and less than 0.4 deg in 9 of 10 of the long runs.
+- **No wobble when standing:** 582 looks of 2 s with the new build, the heading moves 0.0 deg in most and less than 0.4 deg in 9 of 10 of the long runs.
 
 ### Where the burst time goes (19 Dec evening, old cross-bar, 4/4 tune)
 
