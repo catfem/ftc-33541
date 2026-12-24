@@ -651,7 +651,8 @@ change from the speed at the wall (robot centre to opening; middle of `SimShotDa
 
 (Until 25 Dec, with 68°: 28 in +300, 30 in +154, 32 in +44, 36 in −56, 40 in −72. Those shots overshot.)
 
-The burst uses `aim = wall aim + table(distance, angle) + learned(distance)` for every pollen. How sure
+The burst uses `aim = wall aim + table(distance, angle) + learned(distance)` for every pollen. Since 25 Dec a report from place q moves place p at most by
+`own(q) · min(1, near(p,q)² / 0.72)`, where own(q) is how far q itself moved and `near = exp(−(Δr²/6² + Δβ²/25²)/2)`. How sure
 the table is, by distance: `SimShotDatabase.UNSURE` (±70 rpm or better from 36 to 48 in, ±140 at 30 in, ±190 at 28 in, ±260 at 26 in). Closer than 26 in the best speed gets fewer than 2 of 4 in.
 A second, separately written flight check (RK4) agreed on 484 of 486 test shots (22 Dec, before the bounces).
 

@@ -8,26 +8,27 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 ## Newest, NOT on the robot yet: autos with 2 and 3 tips (25 Dec)
 
 - **33541 Auto has two more:** "2 tips + park" (48 points, 18-21 s) and "3 tips" (63 points, needs all 30 s). Our robot alone, red and blue. README "2 and 3 tips".
-- **Simulated only, 318 tests.** 2 tips: 6 of 6 simulated robots, about 9 s left. 3 tips: 3 of 6 make the third in time, and only if every shot of the preload and 7 of 8 after it go in.
+- **Simulated only, 321 tests.** 2 tips: 6 of 6 simulated robots, about 9 s left. 3 tips: 3 of 6 make the third in time, and only if every shot of the preload and 7 of 8 after it go in.
 - **The shots decide:** tip 1 needs all 4 preloaded in, the reported bursts of 25 Dec did that 3 times of 10.
 - **New for every auto:** it leaves a loading place as soon as the color sensor has counted 4, the intake runs on while driving if it has fewer, and it should start ~0.5 s sooner
   (the shooter's tables are read at INIT, not after START).
 - **Never tried:** loading at a flower in Auto, picking up the pollen that fell out of the hive.
 - **Try it first:** "2 tips + park" at half speed (Y), no balls, a hand on STOP. Then "Tip + garden + park" at full speed (it uses the new loading too), then 2 tips with pollen.
-- On branch `claude/hive-tip-autos-91922f`, on top of the section below, so installing it installs both.
+- On branch `claude/hive-tip-autos-91922f`, on top of what is on the robot now (section below), so installing it takes nothing away.
 
-## Also NOT on the robot yet: shots off the wall, shooting while driving (25 Dec)
+## On the robot since 25 Dec 06:56, not tried yet: shots off the wall, shooting while driving
 
 - **Why:** the version below ran on 25 Dec 05:17-05:30 (21 full bursts, 12.2-12.75 V). 10 reported: all 4 in 3 of 10, pollen 24 of 40, 11 LOW, 5 HIGH. Off the wall it overshot, while driving it was wild.
 - **Off the wall:** the speed table assumed a 68 degree launch, the reports fit about 71. At 28 in it now shoots about 4180 rpm instead of 4620, at 36 in 4100 instead of 4230. The wall's speed stays the learned one.
 - **LOW can mean too fast** (top edge, drops in front): the learning now knows. The team can help: such a pollen is HIGH on gamepad 2.
 - **Driving is slow while pollen are left** (trigger held, shooter on): 16 in/s, 12 on a weak battery (`SHOT_WALK_MAX_IPS`, `SHOT_WALK_MAX_WEAK_IPS`, 0 = off). Asked for by the team. Simulated all 4 in: 12.0 V 66 -> 89 %, 13.2 V 73 -> 96 %, bursts 0.2-0.3 s shorter.
 - **The learning was kept** (both files on the hub, last report 05:29). The new version goes on with them.
-- **Simulated and fitted only, 315 tests.** README "The first runs of it".
+- **A report can't move another distance more than its own** (it did: 36 in moved 28 in by -540 rpm, now -98). The wall is only taught from about 42-52 in.
+- **Simulated and fitted only, 318 tests.** README "The first runs of it".
 - **Try it first:** full battery (13.5 V or more at rest). 5 bursts at the wall, 5 at about 36 in, 5 at about 28 in, standing, **each reported**. Then slowly across while shooting.
 - **Known, not changed:** back flat on the wall the position reads about 2 in too close to the hive. The learned part takes that up.
 
-## On the robot since 25 Dec 04:58: 4 of 4 more often
+## Before it (25 Dec 04:58, still in it): 4 of 4 more often
 
 - **Simulated, all 4 in, build before (`8da4dca`) -> now:** 12.0 V 36 -> 84 %, 12.2 V 53 -> 90, 12.4 V 62 -> 92, 12.8 V 78 -> 97, 13.2 V 80 -> 96, 13.6 V 78 -> 98, 13.9 V 47 -> 97 %.
   A burst standing takes 0.03-0.13 s longer from 12.8 V up (0.3 s at 12.4 V, 0.6 s at 12.0 V); while driving it is 0.15 s shorter. Table and reasons: README "4 of 4 more often".
@@ -44,7 +45,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 
 ## In one minute
 
-- **On the robot now:** commit `22970db` (branch `team33541-auto-calibration`), installed 25 Dec 04:58 (hub and laptop file identical, md5 359e6321), ran 25 Dec 05:17-05:30. Not pushed. Before it: `8da4dca` (24 Dec 18:44, md5 1a59ce12), `89e6866` (18:16, never run), `d8c2ccc` (15:48), which was `8720289` (15:04) with both flower arms down at 0.66; `4eaafb4` (15:44, one TeleOp run) had them at 0.63.
+- **On the robot now:** commit `64da183` (branch `team33541-auto-calibration`), installed 25 Dec 06:56 (hub and laptop file identical, md5 9b014a5d), no OpMode run with it yet. Not pushed. The learned files stayed as they were. Before it: `22970db` (04:58, md5 359e6321), ran 25 Dec 05:17-05:30. Before it: `8da4dca` (24 Dec 18:44, md5 1a59ce12), `89e6866` (18:16, never run), `d8c2ccc` (15:48), which was `8720289` (15:04) with both flower arms down at 0.66; `4eaafb4` (15:44, one TeleOp run) had them at 0.63.
 - **`limelight` is in the robot configuration since 24 Dec 15:22, and the camera works.** Logs of 24 Dec 14:00-15:49 pulled and read (README "The first real runs with it"):
   - **The battery was never charged:** 13.46 V at 14:09, 11.3 V at 15:49, 7.8 V under load. That is why the shots were slow. Charge it before judging the new shooter.
   - Two runs started with a **wrong INIT spot** (15:08, 15:48). With the camera: stand still for 2-3 s in front of the hive after START, it puts the robot right.
