@@ -35,6 +35,7 @@ far past its range (`BallServos`).
 | Right stick (left-right) | Turn. Let go: the robot holds its heading |
 | back (share) | "Forward here": field-centric forward = the way the robot faces now |
 | Left stick held down 0.5 s | Standing flat against a wall: sets the position to that wall (rumble), see [position](#drive-position-and-battery-20-dec-2026) |
+| Left stick held down 0.5 s at INIT | Its back stands flat on the wall and the camera has it somewhere else (camera moved): sets the camera by the wall. Also in Auto |
 | dpad left | Field-centric on / off (off = robot-centric, as before) |
 | dpad right | Counter hit on / off: standing still, hit from any side, the robot drives and turns back to its spot (driving is the driver's) |
 | Left bumper (hold) | Slow drive (`DRIVE_SLOW_SCALE` 35%), for lining up a shot |
@@ -1174,21 +1175,36 @@ stands on the field from the AprilTags under the hive's raised cell (`subsystems
 light, maps and Auto all use it. Simulated and checked against 187 real pictures of our camera; **not driven with yet**.
 - **The tags move when the hive tips**, so FIRST calls them unsuitable for the field position, and a field map is wrong after a tip.
   But a cell only has two places. The code tells from the tags' height whether the cell is up (49.9 in) or down (35.6 in) and so knows where
-  each tag is; more than 3 in from both (`LL_HEIGHT_IN`) = tipping, not used. It doesn't use the Limelight's own field position or map.
-- **At INIT** it needs 15 pictures (0.3 s). With the back on the wall, facing a hive, the start's heading is kept (straighter than the tags can
-  tell), that hive is the alliance's (gamepad 2 right stick click: the other), and the camera's distance is set to the wall's: the tuned
-  speed at the wall stays as it is. Anywhere else the tags say where the robot is, no INIT spot needed.
-- **While driving** each picture (~48 a second, below 30 in/s and 1 rad/s) takes 10 % of the difference (`LL_GAIN`). The heading stays the gyro's
-  (1 %): one picture's heading is only good to 1.7 deg, its place to 0.1 in. More than 8 in off is believed after 25 pictures in a row.
-- **Auto** only uses it if it agrees with the auto's start spot (5 in, 8 deg). If not, the screen says so: wrong spot or wrong alliance.
+  each tag is. It doesn't use the Limelight's own field position or map.
+- **The camera is trusted for the starting point (24 Dec, simulated only).** The pods need one, the camera doesn't. At INIT 15 pictures (0.3 s) that agree with each other say
+  where the robot stands, not the INIT spot. The Driver Station says so if that is 2 in or more from the spot. Facing a hive with the back on the wall, that hive is
+  the alliance's (gamepad 2 right stick click: the other).
+- **Not sure = not used.** The pods go on alone from the last sure place (or from the start spot) when: it sees only one tag; the tags don't fit their pattern on the hive
+  (0.8 in; real pictures 0.18 to 0.43); they look turned by more than 12 deg against the gyro; they are 1.5 in higher or lower than they were at the wall (the hive tips, or the camera
+  moved in its mount); the first pictures don't agree; or it would put the robot outside the field. The Camera line says "NOT SURE, so not used" and why. `LL_SURE_*`.
+- **The heading stays the gyro's.** The real camera's place was steady to 0.15 in, but its heading wandered from -7 to +3.6 deg within 15 s with the robot standing still, and
+  averaging doesn't help. So the start spot's heading is kept unless the camera is more than 12 deg away from it, and then a long average corrects it
+  (`LL_HEADING_FIRST`, `LL_HEADING_GAIN`). Until 24 Dec the robot's heading followed that wandering within 2 s.
+- **The camera's own error** is learned at INIT with the back flat on the wall and kept in `33541_camera.txt`. On 23 Dec it had the robot 2.4 in inside the wall. Beyond the wall can't be:
+  that is the camera's error. Up to 1.5 in off the wall changes it a little, further off nothing: the robot isn't at the wall then.
+  **Camera taken off, turned, or its page's numbers changed?** INIT flat on the wall, then **hold gamepad 1's left stick down 0.5 s** (TeleOp or Auto, before START): it is set by the wall again.
+- **While driving** each sure picture (~48 a second, below 30 in/s and 1 rad/s) takes 10 % of the difference (`LL_GAIN`). More than 8 in off is believed after 25 pictures in a row.
+- **Auto** starts from where the camera sees the robot, up to 12 in and 15 deg from the auto's spot (`LL_AUTO_IN`, `LL_AUTO_DEG`), and drives to its path from there. Further off: wrong spot or
+  wrong alliance, the screen says so and the camera isn't used. On the way sure pictures count as in TeleOp (before: nothing over 8 in); more than 18 in off the path it stops, as before.
+  Simulated: all ready autos, red and blue, from 10 in and 14 deg beside their spot: all get there, all bursts aimed.
 - **Walls** correct again 1 s after the last picture with tags.
 - **It sees** the raised cell from about 30 to 54 in, facing it. From the low end of a hive no tags can be seen; then the pods go on alone.
-- Simulated matches (`CameraSim`, 6 shots each, assumed pod, gyro and camera errors), 95 % of the shots better than:
+- Simulated (`CameraSim`; since 24 Dec with the real camera's errors: 2.4 in too far, wandering heading; the pods', the gyro's and the bad pictures are assumed).
+  300 robots, middle / 95 %:
 
-  | | distance | direction |
+  | | before | camera trusted |
   |---|---|---|
-  | pods alone | 4.1 in | 6.4 deg |
-  | with the camera | 0.7 in | 1.7 deg (mostly the camera sitting 1 deg turned, assumed) |
+  | Put down 0 to 4 in off the wall: distance from the wall wrong by | 1.9 / 3.7 in | 0.4 / 1.3 in |
+  | ... sideways (mostly the heading, up to 4 deg crooked), after 15 s at INIT | 1.9 / 5.2 in | 1.0 / 3.0 in |
+  | Standing 19 s at the hive: heading wrong by (95 % / worst) | 3.6 / 6.3 deg | 1.6 / 3.2 deg |
+  | 6 shots a match: distance wrong by (95 % / worst) | 0.8 / 2.8 in | 0.8 / 1.3 in |
+  | ... direction (95 % / worst) | 1.9 / 3.2 deg | 1.9 / 3.3 deg |
+  | pods alone, for comparison: distance, direction (95 %) | 4.1 in, 6.3 deg | |
 - **It rests between OpModes** (`subsystems/CameraRest`, 23 Dec: it was over 80 C and its mount is PLA, soft from about 60 C). While no OpMode runs, also right
   after the robot is turned on, the Limelight skips 100 pictures after each one (`LL_REST_SKIP`, its own "throttle" setting; 0 = never rests). At INIT
   it works fully again; aiming is the same. It does NOT rest while INIT waits for START. The robot never waits for it. **Tested with a fake Limelight only:**
@@ -1200,7 +1216,7 @@ light, maps and Auto all use it. Simulated and checked against 187 real pictures
   Right 0, Up 0.212, Roll 180, Pitch 57, Yaw 0. If every aimed shot goes to one side, LL Yaw is the number to turn.
 - **`tools/limelight/33541_biobuzz.fmap`** is a map for the Limelight's own page (there is no official one), made by `make_fmap.py`, with all four cells
   up. The robot doesn't need it. Another team's map has the same places for its one cell (1.3 mm).
-- Log: `cam_x`, `cam_y`, `cam_deg`, `cam_high`, `cam_tags`, `on_field`. With `on_field` 1, x and y are the place on the field, not from INIT.
+- Log: `cam_x`, `cam_y`, `cam_deg`, `cam_high`, `cam_tags` (below 0: seen, but not sure), `on_field`. With `on_field` 1, x and y are the place on the field, not from INIT.
 
 **Driving (control/DriveAssist).**
 - **Field-centric.** A full stick is still full speed. At 45° to its own axes a mecanum can only do
@@ -1857,6 +1873,7 @@ The settings are saved on the hub in `/sdcard/FIRST/settings/`:
 - `33541_shooter_window_dec19b.txt`: the reports made with the new cross-bar (`SHOT_WINDOW_BUILD = "dec19b"`)
 - `33541_shot_places.txt`: the reports from away from the wall, with the place and the speed (the old `33541_shot_distance.txt` is no longer read)
 - `33541_odometry.txt`: the odometry setup
+- `33541_camera.txt`: the camera's own error, learned at the wall at INIT
 - `33541_calibration.txt`, `33541_before_calibration.txt`: Auto Calibrate, and the numbers from before it
 
 The learned state from 17 Dec is backed up in `backups/v17dec-learned/`.
@@ -1936,7 +1953,7 @@ mirrored, everything would look right to the robot.
 | Pod counts per mm (`ODO_TICKS_PER_MM`) | drives 48 in out, **you measure with a tape** | both |
 | Color sensor (`COLOR_BALL_IN`) | nothing in front, then a pollen | both |
 | Gate and flower arms (`BALLIN_BRAKE`, `BALLIN_OPEN`, `FLOWER_*_DOWN`) | you move the servo in steps of 0.01 and look. Gate never above 0.25, arms never further down than on 22 Dec | you |
-| Camera mount | nothing to do: every INIT with the back on the wall already corrects it (see "Limelight: the hive's tags") | robot |
+| Camera mount | nothing to do: INIT with the back flat on the wall learns it; after moving the camera hold gamepad 1's left stick down there (see "Limelight: the hive's tags") | robot |
 
 ### What stays by hand, and why
 

@@ -88,9 +88,9 @@ public class FieldFixTest {
             tags.clear();
             tags.add(35, 60 - at[0], 0, at[2]);
             boolean used = tags.solve() > 0;
-            if (Math.abs(deg) < 15) assertFalse(deg + " deg", used);
+            if (Math.abs(deg) < 8) assertFalse(deg + " deg", used);                        // and FieldFix wants the height it knows
             if (Math.abs(deg) >= 25) assertTrue(deg + " deg", used);
-            if (used) assertEquals(deg + " deg", 60, tags.robotAt(Math.PI, 0)[0], 2);      // 12 deg from its end: 1.6 in, for a moment
+            if (used) assertEquals(deg + " deg", 60, tags.robotAt(Math.PI, 0)[0], 2.6);    // the furthest; FieldFix takes only the end's last 1.5 in of height: 0.8 in
             if (used) assertTrue(tags.describe().endsWith(deg > 0 ? "UP" : "down"));
         }
     }
@@ -140,6 +140,116 @@ public class FieldFixTest {
         assertEquals(12.75, s.pose()[1], 2);
     }
 
+    /** The robot is put down this far off the wall and crooked; its camera was set by the wall before. */
+    private static CameraSim putDown(long seed, double off, double deg) {
+        FieldFix.forgetLearned();
+        CameraSim first = new CameraSim(seed);
+        for (int i = 0; i < 60; i++) first.step(0, 0, 0);
+        CameraSim s = new CameraSim(1000 + seed);
+        s.pitchOff = first.pitchOff; s.scale = first.scale; s.yawOff = first.yawOff;
+        s.x -= off;
+        s.h += Math.toRadians(deg);
+        return s;
+    }
+
+    @Test
+    public void theCameraSaysWhereItStartsNotTheSpot() {
+        for (int seed = 0; seed < 20; seed++) for (double off : new double[]{2.5, 4, 9}) {
+            CameraSim s = putDown(seed, off, 0);
+            if (off < 5) s.fix.setStart(new FieldStart(64.05, -12.75, Math.PI), seed % 2 == 0);     // Auto and TeleOp
+            for (int i = 0; i < 60; i++) s.step(0, 0, 0);
+            assertTrue(s.fix.isOnField());
+            assertEquals("seed " + seed + ", " + off + " in off the wall", s.x, s.pose()[0], 0.6);
+            if (off < 5) assertEquals(off, s.fix.getMoved()[0], 2.6);                              // sideways too: the heading is the start's
+        }
+    }
+
+    @Test
+    public void theCamerasOwnErrorIsLearnedOnlyAtTheWall() {
+        CameraSim s = putDown(1, 3, 0);
+        double reads = FieldFix.getTooFar();
+        assertEquals(2.4, reads, 1);
+        assertNotNull(FieldFix.takeLearned());
+        for (int i = 0; i < 60; i++) s.step(0, 0, 0);
+        assertEquals(reads, FieldFix.getTooFar(), 0);
+        assertNull("nothing new to save", FieldFix.takeLearned());
+        s = putDown(1, 1, 0);
+        for (int i = 0; i < 60; i++) s.step(0, 0, 0);
+        assertEquals("a little off the wall: a little", reads - 0.1, FieldFix.getTooFar(), 0.06);
+        FieldFix.setLearned(reads - 3, 0, FieldFix.takeLearned()[2]);                                // from a sloppy first time
+        s = new CameraSim(1);
+        for (int i = 0; i < 60; i++) s.step(0, 0, 0);
+        assertEquals("it can't stand in the wall", reads, FieldFix.getTooFar(), 0.2);
+    }
+
+    @Test
+    public void theDriverCanSayThatItStandsAtTheWall() {
+        CameraSim s = putDown(2, 0, 0);
+        double reads = FieldFix.getTooFar();
+        FieldFix.setLearned(reads + 4, 0, -0.7);                                                     // the camera was mounted anew
+        for (int i = 0; i < 60; i++) s.step(0, 0, 0);
+        assertEquals(4, s.fix.getMoved()[0], 1);
+        s.fix.setByWall();
+        for (int i = 0; i < 60; i++) s.step(0, 0, 0);
+        assertEquals(reads, FieldFix.getTooFar(), 0.3);
+        assertEquals(64.05, s.pose()[0], 0.3);
+        assertEquals(0, s.fix.getMoved()[0], 2);
+    }
+
+    /** One tag, a pattern that doesn't fit, tags at another height, a place outside the field: nothing moves. */
+    @Test
+    public void whatItIsNotSureOfDoesNotCount() {
+        double[][] seen = {{31, 53.39, 1.93, 49.21}, {32, 53.66, -3.70, 49.49}, {30, 52.48, 5.63, 48.43}, {33, 53.46, -7.48, 49.37}};
+        FieldFix fix = new FieldFix();
+        for (int i = 0; i < 60; i++) fix.picture(real(), 0, 0, 0, true);
+        double x = fix.getX(), y = fix.getY(), rot = fix.getRot();
+        assertNull(fix.getDoubt());
+        for (int kind = 0; kind < 4; kind++) {
+            HiveTags tags = new HiveTags();
+            tags.clear();
+            for (int i = 0; i < (kind == 0 ? 1 : 4); i++)
+                tags.add((int) seen[i][0], seen[i][1] + (kind == 1 && i == 2 ? 6 : 0) + (kind == 3 ? 15 : 3), seen[i][2], seen[i][3] + (kind == 2 ? 2 : 0));
+            assertTrue(tags.solve() > 0);
+            for (int i = 0; i < 100; i++) assertFalse(fix.picture(tags, 0, 0, 0, false));
+            assertNotNull("" + kind, fix.getDoubt());
+            assertArrayEquals(new double[]{x, y, rot}, new double[]{fix.getX(), fix.getY(), fix.getRot()}, 0);
+        }
+        assertEquals(400, fix.getUnsure());
+    }
+
+    @Test
+    public void unsureFromTheStartTheSpotCounts() {
+        CameraSim s = new CameraSim(7);
+        s.badShare = 1;
+        for (int i = 0; i < 200; i++) s.step(0, 0, 0);
+        assertFalse(s.fix.isOnField());
+        assertTrue("" + s.fix.getUnsure(), s.fix.getUnsure() > 100);
+        assertEquals(64.05, s.pose()[0], 0.01);                                       // the pods from the start spot, as without a camera
+    }
+
+    @Test
+    public void aCameraThatMovedInItsMountIsNotUsedUntilTheNextWall() {
+        CameraSim s = putDown(8, 0, 0);
+        for (int i = 0; i < 60; i++) s.step(0, 0, 0);
+        double before = s.pose()[0];
+        s.pitchOff -= 3;                                                              // its mount got soft: 2.6 in in height, 2.2 in in distance
+        for (int i = 0; i < 300; i++) s.step(0, 0, 0);
+        assertEquals(before, s.pose()[0], 1e-9);
+        assertTrue(s.fix.getDoubt(), s.fix.getDoubt().contains("mount"));
+        CameraSim next = new CameraSim(9);
+        next.pitchOff = s.pitchOff; next.scale = s.scale; next.yawOff = s.yawOff;
+        for (int i = 0; i < 100; i++) next.step(0, 0, 0);
+        assertTrue(next.fix.isOnField());
+        assertEquals(64.05, next.pose()[0], 0.3);
+    }
+
+    @Test
+    public void theHeadingDoesNotFollowTheCamerasWandering() {
+        double[] e = CameraSim.standing(40, 0.1);
+        assertTrue("heading " + e[2] + " deg", e[2] < 2);
+        assertTrue("place " + e[0] + " in", e[0] < 2.2);
+    }
+
     @Test
     public void inAutoTagsThatSaySomethingElseAreNotUsed() {
         CameraSim s = new CameraSim(4);                                               // it stands at the red start
@@ -151,9 +261,9 @@ public class FieldFixTest {
         for (int i = 0; i < 60; i++) s.step(0, 0, 0);
         assertTrue(s.fix.isOnField());
         assertNull(s.fix.getElsewhere());
-        s.slipX = 15;                                                                 // on the way: no leaps either
+        s.slipX = 15;                                                                 // on the way it is believed
         for (int i = 0; i < 200; i++) s.step(0, 0, 0);
-        assertEquals(15, Math.abs(s.wrong(CELL_X, CELL_Y)[0]), 3);
+        assertEquals(0, s.wrong(CELL_X, CELL_Y)[0], 1);
     }
 
     @Test

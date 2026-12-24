@@ -8,9 +8,12 @@ import java.util.Random;
 
 /**
  * The robot drives about the field, its pods count a little wrong, and the camera sees the hive's tags now and then: does HiveTags +
- * FieldFix know the distance and the direction to the hive? Noise as measured with the real camera on 23 Dec 2026 (187 pictures, standing):
- * each tag's distance +-0.29 in, so the place +-0.1 in and the heading +-1.7 deg. The rest is assumed: the camera's pitch
- * off by about 1 deg, its distances by 1 %, turned by 1 deg, the pods 2 % too far, 1 in a slip, the gyro 1 deg a minute.
+ * FieldFix know the distance and the direction to the hive? Like the real camera on 23 Dec 2026 (187 pictures, standing):
+ *  - it reads 2.4 in too far and 0.7 in too low from the wall: pitch 1.8 deg off and distances 2 % too long do that;
+ *  - each picture's place is good to 0.15 in, its HEADING is not: it wandered from -7 to +3.6 deg within 15 s, each value for seconds
+ *    (the tags' distances wander against each other, WANDER_IN), so averaging doesn't help.
+ * The rest is assumed: those errors differ a little from robot to robot, the camera is turned by 1 deg, the pods count 2 % too far, 1 in a slip,
+ * the gyro 1 deg a minute, and now and then a picture is bad (badShare: a tag read 3 to 20 in wrong, or only one tag seen).
  *
  * main() prints the table the gains in RobotConstants were picked from.
  */
@@ -18,13 +21,16 @@ class CameraSim {
 
     /** Where the camera sits (in) and its view (deg), up from level. */
     private static final double LENS_AHEAD = 3.78, LENS_UP = 8.35, PITCH = 57, HALF_V = 21, HALF_H = 27.2;
-    private static final double DT = 0.021, DELAY_ERROR_S = 0.006;
+    private static final double DT = 0.021, DELAY_ERROR_S = 0.006, NOISE_IN = 0.13, WANDER_IN = 0.4, WANDER_S = 3;
 
     /** What is wrong with this robot and this field. */
     double pitchOff, scale, yawOff, podStretch, gyroDrift, slipX, slipY;
     /** The robot at INIT, and where the code is told that it is (null = at the wall). */
     double x = 64.05, y = -12.75, h = Math.PI;
     boolean camera = true;
+    /** This share of the pictures is bad. */
+    double badShare = 0;
+    private final double[] wander = new double[HiveTags.LAST + 1];
     /** When each hive tips (s), 1.5 s long: red, blue. */
     double[] tipsAt = {1e9, 1e9};
 
@@ -37,8 +43,9 @@ class CameraSim {
 
     CameraSim(long seed) {
         random = new Random(seed);
-        pitchOff = random.nextGaussian();
-        scale = 1 + 0.01 * random.nextGaussian();
+        pitchOff = 1.8 + 0.4 * random.nextGaussian();
+        scale = 1.02 + 0.005 * random.nextGaussian();
+        for (int id = HiveTags.FIRST; id <= HiveTags.LAST; id++) wander[id] = WANDER_IN * random.nextGaussian();
         yawOff = random.nextGaussian();
         podStretch = 1.02 + 0.01 * random.nextGaussian();
         gyroDrift = Math.toRadians(random.nextGaussian()) / 60;
@@ -64,6 +71,8 @@ class CameraSim {
         h += w * DT;
         oh += (w + gyroDrift) * DT;
         t += DT;
+        double keep = Math.exp(-DT / WANDER_S);
+        for (int id = HiveTags.FIRST; id <= HiveTags.LAST; id++) wander[id] = keep * wander[id] + WANDER_IN * Math.sqrt(1 - keep * keep) * random.nextGaussian();
         if (camera) look();
     }
 
@@ -71,6 +80,9 @@ class CameraSim {
         if (Math.hypot(vx, vy) > RobotConstants.LL_MAX_SPEED_IPS || Math.abs(w) > RobotConstants.LL_MAX_TURN_RADPS) return;
         tags.clear();
         double late = DELAY_ERROR_S * random.nextGaussian(), rx = x - vx * late, ry = y - vy * late, rh = h - w * late;
+        boolean bad = random.nextDouble() < badShare, single = bad && random.nextBoolean();
+        int wrongOne = random.nextInt(4), added = 0;
+        double wrongBy = (random.nextBoolean() ? 1 : -1) * (3 + 17 * random.nextDouble());
         double c = Math.cos(rh), s = Math.sin(rh), p = Math.toRadians(PITCH + pitchOff), a = Math.toRadians(PITCH), yaw = Math.toRadians(yawOff);
         for (int id = HiveTags.FIRST; id <= HiveTags.LAST; id++) {
             double tilt = tilt(id), side = HiveTags.isAudience(id) ? 1 : -1, at[] = HiveTags.place(id, tilt);
@@ -83,7 +95,12 @@ class CameraSim {
             double fy = f * Math.cos(yaw) + l * Math.sin(yaw), ly = -f * Math.sin(yaw) + l * Math.cos(yaw);
             double z = fy * Math.cos(p) + u * Math.sin(p), v = -fy * Math.sin(p) + u * Math.cos(p);
             if (z < 5 || Math.toDegrees(Math.atan2(Math.abs(v), z)) > HALF_V || Math.toDegrees(Math.atan2(Math.abs(ly), z)) > HALF_H) continue;
-            double k = scale * (1 + 0.29 * Math.pow(far / 64, 2) * random.nextGaussian() / far);
+            if (single && added > 0) continue;
+            added++;
+            int first = id - (id - HiveTags.FIRST) % 4;
+            double mean = (wander[first] + wander[first + 1] + wander[first + 2] + wander[first + 3]) / 4;       // together they stay
+            double k = scale * (1 + Math.pow(far / 64, 2) * (NOISE_IN * random.nextGaussian() + wander[id] - mean) / far);
+            if (bad && (single || (id - first) == wrongOne)) k *= 1 + wrongBy / far;
             z *= k; v *= k; ly *= k;
             // and what its page's numbers make of it
             tags.add(id, z * Math.cos(a) - v * Math.sin(a) + LENS_AHEAD, ly, z * Math.sin(a) + v * Math.cos(a) + LENS_UP);
@@ -156,8 +173,93 @@ class CameraSim {
         return new double[]{in[n / 2], in[n * 95 / 100], in[n - 1], deg[n / 2], deg[n * 95 / 100], deg[n - 1]};
     }
 
+    /**
+     * The same robot is put down many times, never quite right: up to gap in off the wall, sideways +-4 in, crooked +-4 deg, and its camera
+     * stands there for so long (s). @return how wrong it is each time {off the wall (in), sideways (in), heading (deg)}
+     */
+    static double[][] starts(long seed, int times, double gap, double badShare, double seconds) {
+        FieldFix.forgetLearned();
+        CameraSim robot = new CameraSim(seed);
+        Random r = new Random(seed * 17 + 3);
+        double[][] e = new double[times][];
+        for (int k = 0; k < times; k++) {
+            CameraSim s = new CameraSim(seed * 1000 + k);
+            s.pitchOff = robot.pitchOff; s.scale = robot.scale; s.yawOff = robot.yawOff;
+            s.badShare = badShare;
+            s.x -= gap * r.nextDouble();
+            s.y += 8 * (r.nextDouble() - 0.5);
+            s.h += Math.toRadians(8 * (r.nextDouble() - 0.5));
+            for (double t = 0; t < seconds; t += DT) s.step(0, 0, 0);
+            double[] p = s.pose();
+            e[k] = new double[]{Math.abs(p[0] - s.x), Math.abs(p[1] - s.y), Math.abs(Math.toDegrees(Math.IEEEremainder(p[2] - s.h, 2 * Math.PI)))};
+        }
+        return e;
+    }
+
+    /** {middle, 95 %, worst} of the start's error off the wall, sideways and in heading; the first INIT left out (nothing learned yet). */
+    static double[][] startErrors(int robots, double gap, double badShare, double seconds) {
+        double[][] all = new double[3][9 * robots], out = new double[3][];
+        for (int m = 0; m < robots; m++) {
+            double[][] e = starts(m, 10, gap, badShare, seconds);
+            for (int k = 1; k < 10; k++) for (int j = 0; j < 3; j++) all[j][9 * m + k - 1] = e[k][j];
+        }
+        for (int j = 0; j < 3; j++) {
+            Arrays.sort(all[j]);
+            out[j] = new double[]{all[j][all[j].length / 2], all[j][all[j].length * 95 / 100], all[j][all[j].length - 1]};
+        }
+        return out;
+    }
+
+    /** Standing in front of the hive for 20 s: how far off do the place (in) and the heading (deg) get, 95 % and worst. */
+    static double[] standing(int robots, double badShare) {
+        double[] in = new double[robots * 900], deg = new double[robots * 900];
+        for (int m = 0; m < robots; m++) {
+            FieldFix.forgetLearned();
+            CameraSim s = new CameraSim(m);
+            for (int i = 0; i < 70; i++) s.step(0, 0, 0);                    // INIT at the wall, all in order
+            s.badShare = badShare;
+            s.drive(55, -20, Math.PI - 0.15, 45, 0);
+            for (int i = 0; i < 900; i++) {
+                s.step(0, 0, 0);
+                double[] p = s.pose();
+                in[900 * m + i] = Math.hypot(p[0] - s.x, p[1] - s.y);
+                deg[900 * m + i] = Math.abs(Math.toDegrees(Math.IEEEremainder(p[2] - s.h, 2 * Math.PI)));
+            }
+        }
+        Arrays.sort(in);
+        Arrays.sort(deg);
+        int n = in.length;
+        return new double[]{in[n * 95 / 100], in[n - 1], deg[n * 95 / 100], deg[n - 1]};
+    }
+
+    /** The table for "trust the camera" (24 Dec 2026). */
+    static void trust(int n) {
+        for (double[] c : new double[][]{{0, 0, 1.5}, {4, 0, 1.5}, {4, 0.2, 1.5}, {4, 0, 15}}) {
+            double[][] e = startErrors(n, c[0], c[1], c[2]);
+            System.out.println(String.format(Locale.US, "start: up to %.0f in off the wall, %2.0f %% bad, after %4.1f s: off the wall %.2f / %.2f / %.2f in | sideways %.2f / %.2f / %.2f in | heading %.1f / %.1f / %.1f deg (middle / 95 %% / worst)",
+                    c[0], 100 * c[1], c[2], e[0][0], e[0][1], e[0][2], e[1][0], e[1][1], e[1][2], e[2][0], e[2][1], e[2][2]));
+        }
+        for (double bad : new double[]{0, 0.2, 0.5}) {
+            double[] e = standing(n, bad);
+            System.out.println(String.format(Locale.US, "standing 19 s, %2.0f %% bad pictures: place 95 %% %.2f, worst %.2f in | heading 95 %% %.1f, worst %.1f deg", 100 * bad, e[0], e[1], e[2], e[3]));
+        }
+    }
+
     public static void main(String[] args) {
         int n = args.length > 0 ? Integer.parseInt(args[0]) : 300;
+        if (args.length > 1) {
+            for (int i = 2; i + 1 < args.length; i += 2) {
+                try {
+                    java.lang.reflect.Field f = RobotConstants.class.getField(args[i]);
+                    f.setDouble(null, Double.parseDouble(args[i + 1]));
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalArgumentException(args[i]);
+                }
+            }
+            trust(n);
+            print("6 shots a match, with camera", all(n, true));
+            return;
+        }
         System.out.println("                           distance: middle  95%   worst (in) | direction: middle  95%  worst (deg)");
         print("without the camera", all(n, false));
         double g0 = RobotConstants.LL_GAIN, h0 = RobotConstants.LL_HEADING_GAIN;

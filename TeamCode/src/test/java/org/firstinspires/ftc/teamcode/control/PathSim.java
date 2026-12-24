@@ -78,6 +78,8 @@ public final class PathSim {
         double t0 = 9e9, t1, fx, fy, wallX = Double.NaN, wallGone = 9e9, stopAt = 9e9;
         /** The position is unknown from here to there (s). */
         double blind0 = 9e9, blind1;
+        /** The robot stands this much beside the auto's start, and knows it (the camera). */
+        double besideX, besideY, besideH;
     }
 
     static final class Result {
@@ -209,7 +211,7 @@ public final class PathSim {
         PodDirections pods = new PodDirections(true);
         Result out = new Result();
         out.trouble = trouble;
-        double x = plan.x[0] * IN, y = plan.y[0] * IN, h = plan.h[0], vx = 0, vy = 0, w = 0, volts = r.voc;
+        double x = (plan.x[0] + trouble.besideX) * IN, y = (plan.y[0] + trouble.besideY) * IN, h = plan.h[0] + trouble.besideH, vx = 0, vy = 0, w = 0, volts = r.voc;
         double[] ww = new double[4], u = new double[4], before = new double[4], startT = {Double.NaN, Double.NaN, Double.NaN, Double.NaN}, pend = null;
         double pendAt = 0, nextLoop = 0, lastLoop = 0, t = 0, readT = -1, tryT = -1, nextHist = 0;
         double px = 0, py = 0, ph = 0, pvx = 0, pvy = 0, pw = 0, sumOff = 0, driftX = 0, driftY = 0, doneAt = -1;

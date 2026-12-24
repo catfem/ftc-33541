@@ -32,7 +32,7 @@ import java.util.Locale;
  *   supply   what the supply motor does: 1 = forward, 0 = stopped, -1 = reverse (2 = forward slow: old logs only)
  *   intake   the intake's power: in a burst, the short push for the last pollen
  *   cam_x, cam_y, cam_deg  where the last picture of the hive's tags alone puts the robot (in, deg)   cam_high  how much too high they look (in)
- *   cam_tags how many (0 = none now)   on_field  1 = x, y and heading are the place on the field, 0 = counted from INIT
+ *   cam_tags how many (0 = none now, below 0 = seen, but not sure: not used)   on_field  1 = x, y and heading are the place on the field, 0 = counted from INIT
  *   gate     1 = ballin is open, 0 = closed   cell_x, cell_y  the hive cell it aims at (in, on the field)
  *   field_x, field_y, field_deg  where the shot light takes the robot to be on the field, also without the camera (from its INIT spot)
  *   light    what the RGB light says (StatusLight.Sign)

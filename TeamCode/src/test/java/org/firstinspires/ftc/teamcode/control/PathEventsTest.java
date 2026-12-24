@@ -19,6 +19,27 @@ public class PathEventsTest {
     @Before public void window() { PathSim.window(true); }
     @After public void restore() { PathSim.window(false); }
 
+    /** The camera says that the robot stands beside the auto's spot (at most LL_AUTO_IN, LL_AUTO_DEG): it drives to its path from there. */
+    @Test public void autosGetThereFromAStartBesideTheSpot() {
+        java.util.List<String[]> all = PathSim.ready();
+        all.addAll(java.util.Arrays.asList(PathSim.AUTOS));
+        for (String[] a : all) {
+            PathPlan plan = PathSim.plan(a);
+            for (int k = 0; k < 4; k++) {
+                PathSim.Trouble beside = new PathSim.Trouble();
+                beside.besideX = -Math.signum(plan.x[0]) * (k < 2 ? 10 : 5);                 // away from the wall it starts at
+                beside.besideY = -Math.signum(plan.y[0]) * (k < 2 ? 6 : 10);                 // and towards the middle
+                beside.besideH = Math.toRadians(k % 2 == 0 ? 14 : -14);
+                PathSim.Result q = PathSim.drive(plan, PathSim.ALU[k % PathSim.ALU.length], beside);
+                String what = a[0] + " " + k + ": " + q;
+                assertEquals(what, PathFollower.State.DONE, q.state);
+                assertEquals(what, plan.bursts(), q.bursts.size());
+                if (plan.length() > 0) assertTrue(what, q.end < 1.5 && q.worst < 13);         // (no path: it shoots from where it stands)
+                for (double[] b : q.bursts) assertTrue(what + " " + java.util.Arrays.toString(b), b[5] < 3 && b[4] == 4);
+            }
+        }
+    }
+
     @Test public void wholeAutosShootEverythingAndGetThere() {
         java.util.List<String[]> all = PathSim.ready();
         all.addAll(java.util.Arrays.asList(PathSim.AUTOS));

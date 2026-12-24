@@ -75,6 +75,7 @@ public class Auto33541 extends LinearOpMode {
             robot.look();
             robot.gate.update(false, false);
             robot.localizer.setStart(chosen().start, true);
+            robot.localizer.setWallButton(gamepad1.left_stick_button);
             if (AutoStore.getRevision() != revision[0]) {                  // changed on the page
                 revision[0] = AutoStore.getRevision();
                 name = AutoStore.getChosen().name;
@@ -173,7 +174,12 @@ public class Auto33541 extends LinearOpMode {
         if (!plan.warning.isEmpty()) fine = warn("This auto " + plan.warning);
         if (!plan.startNote.isEmpty()) fine = warn("Not allowed in a match: " + plan.startNote + " (G304)");
         if (delay + plan.seconds > PathPlan.AUTO_S && plan.seconds <= PathPlan.AUTO_S) fine = warn("The start delay is too long: it won't finish");
-        if (fine) telemetry.addLine(String.format(Locale.US, "OK  position%s, path, battery %.1f V", robot.localizer.isOnField() ? " (camera agrees)" : "", robot.getVoltage()));
+        if (fine) telemetry.addLine(String.format(Locale.US, "OK  position%s, path, battery %.1f V", robot.localizer.isOnField() ? " (by the camera)" : robot.localizer.hasCamera() ? " (its spot, not the camera)" : "", robot.getVoltage()));
+        if (robot.localizer.hasCamera() && !robot.localizer.isOnField() && sees == null) telemetry.addLine("    Camera: " + robot.localizer.describeCamera());
+        if (!robot.localizer.describeMovedStart().isEmpty()) {
+            telemetry.addLine(robot.localizer.describeMovedStart() + ": it drives to its path from there");
+            telemetry.addLine("  Flat on the wall and right there? Hold GP1 left stick down");
+        }
         telemetry.addLine();
         telemetry.addLine("dpad up/down: auto   left/right: delay");
         telemetry.addLine("X: blue   B: red   Y: half speed");

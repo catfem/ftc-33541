@@ -142,6 +142,7 @@ public class TeleOp33541 extends LinearOpMode {
             robot.gate.update(false, false);
             if (gamepad1.b && !gamepad1.start) fromAuto[0] = null;
             robot.localizer.setStart(fromAuto[0] != null ? fromAuto[0] : FieldView.getStart(), false);
+            robot.localizer.setWallButton(gamepad1.left_stick_button);
             int facing = robot.localizer.getFacing();                    // the camera sees which hive is in front of the INIT spot: ours
             if (facing != 0 && fromAuto[0] == null) robot.shotLight.setBlueAlliance(facing > 0);
             if (sinceTold.seconds() < 0.25) return;
@@ -351,6 +352,7 @@ public class TeleOp33541 extends LinearOpMode {
             telemetry.addLine((robot.localizer.isOnField() ? "OK  " : "    ") + "Camera: " + robot.localizer.describeCamera());
             if (robot.localizer.isOnField()) telemetry.addLine(String.format(Locale.US, "    It stands at x %.0f, y %.0f, %.0f deg%s", robot.localizer.getX(), robot.localizer.getY(),
                     Math.toDegrees(robot.localizer.getHeading()), robot.localizer.getFacing() == 0 ? "" : ": " + (robot.shotLight.isBlueAlliance() ? "BLUE" : "RED") + " alliance (GP2 right stick: the other)"));
+            if (!robot.localizer.describeMovedStart().isEmpty()) telemetry.addLine("    " + robot.localizer.describeMovedStart() + ". Flat on the wall and right there? Hold GP1 left stick down");
         }
         telemetry.addLine(String.format(Locale.US, "%s battery %.1f V", robot.getVoltage() < AUTO_BATTERY_V ? "!!" : "OK ", robot.getVoltage()));
         telemetry.addLine("    " + robot.balls.getStatus());

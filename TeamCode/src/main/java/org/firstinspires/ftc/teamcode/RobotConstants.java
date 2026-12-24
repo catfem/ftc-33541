@@ -161,18 +161,37 @@ public class RobotConstants {
     public static double LL_MAX_SPEED_IPS = 30, LL_MAX_TURN_RADPS = 1.0;
     /** While no OpMode runs the camera skips so many pictures after each one, so it stays cooler (subsystems/CameraRest). 0 = never rests. */
     public static int LL_REST_SKIP = 100;
-    /** THE HIVE'S TAGS (subsystems/HiveTags, FieldFix). Share of the difference to the odometry taken per picture (~48 a second): place, and heading (3+ tags). */
-    public static double LL_GAIN = 0.10, LL_HEADING_GAIN = 0.01;
-    /** The first pictures are averaged. If they agree with the start spot within this (in, deg), the start's heading is kept. */
+    /**
+     * THE HIVE'S TAGS (subsystems/HiveTags, FieldFix). Share of the difference to the odometry taken per picture (~48 a second): place, and
+     * heading (3+ tags). The heading's is 1 / (LL_HEADING_FIRST + pictures so far) at the beginning: at INIT it becomes a long average.
+     * One picture's place is good to 0.15 in, its heading isn't: standing still it wandered 10 deg within 15 s (23 Dec 2026).
+     */
+    public static double LL_GAIN = 0.10, LL_HEADING_GAIN = 0.0004, LL_HEADING_FIRST = 600;
+    /** The first pictures must agree with each other. The place is the camera's; the start spot's heading is kept if it is within this (deg) of the camera's. */
     public static int LL_FIRST = 15;
-    public static double LL_START_IN = 5, LL_START_DEG = 8;
+    public static double LL_START_IN = 5, LL_START_DEG = 12;
+    /** Auto: the camera may move the start by this much (in, deg). More = wrong spot or wrong alliance: not used, the Driver Station says so. */
+    public static double LL_AUTO_IN = 12, LL_AUTO_DEG = 15;
+    /**
+     * IS THE CAMERA SURE? If not, the picture doesn't count: the pods go on alone. It needs so many tags, that fit their pattern on the
+     * hive this well (in; real pictures 0.18 to 0.43) and turned like the gyro says (deg; real ones wandered +-5), as high as they were when the
+     * camera was set by the wall (in; else it moved in its mount, or the hive tips), the first pictures steady (in), and a place no further
+     * than this outside the walls (in).
+     */
+    public static int LL_SURE_TAGS = 2;
+    public static double LL_SURE_FIT_IN = 0.8, LL_SURE_DEG = 12, LL_SURE_HIGH_IN = 1.5, LL_SURE_STEADY_IN = 1.5, LL_SURE_OUTSIDE_IN = 6;
     /** Off by more than this (in): not believed, until so many pictures in a row say so. */
     public static double LL_JUMP_IN = 8;
     public static int LL_AGAIN = 25;
-    /** Tags further than this (in) from the height they have with the cell up or down: the hive is tipping, or the camera moved. */
-    public static double LL_HEIGHT_IN = 3;
-    /** At INIT with the back on the wall the camera's distance is set to the wall's, by at most this much (in). */
-    public static double LL_TOO_FAR_IN = 4;
+    /** Tags further than this (in) from the height they have with the cell up or down: neither. Nearer, LL_SURE_HIGH_IN decides if they count. */
+    public static double LL_HEIGHT_IN = 5;
+    /**
+     * The camera's own error: it reads this much too far (in), and its tags this much too high (in). Measured 23 Dec 2026: it had the robot
+     * 2.4 in inside the wall. Learned again at INIT with the back on the wall (FieldFix; kept in FIRST/settings/33541_camera.txt), at most this much.
+     */
+    public static double LL_READS_FAR_IN = 2.4, LL_READS_HIGH_IN = -0.7, LL_TOO_FAR_IN = 5;
+    /** The camera has the robot this much (in) off the wall or more: then it doesn't stand at the wall, and nothing is learned from it. */
+    public static double LL_AT_WALL_IN = 1.5;
     /** The walls correct the position again this long (s) after the last picture with tags. */
     public static double LL_WALLS_AFTER_S = 1;
 

@@ -12,6 +12,7 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Position;
 import org.firstinspires.ftc.robotcore.external.navigation.UnnormalizedAngleUnit;
+import org.firstinspires.ftc.teamcode.tuning.CameraStore;
 import org.firstinspires.ftc.teamcode.tuning.OdometryStore;
 import org.firstinspires.ftc.teamcode.web.FieldStart;
 import org.firstinspires.ftc.teamcode.web.FieldView;
@@ -49,12 +50,13 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *    the position hold and the heading hold use it.
  *  - field frame: the odometry frame moved / turned onto the field by the hive's tags (FieldFix;
  *    FTC field coordinates, centre = 0, inches). Until they were seen it IS the odometry frame.
+ *    The camera is trusted for the place, also of the start; the heading is the gyro's (one picture's heading is off by up to 5 deg).
  *  - driver frame: forward = the way the robot faced at the start or at the last "forward here"
  *    (gamepad 1 back). Field-centric driving uses this one.
  *
  * Limelight (optional): it sees the AprilTags under the hive's raised cell. The Limelight's own field position is NOT used:
  * it needs a map with every tag in one place, and these move when the hive tips. HiveTags works out from their height
- * whether the cell is up, and so where the robot is. A picture is used only when the robot moves slower than
+ * whether the cell is up, and so where the robot is. A picture is used only when it is sure (FieldFix.doubt), the robot moves slower than
  * LL_MAX_SPEED_IPS and turns slower than LL_MAX_TURN_RADPS, and is compared with the odometry pose AT THE TIME
  * IT WAS TAKEN (pose history). While it sees the tags the walls don't correct (FieldWalls), LL_WALLS_AFTER_S later they do.
  */
@@ -98,7 +100,8 @@ public class Localizer {
     // field frame = the odometry frame as the hive's tags place it
     private final FieldFix fix = new FieldFix();
     private final HiveTags tags = new HiveTags();
-    private double fixT = -9;
+    private double fixT = -9, tagsT = -9;                // the last picture that counted, and the last one with tags
+    private double wallButtonT = -1;
     private double[] camera = {Double.NaN, Double.NaN, Double.NaN, Double.NaN, 0};
     private boolean everDriven = false;
 
@@ -154,6 +157,7 @@ public class Localizer {
         }
         limelight = ll;
         cameraRest = ll != null ? CameraRest.of(ll) : null;
+        if (ll != null) CameraStore.load();
         if (ll != null) cameraRest.wake(() -> limelight.pipelineSwitch(LIMELIGHT_PIPELINE));     // no OpMode: it rested
     }
 
@@ -351,12 +355,16 @@ public class Localizer {
             Position p = f.getTargetPoseRobotSpace().getPosition().toUnit(DistanceUnit.INCH);     // x right, y down, z ahead
             tags.add(f.getFiducialId(), p.z, -p.x, -p.y);
         }
-        if (tags.solve() == 0 || !hasOdometry()) return;
+        tags.solve();
+        if (tags.getSeen() == 0 || !hasOdometry()) return;
+        tagsT = now;
         if (Math.hypot(vx, vy) > LL_MAX_SPEED_IPS || Math.abs(omega) > LL_MAX_TURN_RADPS) return;
         double ageS = (r.getStaleness() + r.getCaptureLatency() + r.getTargetingLatency()) / 1000.0;
         int k = historyIndex(now - ageS);
         boolean atInit = !everDriven && Math.hypot(ox, oy) < 1 && Math.abs(heading) < Math.toRadians(3);
-        if (!fix.picture(tags, hX[k], hY[k], hH[k], atInit)) return;
+        boolean used = fix.picture(tags, hX[k], hY[k], hH[k], atInit);
+        CameraStore.saveLearned();
+        if (!used) return;
         fixT = now;
         if (fix.getOff() > 0.5) impossibleT = now;             // still moving to where the tags say: not something the hold may follow
         double h = hH[k] + fix.getRot(), p[] = tags.robotAt(h, 0);
@@ -364,10 +372,28 @@ public class Localizer {
     }
 
     /**
-     * Where the robot stands at INIT (null: back on the wall, facing a hive). onlyNear: if the hive's tags say something
-     * else, they are not used (Auto). Before START, every loop.
+     * Where the robot stands at INIT (null: back on the wall, facing a hive); the hive's tags correct it. onlyNear: if they say something
+     * else altogether, they are not used (Auto). Before START, every loop.
      */
     public void setStart(FieldStart start, boolean onlyNear) { fix.setStart(start, onlyNear); }
+
+    /** Before START, every loop: this button held 0.5 s = "it stands flat with its back on the wall, the camera is wrong". */
+    public void setWallButton(boolean held) {
+        double now = clock.seconds();
+        if (!held) wallButtonT = -1;
+        else if (wallButtonT < 0) wallButtonT = now;
+        else if (wallButtonT < 1e8 && now - wallButtonT >= 0.5) {
+            wallButtonT = 1e9;                                   // once
+            fix.setByWall();
+        }
+    }
+
+    /** The camera moved the start enough to tell the driver ("" = it stands on its spot). */
+    public String describeMovedStart() {
+        double[] m = fix.getMoved();
+        if (!fix.isOnField() || m[0] < 2 && Math.abs(m[1]) < 3) return "";
+        return String.format(Locale.US, "The camera moved the start: %.1f in%s from the spot", m[0], Math.abs(m[1]) < 3 ? "" : String.format(Locale.US, ", %.0f deg", m[1]));
+    }
 
     /** The hive the robot faces from its INIT spot at the wall, as the camera sees it: -1 red, +1 blue, 0 not known. */
     public int getFacing() { return fix.getFacing(); }
@@ -375,10 +401,11 @@ public class Localizer {
     public double[] getElsewhere() { return fix.getElsewhere(); }
     public boolean hasCamera() { return limelight != null; }
 
-    /** For the log: {x, y, heading (deg) of the robot from the last picture alone, how much too high its tags look (in), how many, 1 = on the field}. */
+    /** For the log: {x, y, heading (deg) of the robot from the last picture alone, how much too high its tags look (in), how many (below 0: seen, but not sure), 1 = on the field}. */
     public double[] getCamera() {
-        boolean fresh = clock.seconds() - fixT < 0.1;
-        return new double[]{camera[0], camera[1], camera[2], camera[3], fresh ? camera[4] : 0, fix.isOnField() ? 1 : 0};
+        double now = clock.seconds();
+        double seen = now - fixT < 0.1 ? camera[4] : now - tagsT < 0.1 && fix.getDoubt() != null ? -tags.getSeen() : 0;
+        return new double[]{camera[0], camera[1], camera[2], camera[3], seen, fix.isOnField() ? 1 : 0};
     }
 
     // ------------------------------------------------------------------ from Auto to TeleOp
@@ -486,7 +513,9 @@ public class Localizer {
     /** What the camera sees and says, for the Driver Station. */
     public String describeCamera() {
         if (limelight == null) return "none";
-        String sees = clock.seconds() - fixT < 0.5 || !fix.isOnField() && tags.getUsed() > 0 ? tags.getUsed() + " tags: " + tags.describe() : "no hive tags";
+        boolean now = clock.seconds() - tagsT < 0.5;
+        String sees = now ? tags.getSeen() + " tags: " + tags.describe() : "no hive tags";
+        if (now && fix.getDoubt() != null) sees = "NOT SURE, so not used: " + fix.getDoubt() + " | " + sees;
         return sees + " | " + fix.describe() + cameraRest.describe() + (Math.abs(tags.getHeightOff()) > 1.5 && tags.getUsed() > 0
                 ? String.format(Locale.US, " | !! the tags look %+.1f in too high: check LL Pitch and LL Up", tags.getHeightOff()) : "");
     }

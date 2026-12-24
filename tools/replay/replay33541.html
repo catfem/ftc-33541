@@ -501,7 +501,7 @@ function drawNow(i) {
   if (num.gate) add("Gate", v("gate") ? "open" : "closed");
   if (has("speed")) add("Speed", fmt(v("speed"), 0) + " in/s");
   add("Battery", fmt(v("volts"), 1) + " V" + (has("amps") ? ", " + fmt(v("amps"), 0) + " A (worked out)" : ""));
-  if (num.cam_tags) add("Camera", v("cam_tags") ? v("cam_tags") + (v("cam_tags") === 1 ? " tag" : " tags") : "sees no tag");
+  if (num.cam_tags) add("Camera", v("cam_tags") ? Math.abs(v("cam_tags")) + (Math.abs(v("cam_tags")) === 1 ? " tag" : " tags") + (v("cam_tags") < 0 ? ", not sure: not used" : "") : "sees no tag");
   add("Loop", fmt(v("loop_ms"), 0) + " ms");
   $("nowList").replaceChildren(...rows.flatMap(([a, b, color]) => { const d = el("dd", b); if (color) { const c = el("i"); c.style.background = color; d.prepend(c); } return [el("dt", a), d]; }));
   if ($("allBox").open) $("all").replaceChildren(...run.log.names.map(name => { const r = el("tr"); r.append(el("th", name), el("td", num[name] ? String(num[name][i]) : text[name][i])); return r; }));

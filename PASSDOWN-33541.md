@@ -7,6 +7,12 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 
 ## In one minute
 
+- **New, NOT on the robot yet: the camera is trusted for the starting point** (README "Limelight: the hive's tags"). A sure camera says where the robot starts, in TeleOp and Auto; when it isn't
+  sure, it isn't used and the pods go on alone. The heading stays the gyro's. Its own error is kept in `33541_camera.txt`. Tested on the PC only: 285 tests, and the real TeleOp and Auto with a fake Limelight.
+  - **It does nothing until `limelight` is in the robot configuration.**
+  - **Try it first:** INIT TeleOp flat on the wall, facing the hive with its cell up: "x 64" or "x -64" and "reads about +2.4 in". STOP, pull the robot 3 in off the wall, INIT again: it must say about
+    x 61 (or -61) and "The camera moved the start: about 3 in". Then cover the camera: "no hive tags", and the position must stay.
+  - The auto now drives to its path from where the camera sees the robot: first time at half speed.
 - **On the robot now:** commit `d8a8cdc` (branch `team33541-auto-calibration`: everything below), installed 24 Dec 13:16 over `3f23cd5` (hub and laptop file identical). Not pushed.
 - **Installed 24 Dec 13:16, not tried on the robot yet:** 33541: Computer Drive, driving from the web page's Drive tab (README "Drive from a computer"). **Home only:** the rules forbid it at an event (R704, R901),
   so it is an OpMode of its own and TeleOp / Auto don't know it. Tested on the PC only: 275 tests, and the real OpMode + page with a simulated robot, also with hanging Wi-Fi.
@@ -306,6 +312,7 @@ noted); the order of the rows still holds:
   - `33541_shooter_window_dec19b.txt`: gamepad 2 reports from the wall
   - `33541_shot_places.txt`: gamepad 2 reports from everywhere else
   - `33541_odometry.txt`: the setup (must say `setup=pinpoint3`)
+  - `33541_camera.txt`: the camera's own error, learned at the wall (new, only once a build after `d8a8cdc` ran with the camera)
   - `33541_autos.txt`: your own autos from the web page, and which one is chosen
 - **Sims:**
   - Autos: `TeamCode/src/test/.../control/PathSim` (README "Simulated driving")

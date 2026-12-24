@@ -46,7 +46,7 @@ public class HiveTags {
     private final int[] ids = new int[MOST];
     private final double[] forward = new double[MOST], left = new double[MOST], up = new double[MOST], x = new double[MOST], y = new double[MOST];
     private int seen = 0, used = 0;
-    private double heading = Double.NaN, heightOff = 0;
+    private double heading = Double.NaN, heightOff = 0, fit = 0;
     private String state = "";
 
     /** A new picture. */
@@ -65,7 +65,7 @@ public class HiveTags {
     public int solve() {
         used = 0;
         heading = Double.NaN;
-        heightOff = 0;
+        heightOff = fit = 0;
         StringBuilder s = new StringBuilder();
         for (int first = FIRST; first <= LAST; first += 4) {
             double sum = 0;
@@ -104,7 +104,10 @@ public class HiveTags {
         y[used++] = p[1];
     }
 
-    /** The heading that lays the tags as seen onto the tags as they are. Weak: +-1.7 deg a picture (4 tags, 13 in wide). */
+    /**
+     * The heading that lays the tags as seen onto the tags as they are, and how well they fit then. The heading is weak (4 tags, 13 in wide):
+     * the real camera's wandered 10 deg within 15 s while the robot stood still.
+     */
     private void fitHeading() {
         double mf = 0, ml = 0, mx = 0, my = 0, a = 0, b = 0, wide = 0;
         for (int i = 0; i < used; i++) { mf += forward[i] / used; ml += left[i] / used; mx += x[i] / used; my += y[i] / used; }
@@ -114,8 +117,17 @@ public class HiveTags {
             b += f * dy - l * dx;
             wide = Math.max(wide, Math.hypot(dx, dy));
         }
-        if (used >= 3 && wide >= 4) heading = Math.atan2(b, a);
+        double h = Math.atan2(b, a), c = Math.cos(h), s = Math.sin(h);
+        for (int i = 0; i < used; i++) {
+            double f = forward[i] - mf, l = left[i] - ml, ex = x[i] - mx - f * c + l * s, ey = y[i] - my - f * s - l * c;
+            fit += (ex * ex + ey * ey) / used;
+        }
+        fit = Math.sqrt(fit);
+        if (used >= 3 && wide >= 4) heading = h;
     }
+
+    /** How far the tags as seen are from the pattern they have on the hive (in, about its middle). The real camera: 0.18 to 0.43. */
+    public double getFit() { return fit; }
 
     /** The robot's heading on the field from this picture alone (rad), NaN = too few tags. */
     public double getHeading() { return heading; }
@@ -139,6 +151,8 @@ public class HiveTags {
     }
 
     public int getUsed() { return used; }
+    /** ... and how many it sees at all. */
+    public int getSeen() { return seen; }
     /** How much higher than they should be the tags look (in): the camera's pitch or height is not quite what its page says. */
     public double getHeightOff() { return heightOff; }
     /** Which cells it sees, and whether they are up. */
