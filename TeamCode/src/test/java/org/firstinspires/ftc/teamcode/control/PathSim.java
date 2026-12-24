@@ -55,12 +55,12 @@ public final class PathSim {
     }
 
     static final Robot[] ALU = {
-            new Robot("cg", 0.3, "weakLb", 0.85, "mass", 12, "inertia", 0.78, "stick", 0.105, "drag", 8.4, "mu", 0.49, "cmdAt", 0.8, "seed", 71),
-            new Robot("cg", 0.3, "weakLb", 0.85, "mass", 12, "inertia", 0.40, "stick", 0.13, "drag", 8.4, "mu", 0.49, "cmdAt", 1, "seed", 72),
-            new Robot("cg", 0.3, "weakLb", 0.85, "mass", 12, "inertia", 1.20, "stick", 0.12, "drag", 6, "mu", 0.44, "cmdAt", 0.8, "voc", 12.0, "seed", 73),
-            new Robot("cg", 0.3, "weakLb", 0.85, "mass", 11, "inertia", 0.78, "stick", 0.09, "drag", 8.4, "mu", 0.65, "cmdAt", 1, "voc", 13.2, "seed", 74),
-            new Robot("cg", 0.3, "weakLb", 0.85, "mass", 13, "inertia", 0.78, "stick", 0.12, "drag", 8.4, "mu", 0.40, "cmdAt", 0.6, "velNoise", 0.6, "wNoise", 0.03, "seed", 75),
-            new Robot("cg", 0.3, "weakLb", 0.85, "mass", 12, "inertia", 0.30, "stick", 0.12, "drag", 8.4, "mu", 0.49, "cmdAt", 1, "loop", 0.028, "lag", 0.012, "seed", 76)};
+            new Robot("cg", 0.3, "weakLb", 0.85, "mass", 11.35, "inertia", 0.78, "stick", 0.105, "drag", 8.4, "mu", 0.49, "cmdAt", 0.8, "seed", 71),
+            new Robot("cg", 0.3, "weakLb", 0.85, "mass", 11.35, "inertia", 0.40, "stick", 0.13, "drag", 8.4, "mu", 0.49, "cmdAt", 1, "seed", 72),
+            new Robot("cg", 0.3, "weakLb", 0.85, "mass", 11.35, "inertia", 1.20, "stick", 0.12, "drag", 6, "mu", 0.44, "cmdAt", 0.8, "voc", 12.0, "seed", 73),
+            new Robot("cg", 0.3, "weakLb", 0.85, "mass", 10.5, "inertia", 0.78, "stick", 0.09, "drag", 8.4, "mu", 0.65, "cmdAt", 1, "voc", 13.2, "seed", 74),
+            new Robot("cg", 0.3, "weakLb", 0.85, "mass", 12.3, "inertia", 0.78, "stick", 0.12, "drag", 8.4, "mu", 0.40, "cmdAt", 0.6, "velNoise", 0.6, "wNoise", 0.03, "seed", 75),
+            new Robot("cg", 0.3, "weakLb", 0.85, "mass", 11.35, "inertia", 0.30, "stick", 0.12, "drag", 8.4, "mu", 0.49, "cmdAt", 1, "loop", 0.028, "lag", 0.012, "seed", 76)};
     static final Robot[] WOOD = {
             new Robot("mass", 19, "inertia", 0.60, "stick", 0.11, "cmdAt", 0.8, "seed", 51),
             new Robot("mass", 19, "inertia", 0.30, "stick", 0.14, "cmdAt", 0.8, "seed", 52),
@@ -522,10 +522,10 @@ public final class PathSim {
         }
         cost(true);
         Robot[] odd = {
-                new Robot("mass", 12, "inertia", 0.5, "stick", 0.1, "drag", 8.4, "mu", 0.49, "cmdAt", 1, "loop", 0.04, "lag", 0.03),
-                new Robot("mass", 12, "inertia", 0.5, "stick", 0.05, "drag", 3, "mu", 1.0, "cmdAt", 1, "voc", 13.4, "lag", 0.02),
-                new Robot("mass", 15, "inertia", 1.0, "stick", 0.18, "drag", 14, "mu", 0.4, "cmdAt", 1, "voc", 11.6),
-                new Robot("mass", 12, "inertia", 0.5, "stick", 0.1, "drag", 8.4, "mu", 0.49, "cmdAt", 1, "velNoise", 4, "wNoise", 0.05)};
+                new Robot("mass", 11.35, "inertia", 0.5, "stick", 0.1, "drag", 8.4, "mu", 0.49, "cmdAt", 1, "loop", 0.04, "lag", 0.03),
+                new Robot("mass", 11.35, "inertia", 0.5, "stick", 0.05, "drag", 3, "mu", 1.0, "cmdAt", 1, "voc", 13.4, "lag", 0.02),
+                new Robot("mass", 14, "inertia", 1.0, "stick", 0.18, "drag", 14, "mu", 0.4, "cmdAt", 1, "voc", 11.6),
+                new Robot("mass", 11.35, "inertia", 0.5, "stick", 0.1, "drag", 8.4, "mu", 0.49, "cmdAt", 1, "velNoise", 4, "wNoise", 0.05)};
         String[] names = {"late", "strong", "weak", "noisy"};
         for (int k = 0; k < odd.length; k++) {
             double worst = 0, mean = 0, end = 0, sec = 0, shake = 0;

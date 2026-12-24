@@ -77,6 +77,35 @@ public class BurstControllerTest {
         assertTrue("before: a useless stop", tooEarly > 0);
     }
 
+    /** 24 Dec 2026, burst at 151.6 s: the jittering reading looked like a touch again and again, and the supply stood 0.42 s before pollen 1. */
+    @Test
+    public void aJitteringReadingDoesNotStopTheSupply() {
+        first = 0.11;                                    // pollen 1 lies a little further back
+        twitch = 2 * 42.857;
+        for (double loop : new double[]{0.006, 0.008, 0.016}) {
+            shoot(4, loop, 4);
+            assertEquals("loop " + loop, 4, touched);
+            assertTrue("loop " + loop + ": the supply stood " + stoodBefore1 + " s", stoodBefore1 < 0.08);   // the one stop ahead
+        }
+        twitch = 3 * 42.857;                             // even a big one: once, not again and again
+        shoot(4, 0.006, 4);
+        double now = stoodBefore1;
+        double on = SHOT_TOUCH_ON_RPM, fall = SHOT_TOUCH_FALL_RPM, confirm = POLLEN_STOP_CONFIRM_S, again = POLLEN_STOP_AGAIN_S;
+        SHOT_TOUCH_ON_RPM = 40;                          // as before
+        SHOT_TOUCH_FALL_RPM = 85;
+        POLLEN_STOP_CONFIRM_S = 0.10;
+        POLLEN_STOP_AGAIN_S = -9;
+        shoot(4, 0.006, 4);
+        SHOT_TOUCH_ON_RPM = on;
+        SHOT_TOUCH_FALL_RPM = fall;
+        POLLEN_STOP_CONFIRM_S = confirm;
+        POLLEN_STOP_AGAIN_S = again;
+        assertTrue("stood " + now + " s, before " + stoodBefore1 + " s", now < 0.2 && stoodBefore1 > now + 0.2);
+    }
+    /** The reading drops by this much (rpm) for 20 ms, every 60 ms. */
+    private double twitch = 0;
+    private double stoodBefore1;
+
     /** A burst with this many pollen in the robot: they need the measured supply travel, and take 330 rpm each. */
     private void shoot(int pollen, double loop, double seconds) { shoot(pollen, loop, seconds, 330); }
 
@@ -88,6 +117,8 @@ public class BurstControllerTest {
         FeedMotor line = new FeedMotor();                // the real supply: slow to start, and it follows the battery
         boolean runs = false;
         touched = stops = tooEarly = countedMore = 0;
+        stoodBefore1 = 0;
+        boolean ran = false;
         lastStop = -1;
         for (double t = 0; t < seconds; t += STEP) {
             rpm = MODEL.predict(rpm, u, STEP, VOLTS);
@@ -105,7 +136,7 @@ public class BurstControllerTest {
             next = t + loop;
             double sum = 0;
             for (double[] r : last) sum += r[1];
-            double read = Math.round(sum / last.size() / 42.857) * 42.857;
+            double read = Math.round(sum / last.size() / 42.857) * 42.857 - (t % 0.06 < 0.02 ? twitch : 0);
             boolean feeding = t >= wait;
             double p = burst.update(t, true, target, read, u, VOLTS, MODEL, feeding, true);
             u = Double.isNaN(p) ? 0.9 : p;
@@ -116,6 +147,8 @@ public class BurstControllerTest {
                 if (touched == 0) tooEarly++;
                 lastStop = t;
             }
+            ran |= run;
+            if (ran && !run && touched == 0) stoodBefore1 += loop;
             runs = run;
             for (int k = 0; k < 4; k++) aim[k] = burst.getAims()[k];
             end = rpm;
@@ -132,6 +165,7 @@ public class BurstControllerTest {
 
     /** A new grip layer: 480 rpm per pollen. Before AutoAdjust one was counted as two and the next came into a slow flywheel. */
     @Test public void aPollenThatTakesALotIsStillOnePollen() {
+        double with = 0;
         for (double loop : new double[]{0.010, 0.015, 0.020, 0.025}) {
             AutoAdjust.forget();
             for (int burst = 1; burst <= 3; burst++) {
@@ -139,6 +173,7 @@ public class BurstControllerTest {
                 assertEquals("loop " + loop + ", burst " + burst, 4, touched);
                 for (int k = 1; k < 4 && burst > 1; k++) {
                     assertEquals("loop " + loop + ", burst " + burst + ", pollen " + (k + 1), aim[k], left[k], 90);
+                    with = Math.max(with, aim[k] - left[k]);
                 }
             }
         }
@@ -148,7 +183,7 @@ public class BurstControllerTest {
             shoot(4, loop, 3, 480);
             for (int k = 1; k < 4; k++) worst = Math.max(worst, aim[k] - left[k]);
         }
-        assertTrue("without it a pollen leaves " + worst + " rpm too slow", worst > 150);
+        assertTrue("a pollen leaves at most " + with + " rpm too slow, without it " + worst, worst > with + 25);
     }
 
     /** All 4 are out and the trigger is still held: the flywheel stays where pollen 4 left, for one counted twice and for the next burst. */

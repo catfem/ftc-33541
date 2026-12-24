@@ -663,9 +663,9 @@ public class RobotConstants {
     /**
      * A held pollen is let go when the flywheel will be at most this far below its aim on arrival. Its aim is the LOWEST speed
      * worth waiting for: up to the highest that scores as well (ShotWindow.Plan.most, at least POLLEN_OVER_RPM above) is fine too.
-     * 8 since 23 Dec 2026 (set together with the others of "Stop ahead" in the simulator); before: 60.
+     * 0 since 24 Dec 2026: simulated at 12.0-12.4 V ~5 % more bursts with all 4 in than with 8, for 0.01-0.03 s. 23 Dec: 8; before: 60.
      */
-    public static double POLLEN_TOL_RPM = 8;
+    public static double POLLEN_TOL_RPM = 0;
     public static double POLLEN_OVER_RPM = 60;
     /**
      * Which build's scoring window the robot learns and aims with (ShotWindow). Its reports are
@@ -771,7 +771,18 @@ public class RobotConstants {
      */
     public static boolean POLLEN_EARLY_STOP = true;
     /** Early stop and no sure hit within this (s): not a pollen, the supply runs on. */
-    public static double POLLEN_STOP_CONFIRM_S = 0.10;
+    public static double POLLEN_STOP_CONFIRM_S = 0.06;
+    /**
+     * ... and it stops for a likely touch again only after the line has moved on this far (s of travel, POLLEN_TRAVEL_S). Nothing can
+     * touch while the supply stands. 24 Dec 2026: the reading jitters by two steps, which looked like a touch again and again, and
+     * the supply stood 0.42 s before pollen 1 with the flywheel at its speed.
+     */
+    public static double POLLEN_STOP_AGAIN_S = 0.03;
+    /**
+     * The hub's speed reading comes in steps of 43 rpm and jitters by +-1 step on top. The burst works with a smoothed one: the flywheel
+     * model carries the speed on, the readings correct it within about this time (s). 0 = the raw reading, as before 24 Dec 2026.
+     */
+    public static double SHOOTER_SMOOTH_S = 0.03;
 
     // ---------------------------------------------------------------- shot detection
     // Pollen detection (tuning/PollenDetector): flywheel speed MISSING vs the model's prediction.
@@ -794,11 +805,13 @@ public class RobotConstants {
     public static double SHOT_SENSOR_LAG   = 0.03;
     /**
      * Early touch (PollenDetector.isTouchLikely): the missing speed in 20 ms passes SHOT_TOUCH_ON_RPM
-     * and the RPM has fallen SHOT_TOUCH_FALL_RPM (2 speed steps) under its last-80-ms high. Seen
-     * ~20-30 ms after the pollen touches; a sure hit (SHOT_ON_RPM, SHOT_MIN_FALL_RPM) ~50 ms after.
+     * and the RPM has fallen SHOT_TOUCH_FALL_RPM (3 speed steps) under its last-80-ms high. Seen
+     * ~30-40 ms after the pollen touches; a sure hit (SHOT_ON_RPM, SHOT_MIN_FALL_RPM) ~50 ms after.
+     * 24 Dec 2026: 40 / 85 (2 steps) -> 60 / 100. The reading jitters by 2 steps by itself: 76 real bursts of 23-24 Dec had 3.8 false
+     * touches each, now 0.6, and 243 of 248 pollen are still seen early (before: 246).
      */
-    public static double SHOT_TOUCH_ON_RPM   = 40;
-    public static double SHOT_TOUCH_FALL_RPM = 85;
+    public static double SHOT_TOUCH_ON_RPM   = 60;
+    public static double SHOT_TOUCH_FALL_RPM = 100;
     /** A hit only counts if the supply was feeding within this many seconds. */
     public static double SHOT_FEED_WINDOW  = 0.5;
 

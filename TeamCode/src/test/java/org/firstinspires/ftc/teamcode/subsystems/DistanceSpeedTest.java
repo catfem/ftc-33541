@@ -287,6 +287,7 @@ public class DistanceSpeedTest {
         shoot(b, WALL, 0, false);
         String one = adjusted(b);
         assertNotEquals(adjust[0], one);
+        takes = 480;
         shoot(b, WALL, 0, false);
         assertNotEquals(one, adjusted(b));
         b.undoReport();

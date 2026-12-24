@@ -916,19 +916,20 @@ REAL = [
 # Two robots (22 Dec 2026, the team changed from a wooden prototype to aluminium), each a list of variants because
 # nobody knows its numbers exactly. `python drivesim2d.py hold alu`, `... wood`; without a name: both.
 LOG = dict(loop=0.022, read_cost=0.004, jitter=0.4, pp_lag=0.005, drag=7.0)
-# ALU = the robot now: 12 kg on the team's word. The other numbers of the first one are the best of 1760 tried on 49
+# ALU = the robot now: 11.35 kg (the team, 24 Dec; 12 until then: at the tiles' grip the weight changes nothing, both match 268 real
+# drives equally well). The other numbers of the first one are the best of 1760 tried on 49
 # clean drives of the 22 Dec logs, compared after 0.2, 0.4, 0.8 s and at the end (drivereplay.py): it goes forward 1.09 x,
 # sideways 1.00 x and turns 1.19 x as far as the real one. What the 19 kg robots below got wrong was the grip: 0.49, not 1.
 # weak_lb, cg: the 47 drives of 22 Dec needed turn power the same way every time (forward and right one way, back and left the
 # other). Of 20 explanations the left back wheel pushing 12-20 % less fits best, with the weight ~0.3 in to the front
 # (drivereplay.py: turned meanwhile). In 98.8 % of the resampled drives it is better than 4 equal wheels.
-ALU_LOG = dict(LOG, mass=12.0, inertia_k=0.78, stick=0.105, drag=8.4, mu=0.49, cg=0.3, weak_lb=0.85)
+ALU_LOG = dict(LOG, mass=11.35, inertia_k=0.78, stick=0.105, drag=8.4, mu=0.49, cg=0.3, weak_lb=0.85)
 ALU = [
     dict(ALU_LOG, cmd_at=0.8, seed=71),
     dict(ALU_LOG, inertia_k=0.40, stick=0.13, cmd_at=1.0, seed=72),
     dict(ALU_LOG, inertia_k=1.20, stick=0.12, drag=6.0, mu=0.44, cmd_at=0.8, voc=12.0, seed=73),
-    dict(ALU_LOG, mass=11.0, mu=0.65, stick=0.09, cmd_at=1.0, voc=13.2, seed=74),
-    dict(ALU_LOG, mass=13.0, mu=0.40, stick=0.12, cmd_at=0.6, vel_noise=0.6, w_noise=0.03, seed=75),
+    dict(ALU_LOG, mass=10.5, mu=0.65, stick=0.09, cmd_at=1.0, voc=13.2, seed=74),
+    dict(ALU_LOG, mass=12.3, mu=0.40, stick=0.12, cmd_at=0.6, vel_noise=0.6, w_noise=0.03, seed=75),
     dict(ALU_LOG, loop=0.028, inertia_k=0.30, stick=0.12, cmd_at=1.0, pp_lag=0.012, seed=76),
 ]
 # QUICK = the aluminium robot as it answers small turn powers (log of 23 Dec 14:03, fresh battery): ~84 rad/s2 per full power at 12 V

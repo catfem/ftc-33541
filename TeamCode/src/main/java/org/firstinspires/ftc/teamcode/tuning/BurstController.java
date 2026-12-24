@@ -215,7 +215,7 @@ public class BurstController {
     // How far the supply has moved the line of pollen: now, over the last third of a second, and up to the last pollen's touch.
     private final FeedMotor line = new FeedMotor();
     private final ArrayDeque<double[]> movedBefore = new ArrayDeque<>();
-    private double movedAtTouch = 0, ranS = 0, ranT = Double.NaN;
+    private double movedAtTouch = 0, movedAtFalse = Double.NEGATIVE_INFINITY, ranS = 0, ranT = Double.NaN;
     private boolean supplyRuns = false;
     /** This early stop is a stop ahead (POLLEN_STOP_MARGIN_S), not a likely touch; it comes once per pollen. */
     private boolean aheadStop = false, stoppedAhead = false;
@@ -507,11 +507,30 @@ public class BurstController {
                 k == 0 || ranS < INTAKE_PUSH_S ? INTAKE_PUSH_POWER : 0)[1] - (k == 0 ? 0 : adjust.getExtra(k));
     }
 
+    /**
+     * The flywheel's speed without the reading's jitter (SHOOTER_SMOOTH_S). Not while a pollen pulls it down, and not until the
+     * reading shows all of that: then the reading itself counts.
+     */
+    private double smooth(double now, double read, FlywheelModel model) {
+        double dt = now - smoothT, was = smoothRpm;
+        smoothT = now;
+        boolean pulled = detector.isInContact() || now - lastHit < POLLEN_DROP_S || detector.isTouchLikely();
+        if (SHOOTER_SMOOTH_S <= 0 || pulled || !(dt > 0 && dt < 0.1) || Math.abs(read - was) > SMOOTH_MAX_RPM) return smoothRpm = read;
+        double[] seen = detector.powerSeen(now);
+        double on = seen == null ? was : model.predict(was, seen[1], dt, seen[2]);
+        return smoothRpm = on + (read - on) * (1 - Math.exp(-dt / SHOOTER_SMOOTH_S));
+    }
+    private double smoothRpm = 0, smoothT = Double.NaN;
+    /** Further off than this is not jitter: the reading counts at once. */
+    private static final double SMOOTH_MAX_RPM = 130;
+
     private double plan(double now, boolean shooterOn, double target, double rpm, double power,
                         double voltage, FlywheelModel saved, boolean feeding, boolean held) {
         FlywheelModel model = adjust.real(saved);
         double fedBefore = now - lastFeedTime;                 // the supply stood this long before now
         if (feeding) lastFeedTime = now;
+        final double read = rpm;
+        rpm = smooth(now, read, model);
         rpmNow = rpm;
         // Battery for the start speed: smoothed (~1 s) and only between bursts, so a burst's sag
         // doesn't move it and the start is fixed once the supply starts.
@@ -571,6 +590,7 @@ public class BurstController {
             Arrays.fill(earlyMs, Double.NaN);
             earlyStopT = Double.NaN;
             aheadStop = stoppedAhead = false;
+            movedAtFalse = Double.NEGATIVE_INFINITY;
         }
         wasFeeding = feeding;
         if (burstActive) followSpot();
@@ -579,7 +599,7 @@ public class BurstController {
 
         detector.expect(adjust.getTakes() / POLLEN_TAKES_RPM, !burstActive || !AUTO_ADJUST || hits < 1 || hits >= N
                 || movedOn() > 0.5 * POLLEN_TRAVEL_S[hits]);
-        boolean newHit = detector.update(now, rpm, power, voltage, model,
+        boolean newHit = detector.update(now, read, power, voltage, model,
                 now - lastFeedTime < SHOT_FEED_WINDOW) > 0;
         // The supply's own start pulls the flywheel down a little too: a pollen can't be SEEN this soon, even if it lay at the roller.
         if (newHit && burstActive && hits == 0 && fromRest && now - feedStart < POLLEN_FIRST_SEEN_S) {
@@ -593,13 +613,13 @@ public class BurstController {
         }
         double[] seen = detector.powerSeen(now);
         adjust.wheel(now, !feeding && !burstActive && !detector.isInContact() && now - lastHit > 0.2 && now - lastFeedTime > 0.2,
-                rpm, seen[1], seen[2], model);
+                read, seen[1], seen[2], model);
         // Per-pollen: the pollen being shot (1-3) likely touches the roller - stop the supply now so
         // the next one stays back; its sure hit comes ~20 ms later and the hold goes on from there.
         boolean early = perPollen() && POLLEN_EARLY_STOP && burstActive && released && hits <= N - 2;
         // Before pollen 1 can be there, a dip is only the supply's own start pulling the battery down.
         boolean tooSoon = hits == 0 && movedOn() < POLLEN_TRAVEL_S[0] - POLLEN_FIRST_EARLY_S;
-        if (early && !tooSoon && Double.isNaN(earlyStopT) && detector.isTouchLikely()) earlyStopT = now;
+        if (early && !tooSoon && Double.isNaN(earlyStopT) && detector.isTouchLikely() && line.getMoved() - movedAtFalse >= POLLEN_STOP_AGAIN_S) earlyStopT = now;
         if (burstActive && newHit) {
             lastHitGapMs = 1000 * (now - (hits == 0 ? feedStart : lastHit));
             if (early) earlyChances++;                       // the supply ran up to this pollen's hit
@@ -624,6 +644,7 @@ public class BurstController {
             rightSpeed = false;
             hits++;
             lastHit = now;
+            movedAtFalse = Double.NEGATIVE_INFINITY;
             movedAtTouch = movedAt(now - POLLEN_SEEN_S);
             lastBurstS = now - triggerT;
             lastBurstHits = hits;
@@ -643,7 +664,10 @@ public class BurstController {
 
         // A likely touch with no sure hit after POLLEN_STOP_CONFIRM_S: not a pollen, run on.
         if (!Double.isNaN(earlyStopT) && (!burstActive || now - earlyStopT > (aheadStop ? POLLEN_AHEAD_WAIT_S : POLLEN_STOP_CONFIRM_S))) {
-            if (burstActive && !aheadStop) earlyFalse++;
+            if (burstActive && !aheadStop) {
+                earlyFalse++;
+                movedAtFalse = line.getMoved();
+            }
             earlyStopT = Double.NaN;
             aheadStop = false;
         }

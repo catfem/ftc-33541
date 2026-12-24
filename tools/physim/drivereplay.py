@@ -6,7 +6,7 @@ drivesim2d.py and compares how far both went. Do this before tuning, and again a
 
 Only drives from standing still, one way at a time, up to 3 s: open loop, the battery voltage from the log.
 sim/real 1.00 = the same. Too high: more `stick` (gearbox friction) or `drag` in drivesim2d.ALU; only the short
-drives off: `mu` (grip) / `inertia_k`; `mass` is what the scale says (12 kg). "backward" is left out of that as long as the forward pod doesn't count that way.
+drives off: `mu` (grip) / `inertia_k`; `mass` is what the scale says (11.35 kg). "backward" is left out of that as long as the forward pod doesn't count that way.
 """
 import csv
 import glob

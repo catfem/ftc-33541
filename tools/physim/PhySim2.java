@@ -226,6 +226,9 @@ public class PhySim2 {
             : Arrays.stream(System.getProperty("line").split(",")).mapToDouble(Double::parseDouble).toArray();
     static final double SPIN = d("spin", 0.06);
     static final boolean KNOW = d("know", 1) > 0;
+    // -Dmnoise=rpm (24 Dec): the hub's reading jitters by that much besides its 42.9 rpm steps
+    static final double MNOISE = d("mnoise", 0);
+    static final Random rndNoise = new Random(4711);
     static double lineMoved = 0, ampsAtRead = 0, readVolts = 0, seenSupply = 0, seenIntake = 0;
     static double shooterAmps() {
         double r = NOMINAL_VOLTAGE / MOTOR_STALL_AMPS, ke = (NOMINAL_VOLTAGE - MOTOR_FREE_AMPS * r) / (MOTOR_FREE_RPM * 2 * Math.PI / 60);
@@ -256,7 +259,7 @@ public class PhySim2 {
         if (t >= nextMeas) {
             double s = 0;
             for (double[] h : hist) s += h[1];
-            meas = Math.round(s / hist.size() / (42.857 * GEAR)) * (42.857 * GEAR);
+            meas = Math.round((s / hist.size() + (MNOISE > 0 ? MNOISE * rndNoise.nextGaussian() : 0)) / (42.857 * GEAR)) * (42.857 * GEAR);
             nextMeas = t + 0.010 + rnd.nextDouble() * 0.008;
         }
         boolean sagging = SSAG_ON ? feeding && supplyOn : feeding;
