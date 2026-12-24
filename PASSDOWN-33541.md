@@ -5,7 +5,7 @@ What is on the robot, what is new and waiting, what to try first, what is open. 
 [SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md) (the shooter's physics). The passdown of 21-22 Dec, with
 the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541.md`.
 
-## Newest, NOT on the robot yet: shots off the wall, shooting while driving (25 Dec)
+## Newest, on the robot since 25 Dec 06:56, not tried yet: shots off the wall, shooting while driving
 
 - **Why:** the version below ran on 25 Dec 05:17-05:30 (21 full bursts, 12.2-12.75 V). 10 reported: all 4 in 3 of 10, pollen 24 of 40, 11 LOW, 5 HIGH. Off the wall it overshot, while driving it was wild.
 - **Off the wall:** the speed table assumed a 68 degree launch, the reports fit about 71. At 28 in it now shoots about 4180 rpm instead of 4620, at 36 in 4100 instead of 4230. The wall's speed stays the learned one.
@@ -17,7 +17,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 - **Try it first:** full battery (13.5 V or more at rest). 5 bursts at the wall, 5 at about 36 in, 5 at about 28 in, standing, **each reported**. Then slowly across while shooting.
 - **Known, not changed:** back flat on the wall the position reads about 2 in too close to the hive. The learned part takes that up.
 
-## On the robot since 25 Dec 04:58: 4 of 4 more often
+## Before it (25 Dec 04:58, still in it): 4 of 4 more often
 
 - **Simulated, all 4 in, build before (`8da4dca`) -> now:** 12.0 V 36 -> 84 %, 12.2 V 53 -> 90, 12.4 V 62 -> 92, 12.8 V 78 -> 97, 13.2 V 80 -> 96, 13.6 V 78 -> 98, 13.9 V 47 -> 97 %.
   A burst standing takes 0.03-0.13 s longer from 12.8 V up (0.3 s at 12.4 V, 0.6 s at 12.0 V); while driving it is 0.15 s shorter. Table and reasons: README "4 of 4 more often".
@@ -34,7 +34,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 
 ## In one minute
 
-- **On the robot now:** commit `22970db` (branch `team33541-auto-calibration`), installed 25 Dec 04:58 (hub and laptop file identical, md5 359e6321), ran 25 Dec 05:17-05:30. Not pushed. Before it: `8da4dca` (24 Dec 18:44, md5 1a59ce12), `89e6866` (18:16, never run), `d8c2ccc` (15:48), which was `8720289` (15:04) with both flower arms down at 0.66; `4eaafb4` (15:44, one TeleOp run) had them at 0.63.
+- **On the robot now:** commit `64da183` (branch `team33541-auto-calibration`), installed 25 Dec 06:56 (hub and laptop file identical, md5 9b014a5d), no OpMode run with it yet. Not pushed. The learned files stayed as they were. Before it: `22970db` (04:58, md5 359e6321), ran 25 Dec 05:17-05:30. Before it: `8da4dca` (24 Dec 18:44, md5 1a59ce12), `89e6866` (18:16, never run), `d8c2ccc` (15:48), which was `8720289` (15:04) with both flower arms down at 0.66; `4eaafb4` (15:44, one TeleOp run) had them at 0.63.
 - **`limelight` is in the robot configuration since 24 Dec 15:22, and the camera works.** Logs of 24 Dec 14:00-15:49 pulled and read (README "The first real runs with it"):
   - **The battery was never charged:** 13.46 V at 14:09, 11.3 V at 15:49, 7.8 V under load. That is why the shots were slow. Charge it before judging the new shooter.
   - Two runs started with a **wrong INIT spot** (15:08, 15:48). With the camera: stand still for 2-3 s in front of the hive after START, it puts the robot right.
