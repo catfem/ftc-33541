@@ -709,15 +709,15 @@ public class RobotConstants {
      * every time (team, 19 Dec ~18:00; log: aims 4407 / 4357 / 4347 / 4357, the 19 Dec window
      * would aim pollen 2-4 at 4486 / 4466 / 4576). Backup of that state: git tag
      * robot-works4of4-dec19b, hub settings *.works4of4_dec19b.
+     * "dec25" since 25 Dec 2026: the same reports with their speeds corrected (ShotWindow.START_REPORTS), then the team's new
+     * ones. The dec19b file stays on the hub; "dec19b" here goes back to it.
      */
-    public static String SHOT_WINDOW_BUILD = "dec19b";
+    public static String SHOT_WINDOW_BUILD = "dec25";
     /**
-     * How much a second of burst time counts against the chance that all 4 go in (ShotWindow.planPerPollen; team, 23 Dec
-     * 2026: "optimize the shooting time to minimal possible and keep 4/4 in"). 0 = only the chance. More = lower aims for
-     * pollen 2-4: faster, more LOW. Simulated at 11.8 / 12.4 / 12.9 V: 0.25 = 4 of 4 in 77 / 84 / 81 % of the bursts, in
-     * 1.45 / 1.05 / 0.90 s; 0.6 loses 10 % on a low battery for 0.1 s.
+     * The share of the best chance that all 4 go in which a burst may give up to be faster (ShotWindow.planPerPollen; team,
+     * 25 Dec 2026: "while keeping fastest shooting ... get 4/4 and 95+%"). 0 = only the chance counts.
      */
-    public static double BURST_TIME_WEIGHT = 0.25;
+    public static double BURST_GIVE_UP = 0.005;
     /** One pollen takes this much speed (rpm) within this time (s) of its touch. */
     public static double POLLEN_TAKES_RPM = 330, POLLEN_CONTACT_S = 0.05;
     /**
@@ -754,11 +754,18 @@ public class RobotConstants {
      * touch, and pollen 3 needs only ~72 ms of supply behind pollen 2: a supply that stops when it sees the hit is often too
      * late, and the next pollen slips in at a slow flywheel (11-14 % of pollen 3 and 4 LOW in the simulator, the main cause of
      * a burst that is not 4 of 4). So the supply stops when the pollen it let go MUST have touched, POLLEN_STOP_MARGIN_S
-     * of travel before the next one could, and waits for the hit; no hit within POLLEN_AHEAD_WAIT_S: it runs on, and does not
-     * stop ahead again for that pollen. The supply itself always runs at full power.
+     * of travel before the next one could, and waits for the hit; no hit within POLLEN_AHEAD_WAIT_S: that pollen comes late, so
+     * the supply goes on in steps of POLLEN_LOOK_STEP_S (travel) and looks again, POLLEN_LOOKS_MORE times; after that it runs on
+     * (a gap, a jam, no ball). The supply itself always runs at full power.
+     * 25 Dec 2026, simulator fitted to the 24 Dec logs, 640 bursts each at 12.3 / 13.0 / 13.6 V: no pollen 2-4 more than 60 rpm
+     * too slow in 98 / 98 / 97 % of the bursts, before (0.065, 0.05 s, no more looks) in 94 / 92 / 94 %; 0.03-0.05 s longer.
      */
-    public static double POLLEN_STOP_MARGIN_S = 0.065;
-    public static double POLLEN_AHEAD_WAIT_S  = 0.05;
+    public static double POLLEN_STOP_MARGIN_S = 0.075;
+    /** While the robot drives: a pollen stopped for nothing waits long there (aim and battery change). Simulated: 1.34 s per burst, with 0.075 1.67 s. */
+    public static double POLLEN_STOP_MARGIN_WALK_S = 0.035;
+    public static double POLLEN_AHEAD_WAIT_S  = 0.06;
+    public static double POLLEN_LOOK_STEP_S   = 0.02;
+    public static int POLLEN_LOOKS_MORE = 2;
     /**
      * How far the supply has to move the line from the touch of the pollen before ([0]: from its start) to the touch of pollen
      * 1-4: seconds at full speed on 12 V (control/FeedMotor; calib/SupplyTiming on 86 real bursts of 23-24 Dec 2026: 68, 84, 67, 65 ms).
@@ -790,8 +797,13 @@ public class RobotConstants {
     public static double POLLEN_DROP_S = 0.045;
     /** Never hold one pollen longer than this (s): flywheel can't get there (battery, rubbing). */
     public static double POLLEN_WAIT_MAX_S = 0.6;
-    /** Pollen 2-4 aim at most this far below the full-power speed now, so the flywheel gets there. */
-    public static double POLLEN_HEADROOM_RPM = 200;
+    /**
+     * Pollen 2-4 aim at most this far below the full-power speed now, so the flywheel gets there. 25 Dec 2026: simulated at 12.0 V
+     * all 4 go in in 84 % of the bursts (2.3 s), with 200 in 64 % (1.9 s); from 12.2 V up it makes no difference.
+     */
+    public static double POLLEN_HEADROOM_RPM = 100;
+    /** The same while the robot drives: the drive motors pull the battery down, so the last rpm take very long (simulated: +0.24 s per burst with 100). */
+    public static double POLLEN_HEADROOM_WALK_RPM = 200;
     /**
      * Stop the supply as soon as the pollen being shot LIKELY touches the roller
      * (PollenDetector.isTouchLikely, ~20-30 ms after the touch), not when its hit is sure (~50 ms):
@@ -843,9 +855,9 @@ public class RobotConstants {
     public static double SHOT_NEXT_SURE_RPM = 220;
     /**
      * 60 ms after a hit the flywheel must have lost at least this share of what a pollen takes, or it was no pollen and the count goes back
-     * (replay of the 24 Dec 2026 logs: nearly all of 340 hits lost 175-425 rpm, about 25 lost under 125: the reading jitters by 34 rpm). 0 = every hit counts.
+     * (14 real logs of 23-24 Dec 2026: 564 real pollen lost 187 rpm or more, most of 59 false hits under 150: the reading jitters by 34 rpm). 0 = every hit counts.
      */
-    public static double SHOT_REAL_SHARE   = 0.45;
+    public static double SHOT_REAL_SHARE   = 0.55;
     /** Two pollen are never counted closer than this (s): the same pollen still drags the wheel (double counts came after 56-59 ms). */
     public static double SHOT_MIN_GAP_S    = 0.068;
     /** The hub's velocity reacts this late (s) to a power change (~50 ms average). */

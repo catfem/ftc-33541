@@ -141,6 +141,8 @@ public class BurstController {
     private boolean burstMoved = false, lastMoved = false;
     private static final double SAME_SPOT_IN = 4;
     private double lastRange = Double.NaN, lastBearing = Double.NaN, lastPlaceRpm = 0;
+    /** What the full battery took off the aims (startBatteryTrim) of this burst, and of the last finished one. */
+    private double burstTrim = 0, lastTrim = 0;
     private boolean aKnown = false;
 
     // ---- battery (start-speed trim) and the flywheel now
@@ -217,8 +219,11 @@ public class BurstController {
     private final ArrayDeque<double[]> movedBefore = new ArrayDeque<>();
     private double movedAtTouch = 0, movedAtFalse = Double.NEGATIVE_INFINITY, ranS = 0, ranT = Double.NaN;
     private boolean supplyRuns = false;
-    /** This early stop is a stop ahead (POLLEN_STOP_MARGIN_S), not a likely touch; it comes once per pollen. */
-    private boolean aheadStop = false, stoppedAhead = false;
+    /** This early stop is a stop ahead (POLLEN_STOP_MARGIN_S), not a likely touch. */
+    private boolean aheadStop = false;
+    /** Stops ahead for the pollen on its way so far, and how far the line must have moved for the next one. */
+    private int looks = 0;
+    private double lookAt = 0;
     /** The highest speed at which each pollen of this burst scores as well as at its aim. */
     private final double[] most = nan();
     private double sumLeadMs = 0;
@@ -623,6 +628,7 @@ public class BurstController {
             burstDistanceRpm = aimedRpm = getDistanceRpm();
             burstMoved = false;
             burstPlaceRpm = tagFor(target).equals("A") ? distance.rpm(range, bearing) : 0;
+            burstTrim = startBatteryTrim();
             startAim = startRpm(target);
             startHold = startAim + startSag();
             for (int k = 0; k < N; k++) aims[k] = perPollen() ? pollenAim(k, target)
@@ -637,7 +643,8 @@ public class BurstController {
             Arrays.fill(leadMs, Double.NaN);
             Arrays.fill(earlyMs, Double.NaN);
             earlyStopT = Double.NaN;
-            aheadStop = stoppedAhead = false;
+            aheadStop = false;
+            looks = 0;
             movedAtFalse = Double.NEGATIVE_INFINITY;
         }
         wasFeeding = feeding;
@@ -657,10 +664,10 @@ public class BurstController {
         }
         if (burstActive && newHit) learnTook = true;          // only pollen of a burst: slowing down can look like a hit
         if (!Double.isNaN(detector.getTook())) {
-            if (burstActive && hits > 0 && detector.getLost() < SHOT_REAL_SHARE * adjust.getTakes()) uncount();
-            else if (learnTook) adjust.pollenTook(detector.getTook());
+            if (learnTook) adjust.pollenTook(detector.getTook());
             learnTook = false;
         }
+        if (burstActive && hits > 0 && SHOT_REAL_SHARE > 0 && detector.getLost() < SHOT_REAL_SHARE * adjust.getTakes()) uncount();
         double[] seen = detector.powerSeen(now);
         adjust.wheel(now, !feeding && !burstActive && !detector.isInContact() && now - lastHit > 0.2 && now - lastFeedTime > 0.2,
                 read, seen[1], seen[2], model);
@@ -671,8 +678,7 @@ public class BurstController {
         boolean tooSoon = hits == 0 && movedOn() < POLLEN_TRAVEL_S[0] - POLLEN_FIRST_EARLY_S;
         if (early && !tooSoon && Double.isNaN(earlyStopT) && detector.isTouchLikely() && line.getMoved() - movedAtFalse >= POLLEN_STOP_AGAIN_S) earlyStopT = now;
         if (burstActive && newHit) {
-            beforeHit = new double[]{lastHit, movedAtTouch, lastBurstS, lastHitGapMs, lastExitRpm};
-            adjustBeforeHit = adjust.state();
+            beforeHit = new BeforeHit();
             lastHitGapMs = 1000 * (now - (hits == 0 ? feedStart : lastHit));
             if (early) earlyChances++;                       // the supply ran up to this pollen's hit
             if (hits < N && !Double.isNaN(earlyStopT) && now > earlyStopT) {
@@ -695,6 +701,7 @@ public class BurstController {
             }
             rightSpeed = false;
             hits++;
+            looks = 0;                                       // per pollen, not per release: driving it may be held and let go again and again
             lastHit = now;
             movedAtFalse = Double.NEGATIVE_INFINITY;
             movedAtTouch = movedAt(now - POLLEN_SEEN_S);
@@ -707,11 +714,12 @@ public class BurstController {
         }
 
         // The pollen on its way has touched by now, and the next one sits close behind it: the supply waits until the hit is
-        // seen, or the next one would follow into a slow flywheel. Not seen: the supply runs on (a gap, a jam, no ball).
-        if (perPollen() && burstActive && released && hits <= N - 2 && Double.isNaN(earlyStopT) && !stoppedAhead
-                && movedOn() >= POLLEN_TRAVEL_S[hits] + POLLEN_TRAVEL_S[hits + 1] - POLLEN_STOP_MARGIN_S) {
+        // seen, or the next one would follow into a slow flywheel. Not seen: on in small steps, then it runs on (a gap, a jam, no ball).
+        if (perPollen() && burstActive && released && hits <= N - 2 && Double.isNaN(earlyStopT) && looks <= POLLEN_LOOKS_MORE
+                && movedOn() >= (looks > 0 ? lookAt : POLLEN_TRAVEL_S[hits] + POLLEN_TRAVEL_S[hits + 1] - (walking ? POLLEN_STOP_MARGIN_WALK_S : POLLEN_STOP_MARGIN_S))) {
             earlyStopT = now;
-            aheadStop = stoppedAhead = true;
+            aheadStop = true;
+            looks++;
         }
 
         // A likely touch with no sure hit after POLLEN_STOP_CONFIRM_S: not a pollen, run on.
@@ -720,6 +728,7 @@ public class BurstController {
                 earlyFalse++;
                 movedAtFalse = line.getMoved();
             }
+            if (aheadStop) lookAt = movedOn() + POLLEN_LOOK_STEP_S;
             earlyStopT = Double.NaN;
             aheadStop = false;
         }
@@ -742,7 +751,7 @@ public class BurstController {
                 released = true;
                 waitMs[hits] = 1000 * (now - holdSince);
                 releaseT[hits] = now;
-                aheadStop = stoppedAhead = false;
+                aheadStop = false;
             }
         }
 
@@ -836,31 +845,48 @@ public class BurstController {
         return rpm < startAim - 15 ? u : Math.min(u, hold(model, startAim, rpm, voltage));
     }
 
+    /** Everything a counted hit changes, as it was before it. */
+    private final class BeforeHit {
+        final double hitT = lastHit, touch = movedAtTouch, burstS = lastBurstS, gap = lastHitGapMs, exit = lastExitRpm, hold = holdSince,
+                notHere = movedAtFalse, look = lookAt, leadSum = sumLeadMs, earlySum = sumEarlyMs;
+        final int lead = nLead, early = nEarly, chances = earlyChances, looked = looks;
+        final boolean let = released, right = rightSpeed;
+        final double[] adjusted = adjust.state();
+    }
+    private BeforeHit beforeHit;
+
     /**
-     * The last hit took no speed from the flywheel: it was the reading's jitter, not a pollen (24 Dec 2026: in 10 of 73 real bursts). Back
-     * to before it. The pollen that is really on its way comes now, and at the end none is left that leaves without its aim.
+     * The last hit took no speed from the flywheel: the reading's jitter looked like a pollen, or one pollen like two (24 Dec 2026: in 10
+     * of 73 real bursts). Back to before it, or the robot is one ahead and the last pollen leaves without its aim.
      */
     private void uncount() {
+        detector.takeBack();
         hits--;
         falseHits++;
-        if (!Double.isNaN(earlyMs[hits])) { sumEarlyMs -= earlyMs[hits]; nEarly--; }
-        if (!Double.isNaN(leadMs[hits])) { sumLeadMs -= leadMs[hits]; nLead--; }
-        exits[hits] = gapMs[hits] = earlyMs[hits] = leadMs[hits] = Double.NaN;
-        if (hits + 1 < N) waitMs[hits + 1] = releaseT[hits + 1] = Double.NaN;
-        lastHit = beforeHit[0];
-        movedAtTouch = beforeHit[1];
-        lastBurstS = beforeHit[2];
-        lastHitGapMs = beforeHit[3];
-        lastExitRpm = beforeHit[4];
+        if (hits < N) exits[hits] = gapMs[hits] = earlyMs[hits] = leadMs[hits] = Double.NaN;
+        BeforeHit b = beforeHit;
+        lastHit = b.hitT;
+        movedAtTouch = b.touch;
+        lastBurstS = b.burstS;
+        lastHitGapMs = b.gap;
+        lastExitRpm = b.exit;
+        holdSince = b.hold;
+        sumLeadMs = b.leadSum;
+        nLead = b.lead;
+        sumEarlyMs = b.earlySum;
+        nEarly = b.early;
+        earlyChances = b.chances;
+        released = b.let;
+        rightSpeed = b.right;
+        looks = b.looked;
+        lookAt = b.look;
+        movedAtFalse = b.notHere;
         lastBurstHits = hits;
-        adjust.back(adjustBeforeHit);
-        released = true;
-        rightSpeed = false;
-        holdSince = earlyStopT = Double.NaN;
-        aheadStop = stoppedAhead = false;
-        movedAtFalse = line.getMoved();
+        adjust.back(b.adjusted);
+        aheadStop = false;
+        earlyStopT = Double.NaN;
+        if (released) movedAtFalse = line.getMoved();        // the same dip must not stop the supply again
     }
-    private double[] beforeHit, adjustBeforeHit;
     private int falseHits = 0;
 
     /** Every pollen's own speed for a burst with this battery (ShotWindow.planPerPollen), in the wall's rpm. */
@@ -902,7 +928,7 @@ public class BurstController {
 
     /** Per-pollen: the most pollen 2-4 may aim for, POLLEN_HEADROOM_RPM below full power now. */
     private double reach() {
-        return topRpm > 0 ? topRpm - POLLEN_HEADROOM_RPM : SHOOTER_MAX_RPM;
+        return topRpm > 0 ? topRpm - (walking ? POLLEN_HEADROOM_WALK_RPM : POLLEN_HEADROOM_RPM) : SHOOTER_MAX_RPM;
     }
 
     /**
@@ -981,6 +1007,7 @@ public class BurstController {
         lastRange = burstRange;
         lastBearing = burstBearing;
         lastPlaceRpm = burstPlaceRpm;
+        lastTrim = burstTrim;
         lastMoved = burstMoved;
         lastTag = planTag;                                   // planTag is fixed while a burst runs
         lastAction = got + " pollen in " + getLastBurstInfo() + (got < N ? " - not all 4: nothing adjusted or learned" : " - report them on gamepad 2 (RB = submit)");
@@ -1044,8 +1071,11 @@ public class BurstController {
         steps.addLast(new Step(bursts, tag, codes.clone(), lastAdjustBefore));
         if (steps.size() > STEPS_BACK) steps.pollFirst();
         final double range = lastRange, bearing = lastBearing;
-        final double[] speeds = lastExits.clone(), wallSpeeds = lastExits.clone();
-        for (int k = 0; k < N; k++) wallSpeeds[k] -= lastPlaceRpm;   // the window counts in the wall's rpm
+        // Learned as at a normal battery: the aims take the trim off again. And the window counts in the wall's rpm.
+        final double[] speeds = lastExits.clone();
+        for (int k = 0; k < N; k++) speeds[k] += lastTrim;
+        final double[] wallSpeeds = speeds.clone();
+        for (int k = 0; k < N; k++) wallSpeeds[k] -= lastPlaceRpm;
         final String learnedText = String.format(Locale.US, "Report %d/%d IN learned", in, reported);
         lastAction = learnedText + "...";
         final double was = distance.rpm(range, bearing);
@@ -1228,6 +1258,9 @@ public class BurstController {
     public int getLogBurst() { return liveBurstNo; }
     /** RPM right before the last pollen hit (its exit speed). */
     public double getLastExit() { return lastExitRpm; }
+    /** The speeds of the last finished burst, and the last four the window has learned (tests). */
+    double[] getLastExits() { return lastExits.clone(); }
+    double[] learnedSpeeds() { return window.newest(N); }
     /** ms between the last detected pollen and the one before it (pollen 1: since the supply started). */
     public double getLastHitGapMs() { return lastHitGapMs; }
     /** The last burst's planned speed per pollen (rpm, as the robot sees it; NaN without a window). */

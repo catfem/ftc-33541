@@ -298,12 +298,13 @@ public class DistanceSpeedTest {
     @Test public void theAimsFollowARobotThatDrivesOn() {
         BallReport.Status[] low = new BallReport.Status[4];
         Arrays.fill(low, BallReport.Status.LOW);
-        double[] standing = burst(54, 0, false, null).getAims();
-        drives = 15;
-        BurstController b = burst(54, 0, false, null);
+        double[] standing = burst(48, 0, false, null).getAims();
+        drives = 15;                                         // 48 to 66 in: farther out the shooting area ends
+        BurstController b = burst(48, 0, false, null);
         double[] driving = b.getAims();
-        assertTrue(driving[3] - standing[3] > 60);
-        assertTrue(driving[3] - standing[3] > driving[1] - standing[1]);
+        String what = Arrays.toString(standing) + " standing, driving " + Arrays.toString(driving) + ", " + b.getLastBurstS() + " s";
+        assertTrue(what, driving[3] - standing[3] > 60);
+        assertTrue(what, driving[3] - standing[3] > driving[1] - standing[1]);
         String window = b.describeWindow(5000);
         b.applyReport(low);
         assertEquals(window, b.describeWindow(5000));

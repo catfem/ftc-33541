@@ -78,7 +78,7 @@ public class WalkingShotTest {
     /**
      * The whole robot: the pollen leave aimed and with their speed, whatever way it drives, and the driver loses next to no way. A
      * rare one is late: the driver turns round just as it reaches the wheel, and nothing holds it any more. A rare one follows the last too
-     * closely and leaves slow (24 Dec, all six robots, 324 bursts: 28 of 1260; 36 of 1264 with the numbers before).
+     * closely and leaves slow (25 Dec, all six robots, 432 bursts: 10 of 1728; 19 with the version of 24 Dec).
      */
     @Test public void thePollenLeaveAimedWhileItDrives() {
         double way = 0, wayBefore = 0;
@@ -103,6 +103,22 @@ public class WalkingShotTest {
         assertTrue(slow + " of " + all + " left too slow", slow <= 0.03 * all);
         assertTrue(late + " of " + all + " left more than " + SHOT_WALK_ON_DEG + " deg off", late <= 0.05 * all);
         assertTrue(way + " in, before " + wayBefore, way > 0.9 * wayBefore);
+    }
+
+    /** 25 Dec: held and let go again and again, a pollen crept on by 5 ms of travel each time and never came out (20 of 432 bursts). */
+    @Test public void everyPollenComesOut() {
+        double time = 0;
+        int n = 0;
+        for (PathSim.Robot r : PathSim.ALU) for (WalkingSim.Drive d : WalkingSim.DRIVES) {
+            if (d.kind == 1) continue;
+            for (double[] how : new double[][]{{0.75, 60}, {1, 150}}) {
+                WalkingSim.Result a = WalkingSim.shoot(r, d, how[0], Math.toRadians(how[1]), 2);
+                assertEquals("robot " + r.seed + ", " + d.name + ", stick " + how[0], 4, a.pollen.size());
+                time += a.pollen.get(3).t - a.feedS;
+                n++;
+            }
+        }
+        assertTrue(time / n + " s per burst", time / n < 1.6);
     }
 
     /** Before: the heading held, nothing knew of the drift. */

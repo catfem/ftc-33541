@@ -143,7 +143,8 @@ final class WalkingSim {
                 p.vx = b[3] / IN;
                 p.vy = b[4] / IN;
                 p.distance = shooter.burst.getDistanceRpm();
-                p.off = shooter.left - shooter.burst.getAims()[p.k];
+                // Counted one too far, the aim of pollen k stands still at an older place; the next one's is for here.
+                p.off = shooter.left - shooter.burst.getAims()[Math.min(3, Math.max(p.k, shooter.burst.getNextBall()))];
                 double c = Math.cos(b[2]), s = Math.sin(b[2]), vf = p.vx * c + p.vy * s, vl = -p.vx * s + p.vy * c;
                 double[] pose = {b[0] / IN, b[1] / IN, b[2]}, spot = light.presetSpot(pose, vf, vl);
                 p.turn = Math.toDegrees(light.presetAim(pose, vf, vl)[0]);

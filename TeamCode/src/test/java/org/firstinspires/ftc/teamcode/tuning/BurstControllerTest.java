@@ -113,9 +113,11 @@ public class BurstControllerTest {
     private void shoot(int pollen, double loop, double seconds) { shoot(pollen, loop, seconds, 330); }
 
     private void shoot(int pollen, double loop, double seconds, double takes) {
-        BurstController burst = new BurstController();
+        BurstController burst = shot = new BurstController();
         burst.setPreset(false);
+        burst.setSpot(48.29, 0);                             // at the wall
         ArrayDeque<double[]> last = new ArrayDeque<>();
+        double nextRead = 0, noisy = 0;
         double rpm = 4400, u = 0.9, next = 0, touchT = -1, atTouch = 0;
         FeedMotor line = new FeedMotor();                // the real supply: slow to start, and it follows the battery
         boolean runs = false;
@@ -124,9 +126,9 @@ public class BurstControllerTest {
         boolean ran = false;
         lastStop = -1;
         for (double t = 0; t < seconds; t += STEP) {
-            rpm = MODEL.predict(rpm, u, STEP, VOLTS);
+            rpm = MODEL.predict(rpm, u, STEP, volts);
             if (t - touchT < 0.03 && touched > 0) rpm -= takes * STEP / 0.03;
-            line.update(t, runs ? 1 : 0, VOLTS);
+            line.update(t, runs ? 1 : 0, volts);
             if (t > dipT && t <= dipT + 0.02) rpm -= dip * STEP / 0.02;
             if (touched < pollen && line.getMoved() - atTouch >= (touched == 0 ? first : real[touched])) {
                 left[touched++] = rpm;
@@ -140,8 +142,15 @@ public class BurstControllerTest {
             double sum = 0;
             for (double[] r : last) sum += r[1];
             double read = Math.round(sum / last.size() / 42.857) * 42.857 - (t % 0.06 < 0.02 ? twitch : 0);
+            if (jitter > 0) {
+                if (t >= nextRead) {
+                    noisy = Math.round((sum / last.size() + jitter * random.nextGaussian()) / 42.857) * 42.857;
+                    nextRead = t + 0.014;
+                }
+                read = noisy;
+            }
             boolean feeding = t >= wait;
-            double p = burst.update(t, true, target, read, u, VOLTS, MODEL, feeding, true);
+            double p = burst.update(t, true, target, read, u, volts, MODEL, feeding, true);
             u = Double.isNaN(p) ? 0.9 : p;
             countedMore = Math.max(countedMore, burst.getNextBall() - touched);
             boolean run = feeding && !burst.holdSupply();
@@ -181,11 +190,13 @@ public class BurstControllerTest {
             }
         }
         AUTO_ADJUST = false;
-        double worst = 0;
+        double worst = 0, share = SHOT_REAL_SHARE;
+        SHOT_REAL_SHARE = 0;                             // it would take the second count back
         for (double loop : new double[]{0.010, 0.015, 0.020, 0.025}) {
             shoot(4, loop, 3, 480);
             for (int k = 1; k < 4; k++) worst = Math.max(worst, aim[k] - left[k]);
         }
+        SHOT_REAL_SHARE = share;
         assertTrue("a pollen leaves at most " + with + " rpm too slow, without it " + worst, worst > with + 25);
     }
 
@@ -218,8 +229,9 @@ public class BurstControllerTest {
         for (int pollen = 0; pollen <= 2; pollen++) {
             shoot(pollen, 0.020, 3);
             assertEquals(pollen, touched);
-            // for each pollen one stop ahead and one when its hit is seen, and one ahead for the pollen that never comes
-            assertTrue(pollen + " pollen: " + stops + " stops, the last at " + lastStop + " s", stops <= 2 * pollen + 1 && lastStop < 1.5);
+            // for each pollen one stop ahead and one when its hit is seen, and a few looks for the pollen that never comes
+            assertTrue(pollen + " pollen: " + stops + " stops, the last at " + lastStop + " s",
+                    stops <= 2 * pollen + 1 + POLLEN_LOOKS_MORE && lastStop < 1.5);
         }
     }
 
@@ -244,6 +256,102 @@ public class BurstControllerTest {
             real = set;
         }
         assertTrue("stops " + now + ", before " + before, now < before);
+    }
+
+    // ------------------------------------------------------------------ false counts (25 Dec 2026)
+
+    private BurstController shot;
+    private double volts = VOLTS, jitter = 0;
+    private java.util.Random random = new java.util.Random(1);
+
+    /** Bursts with a reading that jitters as on the robot: {pollen 2-4 that left more than 100 rpm below their aim, counts taken back}. */
+    private int[] jittering(int bursts, double share) {
+        double was = SHOT_REAL_SHARE;
+        SHOT_REAL_SHARE = share;
+        jitter = 28;
+        random = new java.util.Random(7);
+        int slow = 0, back = 0;
+        try {
+            for (int i = 0; i < bursts; i++) {
+                AutoAdjust.forget();
+                shoot(4, 0.007, 3);
+                assertEquals("burst " + i, 4, touched);
+                for (int k = 1; k < 4; k++) if (left[k] < aim[k] - 100) slow++;
+                back += shot.getFalseHits();
+            }
+        } finally {
+            SHOT_REAL_SHARE = was;
+            jitter = 0;
+        }
+        return new int[]{slow, back};
+    }
+
+    /** The reading's jitter looks like a pollen now and then: counted, the robot is one ahead and the last pollen leaves without its aim. */
+    @Test public void aCountThatTookNoSpeedIsTakenBack() {
+        int[] now = jittering(150, SHOT_REAL_SHARE), before = jittering(150, 0);
+        String what = "too slow: " + now[0] + ", before " + before[0] + "; taken back " + now[1];
+        assertTrue(what, now[1] > 0 && before[1] == 0);
+        assertTrue(what, now[0] < 0.6 * before[0]);
+    }
+
+    /** Without jitter nothing is taken back, not even from pollen that take little or a lot. */
+    @Test public void aRealPollenIsNeverTakenBack() {
+        for (double takes : new double[]{230, 330, 480}) for (double loop : new double[]{0.005, 0.010, 0.020}) {
+            AutoAdjust.forget();
+            shoot(4, loop, 3, takes);
+            assertEquals(4, touched);
+            assertEquals("takes " + takes + ", loop " + loop, 0, shot.getFalseHits());
+        }
+    }
+
+    /** The speed noted for a pollen is the one it had, not the highest of the jittering readings before it. */
+    @Test public void theNotedSpeedIsTheRealOne() {
+        jitter = 28;
+        double sum = 0;
+        int n = 0;
+        try {
+            for (int i = 0; i < 60; i++) {
+                AutoAdjust.forget();
+                shoot(1, 0.007, 0.6);
+                if (Double.isNaN(shot.getLastExit())) continue;
+                sum += shot.getLastExit() - left[0];
+                n++;
+            }
+        } finally {
+            jitter = 0;
+        }
+        assertTrue("" + n, n > 50);
+        assertEquals(0, sum / n, 20);
+    }
+
+    /** A full battery takes something off the aims. A report must not teach these lower speeds as the normal ones, or the next aims lose it twice. */
+    @Test public void aReportOnAFullBatteryDoesNotLowerTheAimsTwice() throws Exception {
+        java.io.File file = java.io.File.createTempFile("window", ".txt");
+        file.deleteOnExit();
+        try (java.io.PrintWriter w = new java.io.PrintWriter(file)) {
+            for (int k = 0; k < 4; k++) for (int v = 4040; v <= 4760; v += 40) w.printf("obs A %s %d %d%n", v < 4170 ? "LOW" : v > 4590 ? "HIGH" : "IN", v, k);
+        }
+        ShotWindow.simLoadFile = file;
+        BurstController.simClock = () -> 0;
+        volts = 14.2;
+        wait = 1.5;
+        target = 5000;
+        try {
+            shoot(4, 0.007, 4);
+            assertEquals(4, touched);
+            assertTrue("trim " + shot.startBatteryTrim(), shot.startBatteryTrim() > 20);
+            double[] noted = shot.getLastExits();
+            BallReport.Status[] in = {BallReport.Status.IN, BallReport.Status.IN, BallReport.Status.IN, BallReport.Status.IN};
+            shot.applyReport(in);
+            double[] learned = shot.learnedSpeeds();
+            for (int k = 0; k < 4; k++) assertEquals("pollen " + (k + 1), noted[k] + shot.startBatteryTrim(), learned[k], 1);
+        } finally {
+            volts = VOLTS;
+            wait = 0;
+            target = 4600;
+            BurstController.simClock = null;
+            ShotWindow.simLoadFile = null;
+        }
     }
 
     // ------------------------------------------------------------------ a full battery (24 Dec 2026, evening)

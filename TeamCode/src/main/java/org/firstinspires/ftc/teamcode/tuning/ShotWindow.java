@@ -117,7 +117,7 @@ public class ShotWindow {
     /** Share of pollen k that falls short whatever its speed. */
     private final double[] fitShort = new double[4];
     private static final double[] SHORT = {0, 0.1, 0.2, 0.3, 0.4};
-    private static final double SHORT_PRIOR = 0.3;       // on thin data a small share is the better guess
+    private static final double SHORT_PRIOR = 0.15;      // on thin data a small share is the better guess (0.15-0.3 fit the real reports alike)
 
     public ShotWindow() {
         seed();
@@ -173,12 +173,7 @@ public class ShotWindow {
             fitTag = null;
             return;
         }
-        for (String t : SEED_19DEC.trim().split("\\s+")) {
-            int n = t.length();
-            char s = t.charAt(n - 2);
-            base.add(new Obs("A", s == 'I' ? IN : s == 'L' ? LOW : HIGH, Double.parseDouble(t.substring(0, n - 2)),
-                    t.charAt(n - 1) - '0', 1));
-        }
+        for (String t : SEED_19DEC.trim().split("\\s+")) base.add(read(t));
         System.arraycopy(SEED_19DEC_OFFSETS, 0, offsets, 0, 4);
         shapeN = 25;
         fitTag = null;
@@ -455,8 +450,9 @@ public class ShotWindow {
      *
      * All 4 in, and soon (team, 23 Dec 2026: "not only 4/4 in, keep shooting time lowest possible"). Between two pollen the
      * flywheel must win back what the last one took (POLLEN_TAKES_RPM), plus how much faster the next one has to leave. So
-     * pollen 1 leaves near the top of its window and the later ones lower in theirs. The best 4 speeds together have the
-     * highest   ln(chance that all 4 go in) - BURST_TIME_WEIGHT x seconds.
+     * pollen 1 leaves near the top of its window and the later ones lower in theirs. Of all plans that give up at most
+     * BURST_GIVE_UP of the best chance that all 4 go in, this is the fastest: on a full battery it gives up nothing for the
+     * last hundredths, on a low one it does not shoot low just because more speed takes long.
      * @param topRpm    the flywheel's speed at full power now      @param tau  its time constant (s)
      * @param feedTop   the same while the supply starts and pulls the battery down, for feedS seconds before each touch: the
      *                  flywheel gains next to nothing then, or even loses speed, so it must be there before
@@ -466,40 +462,67 @@ public class ShotWindow {
                               double feedTop, double feedS, double narrower) {
         if (!known(tag)) return null;
         double[] sp = new double[4];
-        if (BURST_TIME_WEIGHT <= 0) {
+        if (BURST_GIVE_UP <= 0) {
             for (int k = 0; k < 4; k++) sp[k] = bestSpeed(tag, k, k == 0 ? maxStart : maxRest);
             return new Plan(sp, lo(tag), hi(tag), this, tag, narrower);
         }
         int n = (int) ((hi(tag) - lo(tag) + 200) / PLAN_STEP) + 1;
-        double[][] speed = new double[4][n], score = new double[4][n];
-        int[][] from = new int[4][n];
+        double[][] speed = new double[4][n], ln = new double[4][n];
+        double[][][] wait = new double[4][n][n];             // s from pollen k-1 at speed j to pollen k at speed i
         double[] start = new double[n];
         double lost = Math.exp(feedS / tau) - 1;
         for (int k = 0; k < 4; k++) {
             double max = Math.min(k == 0 ? maxStart : maxRest, topRpm - 50), low = Math.min(lo(tag) - shiftOf(k) - 100, max);
             for (int i = 0; i < n; i++) {
                 speed[k][i] = Math.min(low + i * PLAN_STEP, max);
-                double ln = Math.log(Math.max(1e-9, chanceIn(tag, speed[k][i], k, narrower)));
-                if (k == 0) { score[0][i] = ln; continue; }
+                ln[k][i] = Math.log(Math.max(1e-9, chanceIn(tag, speed[k][i], k, narrower)));
+                if (k == 0) continue;
                 // the supply may start when the flywheel is here; full power from a to b takes tau x ln((top - a) / (top - b))
-                double there = speed[k][i] + (speed[k][i] - feedTop) * lost;
-                double end = Math.log(Math.max(20, topRpm - there));
-                double best = -Double.MAX_VALUE;
-                for (int j = 0; j < n; j++) {
-                    double s = score[k - 1][j] - BURST_TIME_WEIGHT * Math.max(0, tau * (start[j] - end));
-                    if (s > best) { best = s; from[k][i] = j; }
-                }
-                score[k][i] = best + ln;
+                double there = speed[k][i] + (speed[k][i] - feedTop) * lost, end = Math.log(Math.max(20, topRpm - there));
+                for (int j = 0; j < n; j++) wait[k][i][j] = Math.max(0, tau * (start[j] - end));
             }
             for (int i = 0; i < n; i++) start[i] = Math.log(topRpm - speed[k][i] + POLLEN_TAKES_RPM);
         }
-        int i = 0;
-        for (int j = 1; j < n; j++) if (score[3][j] > score[3][i]) i = j;
-        for (int k = 3; k >= 0; k--) {
-            sp[k] = speed[k][i];
-            i = from[k][i];
+        // More weight on the time = faster and less sure: the most weight that still keeps enough of the chance.
+        int[] best = path(ln, wait, SURE);
+        double enough = chance(ln, best) + Math.log(1 - BURST_GIVE_UP), a = SURE, b = HURRY;
+        for (int t = 0; t < 8; t++) {
+            double weight = t == 0 ? b : Math.sqrt(a * b);
+            int[] p = path(ln, wait, weight);
+            if (chance(ln, p) >= enough) { best = p; a = weight; } else b = weight;
         }
+        for (int k = 0; k < 4; k++) sp[k] = speed[k][best[k]];
         return new Plan(sp, lo(tag), hi(tag), this, tag, narrower);
+    }
+    /** What a second counts against ln(chance): next to nothing, and more than any plan is worth. */
+    private static final double SURE = 0.01, HURRY = 10;
+
+    /** ln(chance that all 4 go in) with these speeds. */
+    private static double chance(double[][] ln, int[] path) {
+        return ln[0][path[0]] + ln[1][path[1]] + ln[2][path[2]] + ln[3][path[3]];
+    }
+
+    /** The 4 speeds with the highest  ln(chance that all 4 go in) - weight x seconds. */
+    private static int[] path(double[][] ln, double[][][] wait, double weight) {
+        int n = ln[0].length;
+        int[][] from = new int[4][n];
+        double[] score = ln[0];
+        for (int k = 1; k < 4; k++) {
+            double[] next = new double[n];
+            for (int i = 0; i < n; i++) {
+                double best = -Double.MAX_VALUE;
+                for (int j = 0; j < n; j++) {
+                    double s = score[j] - weight * wait[k][i][j];
+                    if (s > best) { best = s; from[k][i] = j; }
+                }
+                next[i] = best + ln[k][i];
+            }
+            score = next;
+        }
+        int[] path = new int[4];
+        for (int j = 1; j < n; j++) if (score[j] > score[path[3]]) path[3] = j;
+        for (int k = 3; k > 0; k--) path[k - 1] = from[k][path[k]];
+        return path;
     }
 
     /** Pollen k's best speed: the middle of the plateau of its highest chance IN, at most maxRpm. */
@@ -526,6 +549,13 @@ public class ShotWindow {
         int n = 0;
         for (Obs o : all()) if (o.tag.equals(tag)) n++;
         return n;
+    }
+
+    /** The speeds of the last n reported pollen. */
+    double[] newest(int n) {
+        double[] v = new double[n];
+        for (int i = 0; i < n; i++) v[i] = obs.get(obs.size() - n + i).rpm;
+        return v;
     }
 
     /** The team's own reported pollen since this build's file started (without the base). */
@@ -565,7 +595,7 @@ public class ShotWindow {
         if (!ShooterGainStore.persist && simLoadFile == null) return;
         try {
             File f = simLoadFile != null ? simLoadFile : file();
-            if (!f.exists()) return;                     // no own reports yet
+            if (!f.exists()) { start(); return; }        // no own reports yet
             List<Obs> read = new ArrayList<>();
             int offn = -1;
             boolean sawOff = false;
@@ -597,6 +627,38 @@ public class ShotWindow {
         } catch (RuntimeException ignored) {
             // corrupt file: the base stays, no own reports
         }
+    }
+
+    /**
+     * The team's last 30 reported bursts of 19-24 Dec 2026 with the speeds the pollen REALLY had, worked out again from the shooter
+     * logs. What the robot had noted (window file dec19b) was wrong by more than 60 rpm, or missing, for one pollen in five: a jump
+     * of the reading counted as a pollen, one pollen as two, the highest reading taken for the speed. The build START_BUILD starts
+     * from these like from its own reports: new ones push them out, a changed shot fades them.
+     */
+    static final String START_REPORTS = ""
+            + "4350L3 4349I0 4276I1 4201I2 4302L3 4379I0 4309I1 4298L2 4420I3 4375L0 4321L1 4221L2 4354L3 4372I0 4317I1 4283I2 "
+            + "4402H3 4359I0 4241L1 4273I2 4341I3 4354I0 4313I1 4289I2 4356H0 4307I1 4159I2 4321L3 4344I0 4292I1 4266L2 4330I3 "
+            + "4366I0 4327I1 4259I2 4323I3 4346I0 4322I1 4222I2 4362L3 4348L0 4272L1 4203L2 4313I3 4375I0 4310I1 4301L2 4321I3 "
+            + "4386I0 4338I1 4291I2 4326I3 4368I0 4321I1 4219I2 4447I3 4383I0 4265I1 4319I2 4379I3 4392I0 4287L1 4125L2 4411I3 "
+            + "4368I0 4317I1 4281I2 4391I3 4364I0 4340I1 4401L2 4388L3 4363I0 4326I1 4375I2 4385I3 4371I0 4248I1 4310H2 4341L3 "
+            + "4359I0 4290I1 4260I2 4402L3 4387I0 4290I1 4377I2 4382L3 4363H0 4361I1 4291I2 4363L3 4367I0 4316I1 4271I2 4415I3 "
+            + "4374H0 4208H1 4381I2 4390I3 4324I0 4247I1 4414I2 4173L3 4328I0 4318I1 4129I2 4397L3 4268H0 4287I1 4306I2 4283L3 "
+            + "4237I0 4226L1 4247L2 4017I3 4257H0 4258I1 4263I2 4243H3 ";
+    static final String START_BUILD = "dec25";
+
+    /** This build has no file yet: the corrected reports are its first ones. */
+    void start() {
+        if (!START_BUILD.equals(RobotConstants.SHOT_WINDOW_BUILD)) return;
+        obs.clear();
+        for (String t : START_REPORTS.trim().split("\\s+")) obs.add(read(t));
+        fitTag = null;
+    }
+
+    /** "4618I0": a pollen 1 that went in at 4618 rpm. */
+    private static Obs read(String t) {
+        int n = t.length();
+        char s = t.charAt(n - 2);
+        return new Obs("A", s == 'I' ? IN : s == 'L' ? LOW : HIGH, Double.parseDouble(t.substring(0, n - 2)), t.charAt(n - 1) - '0', 1);
     }
 
     /** Plain java.io read (the PC simulation has no Android time library for ReadWriteFile). */

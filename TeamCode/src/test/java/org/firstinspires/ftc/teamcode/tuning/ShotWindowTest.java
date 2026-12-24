@@ -16,7 +16,7 @@ import static org.junit.Assert.assertTrue;
 public class ShotWindowTest {
 
     private static final double TAU = 0.36, FEED_S = 0.11, FEED_LOSS = 200;
-    private final double weight = BURST_TIME_WEIGHT;
+    private final double giveUp = BURST_GIVE_UP;
     private final String build = SHOT_WINDOW_BUILD;
     private ShotWindow window;
 
@@ -26,12 +26,12 @@ public class ShotWindowTest {
     }
 
     @After public void restore() {
-        RobotConstants.BURST_TIME_WEIGHT = weight;
+        RobotConstants.BURST_GIVE_UP = giveUp;
         RobotConstants.SHOT_WINDOW_BUILD = build;
     }
 
-    private ShotWindow.Plan plan(double timeWeight, double top) {
-        RobotConstants.BURST_TIME_WEIGHT = timeWeight;
+    private ShotWindow.Plan plan(double share, double top) {
+        RobotConstants.BURST_GIVE_UP = share;
         return window.planPerPollen("A", top - 150, top - 200, top, TAU, top - FEED_LOSS, FEED_S, 0);
     }
 
@@ -47,17 +47,37 @@ public class ShotWindowTest {
 
     private static double allIn(ShotWindow.Plan p) { return p.chance[0] * p.chance[1] * p.chance[2] * p.chance[3]; }
 
-    @Test public void theMoreTimeCountsTheShorterTheBurst() {
+    /** The more chance a burst may give up, the shorter it gets; and it never gives up more than that. */
+    @Test public void theFastestBurstThatIsStillSure() {
         for (double top : new double[]{4700, 4900, 5200}) {
-            ShotWindow.Plan best = plan(0, top), last = best;
-            for (double w : new double[]{0.3, 1, 2, 4}) {
-                ShotWindow.Plan p = plan(w, top);
-                assertTrue(top + " rpm, weight " + w, seconds(p, top) <= seconds(last, top) + 0.01);
-                assertTrue(allIn(p) <= allIn(best) + 0.01);
+            ShotWindow.Plan best = plan(1e-6, top), last = best;
+            for (double share : new double[]{0.005, 0.02, 0.1, 0.3}) {
+                ShotWindow.Plan p = plan(share, top);
+                String what = top + " rpm, " + share + ": " + allIn(p) + " of " + allIn(best) + " in " + seconds(p, top) + " s";
+                assertTrue(what, seconds(p, top) <= seconds(last, top) + 0.01);
+                assertTrue(what, allIn(p) >= (1 - share) * allIn(best) - 1e-4);
                 last = p;
             }
             assertTrue(top + " rpm", seconds(last, top) < seconds(best, top) - 0.05);
         }
+    }
+
+    /** The build of 25 Dec starts from the team's corrected reports, and new ones are learned on top of them. */
+    @Test public void theNewBuildStartsFromTheCorrectedReports() {
+        RobotConstants.SHOT_WINDOW_BUILD = ShotWindow.START_BUILD;
+        ShotWindow w = new ShotWindow();
+        assertEquals(0, w.count("A"));
+        w.start();
+        assertEquals(120, w.count("A"));
+        assertEquals(120, w.ownCount("A"));
+        assertEquals(4146, w.lo("A"), 40);
+        assertEquals(4637, w.hi("A"), 40);
+        w.learn("A", new int[]{ShotWindow.IN, ShotWindow.IN, ShotWindow.IN, ShotWindow.LOW}, new double[]{4380, 4350, 4340, 4300}, 1);
+        assertEquals(120, w.ownCount("A"));                  // the oldest go
+        RobotConstants.SHOT_WINDOW_BUILD = "dec19b";
+        ShotWindow old = new ShotWindow();
+        old.start();
+        assertEquals(0, old.count("A"));
     }
 
     @Test public void noTimeGivesTheBestSpeedOfEach() {
@@ -68,7 +88,7 @@ public class ShotWindowTest {
     }
 
     @Test public void neverAimsAboveWhatTheFlywheelReaches() {
-        ShotWindow.Plan p = plan(0.6, 4400);
+        ShotWindow.Plan p = plan(0.02, 4400);
         assertTrue(p.speeds[0] <= 4250 + 1e-6);
         for (int k = 1; k < 4; k++) assertTrue(p.speeds[k] <= 4200 + 1e-6);
     }
@@ -109,7 +129,7 @@ public class ShotWindowTest {
         assertEquals(0, a.shift("A", 3), 50);
         assertTrue("shift " + b.shift("A", 3), b.shift("A", 3) < -90);
         assertTrue(b.shortShare("A", 3) < 0.1);
-        RobotConstants.BURST_TIME_WEIGHT = 0.25;
+        RobotConstants.BURST_GIVE_UP = giveUp;
         double top = 4900;
         double[] pa = a.planPerPollen("A", top - 150, top - 200, top, TAU, top - FEED_LOSS, FEED_S, 0).speeds;
         double[] pb = b.planPerPollen("A", top - 150, top - 200, top, TAU, top - FEED_LOSS, FEED_S, 0).speeds;
@@ -140,8 +160,7 @@ public class ShotWindowTest {
     /** From the side the opening is narrower: the aims move to its middle, and pollen 1 may start less early. */
     @Test public void aNarrowerWindowKeepsTheAimsAwayFromItsEdges() {
         double top = 4900;
-        RobotConstants.BURST_TIME_WEIGHT = 1;
-        ShotWindow.Plan wide = plan(1, top), narrow = window.planPerPollen("A", top - 150, top - 200, top, TAU, top - FEED_LOSS, FEED_S, 60);
+        ShotWindow.Plan wide = plan(0.05, top), narrow = window.planPerPollen("A", top - 150, top - 200, top, TAU, top - FEED_LOSS, FEED_S, 60);
         assertTrue(narrow.speeds[0] - narrow.speeds[1] < wide.speeds[0] - wide.speeds[1] + 1);
         assertTrue(narrow.most[1] - narrow.speeds[1] < wide.most[1] - wide.speeds[1] + 1);
         assertTrue(allIn(narrow) < allIn(wide));
