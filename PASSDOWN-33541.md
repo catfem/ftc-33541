@@ -12,7 +12,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
   the robot configuration `33541` has no `limelight` yet: without it the camera is not used **and does not rest between OpModes, so it stays hot.**
 - **Installed 24 Dec, not tried yet:** 33541: Auto Calibrate (README "Auto Calibrate"). The robot measures odometry, gyro,
   its size, flywheel and supply timing by itself and guides a person through the rest. Tested on the PC only: 263 tests, and the whole OpMode once with simulated hardware.
-  - **The forward pod must count backward again first** (step 2 below). As it is now the odometry part most likely stops with "forward pod ...": that is right, not a bug.
+  - The forward pod counts backward again (step 2 below), so the odometry part should run through. If it still stops with "forward pod ...", the pod is bad again.
   - **Try it first:** back flat on a wall, 6 ft free in front, 3 ft to each side, no balls, one person with a finger ready to let the trigger go. It turns LEFT first. Compare before -> now
     before pressing Y. LB + B puts the old numbers back.
   - Without a saved calibration everything runs with the same numbers as before; INIT only reads one more small file.
@@ -20,7 +20,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
   the replay with all 441 real logs. The drive, the shooter and the auto are as in `39b9ae5`; TeleOp and Auto only write 7 more values in their log.
   - **Try it first:** robot on a cart, no balls in it, run Pit Check once all the way. Is every step's text right, does each wheel turn forward first? Write down the amps of the 4 wheels:
     there are no numbers for them yet, and LB is the one we doubt.
-  - It checks what we know is weak: the forward pod counting backward, LB, the battery under load, the flywheel's cable (22 Dec 19:09: 9 times full power, 0 rpm).
+  - It checks what we know is weak: the forward pod (it was blind backward on 22 Dec), LB, the battery under load, the flywheel's cable (22 Dec 19:09: 9 times full power, 0 rpm).
 - **Before it:** commit `39b9ae5`, installed 23 Dec 23:53, never driven.
 - **Installed 23 Dec 23:53, not tried with the real camera yet: it rests between OpModes** (README "It rests between OpModes"). Tested with a fake Limelight only. The camera also
   needs metal between it and its PLA mount: it was over 80 C on 23 Dec.
@@ -116,9 +116,10 @@ Since 23 Dec it shows the **proposed new shooter** ("New shooter in the 3D model
    the robot turns when it strafes, and a little when it drives straight. Does it turn by hand as freely as the
    others, are the rollers clean, is it tight on its shaft, does it spin as fast in 33541: Hardware Check? Then swap
    its motor cable with RB's: if the robot now turns the other way, it is the motor or the cable. Fixed: ~9% faster sideways, and `DRIVE_YAW_FF = 0`.
-2. **Repair the forward odometry pod: it doesn't count backward** (since 22 Dec; rolled by hand it does, so it is
-   mechanical: spring, arms, height, something that rubs). **Until then keep the counter hit off (gamepad 1 dpad right), and drive no auto
-   that goes backward.** Then run **33541 Odometry Setup** again, or **33541: Auto Calibrate** once it is installed.
+2. **Measure the odometry again: 33541: Auto Calibrate** (or 33541 Odometry Setup). The forward pod was blind backward on 22 Dec from 10:33 to 11:56, but **it counts both ways again
+   since 22 Dec 12:46** (logs until 23 Dec 20:10, straight driving: 66-73 in/s at full stick forward, 60-73 backward; found only on 24 Dec, this page said "broken" until then).
+   Nobody told us what was changed, so look at its spring and screws once. **But the last setup we have a copy of (22 Dec 11:57) was measured while it was blind:** forward pod
+   1.3 mm left of the middle, before that 28 mm, CAD 26 mm. If nobody ran it since, the position is up to ~2 in off after turning.
 3. **Install the new build** and try it in this order:
    1. TeleOp, no balls: does it drive as always? Read the loop time on the Driver Station (12-18 ms expected).
    2. **33541: RGB Test:** are the colors the right ones?

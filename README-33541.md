@@ -1005,7 +1005,7 @@ exceptionally off". Two corrections are added to what the pods count. Not tried 
   should be going. The weight isn't a fixed number: a pod that rolls is far more exact than any prediction, so it counts 100 %. The prediction
   takes over where a pod can't be right:
   - **A bump:** the pod stops and starts again faster than a robot can. It was off the floor, and the way it missed is put back.
-  - **A blind pod:** it counts nothing one way (ours, backward) although the motors push and the robot shakes. After two such signs (five
+  - **A blind pod:** it counts nothing one way (ours, backward, on the morning of 22 Dec) although the motors push and the robot shakes. After two such signs (five
     if it has rolled 24 in that way in this run: on 23 Dec two pushes against something put 17 in back that the robot never drove) the
     prediction counts 100 % that way, with what was missed before. Found once, one sign is enough until it rolls 24 in again. The Driver Station line "Predicted" names the way.
 - **What was wrong with the first try** (22 Dec 10:55, commit `07906c6`, taken out as too inaccurate): it took the motor's data sheet, 93 in/s
@@ -1059,7 +1059,7 @@ Simulated, 24 drives of 60 s for each kind of pod, 12 kg robot (`fieldsim.py`), 
 - **Not proven:** that our robot shakes when it pushes on a wall (the prediction needs that to tell "blind" from "standing"). In the simulator
   it doesn't matter; a log of 3 s pushing against a wall forward, sideways and backward would show it.
 - The log has what was added: `predict_x`, `predict_y`, `wall_x`, `wall_y`.
-- **More would need parts.** Best first: repair the forward pod. Then the encoder cables of only RF and RB (our drive motors have encoders, both
+- **More would need parts.** Best first: a forward pod that counts both ways (ours does again since 22 Dec 12:46). Then the encoder cables of only RF and RB (our drive motors have encoders, both
   are on the Control Hub that is read anyway): with the gyro that is a second odometry. A Limelight sees the AprilTags and removes every error that added up.
 
 **The counter hit measures with the pods' own count (22 Dec 2026, team idea).** From the moment it locks its spot it adds
@@ -1561,7 +1561,7 @@ score, start where it may not (G304) or need more than 30 s. Every change is sav
 
 Made after the example of [Pedro Pathing](https://pedropathing.com) (Bézier curves, a heading that follows the place on the path and not the clock, braking planned ahead),
 but written for this robot; the library is not installed. It uses our position, our gyro turning loop and the drive model fitted to our own logs.
-**Repair the forward pod first** (it doesn't count backward since 22 Dec): until then driving backward runs on the prediction alone.
+The forward pod must count both ways (it didn't on the morning of 22 Dec, it does since 12:46 that day): with a blind pod, driving backward runs on the prediction alone.
 
 Simulated (`PathSim ready` and `PathSim autos`: 5 ready-made autos for red and blue, 8 others, 6 robots like ours, one battery for driving and shooting):
 all arrive, every burst empties the robot, at most 2.5° off the hive and 1.2 in off the point. From rest (at S) feeding starts after 1.1–1.3 s, at a point on the way
@@ -1917,8 +1917,8 @@ mirrored, everything would look right to the robot.
 ### What it finds wrong
 
 The odometry part stops, says what it is, and offers no numbers (the other parts go on): motors backwards, left / right or front / back motors swapped, a motor without
-power, pod plugs swapped, Pinpoint upside down or silent, a pod that counts at least 10 % less one way, not at the wall, something in the way. **Our forward pod may be one
-of those** (backward, since 22 Dec): then fix the pod first, this can't measure around it.
+power, pod plugs swapped, Pinpoint upside down or silent, a pod that counts at least 10 % less one way, not at the wall, something in the way. Our forward pod was one
+of those on the morning of 22 Dec (backward), since 12:46 that day it counts both ways. If it happens again: fix the pod first, this can't measure around it.
 
 ### In the simulator
 
