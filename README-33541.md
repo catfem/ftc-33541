@@ -768,7 +768,7 @@ scatter, no speed can fix it. The red / orange battery light worked: first after
 ### 4 of 4 more often (25 Dec 2026)
 
 Goal: all 4 in, 95 % of the bursts, as fast as possible, on every battery that isn't too low. **Reached in the simulator from about 12.4 V at rest up (92-98 %). Not shown on the robot:
-nothing of this is installed, and the real reports say less (below).**
+it is on the robot since 25 Dec 04:58 and not tried yet, and the real reports so far say less (below).**
 
 | Simulator, 300-400 bursts per voltage, no new reports | All 4 in, before (`8da4dca`) | now | Typical burst, before | now |
 |---|---|---|---|---|

@@ -5,12 +5,12 @@ What is on the robot, what is new and waiting, what to try first, what is open. 
 [SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md) (the shooter's physics). The passdown of 21-22 Dec, with
 the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541.md`.
 
-## New, NOT on the robot yet: 4 of 4 more often (25 Dec 2026)
+## New, on the robot since 25 Dec 04:58, not tried yet: 4 of 4 more often
 
-- **Simulated, all 4 in, installed build -> new:** 12.0 V 36 -> 84 %, 12.2 V 53 -> 90, 12.4 V 62 -> 92, 12.8 V 78 -> 97, 13.2 V 80 -> 96, 13.6 V 78 -> 98, 13.9 V 47 -> 97 %.
+- **Simulated, all 4 in, build before (`8da4dca`) -> now:** 12.0 V 36 -> 84 %, 12.2 V 53 -> 90, 12.4 V 62 -> 92, 12.8 V 78 -> 97, 13.2 V 80 -> 96, 13.6 V 78 -> 98, 13.9 V 47 -> 97 %.
   A burst standing takes 0.03-0.13 s longer from 12.8 V up (0.3 s at 12.4 V, 0.6 s at 12.0 V); while driving it is 0.15 s shorter. Table and reasons: README "4 of 4 more often".
 - **Not shown on the robot.** Real reports so far: all 4 in 12 of 49 bursts, 44 of them from 19 Dec, before the new grip. If equal shots still land that differently, no speed control gives 95 %.
-- **After installing, first of all:** charged battery (13.5 V or more at rest), robot at the wall, 5-10 bursts, **each reported on gamepad 2**. That shows the real rate, and the aims follow it.
+- **First of all now:** charged battery (13.5 V or more at rest), robot at the wall, 5-10 bursts, **each reported on gamepad 2**. That shows the real rate, and the aims follow it.
 - **It starts from other aims:** about 4340 / 4376 / 4355 / 4440 rpm, from the old reports with corrected speeds, in a new file (`dec25`). If it shoots worse than before: `SHOT_WINDOW_BUILD = "dec19b"`
   brings the robot's old reports back (their speeds are up to 40 rpm too high).
 - **In it too:** a jitter counted as a pollen is taken back; a full-battery report no longer lowers the aims twice; the supply can't hold a pollen for good while driving. 311 tests.
@@ -22,12 +22,12 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 
 ## In one minute
 
-- **On the robot now:** commit `8da4dca` (branch `team33541-auto-calibration`), installed 24 Dec 18:44 (hub and laptop file identical, md5 1a59ce12). Not pushed. Before it: `89e6866` (18:16, never run), `d8c2ccc` (15:48), which was `8720289` (15:04) with both flower arms down at 0.66; `4eaafb4` (15:44, one TeleOp run) had them at 0.63.
+- **On the robot now:** commit `22970db` (branch `team33541-auto-calibration`), installed 25 Dec 04:58 (hub and laptop file identical, md5 359e6321), no OpMode run with it yet. Not pushed. Before it: `8da4dca` (24 Dec 18:44, md5 1a59ce12), `89e6866` (18:16, never run), `d8c2ccc` (15:48), which was `8720289` (15:04) with both flower arms down at 0.66; `4eaafb4` (15:44, one TeleOp run) had them at 0.63.
 - **`limelight` is in the robot configuration since 24 Dec 15:22, and the camera works.** Logs of 24 Dec 14:00-15:49 pulled and read (README "The first real runs with it"):
   - **The battery was never charged:** 13.46 V at 14:09, 11.3 V at 15:49, 7.8 V under load. That is why the shots were slow. Charge it before judging the new shooter.
   - Two runs started with a **wrong INIT spot** (15:08, 15:48). With the camera: stand still for 2-3 s in front of the hive after START, it puts the robot right.
   - Nobody reported a burst, so how many went in is not known.
-- **Ready, NOT on the robot yet: no more overshoot on a full battery** (24 Dec night), README "No more overshoot on a full battery". It is part of the same new build as the section above (APK md5 181a7b8b).
+- **On the robot since 25 Dec 04:58, not tried yet: no more overshoot on a full battery** (24 Dec night), README "No more overshoot on a full battery". It is part of the same new build as the section above (APK md5 359e6321).
   - Logs of 24 Dec 17:50-22:28 (first charged battery, 73 bursts): the flywheel shot 60-80 rpm over its aim from 12.2 V up and swung by ~170 rpm while it waited.
   - Two causes: full power until the 30 ms old reading was there (`SHOOTER_SEE_NOW`), and a battery value that followed the flywheel's own push (`BATTERY_SAG_S`, `BATTERY_BACK_S`).
   - The high-battery rule is 50 instead of 180 rpm per volt. Reasoned, not measured. Simulated all 4 in: 73 -> 73 % at 13.6 V, 51 -> 68 % at 13.9 V, but 4-5 points worse at 13.5 V.
