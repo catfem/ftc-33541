@@ -213,6 +213,66 @@ public class PathEventsTest {
         assertEquals(PATH_INTAKE_MORE_S, none[1], 0.1);
     }
 
+    /** Inches between the four flowers and the robot, if it reaches this far to the front ({t, x, y, heading (deg)}). */
+    private static double toFlower(double[] q, double front) {
+        double c = Math.cos(Math.toRadians(q[3])), s = Math.sin(Math.toRadians(q[3])), least = 99;
+        for (double[] f : PathPlan.things()) for (int k = 0; f[2] == f[3] && k < 9; k++) {
+            double dx = f[0] + (k % 3 - 1) * f[2] - q[1], dy = f[1] + (k / 3 - 1) * f[3] - q[2], ahead = dx * c + dy * s, left = -dx * s + dy * c;
+            least = Math.min(least, Math.hypot(Math.max(0, Math.max(ahead - front, -ROBOT_BACK_IN - ahead)), Math.max(0, Math.abs(left) - ROBOT_LEFT_IN)));
+        }
+        return least;
+    }
+
+    /** Team, 25 Dec: a distance, arms down, then in, get the balls, out, arms up. {visits, least room on the way down, on the way up, most degrees off the flower} */
+    private static double[] flowers(PathSim.Result q) {
+        double downAt = -1, upAt = -99, roomDown = 99, roomUp = 99, crooked = 0;
+        int visits = 0;
+        for (double[] t : q.trace) {
+            boolean down = t[14] > 0;
+            if (down && downAt < 0) downAt = t[0];
+            if (!down && downAt >= 0) { downAt = -1; upAt = t[0]; visits++; }
+            if (down && t[0] - downAt < FLOWER_DOWN_S) roomDown = Math.min(roomDown, toFlower(t, ROBOT_FRONT_SWING_IN));
+            if (!down && t[0] - upAt < FLOWER_RELEASE_S) roomUp = Math.min(roomUp, toFlower(t, ROBOT_FRONT_SWING_IN));
+            if (down && toFlower(t, ROBOT_FRONT_ARMS_IN) < 0.5) crooked = Math.max(crooked, Math.abs(PathPlan.wrap(Math.toRadians(t[3]) * 2)) / 2);   // from the next 180 degrees
+        }
+        return new double[]{visits, roomDown, roomUp, Math.toDegrees(crooked)};
+    }
+
+    @Test public void atAFlowerTheArmsGoDownFirstAndUpLast() {
+        // turns right before the flower and forgets to drive back out straight: it still stops, and lifts them only when it is clear
+        PathPlan drawn = PathPlan.parse("100s;-48,-22,16,h,12,-40,-30,-58;-46,-24,180,h;-57,-24,180,hiaw3;-46,-24,180,h;-40,-40,180,h", 64, -13, Math.PI);
+        PathPlan two = Auto.READY.get(5).plan(), twoBlue = Auto.READY.get(5).forAlliance(true).plan();
+        // straight at it: it stands there until they are down
+        PathPlan straight = PathPlan.parse("100;-30,-40,180,h,20,-50;-45,-24,180,h;-57,-24,180,hiaw3;-40,-24,180,h", 64, -50, Math.PI);
+        for (PathPlan plan : new PathPlan[]{drawn, straight, two, twoBlue}) for (PathSim.Robot r : PathSim.ALU) {
+            PathSim.Result q = PathSim.drive(plan, r, NONE);
+            double[] f = flowers(q);
+            String what = q + " " + java.util.Arrays.toString(f);
+            assertEquals(what, 1, f[0], 0);
+            assertTrue(what, f[1] > 1.5 && f[2] > (plan == two || plan == twoBlue ? 1.5 : 0.7) && f[3] < 10);
+            assertTrue(what, q.doing.contains("ARMS DOWN") || plan != straight);
+        }
+    }
+
+    @Test public void stopsBeforeAFlowerUntilTheArmsAreDown() {
+        PathPlan plan = PathPlan.parse("50;-46,-24,180,h;-57,-24,180,hiaw3;-30,-24,180,h", -20, -40, Math.PI);
+        assertEquals(2, plan.stops.length);                                                     // before the flower, and at it
+        assertTrue(plan.lowerS[0] > 0.3 && plan.lowerS[0] <= FLOWER_DOWN_S && plan.waits[0] == 0 && plan.lowerS[1] == 0);
+        double away = plan.x[plan.stops[0]] + 69.25;
+        assertTrue("" + away, away > ROBOT_FRONT_SWING_IN + 2.75 + 2 && away < 22.5);
+        int up = plan.stops[1];
+        while (plan.arms[up]) up++;
+        assertTrue("" + plan.x[up], plan.x[up] + 69.25 > ROBOT_FRONT_SWING_IN + 2.75);          // they stay down until there is room
+        assertTrue(plan.warning, plan.warning.isEmpty());
+        // no room: too near when they go down; or it would turn with them into the flower
+        String near = PathPlan.parse("50;-52,-24,180,h;-57,-24,180,hiaw3", -30, -40, Math.PI).warning;
+        assertTrue(near, near.contains("no room to lower the flower arms"));
+        String turns = PathPlan.parse("50;-44,-24,90,h;-57,-24,180,hiaw3", -30, -40, Math.PI).warning;
+        assertTrue(turns, turns.contains("flower"));
+        // arms down away from the flowers: nothing to stop for
+        assertEquals(0, PathPlan.parse("50;0,-50,180,ha;-20,-50,180,h", 40, -50, Math.PI).stops.length);
+    }
+
     /** 3 tips alone: it uses up Auto. Never later than the stop, 2 tips are always done, and the third isn't promised. */
     @Test public void moreTipsWithinTheTime() {
         PathPlan two = Auto.READY.get(5).plan(), three = Auto.READY.get(6).plan();
@@ -227,7 +287,7 @@ public class PathEventsTest {
             assertTrue("" + q, q.bursts.size() >= 4 && q.bursts.get(1)[4] == 4 && q.bursts.get(2)[4] == 4 && q.bursts.get(2)[3] < 22);
             if (q.bursts.size() == 5 && q.trace.get(q.trace.size() - 1)[13] >= 3 || q.state == PathFollower.State.DONE) third++;
         }
-        assertTrue("" + third, third >= 2);
+        assertTrue("" + third, third >= 1);                                                     // the stops before the flowers cost it 1.2 s
     }
 
     /** Without the color sensor, and with only 3 pollen at every place: it still gets everywhere, and shoots what it has. */

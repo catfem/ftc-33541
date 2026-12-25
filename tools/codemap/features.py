@@ -72,6 +72,8 @@ FEATURES = [
          ['Auto33541.choose', 'Auto.plan', 'PathPlan.parse', 'PathFollower.update', 'PathEvents.update', 'FeedControl.update'], AUTO),
         ('Loading in Auto', 'By itself, with the color sensor', 'With 4 balls in it drives on at once. With fewer, the intake runs on while it drives.',
          ['BallCounter.update', 'BallSensor.isReading', 'PathEvents.update', 'FeedControl.update'], AUTO),
+        ('Flower in Auto', 'By itself, where a way has the flower arms down', 'It stops before the flower until the arms are down, drives in, loads, backs out straight, and then lifts them.',
+         ['PathPlan.armsStops', 'PathPlan.keepDown', 'PathFollower.update', 'PathEvents.update', 'PathEvents.isArmsDown', 'Flowers.setDown'], AUTO),
         ('Your own autos', 'Web page, tab Auto', 'Drawn autos are kept on the robot.', ['AutoStore.save', 'AutoStore.choose', 'AutoStore.getChosen'], None),
         ('Something in the way', 'By itself', 'Blocked or off its path, it tries again and then stops.', ['PathFollower.update', 'PathFollower.stop', 'PathFollower.describe'], AUTO),
     ]),

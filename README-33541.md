@@ -1855,7 +1855,7 @@ on the hub, so the page isn't needed in a match. It replaces "Auto: Shoot Preloa
 | Tip + leave | shoots, drives 3 ft away from the wall | 23 | 4 s |
 | Side start: tip + park | starts at our own drivers' wall, for a partner that needs the other spot | 28 | 7 s |
 | Only shoot | shoots | 20 | 3 s |
-| 2 tips + park | tips the hive, loads the garden corner and then the flower at the rear wall, shoots both loads at the other cell, parks | 48 | 18–21 s |
+| 2 tips + park | tips the hive, loads the garden corner and then the flower at the rear wall, shoots both loads at the other cell, parks | 48 | 19–23 s |
 | 3 tips | tips the hive, flower at the red wall, flower at the rear wall (2nd tip), 4 of the pollen that just fell out, garden (3rd tip) | 63 | all 30 s, [see below](#2-and-3-tips-25-dec-2026) |
 
 They are drawn for red; blue gets them turned by half a turn, like the field.
@@ -1900,14 +1900,22 @@ Of the 10 bursts reported on 25 Dec 3 did that. If a tip fails, everything after
 
 | Simulated, every shot in, 6 robots like ours | 2 tips + park | 3 tips |
 |---|---|---|
-| After START (0.3 s until the first loop counted in) | parked at 18–21 s | the 7th pollen for the 3rd tip leaves at 27–30 s, on the weak battery at 32.5 s |
-| In time (the motors stop at 29.8 s) | 6 of 6 | 2 tips: 6 of 6. **3 tips: 3 of 6**, two more miss it by 0.1–0.3 s |
-| A flower gives one pollen every 0.4 s instead of 0.6 s | | 5 of 6 |
-| ... every 0.8 s | | 1 of 6 |
+| After START (0.3 s until the first loop counted in) | parked at 19–23 s | the last burst is over at 30–33 s, on the weak battery at 35 s |
+| In time (the motors stop at 29.8 s) | 6 of 6 | 2 tips: 6 of 6. **3 tips: 1 of 6** (3 of 6 before the stops at the flowers) |
+| A flower gives one pollen every 0.4 s instead of 0.6 s | | 3 of 6 |
 
 - **Why so tight:** 3 tips alone are 5 bursts and 4 loads at 4 places. The page and the Driver Station say "needs longer than the 30 s of Auto" for it: that counts every wait in full.
-- **2 tips** has ~9 s left, so it waits up to 2 s at the garden and 4 s at the flower for a full load.
-- **Never tried on the robot:** a flower in Auto (arms down on the way, the robot's middle 12 in from the flower's), and picking up what fell out of the hive.
+- **2 tips** has ~7 s left, so it waits up to 2 s at the garden and 4 s at the flower for a full load.
+- **At a flower** (changed later on 25 Dec, team: "it need to have a distance because it gets down, and after gets down it should tuck inside and get balls out, and leave and lift it back up"):
+  1. The robot turns to the flower **23 in** away (its middle from the flower's). The arms go down meanwhile.
+  2. It stops there until it points at the flower, has stopped turning and the arms had **1 s** (`FLOWER_DOWN_S`).
+  3. Intake on, straight in to 12 in: there the arms' tips are at the wall (CAD).
+  4. It loads: until 4 are counted or the wait is over.
+  5. Straight back out with the arms down. They go up 23 in away, while it drives on.
+  - Why that far: coming down over the top the arms reach 15 in from the robot's middle (CAD, `ROBOT_FRONT_SWING_IN`), down only 13.5. In TeleOp the drivers stood about 22 in away for it.
+  - Before, the arms went down while it was already driving in and turning: simulated up to 50 degrees crooked at the flower, and they went up while they still touched it. Now 6 degrees at most, 3 in of room going down, 2.5 in going up.
+  - **The 1 s is not timed yet.** Arms slower than that: raise `FLOWER_DOWN_S`. Doesn't it reach the pollen: -57 -> -58 in the auto (the drivers' logs say about 10 in, but those positions can be 2 in off).
+- **Never tried on the robot:** a flower in Auto, and picking up what fell out of the hive.
 - **The pollen that fell out** (3 tips): the robot stands still at x -45, y -15 with the intake on, outside the place where they land (G409: don't catch them before they touch the
   floor), and they have to roll to it. The simulator puts them there 2 s after the burst. That is a guess.
 - How the loading is simulated: garden 4 within 0.9 s (real autos: 3 or 4 were in), a flower's first pollen after 0.5 s and one every 0.6 s (27 visits in TeleOp, 24-25 Dec).
@@ -1922,11 +1930,13 @@ Open http://192.168.43.1:8080/33541 (home / practice only). Pick an auto, **Edit
 - **S** is where the robot stands at INIT. Tap the field for the next point (20 at most). Drag a point to move it, its small circle to turn the robot there. Arrow
   keys move it by an inch, Ctrl+Z takes a change back.
 - **On the way:** line, curve or S curve (drag the white squares); the robot turns evenly, or goes front or back first; **Intake on**; **Flower arms down**.
+  At a flower: one point 22 in or more from its middle and pointing at it, the next one at the flower with "Flower arms down", "Intake on" and a wait, then straight back out.
+  The robot adds the stop for the arms by itself, and keeps them down until there is room.
 - **At the point:** **Stop and shoot** (it points at the hive by itself; the green area shows where a burst scores), **Wait** some seconds (before the burst).
 - **Speed** 30, 50, 75 or 100 %: start low.
 - **Play** or drag along the 30 s bar to see where the robot is when.
 
-The page says in red when the robot would come within 1 in of the hive's frame or a flower, go into a wall or over the middle line (G402), shoot from where it can't
+The page says in red when the robot would come within 1 in of the hive's frame or a flower, has no room to lower the arms, go into a wall or over the middle line (G402), shoot from where it can't
 score, start where it may not (G304) or need more than 30 s. Every change is saved on the hub at once. The page never moves the robot.
 
 Made after the example of [Pedro Pathing](https://pedropathing.com) (Bézier curves, a heading that follows the place on the path and not the clock, braking planned ahead),

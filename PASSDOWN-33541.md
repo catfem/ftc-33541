@@ -5,6 +5,16 @@ What is on the robot, what is new and waiting, what to try first, what is open. 
 [SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md) (the shooter's physics). The passdown of 21-22 Dec, with
 the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541.md`.
 
+## New, NOT on the robot yet: the flower in Auto, arms first
+
+- **Asked for by the team:** a distance, arms down, then in, get the balls, out, arms up. Before, the arms went down while the robot was already driving and turning in, and went up while they still touched the flower.
+- **Now:** turn to the flower 23 in away with the arms going down, stop until they are down, straight in to 12 in, load, straight back out, arms up. In "2 tips + park", "3 tips" and every auto drawn on the page
+  (the stop comes by itself, the page warns if there is no room). README "2 and 3 tips", "At a flower".
+- **At every stop where it doesn't shoot, the robot now finishes its turn first.** Before, the real robot kept a heading that wasn't there yet; the simulator didn't show that.
+- **Costs time:** "2 tips + park" 19-23 s (about 7 s left). **"3 tips" makes the third in time only on 1 of 6 simulated robots** (before 3 of 6): use "2 tips + park".
+- **Simulated only, 330 tests.** Not timed: how long the arms need (`FLOWER_DOWN_S` = 1 s).
+- **Try it first:** "2 tips + park" at half speed (Y), no balls, a hand on STOP. Look at the flower: are the arms down before it drives in, is it deep enough, do they clear it on the way up?
+
 ## On the robot since 25 Dec 07:47, not tried yet: shots while driving learn for themselves
 
 - **Why:** the version before (`64da183`) ran on 25 Dec 06:58-07:24, 62 bursts. 30 reported completely: all 4 in 8 of 30, pollen 84 of 120 (70 %, before 60 %), 28 LOW, 8 HIGH. Closer than 34 in: 0 of 6. The only
@@ -20,7 +30,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 
 ## Also on the robot since 25 Dec 07:47, not tried yet: autos with 2 and 3 tips
 
-- **33541 Auto has two more:** "2 tips + park" (48 points, 18-21 s) and "3 tips" (63 points, needs all 30 s). Our robot alone, red and blue. README "2 and 3 tips".
+- **33541 Auto has two more:** "2 tips + park" (48 points, 18-21 s) and "3 tips" (63 points, needs all 30 s). **On the robot they still have the old flower steps** (section above). Our robot alone, red and blue. README "2 and 3 tips".
 - **Simulated only, 321 tests.** 2 tips: 6 of 6 simulated robots, about 9 s left. 3 tips: 3 of 6 make the third in time, and only if every shot of the preload and 7 of 8 after it go in.
 - **The shots decide:** tip 1 needs all 4 preloaded in, the reported bursts of 25 Dec did that 3 times of 10.
 - **New for every auto:** it leaves a loading place as soon as the color sensor has counted 4, the intake runs on while driving if it has fewer, and it should start ~0.5 s sooner

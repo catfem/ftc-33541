@@ -42,6 +42,11 @@ public class RobotConstants {
     /** Up they are not held (team, 22 Dec): this long (s) to get there, then no power until X. */
     public static boolean FLOWER_HOLD_UP = false;
     public static double FLOWER_RELEASE_S = 1.0;
+    /**
+     * Auto (25 Dec): so long (s) the arms need to get down; before that the robot doesn't come near a flower. Not timed yet: the same
+     * second as above. In TeleOp the drivers stood 0.6-1 s for it, about 22 in from the flower's middle (24-25 Dec logs).
+     */
+    public static double FLOWER_DOWN_S = 1.0;
     // REV Color Sensor V3 at the intake (22 Dec): sees which balls go in and out (subsystems/BallSensor).
     public static final String COLOR_SENSOR = "color";
     /** Rule G407: never more than 4 balls in the robot. */
@@ -149,6 +154,8 @@ public class RobotConstants {
     public static double FIELD_SIZE_IN = 141;
     public static double ROBOT_BACK_IN = 6.45, ROBOT_FRONT_IN = 8.5, ROBOT_LEFT_IN = 7.3, ROBOT_RIGHT_IN = 7.3;
     public static double ROBOT_FRONT_ARMS_IN = 13.5, ROBOT_SIZE_UNSURE_IN = 1;
+    /** On their way down or up the flower arms reach further (CAD: 8 in from their axle to the tip). */
+    public static double ROBOT_FRONT_SWING_IN = 15.0;
     /**
      * Turn rate = the Pinpoint gyro's own rate (same bulk read), not the heading change between
      * two reads with a 0.6 filter (~25 ms late): the heading hold controls it (TURN_KP).

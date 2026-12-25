@@ -1,6 +1,6 @@
 # Code map: FTC 33541
 
-What the robot can do (41 things), and how the code behind it is connected: 90 classes, 1170 functions, 2198 calls.
+What the robot can do (42 things), and how the code behind it is connected: 90 classes, 1180 functions, 2220 calls.
 The calls are read from the compiled code, the descriptions from the comments in it. **Don't edit this file:** `python tools/codemap/codemap.py` writes it.
 
 To click through it: open [`tools/codemap/code-map.html`](tools/codemap/code-map.html) in a browser (works without internet).
@@ -73,6 +73,7 @@ To click through it: open [`tools/codemap/code-map.html`](tools/codemap/code-map
 |---|---|---|---|
 | **Auto** | Choose with GP1 at INIT, or on the web page | It drives the path and shoots, loads and waits at its stops. Seven are ready, with one, two or three hive tips. | `Auto33541.choose` → `Auto.plan` → `PathPlan.parse` → `PathFollower.update` → `PathEvents.update` → `FeedControl.update` |
 | **Loading in Auto** | By itself, with the color sensor | With 4 balls in it drives on at once. With fewer, the intake runs on while it drives. | `BallCounter.update` → `BallSensor.isReading` → `PathEvents.update` → `FeedControl.update` |
+| **Flower in Auto** | By itself, where a way has the flower arms down | It stops before the flower until the arms are down, drives in, loads, backs out straight, and then lifts them. | `PathPlan.armsStops` → `PathPlan.keepDown` → `PathFollower.update` → `PathEvents.update` → `PathEvents.isArmsDown` → `Flowers.setDown` |
 | **Your own autos** | Web page, tab Auto | Drawn autos are kept on the robot. | `AutoStore.save` → `AutoStore.choose` → `AutoStore.getChosen` |
 | **Something in the way** | By itself | Blocked or off its path, it tries again and then stops. | `PathFollower.update` → `PathFollower.stop` → `PathFollower.describe` |
 
@@ -170,7 +171,7 @@ Also: `runOpMode`, `deadband`
 
 #### Auto33541
 
-**"33541 Auto"** on the Driver Station. The autonomous. [opmodes/Auto33541.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/Auto33541.java), 337 lines.
+**"33541 Auto"** on the Driver Station. The autonomous. [opmodes/Auto33541.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/Auto33541.java), 340 lines.
 
 Uses: [`Auto`](#auto), [`AutoStore`](#autostore), [`BallGate`](#ballgate), [`BallSensor`](#ballsensor), [`BurstController`](#burstcontroller), [`DriveAssist`](#driveassist), [`Drivetrain`](#drivetrain), [`FeedControl`](#feedcontrol), [`FieldView`](#fieldview), [`Flowers`](#flowers), [`Intake`](#intake), [`Localizer`](#localizer), [`PathEvents`](#pathevents), [`PathFollower`](#pathfollower), [`PathLog`](#pathlog), [`PathPlan`](#pathplan), [`PodDirections`](#poddirections), [`PollenLog`](#pollenlog), [`Robot`](#robot), [`Shooter`](#shooter), [`ShooterLog`](#shooterlog), [`ShotLight`](#shotlight), [`ShotZone`](#shotzone), [`StatusLight`](#statuslight), [`Supply`](#supply)  
 
@@ -179,7 +180,7 @@ Uses: [`Auto`](#auto), [`AutoStore`](#autostore), [`BallGate`](#ballgate), [`Bal
 | [`choose(now, was)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/Auto33541.java#L124) | The buttons; true: the choice changed. | itself |
 | [`problem(robot)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/Auto33541.java#L148) | Why it can't drive, null = it can. | itself |
 | [`run(robot, auto, clock, burst)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/Auto33541.java#L208) | Drives it; returns how it went. | itself |
-| [`tell(text)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/Auto33541.java#L329) | Keeps the result on the screen until Auto ends. | itself |
+| [`tell(text)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/Auto33541.java#L332) | Keeps the result on the screen until Auto ends. | itself |
 
 Also: `runOpMode`, `chosen`, `screen`, `warn`, `waitFor`
 
@@ -1160,19 +1161,19 @@ Autonomous.
 
 #### Auto
 
-One auto: its name, where the robot stands at INIT, and what it does from there (PathPlan's text). [control/Auto.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/Auto.java), 114 lines.
+One auto: its name, where the robot stands at INIT, and what it does from there (PathPlan's text). [control/Auto.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/Auto.java), 117 lines.
 
 Uses: [`FieldStart`](#fieldstart), [`PathPlan`](#pathplan)  
 Used by: [`Auto33541`](#auto33541), [`AutoStore`](#autostore), [`FieldView`](#fieldview), [`FieldViewWeb`](#fieldviewweb)
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`read(name, start, path)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/Auto.java#L57) | From texts (the page, the saved file), null: that is not an auto. | AutoStore, FieldView, FieldViewWeb |
-| [`forAlliance(blue)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/Auto.java#L66) | The same auto for this alliance. | Auto33541, AutoStore, FieldView |
-| [`atSpeed(percent)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/Auto.java#L69) | The same auto at this speed (percent). | Auto33541 |
-| [`onlyShoot()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/Auto.java#L72) | Only the burst at the start, if it begins with one (for a robot that can't drive or doesn't know where it is), else null. | Auto33541 |
-| [`score(plan)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/Auto.java#L80) | What it scores if every pollen goes in. | Auto33541, FieldView |
-| [`placement()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/Auto.java#L86) | How to put the robot on the field, in words a tape measure understands. | Auto33541, FieldView |
+| [`read(name, start, path)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/Auto.java#L60) | From texts (the page, the saved file), null: that is not an auto. | AutoStore, FieldView, FieldViewWeb |
+| [`forAlliance(blue)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/Auto.java#L69) | The same auto for this alliance. | Auto33541, AutoStore, FieldView |
+| [`atSpeed(percent)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/Auto.java#L72) | The same auto at this speed (percent). | Auto33541 |
+| [`onlyShoot()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/Auto.java#L75) | Only the burst at the start, if it begins with one (for a robot that can't drive or doesn't know where it is), else null. | Auto33541 |
+| [`score(plan)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/Auto.java#L83) | What it scores if every pollen goes in. | Auto33541, FieldView |
+| [`placement()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/Auto.java#L89) | How to put the robot on the field, in words a tape measure understands. | Auto33541, FieldView |
 
 Also: `isBlue`, `plan`, `capital`
 
@@ -1196,78 +1197,84 @@ Also: `file`, `seconds`, `find`, `isBlue`, `getDelay`, `choose`, `delete`
 
 #### PathPlan
 
-The way of an auto (control/Auto), ready to be driven (team, 22 Dec 2026 [control/PathPlan.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java), 481 lines.
+The way of an auto (control/Auto), ready to be driven (team, 22 Dec 2026 [control/PathPlan.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java), 558 lines.
 
 Uses: [`ShotZone`](#shotzone)  
 Used by: [`Auto`](#auto), [`Auto33541`](#auto33541), [`FieldView`](#fieldview), [`FieldWalls`](#fieldwalls), [`PathEvents`](#pathevents), [`PathFollower`](#pathfollower)
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`PathPlan(places, speed, halts, loads, flowers)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L72) | halts  {place, 1 = shoots there, waits (s)} | itself |
-| [`topSpeed(dir, turnPerIn)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L122) | The robot's top speed going this way (dir = field direction - heading), turning this much per inch, at full power. | itself |
-| [`stopSeconds(k)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L185) | How long it stands at stop k: the wait, and the burst (with the flywheel from rest at the start and after loading). | itself |
-| [`bursts()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L192) | Bursts on the way. | Auto33541 |
-| [`loadsBetween(from, to)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L199) | The intake runs somewhere between these two places. | PathEvents, itself |
-| [`nextShot(stop)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L204) | The first stop from this one on where it shoots (0 = the first stop), or -1. | Auto33541, PathEvents |
-| [`stopPlace(k)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L209) | Where stop k is: {x, y, heading}. | Auto33541 |
-| [`tips()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L223) | How often the hive tips if every pollen goes in: a cell tips at 7 balls (team | itself |
-| [`play()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L240) | What happens when, for the page: {seconds, x, y, heading} about every inch and at the stops. | FieldView |
-| [`parts()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L254) | ... and as parts {what: 0 drive, 1 load, 2 wait, 3 shoot; from (s); to (s)}. | FieldView |
-| [`things()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L284) | For the page's drawing. | FieldView, FieldWalls |
-| [`front(i)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L298) | How far the robot reaches forward here (the flower arms stick out when they are down). | itself |
-| [`corners(i)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L301) | The robot's corners here: {x, y} front left, front right, back left, back right. | itself |
-| [`atWall(i, gap)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L312) | Nearer to a wall than this (in). | itself |
-| [`over(i)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L318) | Inches the robot is over the middle line, on the other alliance's side. | itself |
-| [`overlap(t, i, more, gap)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L342) | The robot here (more inches bigger except at its back) is closer than gap to a box that isn't turned. | itself |
-| [`isPath(text)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L355) | The text is a path (whatever its start). | Auto |
-| [`parse(text, startX, startY, startH)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L358) | The path from this start (inches, radians), or null: not a path. | Auto, itself |
-| [`turned(text)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L416) | The same path from the other alliance's side: half a turn around the field's middle. | Auto |
-| [`atSpeed(text, percent)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L428) | The same path at this speed (percent). | Auto |
-| [`add(places, px, py, mode, heading, from)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L437) | One Bezier curve, its first place is there already. | itself |
+| [`PathPlan(places, speed, halts, loads, flowers)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L77) | halts  {place, 1 = shoots there, waits (s), waits for the flower arms (s)} | itself |
+| [`topSpeed(dir, turnPerIn)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L130) | The robot's top speed going this way (dir = field direction - heading), turning this much per inch, at full power. | itself |
+| [`stopSeconds(k)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L193) | How long it stands at stop k: the wait, and the burst (with the flywheel from rest at the start and after loading). | itself |
+| [`stands(k)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L198) | ... before the burst: the wait, and the flower arms get down meanwhile. | itself |
+| [`bursts()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L202) | Bursts on the way. | Auto33541 |
+| [`loadsBetween(from, to)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L209) | The intake runs somewhere between these two places. | PathEvents, itself |
+| [`nextShot(stop)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L214) | The first stop from this one on where it shoots (0 = the first stop), or -1. | Auto33541, PathEvents |
+| [`stopPlace(k)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L219) | Where stop k is: {x, y, heading}. | Auto33541 |
+| [`tips()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L233) | How often the hive tips if every pollen goes in: a cell tips at 7 balls (team | itself |
+| [`play()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L250) | What happens when, for the page: {seconds, x, y, heading, 1 = flower arms down} about every inch and at the stops. | FieldView |
+| [`parts()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L265) | ... and as parts {what: 0 drive, 1 load, 2 wait, 3 shoot; from (s); to (s)}. | FieldView |
+| [`things()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L295) | For the page's drawing. | FieldView, FieldWalls |
+| [`beside(flower, i)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L311) | The flower arms are down and touch this flower from the side: it belongs between them. | itself |
+| [`flowerInSwing(i, gap)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L322) | On their way they would reach a flower from here, or miss it by less than this (in). | itself |
+| [`keepDown()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L333) | The flower arms go up only where they have room: until then they stay down. | itself |
+| [`armsStops()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L346) | Where it stops until the flower arms are down (FLOWER_DOWN_S), as halts: the last place before they would reach the flower. | itself |
+| [`front(i)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L361) | How far the robot reaches forward here (the flower arms stick out when they are down). | itself |
+| [`corners(i)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L363) | The robot's corners here: {x, y} front left, front right, back left, back right. | itself |
+| [`atWall(i, gap)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L377) | Nearer to a wall than this (in). | itself |
+| [`over(i)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L383) | Inches the robot is over the middle line, on the other alliance's side. | itself |
+| [`overlap(t, i, more, gap)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L407) | The robot here (more inches bigger except at its back) is closer than gap to a box that isn't turned. | itself |
+| [`isPath(text)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L422) | The text is a path (whatever its start). | Auto |
+| [`parse(text, startX, startY, startH)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L425) | The path from this start (inches, radians), or null: not a path. | Auto, itself |
+| [`turned(text)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L493) | The same path from the other alliance's side: half a turn around the field's middle. | Auto |
+| [`atSpeed(text, percent)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L505) | The same path at this speed (percent). | Auto |
+| [`add(places, px, py, mode, heading, from)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L514) | One Bezier curve, its first place is there already. | itself |
 
-Also: `limits`, `time`, `driven`, `length`, `hasIntake`, `misses`, `touches`, `otherSide`, `loadingZone`, `startNote`, `at`, `spans`, `inches`, `bezier`, `wrap`
+Also: `limits`, `time`, `driven`, `length`, `hasIntake`, `misses`, `touches`, `armsDown`, `canSwing`, `armsStart`, `noRoom`, `otherSide`, `loadingZone`, `startNote`, `at`, `spans`, `inches`, `bezier`, `wrap`
 
 #### PathFollower
 
-Drives a PathPlan. [control/PathFollower.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathFollower.java), 238 lines.
+Drives a PathPlan. [control/PathFollower.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathFollower.java), 241 lines.
 
 Uses: [`HoldSpot`](#holdspot), [`PathPlan`](#pathplan), [`TurnLoop`](#turnloop)  
 Used by: [`Auto33541`](#auto33541), [`PathEvents`](#pathevents)
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`goOn()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathFollower.java#L62) | The burst or the wait is over: on to the next point. | PathEvents |
-| [`update(dt, x, y, h, vf, vl, w, volts, pods)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathFollower.java#L80) | Once per loop. x, y, h   the robot on the field       vf, vl, w  its speed: forward, left, turning volts     the battery                  pods  which ways they count (the last inches) power {forward, left, turning left}, together at most 1 | Auto33541 |
-| [`axis(want, change, has, free, lag, friction)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathFollower.java#L149) | Power for this speed (in/s) and its change (in/s2), from the speed it has. | itself |
-| [`advance(x, y)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathFollower.java#L155) | On along the path to the nearest place. | itself |
-| [`slope(i, d)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathFollower.java#L183) | Change of the fastest speed per inch (1/s), from here to where it is a moment later. | itself |
-| [`bend(i)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathFollower.java#L192) | How much the path bends here (rad per inch, + = left), over the next inches and not around a corner. | itself |
-| [`paused()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathFollower.java#L208) | No position for a moment: the motors were off, so it speeds up again from the speed it has. | Auto33541, itself |
-| [`getDone()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathFollower.java#L216) | Share of the path that is done, 0-1. | Auto33541, itself |
-| [`getAt()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathFollower.java#L219) | The place in the plan it has reached. | PathEvents |
-| [`getStop()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathFollower.java#L221) | The next stop, or the one it is at (0 = the first). | Auto33541, PathEvents |
-| [`getOff()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathFollower.java#L223) | Inches between the robot and where it should be on the path. | Auto33541 |
-| [`getTarget()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathFollower.java#L226) | Where the robot should be now: {x, y, heading}. | Auto33541 |
+| [`goOn()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathFollower.java#L64) | The burst or the wait is over: on to the next point. | PathEvents |
+| [`update(dt, x, y, h, vf, vl, w, volts, pods)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathFollower.java#L82) | Once per loop. x, y, h   the robot on the field       vf, vl, w  its speed: forward, left, turning volts     the battery                  pods  which ways they count (the last inches) power {forward, left, turning left}, together at most 1 | Auto33541 |
+| [`axis(want, change, has, free, lag, friction)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathFollower.java#L152) | Power for this speed (in/s) and its change (in/s2), from the speed it has. | itself |
+| [`advance(x, y)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathFollower.java#L158) | On along the path to the nearest place. | itself |
+| [`slope(i, d)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathFollower.java#L186) | Change of the fastest speed per inch (1/s), from here to where it is a moment later. | itself |
+| [`bend(i)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathFollower.java#L195) | How much the path bends here (rad per inch, + = left), over the next inches and not around a corner. | itself |
+| [`paused()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathFollower.java#L211) | No position for a moment: the motors were off, so it speeds up again from the speed it has. | Auto33541, itself |
+| [`getDone()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathFollower.java#L219) | Share of the path that is done, 0-1. | Auto33541, itself |
+| [`getAt()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathFollower.java#L222) | The place in the plan it has reached. | PathEvents |
+| [`getStop()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathFollower.java#L224) | The next stop, or the one it is at (0 = the first). | Auto33541, PathEvents |
+| [`getOff()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathFollower.java#L226) | Inches between the robot and where it should be on the path. | Auto33541 |
+| [`getTarget()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathFollower.java#L229) | Where the robot should be now: {x, y, heading}. | Auto33541 |
 
 Also: `nextEnd`, `speedAt`, `stop`, `getState`, `plan`, `getWantedIps`, `describe`
 
 #### PathEvents
 
-What the intake, the supply and the shooter do along a path (team, 22 Dec 2026 [control/PathEvents.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathEvents.java), 133 lines.
+What the intake, the supply and the shooter do along a path (team, 22 Dec 2026 [control/PathEvents.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathEvents.java), 144 lines.
 
 Uses: [`PathFollower`](#pathfollower), [`PathPlan`](#pathplan)  
 Used by: [`Auto33541`](#auto33541)
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`update(dt, aimed, feeding, hits, left)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathEvents.java#L47) | Without a color sensor. | Auto33541 |
-| [`isArmsDown()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathEvents.java#L115) | The flower arms. | Auto33541 |
-| [`isCut()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathEvents.java#L117) | The time ran out: it left a stop early to get to the end. | Auto33541 |
-| [`isWaiting()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathEvents.java#L119) | It stands and waits. | itself |
-| [`isLoading()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathEvents.java#L121) | Intake and supply on, shooter off. | Auto33541 |
-| [`isSpinning()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathEvents.java#L123) | The flywheel is on. | Auto33541 |
-| [`isFiring()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathEvents.java#L125) | The burst: as if the right trigger were held. | Auto33541 |
-| [`describe()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathEvents.java#L128) | For the Driver Station, the page and the log. | Auto33541 |
+| [`update(dt, aimed, feeding, hits, left)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathEvents.java#L50) | Without a color sensor. | Auto33541 |
+| [`armsComing(stop)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathEvents.java#L119) | At this stop it stands until the flower arms are down, and they aren't yet. | itself |
+| [`isArmsDown()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathEvents.java#L122) | The flower arms. | Auto33541 |
+| [`isCut()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathEvents.java#L124) | The time ran out: it left a stop early to get to the end. | Auto33541 |
+| [`isWaiting()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathEvents.java#L126) | It stands and waits. | itself |
+| [`isLoading()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathEvents.java#L131) | Intake and supply on, shooter off. | Auto33541 |
+| [`isSpinning()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathEvents.java#L133) | The flywheel is on. | Auto33541 |
+| [`isFiring()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathEvents.java#L135) | The burst: as if the right trigger were held. | Auto33541 |
+| [`describe()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathEvents.java#L138) | For the Driver Station, the page and the log. | Auto33541 |
 
 ### Web page
 
@@ -1703,7 +1710,7 @@ Also: `stopAll`
 
 #### RobotConstants
 
-FTC 33541 - every hardware name and tuning number lives here. [RobotConstants.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/RobotConstants.java), 956 lines.
+FTC 33541 - every hardware name and tuning number lives here. [RobotConstants.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/RobotConstants.java), 963 lines.
 
 
 ### Old Shooter Bot

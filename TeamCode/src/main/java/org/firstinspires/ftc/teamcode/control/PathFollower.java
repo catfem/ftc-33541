@@ -31,6 +31,8 @@ public class PathFollower {
     private static final double END_IN = 2.5, END_OK_IN = 0.6, END_OK_RAD = Math.toRadians(1.5), END_STILL_IPS = 2, END_MAX_S = 1.5;
     /** Near enough to a shooting point: the aiming holds the rest of it, and the speed follows the distance. */
     private static final double SHOT_OK_IN = 1.5, SHOT_OK_IPS = 6;
+    /** Where it only waits or loads nothing aims it: the turn must be over (a flower belongs between the arms, not under them). */
+    private static final double STOP_OK_RAD = Math.toRadians(5), STOP_OK_RADPS = 0.5;
     private static final double BLOCKED_S = 1.0, REST_S = 0.7, LOST_IN = 18;
     private static final int TRIES = 5;
 
@@ -111,7 +113,8 @@ public class PathFollower {
             off = Math.hypot(tx, ty);
             out = HoldSpot.power(new double[]{tx * c + ty * sn, -tx * sn + ty * c}, vf, vl, 1, pods);
             endS += dt;
-            if (stop < plan.stops.length && (off < SHOT_OK_IN && Math.hypot(vf, vl) < SHOT_OK_IPS || endS >= END_MAX_S)) return stop(State.AT_STOP);
+            if (stop < plan.stops.length && (off < SHOT_OK_IN && Math.hypot(vf, vl) < SHOT_OK_IPS && (plan.shoots[stop] || Math.abs(turnErr) < STOP_OK_RAD && Math.abs(w) < STOP_OK_RADPS)
+                    || endS >= (plan.lowerS[stop] > 0 ? 2 : 1) * END_MAX_S)) return stop(State.AT_STOP);     // before a flower the turn may take longer
             okS = off < END_OK_IN && Math.abs(turnErr) < END_OK_RAD && Math.hypot(vf, vl) < END_STILL_IPS ? okS + dt : 0;
             if (okS >= 0.1 || endS >= END_MAX_S) return stop(State.DONE);
         } else {

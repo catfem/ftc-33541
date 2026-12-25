@@ -23,9 +23,12 @@ public final class Auto {
      * hive: from there the 4 preloaded pollen go into the raised cell, with its 3 nectar that makes 7 and the hive tips.
      *
      * More tips (25 Dec 2026): every further one needs 7 pollen = 2 loads, and then the other cell is up.
-     *  - 2 tips: garden corner, then the flower at the rear wall, both into the far cell. ~10 s are left, so it waits longer for full loads.
+     *  - 2 tips: garden corner, then the flower at the rear wall, both into the far cell. ~8 s are left, so it waits longer for full loads.
      *  - 3 tips, alone: the flower at the red wall, the one at the rear wall (far cell tips), 4 of the pollen that just fell out of it, the garden
-     *    (near cell tips). That is every second of Auto: it may need longer than 30 s and says so, and it can't park.
+     *    (near cell tips). That is more than Auto on most robots (simulated: the third tip on 1 of 6): it says so, and it can't park.
+     *
+     * At a flower (team, 25 Dec): turn to it 23 in away with the arms going down, stop, straight in to 12 in (there the arms' tips are at the
+     * wall by the CAD), load, straight back out to 23 in, arms up. PathPlan adds the stop.
      */
     public static final List<Auto> READY = Collections.unmodifiableList(Arrays.asList(
             new Auto("Tip + park", "64,-13,180", "100s;-36,-59,180,h,42,-60", true),
@@ -33,9 +36,9 @@ public final class Auto {
             new Auto("Tip + leave", "64,-13,180", "100s;44,-40,180,h", true),
             new Auto("Side start: tip + park", "46,-64,90", "100;50,-22,165,hs;-36,-59,180,h,34,-60", true),
             new Auto("Only shoot", "64,-13,180", "100s", true),
-            new Auto("2 tips + park", "64,-13,180", "100s;48,-55,0,h;61,-62,0,hiw2;-48,-22,16,hs,12,-40,-30,-58;-57,-24,180,hiaw4;-53,-24,170,ha;-48,-22,16,hs;-36,-59,20,h", true),
-            new Auto("3 tips", "64,-13,180", "100s;26,-54,270,ha;24,-57,270,hiaw3;23,-55,270,ha;-39,-35,44,hs,7,-57,-6,-42;-57,-24,180,hiaw3;-53,-24,175,ha;-48,-16,6,hs;"
-                    + "-45,-15,12,hiw2;49,-46,135,hs,-34,-41,-13,-62;61,-62,10,hiw1;51,-47,136,hs", true)));
+            new Auto("2 tips + park", "64,-13,180", "100s;48,-55,0,h;61,-62,0,hiw2;-52,-17,7,hs,6,-40,-30,-64;-46,-24,180,ha;-57,-24,180,hiaw4;-46,-24,180,ha;-53,-19,10,hs;-36,-59,20,h", true),
+            new Auto("3 tips", "64,-13,180", "100s;24,-48,270,ha,39,-33;24,-57,270,hiaw3;24,-46,270,ha;-38,-37,47,hs,18,-47,3,-45;-46,-24,180,ha;-57,-24,180,hiaw3;-46,-24,180,ha;-48,-17,8,hs;"
+                    + "-45,-15,12,hiw2;47,-46,133,hs,-34,-41,-13,-62;61,-62,10,hiw1;51,-49,134,hs", true)));
 
     public final String name, path;
     public final FieldStart start;

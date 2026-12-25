@@ -158,7 +158,8 @@ public final class PathSim {
         /** The intake runs: at a stop with a wait the balls come one after the other, on the way to somewhere all at once. */
         void load(double t, PathPlan plan, PathFollower follower, Trouble w) {
             int stop = follower.getStop(), at = follower.getAt();
-            boolean there = follower.getState() == PathFollower.State.AT_STOP;
+            while (stop < plan.stops.length - 1 && plan.lowerS[stop] > 0 && plan.waits[stop] == 0 && !plan.shoots[stop]) stop++;   // only for the flower arms
+            boolean there = follower.getState() == PathFollower.State.AT_STOP && stop == follower.getStop();
             if (there && loadsFrom < 0) loadsFrom = t;
             boolean waits = stop < plan.stops.length && plan.waits[stop] > 0 && plan.intake[plan.stops[stop] - 1];
             int now = w.there;
@@ -348,7 +349,7 @@ public final class PathSim {
                     sumOff += off;
                     samples++;
                 }
-                out.trace.add(new double[]{t, x / IN, y / IN, Math.toDegrees(h), Math.hypot(vx, vy) / IN, follower.getWantedIps(), off, p[0], p[1], p[2], volts, follower.getDone(), shooter == null ? 0 : shooter.rpm, shooter == null ? 0 : shooter.burst.getNextBall()});
+                out.trace.add(new double[]{t, x / IN, y / IN, Math.toDegrees(h), Math.hypot(vx, vy) / IN, follower.getWantedIps(), off, p[0], p[1], p[2], volts, follower.getDone(), shooter == null ? 0 : shooter.rpm, shooter == null ? 0 : shooter.burst.getNextBall(), events.isArmsDown() ? 1 : 0});
                 out.doing.add(events.describe());
                 if (doneAt >= 0 && t > doneAt + 0.6) break;                  // it may still roll
             }
