@@ -817,6 +817,47 @@ and up to 0.2 s shorter; if it is about 150 rpm lower, as the new reports hint, 
 
 With speed by distance off, the light compares the A speed with the tables by the robot's own window (`ShotLight.setAhead`).
 
+### What the runs of 15:23 to 16:19 show: the flower gave 4 (25 Dec 2026, 16:45)
+
+Read: 48 logs, 10 Autos and 3 longer TeleOps (163, 644 and 399 s), still with build `3f7184f`, and the hub's own log. No gamepad 2 reports: what went into the hive is not known. No code was changed.
+
+**Auto**
+
+| Start | Auto | Battery at the start | Garden | Flower | Shot in all | Done after |
+|---|---|---|---|---|---|---|
+| 15:23 | 3 tips | 12.3 V | not in time | 2 and 2 | 8 | 29.8 s, no third tip |
+| **15:29** | **2 tips + park** | 13.8 V | 3 | **4** | **11** | 21.1 s |
+| **15:31** | **2 tips + park** | 13.5 V | 2 | **4** (3 counted) | **10** | 21.3 s |
+| 15:56 | Tip + garden + park | 12.8 V | 2 | - | 6 | 12.6 s |
+| 15:58 | Tip + garden + park | 12.7 V | 2 | - | 6 | 12.5 s |
+| 16:00 | Tip + garden + park | 12.6 V | 3 | - | 7 | 14.1 s |
+| 16:03 | Tip + garden + park | 12.6 V | 3 | - | 7 | 12.9 s |
+| 16:08 | Tip + garden + park | 12.6 V | 2 | - | 6 | 12.4 s |
+| 16:18 | Tip + garden + park | 12.4 V | 0, the sensor saw nothing at all | - | 4 | 14.4 s |
+
+(15:58:17: stopped after 1.9 s, the supply ran free: no pollen was loaded.)
+
+- **At the flower a pollen comes with a new push.** 27 pushes since 13:20 brought 14 counted pollen, 13 of them within 0.4 s after the push began; the steady pushing in between brought nothing. One pollen every 1.9 pushes, before it was 3.3 from 10 pushes.
+  That fits the change waiting in `543b165` (more, shorter pushes). Simulated with one every 2 pushes: 4 from the flower, parked after about 23 s.
+- **At 15:29 garden and flower gave 7,** just what the second tip needs. All of them must go in.
+- **The garden: still never 4.** The five stops of 2 s (with those before) got nothing more after the first 0.9 s. "Tip + garden + park" stays 1 s; twice a pollen came in while it already drove off. It has 15 s left at the end, "2 tips + park" uses them.
+
+**TeleOp**
+
+- 39 bursts, 4 came out in 37. Once the 4th stayed inside (it came out with the next burst), once the robot held it back: the driver drove at 13 in/s to a place where it can't score.
+- The flywheel was within 60 rpm of its aim for 138 of 154 pollen, in Auto for 43 of 44.
+- **A low battery makes a burst slower,** first to fourth pollen (median, volts during the burst): 0.52 s above 13.3 V (2 bursts), 0.77 s at 12.6-13.3 V (18), 0.84 s at 11.9-12.6 V (20), 1.05 s below 11.9 V (8, all at 15:24).
+- **The battery light works:** in that TeleOp it flashed (12.0 V at rest at the start, 11.7 V at the end).
+- At 15:39 something pushed the robot 26 in to the side in the middle of a burst. It pushed back, held its aim as well as it could and shot all 4.
+
+**The camera's distance** learned at INIT went from 1.3 to 2.1 in. At the wall it reads 1.4-2.8 in too far (this morning 0.7-1.2), across the field the pods say 0-1 in. Both can't be right: either the robot doesn't stand quite at the wall at START, or the hive stands
+about 1 in off its place. It is worth at most ~20 rpm, and the learning stops at 2.5 in. A tape measure from the wall to the hive tells.
+
+**Wiring**
+
+- **Expansion Hub 2 dropped out again,** 16:11:24, 0.33 s, the 6th time in two days.
+- The Pinpoint failed for a moment 8 times in 24 minutes and came back by itself; the color sensor once (16:19:26).
+
 ### The flower in Auto: shorter pushes, and longer while it isn't full (25 Dec 2026, 14:00)
 
 The team: "change the flower part", after the runs of 13:20 and 13:30 (next section): 1 and 2 pollen in 4 s, all of them within 0.2 s after a new push began.
@@ -2397,7 +2438,7 @@ takes its place only when all of it is on the storage. If that fails, the old fi
 as none: the robot starts from the reports in the code.
 
 **Auto Calibrate's own file could have stopped every OpMode** (found the same day, never happened: nobody has saved a calibration yet). It
-was read with `java.nio.file`, which came with Android 8; the Control Hub has Android 7. So after the first SAVE every INIT would have ended
+was read with `java.nio.file`, which came with Android 8; the Control Hub has Android 7.1.2 (read from it, 25 Dec). So after the first SAVE every INIT would have ended
 with an error. It is read the plain way now, and a unit test looks for such calls in our code. 355 tests. Not tried on the robot.
 
 The learned state from 17 Dec is backed up in `backups/v17dec-learned/`.
@@ -2579,7 +2620,7 @@ plugged in, is in [`SHOOTER-MATH-33541.md`](SHOOTER-MATH-33541.md).
   the hub to free its storage. A log is deleted only after its copy has the same MD5 checksum. What the robot learned (`settings/33541_*`)
   is copied too, to `robot-logs\settings\<time>\`, whenever something in it is new; on the hub the settings are only read, and the SDK's own
   files are never touched. It refuses while an OpMode is running. `-CopyOnly` deletes nothing. The logs are not in git: keep the folder if you need them.
-  The logs part is in use on the real hub; the settings part was tried on a pretend hub only (25 Dec 2026).
+  Both parts are in use on the real hub (settings since 25 Dec 2026, 16:21).
 - `sh tools/physim/run.sh learn 120 1 12.9` runs a physics simulation of bursts on the 19 Dec build
   with the real robot code (Git Bash), fitted to the 19 Dec logs: driven push wheel, pollen gaps
   97 / 72 / 67 ms of supply running (`-Dg19`), speed loss `-Ddropx=0.65`, the 01:54 Shooter Test

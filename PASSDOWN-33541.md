@@ -11,7 +11,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 - **Learned files:** switched off while it saved, or with a full storage, the robot could be left with an empty file, and then it had no scoring window. Now the old file stays until the new one is complete, and an empty one counts as none.
 - **Auto Calibrate:** after its first SAVE every OpMode would have stopped at INIT with an error (a Java call the hub's Android 7 doesn't have). Fixed. **Don't press SAVE in Auto Calibrate before this build is on the robot.**
 - **`pull-logs.ps1` copies the settings too** (`robot-logs\settings\<time>\`), only when something is new. On the hub it only reads them.
-- **355 tests; the script tried on a pretend hub.** Nothing of it was on the robot yet. No motor does anything different.
+- **355 tests.** The script ran on the real hub 25 Dec 16:21 (47 settings files, 48 logs). The app was not on the robot yet. No motor does anything different.
 
 ## Also waiting to be installed: more tries at the flower in Auto
 
@@ -19,11 +19,13 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 - **Why:** at 13:20 and 13:30 the flower gave 1 and 2 pollen in 4 s, always right after a new push began.
 - **Now:** it pushes 0.3 s and lets go 0.25 s (0.5 and 0.25 before). "2 tips + park" stays there up to 8 s (4 before), with 4 in it leaves at once. It stops loading in time to shoot what is in.
 - **Simulated only, 350 tests:** 3-4 pollen from the flower instead of 1-3, parked after 23-27 s, 28.7 s at the longest. The flower of the simulator comes from only 10 real pushes.
+- **The runs of 15:29 and 15:31 fit it:** still with the old build the flower gave 4 and 4, each right after a new push, one every 1.9 pushes. README "What the runs of 15:23 to 16:19 show".
 - **Try it first:** "2 tips + park" with a full battery. Count what comes out of the flower. Do the arms take the many short pushes? If they bend or rattle: less `PATH_PRESS_FLOWER_POWER` (0.4). Is it parked before 30 s?
 
 ## On the robot since 25 Dec 13:12: the light says when the battery is nearly empty
 
 - **Installed 25 Dec 13:12** (`3f7184f`, md5 `b6c7ac91`, the same file as on the PC). Ran 13:20-13:36: two "2 tips + park", two TeleOps, no reports. README "What the runs of 13:20 and 13:30 show".
+- **And 15:23-16:19:** 10 Autos, 3 longer TeleOps, no reports. **"2 tips + park" shot 11 and 10 pollen in 21 s, "Tip + garden + park" 6-7 in 13 s:** use the first. 39 TeleOp bursts, 4 came out in 37. README "What the runs of 15:23 to 16:19 show".
 - **Open: Auto never got 4 in the garden** (14 tries, 3 at most), also touching both walls. Likely the side plate meets the corner pollen. The flower gave 1 and 2 in 4 s, always right after letting go and pushing again. So 3 and 5 of the 7 pollen for the second tip; ~8 s of the 30 were left.
   At the flower: changed, see above. The garden: open, have a look at the side plate.
 - **Before Auto: INIT, then wait for "OK position (by the camera)", then START.** START came 0.5 s after INIT; at 13:20 the camera only answered at 10.3 s, at 13:30 the robot stood 4.5 in beside its spot.
@@ -32,7 +34,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 - **Check the Pinpoint's plug and cable at both ends.** On 25 Dec 12:50 it went silent in the middle of a burst and never came back; on 22 Dec its cable failed now and then. The hub's own log says its data line was stuck ("arb=true", every try until STOP; once before, 25 Dec 05:23): a loose or pinched cable, or the Pinpoint hung and needs its power off and on. It still fails for a moment now and then (3 times 13:20-13:36, back by itself). Without it: no position, no auto aim, no speed by distance (light yellow, blinking).
 - **Next reports with a full battery:** one burst from 39 in, HIGH four times, made the robot aim 40-60 rpm lower from 32 to 40 in; the next three had 5 LOW. 3-4 reported bursts from there tell which is right.
 
-- **Check the cable between the two hubs, and Expansion Hub 2's power plug.** It stopped answering for ~0.25 s 5 times in two days (hub log: 24 Dec 13:19, 21:53, 25 Dec 05:30, 06:59, 12:31) and came back by itself. The whole loop stands still for that time. Not seen 13:20-13:36.
+- **Check the cable between the two hubs, and Expansion Hub 2's power plug.** It stopped answering for ~0.25 s 6 times in two days (hub log: 24 Dec 13:19, 21:53, 25 Dec 05:30, 06:59, 12:31, 16:11) and came back by itself. The whole loop stands still for that time. Not seen 13:20-13:36.
 
 ## Also in it since 25 Dec 13:12: Auto gets the corner pollen, and tries again
 
