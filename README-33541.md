@@ -817,6 +817,33 @@ and up to 0.2 s shorter; if it is about 150 rpm lower, as the new reports hint, 
 
 With speed by distance off, the light compares the A speed with the tables by the robot's own window (`ShotLight.setAhead`).
 
+### What the runs of 13:20 and 13:30 show: 3 at most in the garden (25 Dec 2026, 13:45)
+
+Read: 10 logs, two "2 tips + park" and two TeleOps (343 and 328 s) with build `3f7184f`, and the hub's own log. No gamepad 2 reports, so what went into the hive is not known. No code was changed.
+
+**Auto, both ran to the end (21.7 and 22.4 s of 30)**
+
+| | 13:20 | 13:30 |
+|---|---|---|
+| Preload, 4 of 4 shot after | 1.65 s | 2.03 s |
+| Garden | 2 | 3 |
+| Flower (4 s) | 1 | 2 |
+| For the second tip (7 needed) | 3 | 5 |
+
+- **The push to the side works:** the robot touched both walls and tried again. The 4th pollen still didn't come: the color sensor saw nothing more in the last 1.3-2 s.
+- **Never 4 in the garden.** 14 Autos stood in that corner on 24-25 Dec: 3 pollen six times, 2 five times, 0 three times (without the ghost ball of the builds before 12:15; on 24 Dec 14:03 the team saw 4, the sensor counted 3).
+  Also not with the nose at the side wall (13:20, 13:30). So more push doesn't help. Likely: the side plate (1.25 in, CAD) meets the corner pollen, not the intake.
+- **Flower:** all 3 pollen came within 0.2 s after the robot had let go and pushed again. Steady pushing for the rest of the 0.5 s brought nothing. 2 of about 10 tries brought pollen.
+- **START came 0.5 s after INIT, both times.** At 13:20 the camera gave no picture until 10.3 s; then the position jumped 2.6 in, in the middle of the second burst. At 13:30 it saw the robot 4.5 in to the side of its spot and turned 4 deg.
+
+**TeleOp**
+
+- 41 bursts, 157 pollen. 4 were inside at 40 of them, and 4 came out in 37; one was a second try for a pollen that stayed inside. The 4th came 0.86 and 0.91 s after the feeding began (median), 0.69 and 0.72 s after the 1st.
+- The flywheel was within 60 rpm of its aim for 144 of 157 pollen.
+- Battery 13.5 V at the start, about 12.3 V at rest at the end. The battery light stayed off, as it should (replayed). It only measures while nothing runs for 0.8 s: in the first TeleOp that never happened until the end.
+
+**Wiring:** Expansion Hub 2 didn't drop out (12 minutes). The Pinpoint failed for one read three times (13:20:38, 13:30:20, 13:35:46) and came back by itself. That is not new: 18 such short faults since 24 Dec 22:15 with these three, besides the long silence of 25 Dec 12:50.
+
 ### The light says when the battery is nearly empty; what the run of 12:30 shows (25 Dec 2026, 13:00)
 
 The team: "its voltage too low, the battery signal rgb doesn't flash". Read: the logs of 25 Dec 12:29-12:50 (one "Tip + garden + park", one TeleOp of 20 min with 30 bursts,
@@ -851,7 +878,7 @@ Read: the logs of 25 Dec 12:16-12:23 (one full "2 tips + park" with the build th
 
 - The push works: it touched and stayed there, at both places. The ghost ball is gone: in all 13 bursts the count was what was shot.
 - **Garden: 3 of 4.** The 4 pollen lie in a line that starts in the corner (manual), so the last one is 0-2.8 in from the side wall. The intake is 12.1 in wide, the robot 14.6 (CAD). At y -62 the intake ended 2.4 in from that wall: it only brushed that pollen.
-- **The good example (Tip + garden + park, 24 Dec 14:03) pushed to the side as well:** 0.4 forward and 0.36 to the side wall for a second, standing still. By the team all 4 were in, and one fell out on the drive to the hive: the intake was off there. Since 25 Dec 11:36 it rolls slowly on that drive.
+- **The good example (Tip + garden + park, 24 Dec 14:03) pushed to the side as well:** 0.4 forward and 0.36 to the side wall for a second, standing still. By the team all 4 were in (the color sensor counted 3), and one fell out on the drive to the hive: the intake was off there. Since 25 Dec 11:36 it rolls slowly on that drive.
 - **Flower: 1 in 4 s,** pushing steadily with 0.3. The drivers' pollen came when they let go for a moment between two pushes: 2.2 a second, 1.3 while they pushed (6 and 7 pollen: few).
 
 **Now**
