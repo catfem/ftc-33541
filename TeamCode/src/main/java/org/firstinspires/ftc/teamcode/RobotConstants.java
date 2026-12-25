@@ -258,6 +258,14 @@ public class RobotConstants {
     public static double LL_AGREE_S = 2, LL_AGREE_IN = 4;
     /** Two colors in turn: each this long (s). White this long for every ball the color sensor counts in (s). */
     public static double LIGHT_BLINK_S = 0.25, LIGHT_COUNTED_S = 0.15;
+    /**
+     * The battery is nearly empty below this voltage at rest (BatteryWatch): the light flashes red and orange for LIGHT_BATTERY_S every
+     * LIGHT_BATTERY_EVERY_S, and shows its usual color in between; not while the shooter is on. 12.2: in 30 runs of 23-25 Dec 2026 the
+     * full batteries (12.4 V or more to the end) stay quiet, and the runs that ended below 12.1 V are told minutes before. It ends
+     * BATTERY_LOW_BACK_V higher (V). BATTERY_QUIET_S: the motors are off this long first (s).
+     */
+    public static double BATTERY_LOW_V = 12.2, BATTERY_LOW_BACK_V = 0.15, BATTERY_QUIET_S = 0.8;
+    public static double LIGHT_BATTERY_S = 1, LIGHT_BATTERY_EVERY_S = 4;
     /** After INIT, until START: through all the colors and back in this long (s). 0 = just yellow. */
     public static double LIGHT_BREATH_S = 6;
     /** Which way the shooter fires, degrees from the robot's front (0 = forward, 180 = backward). */
