@@ -5,19 +5,19 @@ What is on the robot, what is new and waiting, what to try first, what is open. 
 [SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md) (the shooter's physics). The passdown of 21-22 Dec, with
 the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541.md`.
 
-## Built and tested on the PC, NOT on the robot yet: Auto pushes until it touches
+## On the robot since 25 Dec 12:15: Auto pushes until it touches
 
 - **Asked for by the team:** "auto now goes too soft on some position, not achieving it". README "Auto stopped short of the wall: it pushes now".
 - **Why:** the build of 11:36 knows its position 2-3 in better. The old one loaded well only because it ran into the wall by mistake. The new one stopped 1.4-2 in short of it, motors off: 0, 2 and 3 pollen at the garden, 1, 3 and 0 at the flower.
 - **Now** it drives on until it touches and keeps pushing while it loads (power 0.5 at a wall, 0.3 at a flower, at most 4 in past the point). No auto gets slower.
 - **Also fixed:** the 4th preloaded pollen was counted again after the first burst, in 9 of 9 Autos. "4 of 4" was 3, so it left too early.
 - **The shots are not changed:** they left at the best speed the reports know. If they fall short on the field, it needs reports on gamepad 2.
-- **Simulated only, 341 tests.**
+- **Simulated only, 341 tests, not run on the robot yet.** Nothing was pulled or deleted on the hub for this installation.
 - **Try it first:** "2 tips + park" at half speed (Y), a hand on STOP. Does it touch the garden wall? At the flower: do the arms take the push? If they bend, less `PATH_PRESS_FLOWER_POWER`.
 
-## On the robot since 25 Dec 11:36: more accurate Auto shots, and the 4th pollen stays in
+## Also in it (first installed 25 Dec 11:36): more accurate Auto shots, and the 4th pollen stays in
 
-- **It ran 25 Dec 11:42-11:49** (3 full Autos, 3 TeleOps, no reports): Auto stopped short of the wall and of the flower, see above. Use the new build.
+- **It ran 25 Dec 11:42-11:49** (3 full Autos, 3 TeleOps, no reports): Auto stopped short of the wall and of the flower, see above.
 
 - **Asked for by the team:** "The auto shot is not that accurate", and the 4th ball rolls out of the intake. README "Auto shots: the camera's right distance".
 - **The camera's own error is 1.0 in, not the 3.5 in the robot had learned.** It thought it stood 2.5 in too near to the hive. The learning at INIT can't run away any more.
