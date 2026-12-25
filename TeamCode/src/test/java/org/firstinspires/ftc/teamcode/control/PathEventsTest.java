@@ -7,6 +7,7 @@ import org.junit.Before;
 import org.junit.Test;
 
 import static org.firstinspires.ftc.teamcode.RobotConstants.*;
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -230,26 +231,70 @@ public class PathEventsTest {
         for (String open : new String[]{"100;40,-50,0,h;30,-50,0,hiw2", "100;50,-55,0,h;61,-55,0,hw2", "100;50,-55,0,h;61,-55,0,hi", "100;50,-55,0,h;61,-55,0,hsw2", "100;50,-55,180,h;61,-55,180,hiw2"})
             for (double p : PathPlan.parse(open, 60, -50, 0).press) assertEquals(open, 0, p, 0);      // on the floor, no intake, no wait, a burst, its back to the wall
 
-        PathFollower f = new PathFollower(PathPlan.parse("50;61,-50,0,hiw2", 60, -50, 0));
-        for (double t = 0; t < 3 && f.getState() == PathFollower.State.DRIVING; t += 0.02) f.update(0.02, 60 + Math.min(1, t), -50, 0, 0, 0, 0, 12, new PodDirections(true));
-        assertEquals(PathFollower.State.AT_STOP, f.getState());
-        assertEquals(PATH_PRESS_POWER, f.press(62, -50, 0), 0);
-        assertEquals("nothing there: it doesn't drive off", 0, f.press(61 + PATH_PRESS_IN, -50, 0), 0);
+        PathFollower f = at("61,-50,0,hiw2", 61, -50, 0);
+        assertArrayEquals("no side wall near", new double[]{PATH_PRESS_POWER, 0}, f.press(62, -50, 0, false), 0);
+        assertArrayEquals(new double[]{-PATH_BUMP_POWER, 0}, f.press(62, -50, 0, true), 0);
+        assertNull("nothing there: it doesn't drive off", f.press(61 + PATH_PRESS_IN, -50, 0, false));
         f.goOn();
-        assertEquals(0, f.press(62, -50, 0), 0);
+        assertNull(f.press(62, -50, 0, false));
+        assertArrayEquals("a flower: only the motors off", new double[]{0, 0}, at("-57,-24,180,hiaw4", -57, -24, Math.PI).press(-57.5, -24, Math.PI, true), 0);
     }
 
-    /** The position can be 2 in wrong, either way (the camera, 25 Dec): it touches, gets 4 every time, and isn't slower. */
+    /** It waits at this point now. */
+    private static PathFollower at(String point, double x, double y, double h) {
+        PathFollower f = new PathFollower(PathPlan.parse("50;" + point, x - Math.cos(h), y, h));
+        for (double t = 0; t < 9 && (f.getState() == PathFollower.State.DRIVING || f.plan().lowerS[f.getStop()] > 0); t += 0.02) {
+            if (f.getState() == PathFollower.State.AT_STOP) f.goOn();                            // the flower arms are down
+            f.update(0.02, x - Math.cos(h) * (1 - Math.min(1, t)), y, h, 0, 0, 0, 12, new PodDirections(true));
+        }
+        assertEquals(PathFollower.State.AT_STOP, f.getState());
+        return f;
+    }
+
+    /** The garden's last pollen lies in the corner (25 Dec: 3 of 4 were loaded): there it pushes to the side wall too, whichever side that is. */
+    @Test public void inACornerItPushesToTheSideToo() {
+        assertArrayEquals("right", new double[]{PATH_PRESS_POWER, -PATH_PRESS_SIDE_POWER}, at("61,-63,0,hiw2", 61, -63, 0).press(61, -63, 0, false), 0);
+        assertArrayEquals("left", new double[]{PATH_PRESS_POWER, PATH_PRESS_SIDE_POWER}, at("61,63,0,hiw2", 61, 63, 0).press(61, 63, 0, false), 0);
+        assertArrayEquals("blue", new double[]{PATH_PRESS_POWER, -PATH_PRESS_SIDE_POWER}, at("-61,63,180,hiw2", -61, 63, Math.PI).press(-61, 63, Math.PI, false), 0);
+        assertArrayEquals("no wall there after all: it doesn't slide away", new double[]{PATH_PRESS_POWER, 0},
+                at("61,-63,0,hiw2", 61, -63, 0).press(61, -63 - PATH_PRESS_IN, 0, false), 0);
+        for (double p : Auto.READY.get(5).plan().side) assertTrue("" + p, p == 0 || p == -PATH_PRESS_SIDE_POWER);
+    }
+
+    /** Pushing steadily got 1 pollen in 4 s out of a flower (25 Dec 12:18), the drivers let go in between. As long as balls come in it just pushes. */
+    @Test public void letsGoAndPushesAgainWhenNoBallComes() {
+        PathFollower f = at("-57,-24,180,hiaw4", -57, -24, Math.PI);
+        PathEvents e = new PathEvents(f.plan(), f);
+        double pushS = 0, most = 0, offS = 0;
+        int off = 0;
+        boolean before = false;
+        for (double t = 0; t < 3.9; t += 0.02) {
+            int balls = t < 1.5 ? (int) (t / 0.4) : 3;                                           // one every 0.4 s, then none
+            e.update(0.02, false, false, 0, 20, balls);
+            if (!e.isPressing()) continue;
+            boolean now = e.isLettingGo();
+            if (t < 1.5) assertFalse("" + t, now);
+            if (now && !before) { off++; most = Math.max(most, pushS); pushS = 0; }
+            if (now) offS += 0.02; else pushS += 0.02;
+            before = now;
+        }
+        assertEquals(3, off);
+        assertEquals(3 * PATH_BUMP_S, offS, 0.08);
+        assertTrue("" + most, most < 1.5 + PATH_BUMP_AFTER_S + 0.1);
+    }
+
+    /** The position can be 2 in wrong, either way (the camera, 25 Dec): it touches, in the garden its side too, gets 4 every time, and isn't slower. */
     @Test public void loadsEverythingEvenIfThePositionIsWrong() {
         PathPlan two = Auto.READY.get(5).plan();
         double seconds = 0, wrongSeconds = 0;
         for (double wrong : new double[]{0, 2, -2}) for (PathSim.Robot r : PathSim.ALU) {
             PathSim.Trouble w = new PathSim.Trouble();
             w.wrongX = wrong;
+            w.wrongY = 0.75 * wrong;
             PathSim.Result q = PathSim.drive(two, r, w);
-            String what = wrong + " in wrong: " + q + " touches " + q.touchS + " s, hits at " + q.hitIps + " in/s";
+            String what = wrong + " in wrong: " + q + " touches " + q.touchS + " s, hits at " + q.hitIps + " in/s, " + q.besideIn + " in beside it";
             assertEquals(what, PathFollower.State.DONE, q.state);
-            assertTrue(what, q.touchS > 2 && q.hitIps < 32);
+            assertTrue(what, q.touchS > 2 && q.hitIps < 32 && q.besideIn < w.cornerIn);
             for (double[] b : q.bursts) assertEquals(what, 4, b[4], 0);
             if (wrong == 0) seconds += q.seconds;
             else wrongSeconds += q.seconds / 2;
@@ -257,17 +302,21 @@ public class PathEventsTest {
         assertTrue(seconds + " " + wrongSeconds, seconds / PathSim.ALU.length < 21 && wrongSeconds < seconds + 1.5 * PathSim.ALU.length);
     }
 
-    /** Without the push (as on 25 Dec 11:42) it stops short of the wall, and the balls stay out. */
+    /** Without the push (as on 25 Dec 11:42, with the way of that day) it stops short of the wall, and the balls stay out. */
     @Test public void withoutThePushItStopsShort() {
-        double wall = PATH_PRESS_POWER, flower = PATH_PRESS_FLOWER_POWER;
+        double wall = PATH_PRESS_POWER, flower = PATH_PRESS_FLOWER_POWER, side = PATH_PRESS_SIDE_POWER, bump = PATH_BUMP_S;
         try {
+            PATH_PRESS_SIDE_POWER = PATH_BUMP_S = 0;
             PATH_PRESS_POWER = PATH_PRESS_FLOWER_POWER = 1e-9;                                 // (the simulator still waits for the touch)
             int missing = 0;
-            for (PathSim.Robot r : PathSim.ALU) for (double[] b : PathSim.drive(Auto.READY.get(5).plan(), r, NONE).bursts) missing += b[4] < 4 ? 1 : 0;
+            PathPlan old = PathPlan.parse(Auto.READY.get(5).path.replace("48,-57,0,h;61,-63,", "48,-55,0,h;61,-62,"), 64, -13, Math.PI);
+            for (PathSim.Robot r : PathSim.ALU) for (double[] b : PathSim.drive(old, r, NONE).bursts) missing += b[4] < 4 ? 1 : 0;
             assertTrue("" + missing, missing >= 3);
         } finally {
             PATH_PRESS_POWER = wall;
             PATH_PRESS_FLOWER_POWER = flower;
+            PATH_PRESS_SIDE_POWER = side;
+            PATH_BUMP_S = bump;
         }
     }
 

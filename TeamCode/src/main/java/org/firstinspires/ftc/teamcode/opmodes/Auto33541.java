@@ -248,8 +248,8 @@ public class Auto33541 extends LinearOpMode {
                 // to the hive where it shoots; else as it was drawn (the hold alone would keep a turn that isn't over yet)
                 double[] turn = plan.nextShot(stop) == stop ? robot.shotLight.aim(loc, feed.shooting)
                         : loc.hasPose() ? new double[]{Localizer.wrap(plan.stopPlace(stop)[2] - pose[2]), 0} : null;
-                double push = events.isPressing() && loc.hasPose() ? follower.press(pose[0], pose[1], pose[2]) : 0;
-                if (push > 0) assist.press(push, turn, loc, robot.drive);
+                double[] push = events.isPressing() && loc.hasPose() ? follower.press(pose[0], pose[1], pose[2], events.isLettingGo()) : null;
+                if (push != null) assist.press(push, turn, loc, robot.drive);
                 else assist.drive(0, 0, 0, feed.shooting, turn, loc, robot.drive);
                 power = new double[]{robot.drive.getPowerForward(), robot.drive.getPowerLeft(), -robot.drive.getPowerTurn()};
             } else if (wrongWay || !loc.hasPose()) {

@@ -999,9 +999,19 @@ public class RobotConstants {
      * PRESS TO LOAD (25 Dec 2026, team: "auto now goes too soft on some position, not achieving it"): where it waits to load at a wall or a flower, the
      * robot drives on until it touches and keeps pushing while it loads, instead of standing at the drawn point. It pushes with PATH_PRESS_POWER,
      * at a flower with PATH_PRESS_FLOWER_POWER (the arms' tips are at the wall there), and never goes further than PATH_PRESS_IN (in) past the point.
+     * A little more since 25 Dec 12:40 (team: "garden need just a little bit more push, and flower need to push harder"): 0.5 and 0.3 before.
+     * In a corner (a side wall within PATH_PRESS_IN too) it also pushes to that side with PATH_PRESS_SIDE_POWER: the garden's 4 pollen lie in a line that
+     * starts in the corner (manual), and the intake only reaches the last one when the robot's side is at the wall. The team's good example, 24 Dec 14:03:
+     * 0.4 forward and 0.36 to the side, all 4 in.
      * Until 25 Dec 09:16 it pushed by accident: it thought it stood 2-3 in too near to the hive, so the point was in the wall. Power 0.55-0.7 for
      * 1 s: 3 pollen in 0.7 s, both times. With the right position it stood 1.4-2 in off the wall, motors off: 0, 2 and 3 in 2 s. The drivers push with
      * 0.47-0.49 (13 times at the audience and the red wall, 24-25 Dec).
      */
-    public static double PATH_PRESS_POWER = 0.5, PATH_PRESS_FLOWER_POWER = 0.3, PATH_PRESS_IN = 4;
+    public static double PATH_PRESS_POWER = 0.6, PATH_PRESS_FLOWER_POWER = 0.4, PATH_PRESS_SIDE_POWER = 0.3, PATH_PRESS_IN = 4;
+    /**
+     * No new ball for PATH_BUMP_AFTER_S while it pushes to load: it lets go for PATH_BUMP_S and pushes again, like the drivers. At a flower the motors are
+     * just off for it: the drivers' pollen came right after they let go (2 a second, pushing steadily 1.3; Auto pushed steadily: 1 in 4 s, 25 Dec 12:18).
+     * At a wall it backs off with PATH_BUMP_POWER (simulated: 1-2 in, touching again after 0.4 s): that frees a stuck ball and lets the robot straighten. PATH_BUMP_S = 0: never.
+     */
+    public static double PATH_BUMP_AFTER_S = 0.5, PATH_BUMP_S = 0.25, PATH_BUMP_POWER = 0.45;
 }

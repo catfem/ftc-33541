@@ -81,7 +81,7 @@ public class DriveAssist {
     private double runawayS = 0, runawayPeak = 0, pauseLeftS = 0;
     private int runawayStrikes = 0;
     private String state = "driver";
-    private double press = 0;                   // Auto loads at a wall: pushes forward with this power, no position hold
+    private double[] press = null;              // Auto loads at a wall: pushes with this power {forward, left}, no position hold
     // pin guard: 0 = holding, 1 = pushing nothing, 2 = backing off
     private int pinStage = 0;
     private double clockS = 0, pinStillS = 0, pinT0 = 0, pinD0 = 0, pinNextS = 0, pinNoteUntilS = 0;
@@ -94,11 +94,11 @@ public class DriveAssist {
         pinStillS = 0;
     }
 
-    /** Auto loads at a wall or a flower: pushes against it with this power (0-1) and keeps its heading; aim as in drive(). */
-    public void press(double power, double[] aim, Localizer loc, Drivetrain drive) {
+    /** Auto loads at a wall or a flower: pushes against it with this power {forward, left} and keeps its heading; aim as in drive(). */
+    public void press(double[] power, double[] aim, Localizer loc, Drivetrain drive) {
         press = power;
         drive(0, 0, 0, false, aim, loc, drive);
-        press = 0;
+        press = null;
     }
 
     /**
@@ -117,7 +117,7 @@ public class DriveAssist {
         boolean headingOk = loc.hasHeading() && !headingBackwards && pauseLeftS <= 0;
         boolean moving = forward != 0 || strafe != 0;
         boolean turning = turn != 0;
-        loc.setDriven(moving || press != 0);
+        loc.setDriven(moving || press != null);
 
         // ---------------- heading hold
         double turnOut = turn, targetRate = 0;
@@ -151,7 +151,7 @@ public class DriveAssist {
                 double err = Localizer.wrap(headingTarget - loc.getOdomHeading());   // + = must turn left
                 // no growing push while the counter hit pushes: pressing on a robot, it would turn against it (pin guard)
                 // ... and it rests only when it is not driven and back on its spot
-                boolean onSpot = press == 0 && (!posLocked || holdOff <= PIN_MIN_IN);
+                boolean onSpot = press == null && (!posLocked || holdOff <= PIN_MIN_IN);
                 turnOut = -turnLoop.power(err, loc.getOmega(), targetRate, onSpot, onSpot && !moving, dt);   // + = clockwise
             } else {
                 turnLoop.reset();
@@ -200,7 +200,7 @@ public class DriveAssist {
         }
 
         // ---------------- position hold (counter hit)
-        if (moving || turning || press != 0 || !POSITION_HOLD || !loc.hasPose() || !loc.isDirectionOk() || headingBackwards) {
+        if (moving || turning || press != null || !POSITION_HOLD || !loc.hasPose() || !loc.isDirectionOk() || headingBackwards) {
             posLocked = false;
             pinStage = 0;                            // the driver's: a check stops
             pinStillS = 0;
@@ -241,8 +241,9 @@ public class DriveAssist {
             state = moving || turning ? "driver" : (headingLocked ? "holding heading" : "settling");
         }
 
-        if (press != 0) {
-            f = press;
+        if (press != null) {
+            f = press[0];
+            s = -press[1];
             state = "pushing to load";
         }
         if (!Double.isNaN(aimError)) state += isAimed() ? " | AIMED" : " | turning to aim";

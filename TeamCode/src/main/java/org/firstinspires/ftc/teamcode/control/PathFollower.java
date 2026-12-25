@@ -149,11 +149,18 @@ public class PathFollower {
         return new double[]{out[0] * share, out[1] * share, turn};
     }
 
-    /** It loads at this stop (PathEvents.isPressing): power forward (0-1), against what is in front of it, and no further than PATH_PRESS_IN past the point. */
-    public double press(double x, double y, double h) {
-        if (state != State.AT_STOP) return 0;
-        double past = (x - plan.x[end]) * Math.cos(h) + (y - plan.y[end]) * Math.sin(h);
-        return past < PATH_PRESS_IN ? plan.press[stop] : 0;
+    /**
+     * It loads at this stop (PathEvents.isPressing): power {forward, left} against what is there, and no further than PATH_PRESS_IN past the point.
+     * @param letGo  not now (PathEvents.isLettingGo): off a wall a little, at a flower just nothing
+     * @return null: nothing to push against, stand still
+     */
+    public double[] press(double x, double y, double h, boolean letGo) {
+        if (state != State.AT_STOP || plan.press[stop] == 0) return null;
+        double c = Math.cos(h), sn = Math.sin(h), dx = x - plan.x[end], dy = y - plan.y[end], side = plan.side[stop];
+        if (dx * c + dy * sn >= PATH_PRESS_IN) return null;
+        boolean flower = end > 0 && plan.arms[end - 1];
+        return new double[]{!letGo ? plan.press[stop] : flower ? 0 : -PATH_BUMP_POWER,
+                (dy * c - dx * sn) * Math.signum(side) < PATH_PRESS_IN ? side : 0};
     }
 
     /** Power for this speed (in/s) and its change (in/s2), from the speed it has. */

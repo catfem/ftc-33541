@@ -83,6 +83,9 @@ public final class PathSim {
         double floorFirst = 0.1, floorEach = 0.25, flowerFirst = 0.5, flowerEach = 0.6;
         /** At a wall or a flower balls come in only when its front is this near to touching (in). Strict: 1.4-2 in off the garden's wall 0, 2 and 3 came in 2 s (25 Dec). */
         double touchIn = 0.7;
+        /** The garden's 4th pollen lies in the corner, 0-2.8 in from the side wall. The intake ends 1.2 in inside the robot's side (CAD): it can get it only when that
+         *  side is this near to the wall (in; an assumption). Autos that stood 1.5 in and more off it shot 3 at most, 25 Dec; the one that pushed to the side got 4 in. */
+        double cornerIn = 0.5;
         /** Loading away from the walls = what fell out of the hive that just tipped: on the floor so long after the burst (s; a guess, it was never timed). */
         double fallS = 2;
         /** So many balls are there to load, at every place; the color sensor works. */
@@ -90,14 +93,16 @@ public final class PathSim {
         boolean sensor = true;
         /** The robot stands this much beside the auto's start, and knows it (the camera). */
         double besideX, besideY, besideH;
-        /** The robot believes it is this much further along x than it is (in): the camera or the start is wrong. */
-        double wrongX;
+        /** The robot believes it is this much further along x and y than it is (in): the camera or the start is wrong. */
+        double wrongX, wrongY;
     }
 
     static final class Result {
         double seconds, worst, mean, end, endDeg, worstDeg, minVolts = 99, back;
         /** Loading at a wall or a flower: seconds it touched there; the fastest it hit a wall (in/s). */
         double touchS, hitIps;
+        /** ... the nearest its side came to a wall there (in), and how long it let go to push again (s). */
+        double besideIn = 99, letGoS;
         PathFollower.State state;
         Trouble trouble;
         /** One per burst: {got there, trigger, supply starts, over (s), pollen counted, degrees off the hive at the trigger, inches off the point, slowest pollen (rpm it left with, as at the wall), pollen left in the robot}. */
@@ -157,8 +162,9 @@ public final class PathSim {
         /** Loaded since the last burst; when it got to the place where it loads. */
         int in;
         double loadsFrom = -1, burstOver = 0;
-        /** The front is at a wall (the arms' tips, when they are down). */
-        boolean touches;
+        /** The front is at a wall (the arms' tips, when they are down); the robot's side is at one too, and since when (s, -1 = not yet). */
+        boolean touches, atSide;
+        double cornerFrom = -1;
         /** The travel of the supply every pollen needs, and by how much it differs from burst to burst (s; the logs of 24-25 Dec: 0.015, and then these on average). */
         static double spread = 0;
         final double[] need = spread > 0 ? new double[]{0.072, 0.082, 0.072, 0.064} : new double[]{0.072, 0.072, 0.068, 0.072};
@@ -178,6 +184,8 @@ public final class PathSim {
                 double first = flower ? w.flowerFirst : spilled ? Math.max(w.floorFirst, burstOver + w.fallS - loadsFrom) : w.floorFirst, each = flower ? w.flowerEach : w.floorEach;
                 now = Math.min(w.there, (int) Math.floor((t - loadsFrom - first) / each) + 1);
             } else if (waits || !plan.intake[at]) now = 0;                    // (driving on with the intake still running: nothing lies there)
+            if (cornerFrom < 0 && there && touches && atSide) cornerFrom = t;
+            if (there && plan.side[stop] != 0 && (cornerFrom < 0 || t < cornerFrom + w.floorEach)) now = Math.min(now, 3);
             if (now > in) { balls = Math.min(4, balls + now - in); in = now; }
         }
 
@@ -267,7 +275,7 @@ public final class PathSim {
                 if (read) {                                                 // Localizer.readPinpoint
                     tryT = t;
                     double[] p = hist.isEmpty() ? new double[]{t, x, y, h, w} : hist.peekFirst();
-                    double nx = p[1] / IN + driftX + trouble.wrongX, ny = p[2] / IN + driftY;
+                    double nx = p[1] / IN + driftX + trouble.wrongX, ny = p[2] / IN + driftY + trouble.wrongY;
                     if (readT >= 0) {
                         pvx = (nx - px) / (t - readT) + r.velNoise * rng.nextGaussian() * 0.3;
                         pvy = (ny - py) / (t - readT) + r.velNoise * rng.nextGaussian() * 0.3;
@@ -294,13 +302,13 @@ public final class PathSim {
                     }
                     boolean shoots = plan.shoots[follower.getStop()];
                     if (!shoots) zone = null;
-                    double push = events.isPressing() ? follower.press(ex, ey, hh) : 0;
-                    if (push > 0) {                                         // DriveAssist.press
-                        p[0] = push;
-                        p[1] = 0;
+                    double[] push = events.isPressing() ? follower.press(ex, ey, hh, events.isLettingGo()) : null;
+                    if (push != null) {                                     // DriveAssist.press
+                        p[0] = push[0];
+                        p[1] = push[1];
                         held = false;
                     }
-                    p[2] = turnLoop.power(shoots ? zone.turn : PathPlan.wrap(plan.h[plan.stops[follower.getStop()]] - hh), pw, 0, push == 0, push == 0, dt);
+                    p[2] = turnLoop.power(shoots ? zone.turn : PathPlan.wrap(plan.h[plan.stops[follower.getStop()]] - hh), pw, 0, push == null, push == null, dt);
                     aimed = shoots && Math.abs(zone.turn) <= Math.toRadians(AIM_DONE_DEG) && Math.abs(pw) < HEADING_LOCK_RATE && speed < HOLD_ENGAGE_SPEED_IPS;
                     if (shoots && now == null) out.bursts.add(now = new double[]{t, 0, 0, 0, 0, 0, offPoint(plan, follower, x / IN, y / IN), 0, 0});
                     if (shoots && events.isFiring() && now[1] == 0) { now[1] = t; now[5] = Math.toDegrees(Math.abs(ShotZone.at(plan.blue, x / IN, y / IN, h).turn)); }
@@ -320,7 +328,7 @@ public final class PathSim {
                     now[4] = counted;
                     now[8] = shooter.balls;
                     shooter.in = 0;
-                    shooter.loadsFrom = -1;
+                    shooter.loadsFrom = shooter.cornerFrom = -1;
                     shooter.burstOver = t;
                     now = null;
                     held = false;
@@ -330,7 +338,11 @@ public final class PathSim {
                 double reach = events.isArmsDown() ? ROBOT_FRONT_ARMS_IN : ROBOT_FRONT_IN, near = 99;
                 for (int side = -1; side <= 1; side += 2) near = Math.min(near, FIELD_SIZE_IN / 2
                         - Math.max(Math.abs(x / IN + reach * Math.cos(h) - side * ROBOT_LEFT_IN * Math.sin(h)), Math.abs(y / IN + reach * Math.sin(h) + side * ROBOT_LEFT_IN * Math.cos(h))));
-                if (shooter != null) shooter.touches = near < trouble.touchIn;
+                boolean along = Math.abs(Math.cos(h)) > Math.abs(Math.sin(h));
+                double beside = FIELD_SIZE_IN / 2 - ROBOT_LEFT_IN - Math.abs(along ? y : x) / IN;
+                if (atShot && events.isPressing()) out.besideIn = Math.min(out.besideIn, beside);
+                if (events.isLettingGo()) out.letGoS += dt;
+                if (shooter != null) { shooter.touches = near < trouble.touchIn; shooter.atSide = beside < trouble.cornerIn; }
                 if (atShot && events.isLoading() && near < trouble.touchIn) out.touchS += dt;
                 armsOut = events.isArmsDown();
                 if (events.isLoading() && events.isSpinning()) out.loadedIntoShooter = true;

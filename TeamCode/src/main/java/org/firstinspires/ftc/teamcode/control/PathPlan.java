@@ -56,6 +56,8 @@ public final class PathPlan {
     final double[] lowerS;
     /** It loads at this stop and has a wall or a flower in front of it: it pushes against it with this power, 0 = it stands (PATH_PRESS_POWER). */
     final double[] press;
+    /** ... and to the side, in a corner (+ = left). */
+    final double[] side;
     /** Seconds of driving from each stop to the end, without the later stops. */
     final double[] driveAfter;
     /** Planned seconds from START until it gets to each place. */
@@ -88,6 +90,7 @@ public final class PathPlan {
         waits = new double[stops.length];
         lowerS = new double[stops.length];
         press = new double[stops.length];
+        side = new double[stops.length];
         driveAfter = new double[stops.length];
         for (int i = 0; i < stops.length; i++) {
             stops[i] = (int) halts.get(i)[0];
@@ -113,7 +116,10 @@ public final class PathPlan {
             ux[n - 1] = ux[n - 2]; uy[n - 1] = uy[n - 2]; hRate[n - 1] = hRate[n - 2];
         }
         keepDown();
-        for (int k = 0; k < stops.length; k++) press[k] = pressAt(k);
+        for (int k = 0; k < stops.length; k++) {
+            press[k] = pressAt(k);
+            side[k] = sideAt(k);
+        }
         limits(speed);
         seconds = time();
         StringBuilder all = new StringBuilder();
@@ -372,6 +378,19 @@ public final class PathPlan {
         double c = Math.cos(h[i]), sn = Math.sin(h[i]), half = FIELD_SIZE_IN / 2;
         double toWall = Math.min((half - Math.signum(c) * x[i]) / Math.max(1e-6, Math.abs(c)), (half - Math.signum(sn) * y[i]) / Math.max(1e-6, Math.abs(sn)));
         return toWall - front(i) < PATH_PRESS_IN ? PATH_PRESS_POWER : 0;
+    }
+
+    /** ... and in a corner to the side as well, + = left: the garden's last pollen lies right in it. */
+    private double sideAt(int k) {
+        int i = stops[k];
+        if (press[k] == 0 || arms[i - 1]) return 0;
+        double c = Math.cos(h[i]), sn = Math.sin(h[i]), half = FIELD_SIZE_IN / 2;
+        for (int left = -1; left <= 1; left += 2) {
+            double dx = -sn * left, dy = c * left;
+            double toWall = Math.min((half - Math.signum(dx) * x[i]) / Math.max(1e-6, Math.abs(dx)), (half - Math.signum(dy) * y[i]) / Math.max(1e-6, Math.abs(dy)));
+            if (toWall - (left > 0 ? ROBOT_LEFT_IN : ROBOT_RIGHT_IN) < PATH_PRESS_IN) return left * PATH_PRESS_SIDE_POWER;
+        }
+        return 0;
     }
 
     /** How far the robot reaches forward here (the flower arms stick out when they are down). */
