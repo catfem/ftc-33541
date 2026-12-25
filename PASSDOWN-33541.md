@@ -5,14 +5,18 @@ What is on the robot, what is new and waiting, what to try first, what is open. 
 [SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md) (the shooter's physics). The passdown of 21-22 Dec, with
 the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541.md`.
 
-## New, waiting to be installed: the light says when the battery is nearly empty
+## On the robot since 25 Dec 13:12: the light says when the battery is nearly empty
+
+- **Installed 25 Dec 13:12** (`3f7184f`, md5 `b6c7ac91`, the same file as on the PC). Not run yet.
 
 - **Asked for by the team:** "its voltage too low, the battery signal rgb doesn't flash". README "The light says when the battery is nearly empty".
 - **Now:** below 12.2 V at rest the light flashes red / orange for 1 s every 4 s, before START too, and the Driver Station says it. Before it only came at ~11.4 V. Replayed on 30 logs, 348 tests, not tried on the robot.
-- **Check the Pinpoint's plug and cable at both ends.** On 25 Dec 12:50 it went silent in the middle of a burst and never came back; on 22 Dec its cable failed now and then. Without it: no position, no auto aim, no speed by distance (light yellow, blinking).
+- **Check the Pinpoint's plug and cable at both ends.** On 25 Dec 12:50 it went silent in the middle of a burst and never came back; on 22 Dec its cable failed now and then. The hub's own log says its data line was stuck ("arb=true", every try until STOP; once before, 25 Dec 05:23): a loose or pinched cable, or the Pinpoint hung and needs its power off and on. Without it: no position, no auto aim, no speed by distance (light yellow, blinking).
 - **Next reports with a full battery:** one burst from 39 in, HIGH four times, made the robot aim 40-60 rpm lower from 32 to 40 in; the next three had 5 LOW. 3-4 reported bursts from there tell which is right.
 
-## Also waiting to be installed: Auto gets the corner pollen, and tries again
+- **Check the cable between the two hubs, and Expansion Hub 2's power plug.** It stopped answering for ~0.25 s 5 times in two days (hub log: 24 Dec 13:19, 21:53, 25 Dec 05:30, 06:59, 12:31) and came back by itself. The whole loop stands still for that time.
+
+## Also in it since 25 Dec 13:12: Auto gets the corner pollen, and tries again
 
 - **Asked for by the team:** "garden need just a little bit more push, and flower need to push harder", "auto doesn't really intake all the balls". README "Auto didn't get all the balls".
 - **Why:** at the garden the last pollen lies in the corner, and the intake didn't reach that far. At the flower steady pushing got 1 in 4 s; the drivers let go in between.
@@ -20,7 +24,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 - **Simulated only, 343 tests.** That the intake gets the corner pollen once the robot touches both walls is an assumption.
 - **Try it first:** "Tip + garden + park" with 4 pollen in the garden. Does its right side touch the side wall? Are 4 in (purple light)? Do 4 come out? Then "2 tips + park": do the flower arms take 0.4? If they bend, less `PATH_PRESS_FLOWER_POWER`.
 
-## On the robot since 25 Dec 12:15: Auto pushes until it touches
+## Also in it (first installed 25 Dec 12:15): Auto pushes until it touches
 
 - **It ran 25 Dec 12:16-12:23** (one full Auto, one TeleOp of 5 min, no reports): it touches and pushes at both places, the ghost ball is gone. Garden 3 of 4, flower 1.
 - **And 12:29-12:50** (one Auto, one TeleOp of 20 min, 6 reports): 14 of 24 in, battery at 12.0 V at the end, Pinpoint silent for the last 26 s.
