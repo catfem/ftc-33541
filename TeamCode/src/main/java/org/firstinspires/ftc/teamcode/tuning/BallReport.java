@@ -5,6 +5,9 @@ import com.qualcomm.robotcore.hardware.Gamepad;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.RobotConstants;
 
+import java.util.Arrays;
+import java.util.Locale;
+
 /**
  * GAMEPAD 2: report how pollen 1-4 of the last burst landed. This is the ONLY input the robot
  * learns from (BurstController.applyReport -> ShotWindow.learn). Gamepad 2 rumbles when a burst
@@ -16,7 +19,9 @@ import org.firstinspires.ftc.teamcode.RobotConstants;
  *   X                   LOW   (short / under)     } jumps to the next one, so you
  *   Y                   HIGH  (long / over)       } can just press 4 buttons
  *   B                   MISS  (sideways / jam - not a speed problem, not learned)
- *   right bumper        SUBMIT -> learn (a second submit for the same burst replaces the first)
+ *   right bumper        SUBMIT -> learn (a second submit for the same burst replaces the first).
+ *                       With nothing marked: ALL 4 IN, one press for the most common burst (team, 25 Dec 2026: "make it consistent learning";
+ *                       until then 53 of 496 bursts were reported, five presses each). Only for a burst of 4 that has no report yet.
  *   left bumper         clear the report
  *   share / back        UNDO: everything learned and adjusted goes back to how it was before the last reported burst;
  *                       again = before the one before that. No report yet: what the last burst adjusted by itself
@@ -34,8 +39,10 @@ public class BallReport {
 
     private final Status[] balls = new Status[BALLS];
     private final Gamepad prev = new Gamepad();
-    private int selected = 0, seenBurst = 0;
+    private int selected = 0, seenBurst = 0, reportedBurst = -1;
     private boolean learning = false;
+    /** For the Driver Station: this run's bursts, and how many of them taught something. */
+    private int bursts = 0, learnedReports = 0;
     private String lastAction = "Shoot a burst, then report pollen 1-4 here";
 
     public BallReport() {
@@ -79,7 +86,19 @@ public class BallReport {
         if (g.y && !prev.y) mark(Status.HIGH);
         if (g.b && !prev.b && !g.start) mark(Status.MISS);
 
-        if (g.right_bumper && !prev.right_bumper) {
+        boolean submit = g.right_bumper && !prev.right_bumper;
+        if (submit && nothingMarked()) {
+            submit = false;
+            if (seenBurst == 0) lastAction = "Shoot a burst first";
+            else if (reportedBurst == seenBurst) lastAction = "Burst " + seenBurst + " has its report. To change it: mark all 4 again, then RB";
+            else if (!burst.isLastFull()) lastAction = "Burst " + seenBurst + " was not 4 pollen: nothing to learn from it";
+            else {
+                Arrays.fill(balls, Status.IN);
+                submit = true;
+            }
+        }
+        if (submit) {
+            reportedBurst = seenBurst;
             StringBuilder sb = new StringBuilder();
             for (Status s : balls) sb.append(sb.length() > 0 ? "/" : "").append(s.label);
             submitted = "REPORT_burst" + seenBurst + "_" + sb;
@@ -98,8 +117,15 @@ public class BallReport {
             lastAction = burst.getLastAction();
             g.rumbleBlips(2);
         }
+        bursts = burst.getBurstsDone();
+        learnedReports = burst.getLearnedReports();
         prev.copy(g);
         return submitted;
+    }
+
+    private boolean nothingMarked() {
+        for (Status s : balls) if (s != Status.NONE) return false;
+        return true;
     }
 
     private void mark(Status s) {
@@ -113,7 +139,10 @@ public class BallReport {
             sb.append(i == selected ? " >" : "  ").append(i + 1).append(':').append(balls[i].label);
         }
         t.addLine(sb.toString());
-        t.addLine("  A=in X=low Y=high B=miss  dpad L/R=pollen U/D=its trim  RB=submit LB=clear  SHARE=UNDO (again = one further back)");
+        t.addLine("  ALL 4 IN: just RB  |  else A=in X=low Y=high B=miss, then RB");
+        t.addLine("  dpad L/R=pollen U/D=its trim  LB=clear  SHARE=UNDO (again = one further back)");
+        t.addLine(String.format(Locale.US, "  Learned from %d of %d bursts%s", learnedReports, bursts,
+                bursts > 0 && reportedBurst != seenBurst ? "  -> burst " + seenBurst + " has no report yet" : ""));
         t.addLine("  Report: " + lastAction);
     }
 }

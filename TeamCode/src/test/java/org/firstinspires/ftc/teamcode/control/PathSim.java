@@ -132,6 +132,7 @@ public final class PathSim {
         ShooterGainStore.persist = !on;
         ShotWindow.simLoadFile = null;
         BurstController.simClock = null;
+        org.firstinspires.ftc.teamcode.tuning.AutoAdjust.forget();           // what another test's shooter had learned moved these times
         if (!on) return;
         if (System.getProperty("window") != null) {                          // -Dwindow=the robot's own reports
             ShotWindow.simLoadFile = new File(System.getProperty("window"));

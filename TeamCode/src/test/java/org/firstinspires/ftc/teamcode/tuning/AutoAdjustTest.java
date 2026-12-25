@@ -101,6 +101,39 @@ public class AutoAdjustTest {
         }
     }
 
+    /** 25 Dec 2026: one burst's error says nothing about the next. The waits must not run after it, but follow a real change. */
+    @Test public void chanceDoesNotMoveTheWaitsMuchButARealChangeDoes() {
+        double[] wander = new double[2];
+        for (int calm = 0; calm < 2; calm++) {
+            double was = ADJUST_CALM;
+            if (calm == 0) ADJUST_CALM = 1;
+            try {
+                AutoAdjust adjust = new AutoAdjust();
+                java.util.Random random = new java.util.Random(5);
+                double sum = 0, squares = 0;
+                int n = 0;
+                for (int i = 0; i < 5000; i++) {
+                    adjust.left(2, 4300, 4300 + 12 + 40 + adjust.getExtra(2) + 40 * random.nextGaussian());
+                    if (i < 50) continue;
+                    n++;
+                    sum += adjust.getExtra(2);
+                    squares += adjust.getExtra(2) * adjust.getExtra(2);
+                }
+                wander[calm] = Math.sqrt(squares / n - sum / n * sum / n);
+                double before = adjust.getExtra(2);          // now it leaves 100 rpm slower: a new grip, a chain that slips
+                int bursts = 0;
+                while (adjust.getExtra(2) < before + 60 && bursts < 100) {
+                    adjust.left(2, 4300, 4300 - 100 + 40 * random.nextGaussian());
+                    bursts++;
+                }
+                assertTrue("followed after " + bursts + " bursts", bursts <= 6);
+            } finally {
+                ADJUST_CALM = was;
+            }
+        }
+        assertTrue("wandered " + wander[0] + ", now " + wander[1], wander[1] < 0.85 * wander[0]);
+    }
+
     @Test public void offMeansTheFixedNumbers() {
         AutoAdjust adjust = new AutoAdjust();
         for (int i = 0; i < 5; i++) {

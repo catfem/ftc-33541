@@ -815,6 +815,12 @@ public class RobotConstants {
      */
     public static double ADJUST_EARLY_RPM = 40, ADJUST_EARLY_MAX = 80;
     /**
+     * Calm steps: after a pollen has left KNOWN times the steps above count only CALM as much, unless it leaves too slow twice or SAME_SIDE times
+     * on the same side of its aim (AutoAdjust, "CONSISTENT"; CALM = 1: as before). Simulated, 900 bursts each in four situations: the waits
+     * wander 40 % less (6.4 instead of 10.6 rpm), as many go in, the burst takes as long.
+     */
+    public static double ADJUST_CALM = 0.33, ADJUST_KNOWN = 8, ADJUST_SAME_SIDE = 5;
+    /**
      * STOP AHEAD (23 Dec 2026, team: "optimize the algorithm of shooter to get 4/4 every time"). A hit is seen ~60 ms after the
      * touch, and pollen 3 needs only ~72 ms of supply behind pollen 2: a supply that stops when it sees the hit is often too
      * late, and the next pollen slips in at a slow flywheel (11-14 % of pollen 3 and 4 LOW in the simulator, the main cause of

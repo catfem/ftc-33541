@@ -70,7 +70,7 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * the one of gamepad 2's right stick click). It doesn't stop or reverse anything.
  *
  * GAMEPAD 2 - after each burst (it rumbles), report how pollen 1-4 landed (see BallReport):
- *   A / X / Y / B = IN / LOW / HIGH / MISS, right bumper = submit,
+ *   ALL 4 IN = only the right bumper; otherwise A / X / Y / B = IN / LOW / HIGH / MISS for each, then right bumper = submit,
  *   share / back = UNDO: all that was learned and adjusted back to before the last reported burst, again = one further back,
  *   dpad left / right = pollen, dpad up / down = that pollen's trim (per-pollen control).
  *   The hive cell to shoot at follows the robot: the one that opens to the half of the field it is in.

@@ -5,7 +5,15 @@ What is on the robot, what is new and waiting, what to try first, what is open. 
 [SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md) (the shooter's physics). The passdown of 21-22 Dec, with
 the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541.md`.
 
-## New, waiting to be installed: what the robot learned can't get lost
+## New, waiting to be installed: consistent learning
+
+- **Asked for by the team:** "make it consistent learning". README "Consistent learning".
+- **Gamepad 2: all 4 in = only the right bumper,** one press. 53 of 496 bursts had a report until now. The screen says "Learned from 3 of 11 bursts". Report the misses too, or it never hears that it shoots too low.
+- **What the shooter corrects by itself is saved** after every full burst and is there again after the power switch.
+- **Its waits don't run after chance any more:** a third of the step, the full step when it is wrong again and again.
+- **Simulated only, 359 tests.** Try first: shoot, press RB, look at "Learned from"; switch the robot off and on, and "AUTO ADJUST" should show the same numbers as before.
+
+## Also waiting to be installed: what the robot learned can't get lost
 
 - **Found in the code review of 25 Dec.** README "What the robot learns, and when".
 - **Learned files:** switched off while it saved, or with a full storage, the robot could be left with an empty file, and then it had no scoring window. Now the old file stays until the new one is complete, and an empty one counts as none.

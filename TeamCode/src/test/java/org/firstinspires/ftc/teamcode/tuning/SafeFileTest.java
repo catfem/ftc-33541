@@ -111,6 +111,60 @@ public class SafeFileTest {
         }
     }
 
+    /** Team, 25 Dec 2026: "make it consistent learning": what the shooter measured by itself is not gone with the power switch. */
+    @Test public void whatTheShooterMeasuredIsStillThereAfterAPowerCut() throws IOException {
+        File file = new File(folder.getRoot(), "33541_shooter_adjust.txt");
+        double model = RobotConstants.MODEL_A;
+        try {
+            AutoAdjust.switchedOff();
+            AutoAdjust a = AutoAdjust.shared();                                // no file yet: the normal numbers
+            assertEquals(1, a.getStrength(), 0);
+            assertEquals(-RobotConstants.ADJUST_EARLY_RPM, a.getExtra(1), 0);
+            double[] s = a.state();
+            for (int i = 0; i < 6; i++) {
+                a.pollenTook(420);
+                a.left(1, 4300, 4200);
+                a.left(3, 4300, 4350);
+            }
+            AutoAdjust.save(a.text().replace("push=1.0", "push=0.97"));
+            AutoAdjust.switchedOff();
+            AutoAdjust b = AutoAdjust.shared();
+            assertNotSame(a, b);
+            assertEquals(a.getTakes(), b.getTakes(), 1e-9);
+            assertEquals(0.97, b.getStrength(), 1e-9);
+            for (int k = 0; k < 4; k++) assertEquals("pollen " + (k + 1), a.getExtra(k), b.getExtra(k), 1e-9);
+            assertNotEquals(s[2], b.getExtra(1), 1);
+            assertSame("the next OpMode", b, AutoAdjust.shared());
+
+            RobotConstants.MODEL_A = model + 100;                              // calibrated since: the push was measured with the old model
+            AutoAdjust.switchedOff();
+            assertEquals(1, AutoAdjust.shared().getStrength(), 0);
+            assertEquals(a.getExtra(1), AutoAdjust.shared().getExtra(1), 1e-9);
+            RobotConstants.MODEL_A = model;
+
+            AutoAdjust.save(a.text().replace("push=1.0", "push=0.85"));        // WEAK: it starts as if repaired
+            AutoAdjust.switchedOff();
+            assertEquals(1, AutoAdjust.shared().getStrength(), 0);
+
+            for (String text : new String[]{"", "takes=\npush=x\npollen2=\npollen3=,\npollen4=NaN,NaN\n=\n", "\0\0\0"}) {
+                SafeFile.write(file, text);
+                AutoAdjust.switchedOff();
+                AutoAdjust c = AutoAdjust.shared();
+                assertEquals(RobotConstants.POLLEN_TAKES_RPM, c.getTakes(), 0);
+                assertEquals(1, c.getStrength(), 0);
+                for (int k = 1; k < 4; k++) assertEquals(-RobotConstants.ADJUST_EARLY_RPM, c.getExtra(k), 0);
+            }
+            SafeFile.write(file, "takes=9999\npollen2=-500,-3\npollen4=Infinity,7\n");      // never outside the limits
+            AutoAdjust.switchedOff();
+            assertEquals(RobotConstants.ADJUST_TAKES_MAX, AutoAdjust.shared().getTakes(), 0);
+            assertEquals(-RobotConstants.ADJUST_EARLY_MAX, AutoAdjust.shared().getExtra(1), 0);
+            assertEquals(RobotConstants.ADJUST_EXTRA_MAX, AutoAdjust.shared().getExtra(3), 0);
+        } finally {
+            RobotConstants.MODEL_A = model;
+            AutoAdjust.forget();
+        }
+    }
+
     /** The Control Hub has Android 7: with one of these the OpMode would stop with an error there, and no PC test shows it. */
     @Test public void noJavaThatTheHubDoesNotHave() throws IOException {
         Path code = Paths.get("src/main/java");

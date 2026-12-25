@@ -188,7 +188,7 @@ public class BurstController {
     private int lastBurstHits = 0;
 
     // ---- the last finished burst (what a report is about)
-    private int bursts = 0, learnedBurst = -1, scoredBurst = -1;
+    private int bursts = 0, learnedBurst = -1, scoredBurst = -1, learnedReports = 0;
     private double[] lastExits = nan(), lastGapMs = nan();
     private double lastTarget = 0;
     /** How many pollen it counted. */
@@ -1062,7 +1062,8 @@ public class BurstController {
         lastMoved = burstMoved;
         lastLeftAt = leftAt.clone();
         lastTag = planTag;                                   // planTag is fixed while a burst runs
-        lastAction = got + " pollen in " + getLastBurstInfo() + (got < N ? " - not all 4: nothing adjusted or learned" : " - report them on gamepad 2 (RB = submit)");
+        if (got == N) keepAdjust();
+        lastAction = got + " pollen in " + getLastBurstInfo() + (got < N ? " - not all 4: nothing adjusted or learned" : " - report them on gamepad 2 (all 4 in: only RB)");
     }
 
     // ================================================================ gamepad 2 report = learning
@@ -1120,10 +1121,12 @@ public class BurstController {
                 ? "no position, so nobody knows where that burst was shot from"
                 : String.format(Locale.US, "the position says %.0f in, %+.0f deg, and nothing goes in from there", lastRange, lastBearing);
         if (why != null) {
+            if (again) learnedReports--;
             learnedBurst = -1;
             lastAction = String.format(Locale.US, "Report %d/%d IN counted, NOT learned: %s", in, reported, why);
             return;
         }
+        if (!again) learnedReports++;
         learnedBurst = bursts;
         steps.addLast(new Step(bursts, tag, codes.clone(), lastAdjustBefore));
         if (steps.size() > STEPS_BACK) steps.pollFirst();
@@ -1169,6 +1172,13 @@ public class BurstController {
     /** From this share on (DistanceSpeed.wallShare) a burst was shot at the wall itself: only the window learns. */
     private static final double SAME_AS_WALL = 0.9;
 
+    /** What the shooter adjusted by itself is still there after the robot was switched off. */
+    private void keepAdjust() {
+        if (!AUTO_ADJUST || !ShooterGainStore.persist) return;
+        final String text = adjust.text();                   // now: the loop goes on changing it
+        inBackground(() -> AutoAdjust.save(text));
+    }
+
     /** The learners as they were before this report. */
     private void goBack(Step step) {
         teach(step.tag, () -> {
@@ -1196,6 +1206,7 @@ public class BurstController {
         Step step = steps.pollLast();
         if (step == null) {                                  // no report: what the last burst adjusted by itself
             adjust.back(lastAdjustBefore);
+            keepAdjust();
             lastAction = "No learned report to undo" + (bursts > 0 ? ": auto adjust as it was before the last burst" : "");
             return;
         }
@@ -1205,6 +1216,8 @@ public class BurstController {
         learnedBurst = -1;
         adjust.back(step.adjust);
         lastAdjustBefore = step.adjust;
+        keepAdjust();
+        learnedReports--;
         goBack(step);
         lastAction = String.format(Locale.US, "UNDONE: everything as it was before burst %d (%s)", step.burst,
                 steps.isEmpty() ? "nothing more to undo" : "again = before burst " + steps.peekLast().burst);
@@ -1320,6 +1333,10 @@ public class BurstController {
     public AutoAdjust getAdjust() { return adjust; }
 
     public int getBurstsDone() { return bursts; }
+    /** How many of this run's bursts have taught something: reported, and not undone. */
+    public int getLearnedReports() { return learnedReports; }
+    /** The last burst was all 4 pollen: only such a one teaches. */
+    public boolean isLastFull() { return bursts > 0 && lastCounted == N; }
     /** Burst number for the log while its supply is still running, else 0. */
     public int getLogBurst() { return liveBurstNo; }
     /** RPM right before the last pollen hit (its exit speed). */

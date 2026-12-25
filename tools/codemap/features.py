@@ -46,7 +46,7 @@ FEATURES = [
          ['ShotLight.spot', 'BurstController.setSpot', 'BurstController.followSpot', 'DistanceSpeed.rpm', 'DistanceSpeed.tableRpm'], TELEOP),
         ('Self-correcting', 'By itself, in full bursts', 'It notices a weaker flywheel, or pollen that take more speed, and adds what is missing.',
          ['AutoAdjust.wheel', 'AutoAdjust.pollenTook', 'AutoAdjust.left', 'AutoAdjust.real'], TELEOP),
-        ('Learning from reports', 'GP2 A / X / Y / B = in / low / high / miss, right bumper = send, share = undo', 'Where pollen 1 to 4 landed teaches the speed for that place, or, shot while driving, only the speed while driving. Only full bursts count.',
+        ('Learning from reports', 'GP2 all 4 in: only right bumper; else A / X / Y / B = in / low / high / miss, right bumper = send; share = undo', 'Where pollen 1 to 4 landed teaches the speed for that place, or, shot while driving, only the speed while driving. Only full bursts count.',
          ['BallReport.update', 'BurstController.applyReport', 'ShotWindow.learn', 'DistanceSpeed.learn', 'DrivingSpeed.learn', 'BurstController.undoReport'], TELEOP),
     ]),
     ('Pollen in and out', [

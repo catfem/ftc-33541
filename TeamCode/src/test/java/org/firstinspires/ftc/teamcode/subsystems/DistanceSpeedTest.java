@@ -1,14 +1,19 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
+import com.qualcomm.robotcore.hardware.Gamepad;
+
 import org.firstinspires.ftc.teamcode.RobotConstants;
 import org.firstinspires.ftc.teamcode.control.FlywheelModel;
 import org.firstinspires.ftc.teamcode.tuning.BallReport;
 import org.firstinspires.ftc.teamcode.tuning.BurstController;
+import org.firstinspires.ftc.teamcode.tuning.SafeFile;
 import org.firstinspires.ftc.teamcode.tuning.ShooterGainStore;
 import org.firstinspires.ftc.teamcode.tuning.ShotWindow;
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 import java.io.File;
 import java.io.PrintWriter;
@@ -23,6 +28,7 @@ public class DistanceSpeedTest {
     private static final double WALL = SimShotDatabase.WALL_RANGE_IN;
     private boolean persist;
     private double now;
+    @Rule public final TemporaryFolder folder = new TemporaryFolder();
 
     @Before public void aWindowLearnedAtTheWall() throws Exception {
         persist = ShooterGainStore.persist;
@@ -306,6 +312,89 @@ public class DistanceSpeedTest {
                 b.applyReport(new BallReport.Status[]{in, in, in, none});        // corrected: one didn't come
                 assertEquals(window, learned(b));
             }
+        }
+    }
+
+    /** One loop with the right bumper down and one with it up again. */
+    private static String rightBumper(BallReport r, Gamepad g, BurstController b) {
+        g.right_bumper = true;
+        String said = r.update(g, b);
+        g.right_bumper = false;
+        r.update(g, b);
+        return said;
+    }
+
+    /** Team, 25 Dec 2026: "make it consistent learning". The most common report is one press, and it never replaces another one. */
+    @Test public void theRightBumperAloneSaysAllFourIn() {
+        now = 100;
+        BurstController b = new BurstController();
+        b.setPreset(false);
+        BallReport r = new BallReport();
+        Gamepad g = new Gamepad();
+        r.update(g, b);
+        assertNull("no burst yet", rightBumper(r, g, b));
+
+        shoot(b, WALL, 0, false);
+        r.update(g, b);
+        String before = learned(b);
+        assertEquals("REPORT_burst1_IN/IN/IN/IN", rightBumper(r, g, b));
+        String after = learned(b);
+        assertNotEquals(before, after);
+        assertEquals(1, b.getLearnedReports());
+        assertNull("pressed twice", rightBumper(r, g, b));
+        assertEquals(after, learned(b));
+
+        shoot(b, WALL, 0, false);                            // pollen 1 too low, marked one by one
+        r.update(g, b);
+        for (int k = 0; k < 4; k++) {
+            g.x = k == 0;
+            g.a = k > 0;
+            r.update(g, b);
+            g.x = g.a = false;
+            r.update(g, b);
+        }
+        assertEquals("REPORT_burst2_LOW/IN/IN/IN", rightBumper(r, g, b));
+        after = learned(b);
+        assertNull("a second press doesn't make it 4 in", rightBumper(r, g, b));
+        assertEquals(after, learned(b));
+        assertEquals(2, b.getLearnedReports());
+        b.undoReport();
+        assertEquals(1, b.getLearnedReports());
+
+        loaded = 3;
+        shoot(b, WALL, 0, false);
+        r.update(g, b);
+        before = learned(b);
+        assertNull("only 3 came", rightBumper(r, g, b));
+        assertEquals(before, learned(b));
+        assertEquals(1, b.getLearnedReports());
+    }
+
+    /** Every full burst saves what the shooter measured, and taking it back saves that too. */
+    @Test public void aFullBurstSavesWhatTheShooterMeasured() throws Exception {
+        File file = new File(folder.getRoot(), "33541_shooter_adjust.txt");
+        SafeFile.folder = folder.getRoot();
+        ShooterGainStore.persist = true;
+        try {
+            now = 100;
+            takes = 420;
+            BurstController b = new BurstController();
+            b.setPreset(false);
+            loaded = 3;
+            shoot(b, WALL, 0, false);
+            assertFalse("not full", file.exists());
+            loaded = 4;
+            shoot(b, WALL, 0, false);
+            String first = SafeFile.read(file);
+            assertTrue(first, first.contains("pollen4="));
+            shoot(b, WALL, 0, false);
+            String second = SafeFile.read(file);
+            assertNotEquals(first, second);
+            b.undoReport();                                  // no report: what the last burst adjusted
+            assertNotEquals(second, SafeFile.read(file));
+        } finally {
+            SafeFile.folder = null;
+            ShooterGainStore.persist = false;
         }
     }
 

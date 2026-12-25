@@ -395,7 +395,7 @@ In the first bursts with the new layer pollen 1 took 429 and 490 rpm (log 14:03)
 Since the night of 23 Dec only a full burst (4 pollen counted) adjusts the first and the third; after any other they go back to how they were before it.
 
 It can't see where a pollen lands. The scoring window and the aims are still learned only from gamepad 2 reports, and the
-supply still runs at full power. What it learned stays from Auto to TeleOp until the robot is switched off, and is never saved.
+supply still runs at full power. Since 25 Dec what it learned is saved after every full burst, and its steps are calmer ("Consistent learning").
 The Driver Station shows a line "AUTO ADJUST: ..." and says WEAK when the flywheel pushes less than 93% of its calibration
 (rubbing, hot motor). The pollen log has the columns `takes`, `push`, `extra`. Off: `AUTO_ADJUST = false`.
 
@@ -816,6 +816,24 @@ cases, within 0.2 %), and it predicts the team's 13 newest real bursts as well a
 and up to 0.2 s shorter; if it is about 150 rpm lower, as the new reports hint, 26 -> 48 % and 5 -> 26 % before any new report. Then only reports move it further. 318 tests.
 
 With speed by distance off, the light compares the A speed with the tables by the robot's own window (`ShotLight.setAhead`).
+
+### Consistent learning: saved, calmer, and a report in one press (25 Dec 2026, 18:30)
+
+The team: "make it consistent learning". Looked at in all logs since 22 Dec and by replaying every report:
+
+| What was not consistent | Measured | Now |
+|---|---|---|
+| Most bursts teach nothing | 53 of 496 bursts were reported, in 7 of 79 runs. On 25 Dec all 227 bursts were full ones, 179 had no report, and none of the 16 shot while driving. It wasn't the time: a report came 4 s after the burst, the next burst after 25 s | **Gamepad 2: all 4 in = only the right bumper.** Before, five presses. The screen says "Learned from 3 of 11 bursts" |
+| What the shooter corrects by itself was gone with the power switch | Simulated: in the first 8 bursts after that 3.6 % of pollen 2-4 leave more than 60 rpm too slow, later 1.6 % | Saved after every full burst (`33541_shooter_adjust.txt`) |
+| Its waits for pollen 2-4 ran after chance | 139 real bursts: one burst's error says nothing about the next (correlation -0.07 to 0.05), but the waits went from -16 to -80 rpm and back | Steps a third as big once it knows a pollen. Too slow twice, or 5 times on the same side: the full step again |
+| How far one report moves the aims | 2 to 13 rpm mostly, 80 rpm after four HIGH in one burst | Was steady. Not changed |
+
+- **The right bumper alone** counts only for a burst of 4 that has no report yet. Pressed twice, or after a report with LOW in it, it changes nothing. SHARE takes it back. **Report the misses too:** with only good bursts reported the robot never hears that it shoots too low.
+- **Not read back from the file:** the motor's push when the flywheel was calibrated since, or when it was WEAK (below 93 %). It measures that again while spinning up.
+- **Simulated,** 900 bursts each (normal, new grip layer, pollen 2 and 4 heavier, 4 % weaker flywheel): the waits wander 40 % less, as many go in (96.7 -> 97.6 % 4 of 4 normal, that is chance), the burst takes as long (1.07 s).
+- Bursts of Auto still can't be reported. Report one from the same spot in TeleOp: Auto uses the same speeds.
+- 359 tests. Two tests of the autos had depended on what other tests left behind; they start fresh now, and one no longer asks that the slowest simulated robot stays 0.05 s inside the time guard (all its pollen were shot).
+  **Not tried on the robot.**
 
 ### What the runs of 15:23 to 16:19 show: the flower gave 4 (25 Dec 2026, 16:45)
 
@@ -2392,11 +2410,11 @@ The worst cases in the big turns are the heaviest, most slippery robot. Not yet 
 ## What the robot learns, and when
 
 **By itself, while shooting** (since 23 Dec, `AUTO_ADJUST`): how much speed a pollen takes, how strong the flywheel is, and how
-much longer a pollen that leaves too slow must wait. Never saved, see "Auto adjust". Where the pollen land it can't see.
+much longer a pollen that leaves too slow must wait. Saved after every full burst since 25 Dec, see "Consistent learning". Where the pollen land it can't see.
 
 Everything else changes only when:
 
-- **A gamepad 2 report is submitted.** The reported pollen go into the scoring window
+- **A gamepad 2 report is submitted** (all 4 in: only the right bumper). The reported pollen go into the scoring window
   (`tuning/ShotWindow`). The window picks each pollen's next aim (the start speed with
   `BURST_PER_POLLEN` off). The window is fitted on the 26 analyzed bursts of 19 Dec (a fixed base,
   never pushed out) plus your own reports since (the last 120 pollen). Nothing is learned from
@@ -2427,6 +2445,7 @@ The settings are saved on the hub in `/sdcard/FIRST/settings/`:
 - `33541_shooter_window_dec19b.txt`: the reports from 19 to 24 Dec, with speeds up to 40 rpm too high; kept, no longer read
 - `33541_shot_places_dec25b.txt`: the reports from away from the wall, with the place and the speed (the old `33541_shot_places.txt` and `33541_shot_distance.txt` are no longer read)
 - `33541_shot_driving.txt`: the reports of bursts shot while driving
+- `33541_shooter_adjust.txt`: what the shooter corrects by itself, since 25 Dec
 - `33541_odometry.txt`: the odometry setup
 - `33541_camera_dec25.txt`: the camera's own error, learned at the wall at INIT (the old `33541_camera.txt` is no longer read)
 - `33541_calibration.txt`, `33541_before_calibration.txt`: Auto Calibrate, and the numbers from before it
