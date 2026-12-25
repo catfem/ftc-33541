@@ -376,6 +376,23 @@ public class RobotConstants {
      */
     public static double DRIVE_STRAIGHT_DEG = 8, DRIVE_YAW_FF = 0.07;
     /**
+     * Nose first (control/NoseFirst, TeleOp, 26 Dec 2026): a mecanum robot is fastest along its own nose (43 real logs: 72 in/s forward or
+     * back, 55 at 45 deg). The left stick at NOSE_STICK or more for NOSE_AFTER_S turns the nearest end, front or back, the way it drives,
+     * with at most NOSE_RATE rad/s, when that is NOSE_FROM_DEG to NOSE_TO_DEG away; NOSE_DONE_DEG = there. Nearly sideways is left alone.
+     * NOSE_FIRST: on at INIT; gamepad 1 START + dpad left switches it.
+     * Simulated (drivesim2d.py nose, a robot as fast as ours), 18-60 deg off: 96 in 1.98 -> 1.84 s, 48 in 1.15 -> 1.14, shorter ones the same.
+     * NOSE_AFTER_S: half of our real full-stick drives at an angle end within 11 in. Turning at once would win more on the
+     * long ones, but turn the robot ~30 deg on every short hop for nothing.
+     */
+    public static boolean NOSE_FIRST = true;
+    public static double NOSE_STICK = 0.9, NOSE_AFTER_S = 0.45, NOSE_FROM_DEG = 12, NOSE_TO_DEG = 65, NOSE_DONE_DEG = 3, NOSE_RATE = 2;
+    /**
+     * While the left stick drives, the wheels with power left do the turning (Drivetrain.mix). At 45 deg to the nose two wheels do
+     * all the driving and two almost nothing, so a turn needn't take power from the drive. Not while aiming: at full stick it went
+     * further past the hive (simulated: 14.8 instead of 7.8 deg at worst). false: all 4 share it alike, as before.
+     */
+    public static boolean DRIVE_IDLE_TURN = true;
+    /**
      * Right stick released while the robot still turns: brake the turn first (turn power per
      * rad/s), and lock the heading only once it turns slower than HEADING_LOCK_RATE (rad/s), or
      * after HEADING_LOCK_MAX_S. (Before: locked after 0.25 s wherever it was, and a heavy robot

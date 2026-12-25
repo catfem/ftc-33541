@@ -5,6 +5,14 @@ What is on the robot, what is new and waiting, what to try first, what is open. 
 [SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md) (the shooter's physics). The passdown of 21-22 Dec, with
 the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541.md`.
 
+## Waiting to be installed: nose first (26 Dec, 07:25)
+
+- **Asked for by the team:** "any way to make chassis faster", then "yes, on by default". README "Nose first".
+- **What the driver notices:** after ~0.5 s at full stick on a diagonal the robot turns its front or back the way it drives. The right stick stops it. **START + dpad left on gamepad 1 = off / on.**
+- **Also new:** turning by hand while driving on a diagonal costs less speed and turns faster (the idle wheels do it).
+- **Simulated only, 373 tests.** Wins ~0.14 s on 96 in, nothing under 48 in.
+- **Try it first:** free space, no balls, full stick at 45 deg for 1-2 s. Does it turn the short way and stop without swinging? Then full stick at 45 deg with the right stick. Too annoying? `NOSE_FIRST` = false.
+
 ## New buttons on gamepad 1: on the robot since 26 Dec 01:14 (`018716d`, md5 `10a70948`), not tried yet
 
 - **Asked for by the team:** "Change the button RT to LT, and reverse to LB. RT to one-buttoned shooter, and allow to shot 1-4 ball." README "The shooter on one button".

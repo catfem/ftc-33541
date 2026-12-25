@@ -32,6 +32,9 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *   right stick X     turn; released, the robot holds its heading (Pinpoint gyro)
  *   back (share)      "forward here": field-centric forward = the way the robot faces now
  *   dpad left         field-centric ON / OFF (OFF = robot-centric, as before)
+ *   START + dpad left nose first ON / OFF (ON at INIT): after ~0.5 s at full stick the robot turns its nearest end, front or back, the
+ *                     way it drives: faster on a long way (control/NoseFirst). Only with field-centric; not while loading, reversing,
+ *                     aiming, with the shooter on or the flowers down. The right stick stops it until the left stick is let go.
  *   dpad right        counter hit ON / OFF: sticks released and stopped, the robot locks its
  *                     spot and heading; hit from any side (front, back, sides, corners) it
  *                     drives and turns back (needs the pods: run "33541 Odometry Setup" once).
@@ -121,6 +124,7 @@ public class TeleOp33541 extends LinearOpMode {
         FeedControl feed = new FeedControl();
         DriveAssist assist = new DriveAssist();
         WalkingShot walk = new WalkingShot();
+        boolean noseFirst = NOSE_FIRST;
         BallReport ballReport = new BallReport();
         Gamepad prev = new Gamepad();
         boolean startAlone = false;
@@ -190,7 +194,10 @@ public class TeleOp33541 extends LinearOpMode {
                 wallsSaid = robot.localizer.getWallsSaid();
                 gamepad1.rumble(150);
             }
-            if (gamepad1.dpad_left && !prev.dpad_left) FIELD_CENTRIC = !FIELD_CENTRIC;
+            if (gamepad1.dpad_left && !prev.dpad_left) {
+                if (gamepad1.start) noseFirst = !noseFirst;
+                else FIELD_CENTRIC = !FIELD_CENTRIC;
+            }
             if (gamepad1.dpad_right && !prev.dpad_right) POSITION_HOLD = !POSITION_HOLD;
             // Auto aim: right bumper on / off, the right stick takes the turn back (off). The trigger pulled while driving: by itself.
             robot.shotLight.followRobot(robot.localizer);
@@ -207,6 +214,8 @@ public class TeleOp33541 extends LinearOpMode {
             walk.update(walkClock.seconds(), feed.shooting && burst.followsDistance(), forward != 0 || sideways != 0, turn != 0, robot.localizer.getSpeed());
             walkClock.reset();
             double[] aim = autoAim || walk.isOn() ? robot.shotLight.aim(robot.localizer, feed.shooting) : null;
+            assist.allowNose(noseFirst && !feed.shooting && !robot.shooter.isEnabled() && !robot.flowers.isDown()
+                    && gamepad1.left_trigger <= 0.2 && gamepad1.right_trigger <= 0.2 && !gamepad1.left_bumper);
             assist.drive(
                     forward,
                     sideways,
@@ -232,7 +241,7 @@ public class TeleOp33541 extends LinearOpMode {
             modelButtonDown = modelButton;
 
             // On letting go, and only alone (START + A / B again).
-            if (gamepad1.start) startAlone = (startAlone || !prev.start) && !gamepad1.a && !gamepad1.b;
+            if (gamepad1.start) startAlone = (startAlone || !prev.start) && !gamepad1.a && !gamepad1.b && !gamepad1.dpad_left;
             else if (prev.start && startAlone) SHOT_SPEED_BY_DISTANCE = !SHOT_SPEED_BY_DISTANCE;
             double[] standing = robot.shotLight.spot(robot.localizer);
             burst.setSpot(standing);
@@ -302,7 +311,7 @@ public class TeleOp33541 extends LinearOpMode {
             }
             if (!MODEL_CONTROL) telemetry.addLine("!! MODEL CONTROL OFF (gamepad 2 both triggers): plain PIDF, no start-speed plan !!");
             telemetry.addData("Drive", robot.drive.isAvailable()
-                    ? (share < 1 ? "SLOW until the balls are out" : "full speed")
+                    ? (share < 1 ? "SLOW until the balls are out" : "full speed") + " | nose first " + (noseFirst ? "ON" : "OFF") + " (GP1 START + dpad left)"
                     : "OFF - " + robot.drive.getMissing() + " not in the configuration");
             telemetry.addData("Auto aim", !autoAim && !walk.isOn() ? "off (GP1 right bumper; by itself for a shot while driving)" : aim == null
                     ? "CAN'T AIM: no position (check Pinpoint and Odometry Setup)"

@@ -32,6 +32,7 @@ Usage: python drivesim2d.py            (baseline vs tuned, all scenarios)
        python drivesim2d.py pins       (pin guard: ours pressing on a braced robot vs others pushing / pinning ours)
        python drivesim2d.py aim        (auto aim: turning to the hive from any angle, and keeping on it while driving / hit)
        python drivesim2d.py hold       (counter hit with a broken pod / before driving, where turns end; 22 Dec)
+       python drivesim2d.py nose       (full stick at an angle to the nose: turn the nearest end that way while driving?)
        python drivesim2d.py real       (the robot's own loop, 21 Dec log: standing still, does the heading swing?)
 """
 import math
@@ -118,6 +119,9 @@ BASE = dict(
     # full speed sideways (DriveAssist.straighten and DRIVE_YAW_FF; `drivesim2d.py strafe`)
     SNAP=0.0,            # deg: at full stick this close to straight or sideways (of the robot) = exactly that
     START_V=8.0, START_S=0.0,   # a wheel that starts gets this many volts, all of them START_S later (0 = off)
+    # nose first (control/NoseFirst.java; `drivesim2d.py nose`): at full stick the nearest end turns the way it drives
+    IDLE_TURN=False,     # Drivetrain.mix: the wheels with power left do the turning
+    NOSE=False, NOSE_STICK=0.9, NOSE_AFTER=0.45, NOSE_FROM=12.0, NOSE_TO=65.0, NOSE_DONE=3.0, NOSE_W=2.0,
     YAW_FF=0.0,          # turn power against the turn that driving sideways makes, per sideways power
 )
 
@@ -186,6 +190,9 @@ class Robot:
         s.push = 0.0             # the speed loop's growing part
         s.resting = False        # ... and whether it rests
         s.pDist = 0.0            # how far the position hold was off in the last loop
+        s.nFull = s.nEnd = None  # nose first: full stick since, the end that turns that way (0 front, pi back)
+        s.moving = False
+        s.nQuiet = False         # ... the driver turned by hand: not before the left stick was let go
         s.aim = None             # auto aim: function t -> (x, y) of the hive cell, odometry frame (in), or None
 
     # ------------------------------------------------------------------ Localizer.update
@@ -225,8 +232,35 @@ class Robot:
         s.vx = s.ppVx * c + s.ppVy * sn
         s.vy = -s.ppVx * sn + s.ppVy * c
 
+    # ------------------------------------------------------------------ NoseFirst.update
+    def nose(s, now, forward, strafe, turning, may):
+        """What is left to turn (rad, + = left), None = not turning the nose."""
+        g = s.g
+        full = math.hypot(forward, strafe) >= g['NOSE_STICK']
+        if not full:
+            s.nQuiet = False
+        elif turning:
+            s.nQuiet = True
+        if not full or not may or s.nQuiet:
+            s.nFull = s.nEnd = None
+            return None
+        if s.nFull is None:
+            s.nFull = now
+        off = wrap(math.atan2(-strafe, forward) - (s.heading - s.driverZero))
+        if s.nEnd is None:
+            end = 0.0 if abs(off) <= math.pi / 2 else math.pi
+            left = abs(wrap(off - end))
+            if now - s.nFull < g['NOSE_AFTER'] or not math.radians(g['NOSE_FROM']) <= left <= math.radians(g['NOSE_TO']):
+                return None
+            s.nEnd = end
+        left = wrap(off - s.nEnd)
+        if abs(left) <= math.radians(g['NOSE_DONE']) or abs(left) > math.radians(g['NOSE_TO'] + 15):
+            s.nEnd = None
+            return None
+        return left
+
     # ------------------------------------------------------------------ TurnLoop.power
-    def turn_loop(s, err, rate, may_push, dt, may_rest=False):
+    def turn_loop(s, err, rate, may_push, dt, may_rest=False, most=None):
         g = s.g
         e = abs(err)
         if not may_rest or abs(rate) > g['T_REST_W'] or abs(s.omega) > g['T_WAKE_W'] or e > math.radians(g['T_WAKE']):
@@ -237,7 +271,7 @@ class Robot:
             s.push = 0.0
             return 0.0
         there = e < g['H_DB']
-        want = 0.0 if there else sgn(err) * min(g['T_MAX'], g['T_PER_RAD'] * e, math.sqrt(2 * g['T_BRAKE'] * e))
+        want = 0.0 if there else sgn(err) * min(most or g['T_MAX'], g['T_PER_RAD'] * e, math.sqrt(2 * g['T_BRAKE'] * e))
         slow = want + rate - s.omega
         p = (want + rate) * TURN_ARM_IN / FREE_IPS + g['T_KP'] * slow + g['H_KS'] * sgn(want)
         if there or not may_push or (s.push * slow < 0 and abs(s.omega) > 0.15):
@@ -251,7 +285,7 @@ class Robot:
         g = s.g
         dt = min(now - s.lastLoop, 0.1)
         s.lastLoop = now
-        moving = forward != 0 or strafe != 0
+        moving = s.moving = forward != 0 or strafe != 0
         turning = turn != 0
         # ---- heading hold (tc = the hold's turn, a correction; the driver's turn is 'turn')
         tc = 0.0
@@ -265,6 +299,14 @@ class Robot:
             rate = (-s.vy * math.cos(face) + s.vx * math.sin(face)) / r  # how fast that way turns, rad/s
             s.hLocked = True
             s.hTarget = s.heading + wrap(face + math.asin(min(1.0, AIM_EXIT_RIGHT_IN / r)))
+        was = s.nEnd is not None
+        nose = s.nose(now, forward, strafe, turning, g['NOSE'] and not cell and not s.backwards and now >= s.pauseUntil)
+        if nose is not None:
+            s.hLocked = True
+            s.hTarget = s.heading + nose
+        elif was and not turning and abs(wrap(s.hTarget - s.heading)) > math.radians(g['NOSE_DONE'] + 2):
+            s.hLocked = False                                   # let go in mid-turn: stop turning here
+            s.turnIdleT = now
         if turning or s.backwards or now < s.pauseUntil:
             s.hLocked = False
             s.push = 0.0
@@ -291,7 +333,7 @@ class Robot:
                 ccw += rate * TURN_ARM_IN / FREE_IPS * g.get('AIM_FF', 1.0)      # the power that turn rate takes
                 if g['T_KP']:                    # control the turning speed the gyro reports instead (TurnLoop.java)
                     on_spot = not (s.pLocked and s.pDist > g['PIN_MIN_IN'])
-                    ccw = s.turn_loop(err, rate, on_spot, dt, on_spot and not moving)
+                    ccw = s.turn_loop(err, rate, on_spot, dt, on_spot and not moving, g['NOSE_W'] if nose is not None else None)
                 tc = clamp(-ccw, -1, 1)
                 active = True
             if active and not s.has_pose:   # guard (no setup only): pushing one way, gyro turning the other
@@ -323,7 +365,7 @@ class Robot:
             c, sn = math.cos(th), math.sin(th)
             f = forward * c - strafe * sn
             st = forward * sn + strafe * c
-            if not turning and s.hLocked and not (cell and abs(wrap(s.hTarget - s.heading)) > math.radians(2)):
+            if not turning and s.hLocked and nose is None and not (cell and abs(wrap(s.hTarget - s.heading)) > math.radians(2)):
                 f, st = straighten(f, st, math.radians(g['SNAP']))
         fc = sc = 0.0
         # ---- position hold
@@ -413,8 +455,7 @@ class Robot:
     # ------------------------------------------------------------------ Drivetrain
     def wheels(s, f, st, t, volts):
         t -= s.g['YAW_FF'] * st / max(1.0, abs(f) + abs(st) + abs(t))      # Drivetrain: DRIVE_YAW_FF
-        den = max(abs(f) + abs(st) + abs(t), 1.0)
-        u = [(f + st + t) / den, (f - st + t) / den, (f - st - t) / den, (f + st - t) / den]
+        u = mix_wheels(f, st, t, s.g['IDLE_TURN'] and s.moving and not s.aim)
         if s.has_pose:
             turn = s.omega * TURN_ARM_IN
             e = [(s.vx - s.vy - turn) / FREE_IPS, (s.vx + s.vy - turn) / FREE_IPS,
@@ -452,6 +493,25 @@ def straighten(f, st, snap):
     if abs(f) < abs(st):
         a, b = b, a
     return math.copysign(a, f), math.copysign(b, st)
+
+
+def mix_wheels(f, st, t, idle):
+    """Drivetrain.mix: powers of fl, bl, fr, br. idle: the wheels that have power left do the turning (fl and br push along
+    one diagonal, bl and fr along the other), so a turn costs a diagonal drive nothing; False = all 4 alike."""
+    a, b = f + st, f - st
+    if not idle:
+        den = max(abs(f) + abs(st) + abs(t), 1.0)
+        return [(a + t) / den, (b + t) / den, (b - t) / den, (a - t) / den]
+    k = min(1.0, 1 / max(abs(a), abs(b), 1e-9), 2 / max(abs(a) + abs(b) + 2 * abs(t), 1e-9))
+    a, b, t = a * k, b * k, t * k
+    roomA, roomB = 1 - abs(a), 1 - abs(b)
+    tA = tB = abs(t)
+    if tA > roomA:
+        tA, tB = roomA, 2 * abs(t) - roomA
+    elif tB > roomB:
+        tA, tB = 2 * abs(t) - roomB, roomB
+    tA, tB = math.copysign(tA, t), math.copysign(tB, t)
+    return [a + tA, b + tB, b - tB, a - tA]
 
 
 def mix(mode, drv, cor, floor=0.0):
@@ -1159,7 +1219,7 @@ TUNED = dict(BASE, VEL='mixed', LOCK='brake', MIX='stand',
              T_KP=0.10, V_NEW=1.0,                         # (then H_KP and H_KD are not used)
              P_KP=0.25, P_KD=0.042, P_KS=0.05, P_DB=0.25, P_FLOOR=0.5, PIN=True,
              BLIND='ignore', BLIND_BOTH=True, BLIND_S=0.15,
-             SNAP=8.0, YAW_FF=0.07, START_S=0.10, T_REST=0.7, T_WAKE=1.2)
+             SNAP=8.0, YAW_FF=0.07, START_S=0.10, T_REST=0.7, T_WAKE=1.2, NOSE=True, IDLE_TURN=True)
 
 
 # pin guard (rule G421): 'we' = ours returns to its spot into a robot that shoved it and then stays,
@@ -1373,6 +1433,37 @@ def strafe_test(gains):
                   av(1, (0.6, 1.2)), av(2, (0.6, 1.2)), av(3, (0.6, 1.2)), av(4, (0.6, 1.2))), flush=True)
 
 
+# FAST = the aluminium robot at full speed (43 logs of 24-26 Dec 2026): 72 in/s forward at 11.5 V while driving, 8 / 18 / 24 in after
+# 0.3 / 0.5 / 0.6 s. The ALU ones above stop at 57 in/s. The best 6 of 100 tried. Sideways the real one is slower (55), these aren't.
+FAST = [dict(ALU_LOG, voc=12.7, cmd_at=0.8, seed=90 + k, mu=mu, drag=drag, stick=stick) for k, (mu, drag, stick) in enumerate((
+    (.85, 3.5, .075), (.85, 2.5, .105), (.70, 2.5, .105), (.70, 3.5, .075), (.85, 5.0, .03), (.70, 5.0, .03)))]
+
+
+def _nose_one(args):
+    """Full stick `deg` right of the nose: {s to 24, 48, 72, 96, 144 in along the stick's way, fastest turn, how far beside the line, swing after it}"""
+    g, wkw, deg = args
+    a = math.radians(deg)
+    w = World(**wkw)
+    tr = w.run(Robot(g, True), DriveSticks(math.cos(a), math.sin(a), 0.1, 4.0), 4.0)
+    along = [(p[0] - 0.1, p[1] * math.cos(a) - p[2] * math.sin(a)) for p in tr]
+    side = max(abs(p[1] * math.sin(a) + p[2] * math.cos(a)) for p in tr)
+    late = [p[3] for p in tr if p[0] > 2.0]
+    return ([next((t for t, d in along if d >= x), 9.0) for x in (24, 48, 72, 96, 144)] + [max(abs(p[6]) for p in tr), side, max(late) - min(late)], tr[-1][3])
+
+
+def nose_test(gains):
+    from multiprocessing import Pool
+    degs = (15, 30, 45, 60, 120, 135, 150)
+    with Pool() as pool:
+        print('%-34s %s %8s %8s %8s   by angle, 96 in' % ('mean of %d angles' % len(degs), ' '.join('%6d in' % x for x in (24, 48, 72, 96, 144)), 'turn', 'beside', 'swing'))
+        for label, g in gains:
+            res = pool.map(_nose_one, [(g, w, d) for d in degs for w in FAST], chunksize=2)
+            m = [sum(r[0][i] for r in res) / len(res) for i in range(8)]
+            n = len(FAST)
+            print('%-34s %s %4.1f /s %5.1f in %4.1f deg   %s' % (label, ' '.join('%7.2f s' % x for x in m[:5]), max(r[0][5] for r in res), m[6], m[7],
+                  ' '.join('%d:%.2f' % (d, sum(r[0][3] for r in res[k * n:k * n + n]) / n) for k, d in enumerate(degs))), flush=True)
+
+
 class DriveSticks:
     """The driver holds this left stick from t0 to t1 (a class: the process pool must copy it)."""
     def __init__(s, forward, strafe, t0, t1):
@@ -1404,6 +1495,11 @@ if __name__ == '__main__':
     if len(sys.argv) > 1 and sys.argv[1] == 'strafe':
         strafe_test([('before', dict(TUNED, SNAP=0.0, YAW_FF=0.0))] + [('snap %g deg, yaw %.2f' % (a, y), dict(TUNED, SNAP=a, YAW_FF=y))
                                                                       for a, y in ((0, .07), (8, 0), (8, .07), (12, .07))])
+        sys.exit(0)
+    if len(sys.argv) > 1 and sys.argv[1] == 'nose':
+        nose_test([('before', dict(TUNED, NOSE=False, IDLE_TURN=False)), ('idle wheels turn', dict(TUNED, NOSE=False))]
+                  + [('nose after %g s, %g rad/s%s' % (a, w, '' if i else ', all wheels turn'), dict(TUNED, NOSE_AFTER=a, NOSE_W=w, IDLE_TURN=i))
+                     for a, w, i in ((0.45, 2, True), (0.45, 2, False), (0, 2, True), (.3, 2, True), (.45, 3, True), (.6, 2, True))])
         sys.exit(0)
     if len(sys.argv) > 1 and sys.argv[1] == 'hold':
         hold_test(dict(TUNED))

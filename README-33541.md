@@ -37,6 +37,7 @@ far past its range (`BallServos`).
 | Left stick held down 0.5 s | Standing flat against a wall: sets the position to that wall (rumble), see [position](#drive-position-and-battery-20-dec-2026) |
 | Left stick held down 0.5 s at INIT | Its back stands flat on the wall and the camera has it somewhere else (camera moved): sets the camera by the wall. Also in Auto |
 | dpad left | Field-centric on / off (off = robot-centric, as before) |
+| START + dpad left | Nose first on / off (on at every INIT): after ~0.5 s at full stick the nearest end turns the way it drives, see [below](#nose-first-faster-on-a-long-way-26-dec-2026-0725) |
 | dpad right | Counter hit on / off: standing still, hit from any side, the robot drives and turns back to its spot (driving is the driver's) |
 | **Right trigger (hold)** | **The shooter on one button:** spins up, shoots the 1 to 4 balls that are in, goes off by itself (rumble: let go). Let go earlier: it stops there. See [below](#the-shooter-on-one-button-and-new-buttons-26-dec-2026-0045) |
 | A / Y | Shooter on at the A / Y speed, to have it at speed before the right trigger. Also picks the scoring window (A or Y) the bursts plan from and the reports teach |
@@ -2026,6 +2027,30 @@ on the flywheel.
 
 New log columns in `33541_shooter_*.csv`: `vread` (last real reading; `volts` is now the corrected
 value), `amps` (current the robot can see), `x`, `y`, `heading`, `drive` (drive state).
+
+### Nose first: faster on a long way (26 Dec 2026, 07:25)
+
+**Only simulated and tested on the computer, not tried on the robot.** Asked for: "any way to make the chassis faster". Nothing in the code holds the motors back while driving (43 logs of 24-26 Dec:
+at full power ~75 % of the driving time). What costs speed is the direction: at about 11.5 V while driving the robot does **72 in/s along its nose, forward or back, but only 55 at 45 deg to it** and 55 sideways.
+
+- **What it does:** 0.45 s at full stick, 12-65 deg off its nose or its back: the nearest end turns the way the stick says, at 2 rad/s. The robot drives where the stick says all the time.
+- **When not:** right stick (it stops until the left stick is let go), LT / RT / LB held, shooter on, auto aim, flowers down, field-centric off, nearly sideways. Let the left stick go and it stops turning there.
+- **Off / on: gamepad 1 START + dpad left.** On again at every INIT (`NOSE_FIRST`).
+- **The robot arrives facing another way.** That is the price. Auto aim (right bumper) or the right stick turns it back.
+
+**The idle wheels turn** (`DRIVE_IDLE_TURN`, `Drivetrain.mix`): at 45 deg two wheels do all the driving and two almost nothing. Until now a turn took power from all four. Now the two idle ones do it, so
+**turning by hand on a diagonal costs less speed too, and turns faster.** Straight ahead, sideways, standing still, auto aim and Auto are as before (at full stick auto aim went further past the hive with it: 14.8 instead of 7.8 deg at worst).
+
+| Simulated, 18-60 deg off the nose | 24 in | 48 in | 96 in | 144 in |
+|---|---|---|---|---|
+| Before | 0.72 s | 1.15 s | 1.98 s | 2.82 s |
+| Nose first after 0.45 s | 0.72 s | 1.14 s | 1.84 s | 2.50 s |
+
+- **How much it wins in a match: little.** Of 2484 real full-stick drives at such an angle half ended within 11 in, only 8 % went 48 in or more. On those drives it wins ~14 s and loses ~3 s of 1149 s, simulated.
+- **Why 0.45 s:** turning at once wins more on long ways, but turns the robot ~30 deg on every short hop. At 0.45 s 1 hop in 15 turns more than 10 deg.
+- **The simulator** (`python tools/physim/drivesim2d.py nose`) uses robots fitted to the real top speed and the first 0.6 s (`FAST`); the older ones stop at 57 in/s. Sideways ours is slower than all of them.
+- **Not worth it, same simulator:** faster gears (x1.15-1.6: 2 % at most on 96 in, slower on short ways), 312 rpm motors (13 % slower), 2 kg less (1-2 %). Worth it: LT let go when no ball is near (69 instead of 64 in/s, measured),
+  a full battery (12.7 instead of 12.0 V: 5 %), less friction (30 % less: 6 %; LB first).
 
 ### Full speed sideways (23 Dec 2026)
 

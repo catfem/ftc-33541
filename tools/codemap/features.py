@@ -10,6 +10,8 @@ FEATURES = [
         ('Field-centric driving', 'GP1 left stick moves, right stick turns. Dpad left: on / off. Back: forward is here',
          'Up on the stick is away from the driver, whichever way the robot faces.',
          ['DriveAssist.drive', 'Localizer.getDriverHeading', 'Drivetrain.driveRobotCentric', 'Drivetrain.send'], TELEOP),
+        ('Nose first', 'By itself: 0.5 s at full stick. GP1 START + dpad left: on / off', 'On a long way the robot turns its nearest end, front or back, the way it drives: that is its fastest way.',
+         ['NoseFirst.update', 'TurnLoop.power', 'DriveAssist.drive', 'Drivetrain.mix'], TELEOP),
         ('Heading hold', 'By itself, with the right stick released', 'The robot keeps the heading it had. It steers its turning speed, so it does not wobble.',
          ['DriveAssist.drive', 'Localizer.getOmega', 'TurnLoop.power'], TELEOP),
         ('Counter hit', 'By itself, with both sticks released. GP1 dpad right: on / off', 'Pushed away while it stands, it drives back to its spot.',
@@ -97,7 +99,7 @@ FEATURES = [
 
 GROUPS = [
     ('Programs', 'Chosen on the Driver Station', 'TeleOp33541 Auto33541 ComputerDrive33541 PitCheck33541 AutoCalibrate33541 OdometrySetup33541 ShooterTest33541 ShooterCalibrate33541 MotorTest33541 HardwareCheck33541 ColorSensorTest33541 RgbTest33541'),
-    ('Drive and aim', 'Sticks to wheels', 'DriveAssist TurnLoop HoldSpot WalkingShot Drivetrain'),
+    ('Drive and aim', 'Sticks to wheels', 'DriveAssist NoseFirst TurnLoop HoldSpot WalkingShot Drivetrain'),
     ('Position', 'Where the robot is', 'Localizer PinpointReader PodDirections PodCount PositionBlend FieldWalls FieldFix HiveTags CameraRest CarriedPose FieldStart'),
     ('Shooter', 'Flywheel, burst, learning', 'FeedControl BurstController Shooter FlywheelModel PIDFController PollenDetector FeedMotor IntakePush OneButtonShot AutoAdjust ShotWindow DistanceSpeed DrivingSpeed BallReport'),
     ('Pollen', 'In, held, counted', 'Intake IntakeHold Supply BallGate BallSensor BallCounter Flowers'),

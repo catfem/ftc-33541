@@ -118,10 +118,9 @@ final class WalkingSim {
                 if (shooter.feeding && Double.isNaN(out.feedS)) out.feedS = t - pressT;
                 // Drivetrain.driveRobotCentric
                 turn += DRIVE_YAW_FF * -l / Math.max(1, Math.abs(f) + Math.abs(l) + Math.abs(turn));
-                double den = Math.max(1, Math.abs(f) + Math.abs(l) + Math.abs(turn)), sr = -l / den, tn = -turn / den;
-                f /= den;
                 double free = PathSim.FREE_W * 52 / 25.4, spin = pw * DRIVE_TURN_ARM_MM / 25.4;
-                double[] want = {f + sr + tn, f - sr + tn, f - sr - tn, f + sr - tn};
+                double[] want = new double[4];
+                Drivetrain.mix(f, -l, -turn, DRIVE_IDLE_TURN && drives && aim == null, want);
                 double[] e = {(vf - vl - spin) / free, (vf + vl - spin) / free, (vf + vl + spin) / free, (vf - vl + spin) / free};
                 for (int k = 0; k < 4; k++) {
                     want[k] = Drivetrain.reversalCap(want[k], e[k], volts);
