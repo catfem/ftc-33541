@@ -74,6 +74,8 @@ public class RobotConstants {
      * reading only every COLOR_KEEP_PERIOD_S: at the full rate a loop took 24 ms instead of 4 (25 Dec logs), too slow for driving.
      */
     public static double COLOR_LOST_S = 0.6, COLOR_KEEP_PERIOD_S = 0.1;
+    /** No reading for longer than this (s): the sensor was off (intake off, a burst), balls may have gone meanwhile. */
+    public static double COLOR_PAUSE_S = 0.3;
     /** Darker than this (red + green + blue) says nothing about the color. */
     public static double COLOR_MIN_LIGHT = 60;
     /** Time between two readings (s). Only while the intake runs, on a thread of its own. */
@@ -993,4 +995,13 @@ public class RobotConstants {
      * the logs of 19-21 Dec the 4th came at most 1 s after the 3rd). PATH_SHOT_S: only for the page's time, a stop with a burst.
      */
     public static double PATH_SPINUP_S = 1.5, PATH_AIM_MAX_S = 2.0, PATH_INTAKE_MORE_S = 0.3, PATH_LAST_GAP_S = 1.0, PATH_SHOT_S = 1.9;
+    /**
+     * PRESS TO LOAD (25 Dec 2026, team: "auto now goes too soft on some position, not achieving it"): where it waits to load at a wall or a flower, the
+     * robot drives on until it touches and keeps pushing while it loads, instead of standing at the drawn point. It pushes with PATH_PRESS_POWER,
+     * at a flower with PATH_PRESS_FLOWER_POWER (the arms' tips are at the wall there), and never goes further than PATH_PRESS_IN (in) past the point.
+     * Until 25 Dec 09:16 it pushed by accident: it thought it stood 2-3 in too near to the hive, so the point was in the wall. Power 0.55-0.7 for
+     * 1 s: 3 pollen in 0.7 s, both times. With the right position it stood 1.4-2 in off the wall, motors off: 0, 2 and 3 in 2 s. The drivers push with
+     * 0.47-0.49 (13 times at the audience and the red wall, 24-25 Dec).
+     */
+    public static double PATH_PRESS_POWER = 0.5, PATH_PRESS_FLOWER_POWER = 0.3, PATH_PRESS_IN = 4;
 }

@@ -36,9 +36,15 @@ public class PathEventsTest {
                 assertEquals(what, PathFollower.State.DONE, q.state);
                 assertEquals(what, plan.bursts(), q.bursts.size());
                 if (plan.length() > 0) assertTrue(what, q.end < endOk(plan) && q.worst < 13);  // (no path: it shoots from where it stands)
-                for (double[] b : q.bursts) assertTrue(what + " " + java.util.Arrays.toString(b), b[5] < 3 && b[4] == 4);
+                for (double[] b : q.bursts) assertTrue(what + " " + java.util.Arrays.toString(b), b[5] < 3 && b[4] >= loads(plan) && b[8] == 0);
             }
         }
+    }
+
+    /** Pollen in every load: 4; 3 where it waits only 1 s at the wall (as on the robot, 25 Dec: 3 in 0.7 s). */
+    private static int loads(PathPlan plan) {
+        for (int k = 0; k < plan.stops.length; k++) if (plan.press[k] > 0 && plan.waits[k] < 2) return 3;
+        return 4;
     }
 
     /** How far beside its last point it may end (in): a parked robot 1.5; after a burst it stops being held, and the speed followed the real distance anyway. */
@@ -61,11 +67,11 @@ public class PathEventsTest {
                 for (double[] b : q.bursts) {
                     String burst = what + " " + java.util.Arrays.toString(b);
                     assertTrue(burst, b[5] < 3);                          // aimed at the hive
-                    assertTrue(burst, b[6] < 1.5);                        // where it was drawn
+                    assertTrue(burst, b[6] < 1.7);                        // where it was drawn: 1.5, and the position is 20 ms old
                     // inside the window (low edge 4140); a battery pulled below 9 V can't keep the speed whatever the code does
                     assertTrue(burst, b[7] > (q.minVolts > 9 ? 4190 : 4090));
                     assertEquals(burst, 0, b[8], 0);                      // all 4 are out before it drives on
-                    assertEquals(burst, 4, b[4], 0);                      // and counted
+                    assertTrue(burst, b[4] >= loads(plan));               // and counted
                     assertTrue(burst, b[1] - b[0] < 1.3 && b[2] - b[1] < 2.5);   // on 10-11 V under load
                 }
             }
@@ -211,6 +217,58 @@ public class PathEventsTest {
         double[] none = loading(t -> -1);                                                       // no sensor: as before
         assertEquals(3, none[0], 0.1);
         assertEquals(PATH_INTAKE_MORE_S, none[1], 0.1);
+    }
+
+    /** Team, 25 Dec: "auto now goes too soft on some position, not achieving it". Where it loads at a wall or a flower it pushes until it touches. */
+    @Test public void pushesWhereItLoadsAtAWall() {
+        PathPlan two = Auto.READY.get(5).plan(), blue = Auto.READY.get(5).forAlliance(true).plan();
+        for (PathPlan plan : new PathPlan[]{two, blue}) {
+            StringBuilder s = new StringBuilder();
+            for (int k = 0; k < plan.stops.length; k++) if (plan.press[k] > 0) s.append(Math.round(Math.abs(plan.x[plan.stops[k]]))).append(plan.press[k] == PATH_PRESS_POWER ? " wall " : " flower ");
+            assertEquals("61 wall 57 flower ", s.toString());
+        }
+        for (String open : new String[]{"100;40,-50,0,h;30,-50,0,hiw2", "100;50,-55,0,h;61,-55,0,hw2", "100;50,-55,0,h;61,-55,0,hi", "100;50,-55,0,h;61,-55,0,hsw2", "100;50,-55,180,h;61,-55,180,hiw2"})
+            for (double p : PathPlan.parse(open, 60, -50, 0).press) assertEquals(open, 0, p, 0);      // on the floor, no intake, no wait, a burst, its back to the wall
+
+        PathFollower f = new PathFollower(PathPlan.parse("50;61,-50,0,hiw2", 60, -50, 0));
+        for (double t = 0; t < 3 && f.getState() == PathFollower.State.DRIVING; t += 0.02) f.update(0.02, 60 + Math.min(1, t), -50, 0, 0, 0, 0, 12, new PodDirections(true));
+        assertEquals(PathFollower.State.AT_STOP, f.getState());
+        assertEquals(PATH_PRESS_POWER, f.press(62, -50, 0), 0);
+        assertEquals("nothing there: it doesn't drive off", 0, f.press(61 + PATH_PRESS_IN, -50, 0), 0);
+        f.goOn();
+        assertEquals(0, f.press(62, -50, 0), 0);
+    }
+
+    /** The position can be 2 in wrong, either way (the camera, 25 Dec): it touches, gets 4 every time, and isn't slower. */
+    @Test public void loadsEverythingEvenIfThePositionIsWrong() {
+        PathPlan two = Auto.READY.get(5).plan();
+        double seconds = 0, wrongSeconds = 0;
+        for (double wrong : new double[]{0, 2, -2}) for (PathSim.Robot r : PathSim.ALU) {
+            PathSim.Trouble w = new PathSim.Trouble();
+            w.wrongX = wrong;
+            PathSim.Result q = PathSim.drive(two, r, w);
+            String what = wrong + " in wrong: " + q + " touches " + q.touchS + " s, hits at " + q.hitIps + " in/s";
+            assertEquals(what, PathFollower.State.DONE, q.state);
+            assertTrue(what, q.touchS > 2 && q.hitIps < 32);
+            for (double[] b : q.bursts) assertEquals(what, 4, b[4], 0);
+            if (wrong == 0) seconds += q.seconds;
+            else wrongSeconds += q.seconds / 2;
+        }
+        assertTrue(seconds + " " + wrongSeconds, seconds / PathSim.ALU.length < 21 && wrongSeconds < seconds + 1.5 * PathSim.ALU.length);
+    }
+
+    /** Without the push (as on 25 Dec 11:42) it stops short of the wall, and the balls stay out. */
+    @Test public void withoutThePushItStopsShort() {
+        double wall = PATH_PRESS_POWER, flower = PATH_PRESS_FLOWER_POWER;
+        try {
+            PATH_PRESS_POWER = PATH_PRESS_FLOWER_POWER = 1e-9;                                 // (the simulator still waits for the touch)
+            int missing = 0;
+            for (PathSim.Robot r : PathSim.ALU) for (double[] b : PathSim.drive(Auto.READY.get(5).plan(), r, NONE).bursts) missing += b[4] < 4 ? 1 : 0;
+            assertTrue("" + missing, missing >= 3);
+        } finally {
+            PATH_PRESS_POWER = wall;
+            PATH_PRESS_FLOWER_POWER = flower;
+        }
     }
 
     /** Inches between the four flowers and the robot, if it reaches this far to the front ({t, x, y, heading (deg)}). */

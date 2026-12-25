@@ -18,6 +18,7 @@ import java.util.Locale;
  *  4. Heading: TurnLoop, like the heading hold and the auto aim. It gets its power first.
  *  5. The last inches: like the counter hit goes back to its spot (HoldSpot.power).
  *  6. At a stop (a burst, a wait) it stops the same way (AT_STOP) and waits for goOn(). PathEvents and the OpMode shoot.
+ *     Loading at a wall or a flower it pushes on until it touches (press).
  *
  * It can't get on (something is in the way): motors off for REST_S, don't press on it, then it tries again; after TRIES
  * times it gives up (BLOCKED). Far off the path (the position leaped, or the robot was carried away) it stops at once (LOST).
@@ -146,6 +147,13 @@ public class PathFollower {
         double turn = turnLoop.power(turnErr, w, turnRate, true, dt);
         double room = Math.max(0.5, 1 - Math.abs(turn)), sum = Math.abs(out[0]) + Math.abs(out[1]), share = sum > room ? room / sum : 1;
         return new double[]{out[0] * share, out[1] * share, turn};
+    }
+
+    /** It loads at this stop (PathEvents.isPressing): power forward (0-1), against what is in front of it, and no further than PATH_PRESS_IN past the point. */
+    public double press(double x, double y, double h) {
+        if (state != State.AT_STOP) return 0;
+        double past = (x - plan.x[end]) * Math.cos(h) + (y - plan.y[end]) * Math.sin(h);
+        return past < PATH_PRESS_IN ? plan.press[stop] : 0;
     }
 
     /** Power for this speed (in/s) and its change (in/s2), from the speed it has. */

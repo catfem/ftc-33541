@@ -25,6 +25,7 @@ import java.util.List;
  *  - flower arms (team, 25 Dec: "it need to have a distance because it gets down, and after gets down it should tuck inside and get balls
  *    out, and leave and lift it back up"): they swing down over the top, in front of the robot. So it always stops before a flower, until
  *    they are down and it points there (armsStops). They stay down until they have room to go up (keepDown).
+ *  - loading at a wall or a flower (i and wN): there it doesn't stand at the point, it pushes on until it touches (press).
  *  - "100s" and no points: it only shoots.
  *
  * Built once into a table of places a fraction of an inch apart: where, which way, which heading, how fast at most.
@@ -53,6 +54,8 @@ public final class PathPlan {
     final double[] waits;
     /** It also stands there until the flower arms are down: about so long (s), 0 = no stop for them. */
     final double[] lowerS;
+    /** It loads at this stop and has a wall or a flower in front of it: it pushes against it with this power, 0 = it stands (PATH_PRESS_POWER). */
+    final double[] press;
     /** Seconds of driving from each stop to the end, without the later stops. */
     final double[] driveAfter;
     /** Planned seconds from START until it gets to each place. */
@@ -84,6 +87,7 @@ public final class PathPlan {
         shoots = new boolean[stops.length];
         waits = new double[stops.length];
         lowerS = new double[stops.length];
+        press = new double[stops.length];
         driveAfter = new double[stops.length];
         for (int i = 0; i < stops.length; i++) {
             stops[i] = (int) halts.get(i)[0];
@@ -109,6 +113,7 @@ public final class PathPlan {
             ux[n - 1] = ux[n - 2]; uy[n - 1] = uy[n - 2]; hRate[n - 1] = hRate[n - 2];
         }
         keepDown();
+        for (int k = 0; k < stops.length; k++) press[k] = pressAt(k);
         limits(speed);
         seconds = time();
         StringBuilder all = new StringBuilder();
@@ -355,6 +360,18 @@ public final class PathPlan {
             out.add(new double[]{place, 0, 0, Math.max(0.02, FLOWER_DOWN_S - (t[place] - t[i + 1]))});   // from i + 1: it may stand at i before
         }
         return out;
+    }
+
+    private double pressAt(int k) {
+        int i = stops[k];
+        if (i == 0 || !intake[i - 1] || shoots[k] || waits[k] <= 0) return 0;
+        if (arms[i - 1]) {
+            for (int f = 2; f < THINGS.length; f++) if (overlap(THINGS[f], i, 0, 0)) return PATH_PRESS_FLOWER_POWER;
+            return 0;
+        }
+        double c = Math.cos(h[i]), sn = Math.sin(h[i]), half = FIELD_SIZE_IN / 2;
+        double toWall = Math.min((half - Math.signum(c) * x[i]) / Math.max(1e-6, Math.abs(c)), (half - Math.signum(sn) * y[i]) / Math.max(1e-6, Math.abs(sn)));
+        return toWall - front(i) < PATH_PRESS_IN ? PATH_PRESS_POWER : 0;
     }
 
     /** How far the robot reaches forward here (the flower arms stick out when they are down). */

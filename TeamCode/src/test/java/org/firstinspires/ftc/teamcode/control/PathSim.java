@@ -81,6 +81,8 @@ public final class PathSim {
         /** Loading at a stop with a wait: the 1st ball so long after it got there, then one after the other (s). The floor and the garden: 3 to 4 were in when
          *  it got there or within a second (6 autos, 23-24 Dec). A flower (arms down): 20 visits in TeleOp, 24-25 Dec. */
         double floorFirst = 0.1, floorEach = 0.25, flowerFirst = 0.5, flowerEach = 0.6;
+        /** At a wall or a flower balls come in only when its front is this near to touching (in). Strict: 1.4-2 in off the garden's wall 0, 2 and 3 came in 2 s (25 Dec). */
+        double touchIn = 0.7;
         /** Loading away from the walls = what fell out of the hive that just tipped: on the floor so long after the burst (s; a guess, it was never timed). */
         double fallS = 2;
         /** So many balls are there to load, at every place; the color sensor works. */
@@ -88,10 +90,14 @@ public final class PathSim {
         boolean sensor = true;
         /** The robot stands this much beside the auto's start, and knows it (the camera). */
         double besideX, besideY, besideH;
+        /** The robot believes it is this much further along x than it is (in): the camera or the start is wrong. */
+        double wrongX;
     }
 
     static final class Result {
         double seconds, worst, mean, end, endDeg, worstDeg, minVolts = 99, back;
+        /** Loading at a wall or a flower: seconds it touched there; the fastest it hit a wall (in/s). */
+        double touchS, hitIps;
         PathFollower.State state;
         Trouble trouble;
         /** One per burst: {got there, trigger, supply starts, over (s), pollen counted, degrees off the hive at the trigger, inches off the point, slowest pollen (rpm it left with, as at the wall), pollen left in the robot}. */
@@ -151,6 +157,8 @@ public final class PathSim {
         /** Loaded since the last burst; when it got to the place where it loads. */
         int in;
         double loadsFrom = -1, burstOver = 0;
+        /** The front is at a wall (the arms' tips, when they are down). */
+        boolean touches;
         /** The travel of the supply every pollen needs, and by how much it differs from burst to burst (s; the logs of 24-25 Dec: 0.015, and then these on average). */
         static double spread = 0;
         final double[] need = spread > 0 ? new double[]{0.072, 0.082, 0.072, 0.064} : new double[]{0.072, 0.072, 0.068, 0.072};
@@ -160,7 +168,8 @@ public final class PathSim {
             int stop = follower.getStop(), at = follower.getAt();
             while (stop < plan.stops.length - 1 && plan.lowerS[stop] > 0 && plan.waits[stop] == 0 && !plan.shoots[stop]) stop++;   // only for the flower arms
             boolean there = follower.getState() == PathFollower.State.AT_STOP && stop == follower.getStop();
-            if (there && loadsFrom < 0) loadsFrom = t;
+            boolean atWall = plan.press[Math.min(stop, plan.press.length - 1)] > 0;
+            if (there && loadsFrom < 0 && (touches || !atWall)) loadsFrom = t;
             boolean waits = stop < plan.stops.length && plan.waits[stop] > 0 && plan.intake[plan.stops[stop] - 1];
             int now = w.there;
             if (loadsFrom >= 0) {
@@ -168,7 +177,7 @@ public final class PathSim {
                 boolean spilled = !flower && Math.max(Math.abs(plan.x[at]), Math.abs(plan.y[at])) < 50;
                 double first = flower ? w.flowerFirst : spilled ? Math.max(w.floorFirst, burstOver + w.fallS - loadsFrom) : w.floorFirst, each = flower ? w.flowerEach : w.floorEach;
                 now = Math.min(w.there, (int) Math.floor((t - loadsFrom - first) / each) + 1);
-            } else if (waits) now = 0;
+            } else if (waits || !plan.intake[at]) now = 0;                    // (driving on with the intake still running: nothing lies there)
             if (now > in) { balls = Math.min(4, balls + now - in); in = now; }
         }
 
@@ -249,6 +258,7 @@ public final class PathSim {
         double pendAt = 0, nextLoop = 0, lastLoop = 0, t = 0, readT = -1, tryT = -1, nextHist = 0;
         double px = 0, py = 0, ph = 0, pvx = 0, pvy = 0, pw = 0, sumOff = 0, driftX = 0, driftY = 0, doneAt = -1;
         int samples = 0;
+        boolean armsOut = false;
         ArrayDeque<double[]> hist = new ArrayDeque<>();
         while (t < 60) {
             if (t >= nextLoop) {
@@ -257,7 +267,7 @@ public final class PathSim {
                 if (read) {                                                 // Localizer.readPinpoint
                     tryT = t;
                     double[] p = hist.isEmpty() ? new double[]{t, x, y, h, w} : hist.peekFirst();
-                    double nx = p[1] / IN + driftX, ny = p[2] / IN + driftY;
+                    double nx = p[1] / IN + driftX + trouble.wrongX, ny = p[2] / IN + driftY;
                     if (readT >= 0) {
                         pvx = (nx - px) / (t - readT) + r.velNoise * rng.nextGaussian() * 0.3;
                         pvy = (ny - py) / (t - readT) + r.velNoise * rng.nextGaussian() * 0.3;
@@ -284,7 +294,13 @@ public final class PathSim {
                     }
                     boolean shoots = plan.shoots[follower.getStop()];
                     if (!shoots) zone = null;
-                    p[2] = turnLoop.power(shoots ? zone.turn : PathPlan.wrap(plan.h[plan.stops[follower.getStop()]] - hh), pw, 0, true, dt);
+                    double push = events.isPressing() ? follower.press(ex, ey, hh) : 0;
+                    if (push > 0) {                                         // DriveAssist.press
+                        p[0] = push;
+                        p[1] = 0;
+                        held = false;
+                    }
+                    p[2] = turnLoop.power(shoots ? zone.turn : PathPlan.wrap(plan.h[plan.stops[follower.getStop()]] - hh), pw, 0, push == 0, push == 0, dt);
                     aimed = shoots && Math.abs(zone.turn) <= Math.toRadians(AIM_DONE_DEG) && Math.abs(pw) < HEADING_LOCK_RATE && speed < HOLD_ENGAGE_SPEED_IPS;
                     if (shoots && now == null) out.bursts.add(now = new double[]{t, 0, 0, 0, 0, 0, offPoint(plan, follower, x / IN, y / IN), 0, 0});
                     if (shoots && events.isFiring() && now[1] == 0) { now[1] = t; now[5] = Math.toDegrees(Math.abs(ShotZone.at(plan.blue, x / IN, y / IN, h).turn)); }
@@ -311,6 +327,12 @@ public final class PathSim {
                     turnLoop.reset();
                 }
                 if (events.isLoading()) out.loadS += dt;
+                double reach = events.isArmsDown() ? ROBOT_FRONT_ARMS_IN : ROBOT_FRONT_IN, near = 99;
+                for (int side = -1; side <= 1; side += 2) near = Math.min(near, FIELD_SIZE_IN / 2
+                        - Math.max(Math.abs(x / IN + reach * Math.cos(h) - side * ROBOT_LEFT_IN * Math.sin(h)), Math.abs(y / IN + reach * Math.sin(h) + side * ROBOT_LEFT_IN * Math.cos(h))));
+                if (shooter != null) shooter.touches = near < trouble.touchIn;
+                if (atShot && events.isLoading() && near < trouble.touchIn) out.touchS += dt;
+                armsOut = events.isArmsDown();
                 if (events.isLoading() && events.isSpinning()) out.loadedIntoShooter = true;
                 if (shooter != null) {
                     if (events.isLoading()) shooter.load(t, plan, follower, trouble);
@@ -360,8 +382,9 @@ public final class PathSim {
             double fx = 0, fy = 0;
             if (t >= trouble.t0 && t < trouble.t1) { fx = trouble.fx; fy = trouble.fy; }
             if (x > trouble.wallX * IN && t < trouble.wallGone) fx -= 2e5 * (x - trouble.wallX * IN) + 1700 * vx;
-            double[] b = {x, y, h, vx, vy, w};
-            step(r, b, ww, u, volts, fx, fy);
+            double[] b = {x, y, h, vx, vy, w}, wall = walls(b, armsOut ? ROBOT_FRONT_ARMS_IN : ROBOT_FRONT_IN);
+            out.hitIps = Math.max(out.hitIps, wall[3] / IN);
+            step(r, b, ww, u, volts, fx + wall[0], fy + wall[1], wall[2]);
             x = b[0]; y = b[1]; h = b[2]; vx = b[3]; vy = b[4]; w = b[5];
             driftX += r.drift * vx * DT / IN;
             driftY += r.drift * vy * DT / IN;
@@ -391,11 +414,35 @@ public final class PathSim {
         return volts;
     }
 
-    /** One step of DT. b = {x, y (m), heading, their speeds} on the field, ww = the wheels' speeds, u = the motors' powers, fx / fy = a push (N). */
-    static void step(Robot r, double[] b0, double[] ww, double[] u, double volts, double pushX, double pushY) {
+    /** The field's walls against the robot's 4 corners: {push x, push y (N), turning (Nm), the fastest a corner runs into one (m/s)}. */
+    private static double[] walls(double[] b, double front) {
+        double c = Math.cos(b[2]), s = Math.sin(b[2]), half = FIELD_SIZE_IN / 2 * IN;
+        double[] out = new double[4];
+        for (int k = 0; k < 4; k++) {
+            double a = (k < 2 ? front : -ROBOT_BACK_IN) * IN, l = (k % 2 == 0 ? ROBOT_LEFT_IN : -ROBOT_RIGHT_IN) * IN;
+            double rx = a * c - l * s, ry = a * s + l * c, vx = b[3] - b[5] * ry, vy = b[4] + b[5] * rx;
+            for (int axis = 0; axis < 2; axis++) {
+                double at = axis == 0 ? b[0] + rx : b[1] + ry, deep = Math.abs(at) - half, side = Math.signum(at);
+                if (deep <= 0) continue;
+                double into = side * (axis == 0 ? vx : vy), along = axis == 0 ? vy : vx;
+                double force = Math.max(0, 1e5 * deep + 850 * into), rub = 0.3 * force * Math.tanh(along / 0.02);
+                double fx = axis == 0 ? -side * force : -rub, fy = axis == 0 ? -rub : -side * force;
+                out[0] += fx;
+                out[1] += fy;
+                out[2] += rx * fy - ry * fx;
+                out[3] = Math.max(out[3], into);
+            }
+        }
+        return out;
+    }
+
+    static void step(Robot r, double[] b0, double[] ww, double[] u, double volts, double pushX, double pushY) { step(r, b0, ww, u, volts, pushX, pushY, 0); }
+
+    /** One step of DT. b = {x, y (m), heading, their speeds} on the field, ww = the wheels' speeds, u = the motors' powers, fx / fy = a push (N), pushTurn (Nm). */
+    static void step(Robot r, double[] b0, double[] ww, double[] u, double volts, double pushX, double pushY, double pushTurn) {
         double fmax = r.mu * r.mass * 9.81 / 4, stick = r.stick * STALL_T, inertia = r.inertia * r.mass * (0.457 * 0.457 * 2) / 12;
         double w = b0[5], c = Math.cos(b0[2]), s = Math.sin(b0[2]), vf = b0[3] * c + b0[4] * s, vl = -b0[3] * s + b0[4] * c;
-        double ff = 0, fl = 0, tau = 0;
+        double ff = 0, fl = 0, tau = pushTurn;
         for (int k = 0; k < 4; k++) {
             double load = 1 + Math.signum(WHEELS[k][0]) * r.cg * IN / 0.1075;
             double wx = WHEELS[k][0] - r.cg * IN, wy = WHEELS[k][1], cs = WHEELS[k][2], cx = vf - w * wy, cy = vl + w * wx;
@@ -612,7 +659,7 @@ public final class PathSim {
             System.out.printf(java.util.Locale.US, "%s: %.0f in, planned %.2f s | %s | %s | %s%n", a[0], plan.length(), plan.seconds, Auto.score(plan), plan.warning, plan.startNote);
             for (Robot r : ALU) {
                 Result q = drive(plan, r, new Trouble());
-                System.out.print("   " + q + String.format(java.util.Locale.US, " | intake %.1f s", q.loadS));
+                System.out.print("   " + q + String.format(java.util.Locale.US, " | intake %.1f s, touches %.1f s, hits at %.0f in/s", q.loadS, q.touchS, q.hitIps));
                 for (double[] b : q.bursts) System.out.printf(java.util.Locale.US, " | there %.2f, trigger +%.2f, feeds +%.2f, over +%.2f: %.0f pollen, %.1f deg, %.1f in off, slowest %.0f rpm", b[0], b[1] - b[0], b[2] - b[1], b[3] - b[2], b[4], b[5], b[6], b[7]);
                 System.out.println();
             }

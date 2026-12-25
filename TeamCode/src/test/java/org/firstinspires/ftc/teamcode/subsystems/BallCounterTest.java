@@ -263,6 +263,46 @@ public class BallCounterTest {
         assertTrue("standing because nothing pulls says nothing", !sim.counter.isFull());
     }
 
+    /** Every Auto of 24 and 25 Dec: the 4th preloaded ball stood at the sensor at INIT and was shot; with the first reading after that it counted as a new one. */
+    @Test
+    public void aBallThatWasShotDoesNotComeInWhenTheSensorIsReadAgain() {
+        for (int seed = 0; seed < 60; seed++) for (boolean fired : new boolean[]{false, true}) for (int n = 0; n <= 4; n++) {
+            Sim sim = new Sim(seed);
+            sim.balls = new Rolling[]{new Rolling(0.6 * sim.rnd.nextDouble() - 0.3)};
+            sim.direction = 0;
+            sim.run(seed % 3 == 0 ? 0.001 : 0.1, 0);         // INIT: one reading, or a few
+            assertEquals(0, sim.counter.size());
+            if (fired) for (int k = 1; k <= 4; k++) sim.counter.setFired(k);
+            sim.balls = new Rolling[n];
+            for (int k = 0; k < n; k++) {
+                sim.balls[k] = new Rolling(-8 - 6 * k);
+                sim.balls[k].stop = 2.9 * (3 - k);
+            }
+            sim.t = sim.readT = sim.psT = sim.lsT = 5;
+            sim.near = 27;
+            sim.counter.setFired(0);
+            sim.direction = 1;
+            sim.run(0.1, 0);
+            assertEquals("nothing came yet", 0, sim.counter.size());
+            sim.run(1.6, 40);
+            assertEquals("then exactly what came", n, sim.counter.size());
+        }
+    }
+
+    /** ... and one that still stands there when the intake pulls again was never counted: it comes in now. */
+    @Test
+    public void aBallThatStillStandsThereCountsWhenItIsPulledIn() {
+        Sim sim = sim(YELLOW);
+        sim.balls[0].x = -0.2;
+        sim.direction = 0;
+        sim.run(0.1, 0);
+        sim.t = sim.readT = sim.psT = sim.lsT = 5;
+        sim.direction = 1;
+        sim.run(0.02, 0);
+        sim.run(0.5, 40);
+        assertEquals(1, sim.counter.size());
+    }
+
     /** Driving with the intake only holding the balls: what comes into view is one of them, not a new one. */
     @Test
     public void aBallThatComesIntoViewWhileDrivingIsNotANewOne() {

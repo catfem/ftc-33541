@@ -9,6 +9,7 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *    PATH_INTAKE_MORE_S after that point (after the wait there, if it waits).
  *    The color sensor (25 Dec 2026): 4 balls in = it doesn't wait there any longer. Fewer = the intake runs on while it drives, until the
  *    flywheel must start: of 3 loaded only 2 came out, 3 times of 3 on 24 Dec, the last one was still at the intake.
+ *    Loading at a wall or a flower the robot pushes against it all that time (PATH_PRESS_POWER, isPressing).
  *  - Arms down on the way to a point: the flower arms, like gamepad 1's X. They need FLOWER_DOWN_S; where the plan stops for them before a
  *    flower, it drives in once they had that time. Up again when it drives on from that point and they have room (PathPlan).
  *  - Wait at a point: it stands there that long, before the burst if it shoots there.
@@ -32,7 +33,7 @@ public class PathEvents {
 
     private final PathPlan plan;
     private final PathFollower follower;
-    private boolean loading = false, spinning = false, firing = false, armsDown = false;
+    private boolean loading = false, spinning = false, firing = false, armsDown = false, pressing = false;
     private double moreS = 0, aimS = 0, feedS = -1, gapS = 0, waitS = 0;
     /** How long the flower arms had to get down (s). */
     private double downS = 0;
@@ -99,6 +100,7 @@ public class PathEvents {
         boolean spinUp = driving && next > at && !plan.loadsBetween(at, next) && plan.t[next] - plan.t[at + 1] <= PATH_SPINUP_S;
         boolean notFull = driving && !spinUp && next > at && loaded >= 0 && loaded < BALLS_PER_BURST;
         loading = (there || driving) && (moreS > 0 || notFull);
+        pressing = waiting && loading && !armsComing(stop) && plan.press[stop] > 0;
         armsDown = driving && plan.arms[at] || there && at > 0 && plan.arms[at - 1];
         downS = armsDown ? downS + dt : 0;
         there &= !waiting;
@@ -127,6 +129,8 @@ public class PathEvents {
         int stop = follower.getStop();
         return follower.getState() == PathFollower.State.AT_STOP && (waitS < plan.waits[stop] || armsComing(stop));
     }
+    /** It loads at a wall or a flower: push against it (PathFollower.press). */
+    public boolean isPressing() { return pressing; }
     /** Intake and supply on, shooter off. */
     public boolean isLoading() { return loading; }
     /** The flywheel is on. */
