@@ -817,6 +817,36 @@ and up to 0.2 s shorter; if it is about 150 rpm lower, as the new reports hint, 
 
 With speed by distance off, the light compares the A speed with the tables by the robot's own window (`ShotLight.setAhead`).
 
+### Auto stopped short of the wall: it pushes now (25 Dec 2026, 12:00)
+
+The team: "auto now goes too soft on some position, not achieving it, and make the auto broke". Read: the 18 logs of 25 Dec 11:42-11:49 (three full "2 tips + park", one stopped after 2 s, three TeleOps with one burst and no report). Two faults:
+
+1. **It stopped short of the wall.** Until 25 Dec 09:16 the robot thought it stood 2-3 in nearer to the hive than it did. So "x 61" was in the wall, and it pushed against the wall by mistake: 3 pollen in 0.7 s, both times.
+   The camera's distance is right now (section below), so it stopped at x 59.9-60.6, touches at 62.0, motors off, and waited: 0, 2 and 3 pollen. At the flower it stood at -55.9 to -56.3 instead of -57: 1, 3 and 0.
+2. **A pollen that wasn't there was counted.** The 4th preloaded one stands at the color sensor at INIT. It was shot, and with the first reading after that the counter took it for one that had rolled in: 1 before anything was loaded.
+   In 9 of 9 Autos of 24-25 Dec that started with balls in. "4 of 4" was 3, so the robot left too early, and the second tip (4 + 3 more) was never possible.
+
+**Now:**
+
+- **Where it waits to load at a wall or a flower, it drives on until it touches and keeps pushing** while it loads: power 0.5 at a wall (`PATH_PRESS_POWER`; the drivers push with about that), 0.3 at a flower (`PATH_PRESS_FLOWER_POWER`: the
+  arms' tips are at the wall there), at most 4 in past the drawn point (`PATH_PRESS_IN`). In every auto, drawn ones too: "Intake on" and a wait, with the wall or a flower in front. Not on the open floor.
+- **A ball that stood at the sensor when it was last read, and is gone when it is read again, was shot.** It isn't counted.
+- The push at the garden also puts the position right (the wall fix). At a flower it doesn't: the arms touch there, not the front.
+
+Simulated, 6 robots, red and blue, every auto gets to its end and takes as long as before (2 tips + park 20.2 s). It touches the wall at 10-20 in/s; the old build ran into it at 25. The simulator has walls now, and lets balls in at a wall or
+a flower only when the robot touches: strict, the real one got some without. A position 2 in wrong, either way: still 4 in every load.
+
+**The shots were not softer.** Every Auto pollen, rated with what the reports taught (calculated, nobody reported these bursts):
+
+| | left the robot, against the best speed | goes in | LOW | HIGH |
+|---|---|---|---|---|
+| START, old build (8 pollen) | +65 rpm | 65 % | 23 % | 13 % |
+| START, this build (12) | -22 rpm | 65 % | 27 % | 9 % |
+| 32-38 in, old build (9) | +21 rpm | 69 % | 22 % | 10 % |
+| 32-38 in, this build (9) | 0 rpm | 75 % | 17 % | 8 % |
+
+So the aims stay. **Not tried on the robot.** 341 tests.
+
 ### Auto shots: the camera's right distance (25 Dec 2026, 10:00)
 
 The team: "The auto shot is not that accurate." Two Autos and the drives of 25 Dec 07:56-09:18 were read (10 logs). Four things were wrong, all changed:
@@ -830,7 +860,7 @@ The team: "The auto shot is not that accurate." Two Autos and the drives of 25 D
 4. **The 4th pollen rolled out on the way** in both Autos: 4 counted at the garden, 3 shot. See below.
 
 Simulated, all Autos, 6 robots each, before -> now: every pollen out in both; Tip + park 6.39 -> 6.36 s, Tip + garden + park 13.1 -> 13.0, 2 tips + park 20.5 -> 20.2, 3 tips 31.9 -> 31.2 (still too long).
-**On the robot since 25 Dec 11:36, not run yet, and no promise:** in all reports of 25 Dec about 68 % of the pollen went in, and equal shots land differently. The speed at START explains maybe 10-15 % of the misses.
+**On the robot since 25 Dec 11:36, and no promise:** in all reports of 25 Dec about 68 % of the pollen went in, and equal shots land differently. The speed at START explains maybe 10-15 % of the misses.
 
 **The intake keeps the 4th pollen in** (`control/IntakeHold`, TeleOp and Auto). With balls in, no trigger held and the shooter off, the intake turns slowly inwards while a ball can roll out: the robot brakes, backs up, turns fast
 or strafes, and 0.5 s longer. Driving fast straight ahead it stands: that keeps them in anyway, and a 5th ball could lie there (G407).
@@ -1935,7 +1965,7 @@ Of the 10 bursts reported on 25 Dec 3 did that. If a tip fails, everything after
 - **At a flower** (changed later on 25 Dec, team: "it need to have a distance because it gets down, and after gets down it should tuck inside and get balls out, and leave and lift it back up"):
   1. The robot turns to the flower **23 in** away (its middle from the flower's). The arms go down meanwhile.
   2. It stops there until it points at the flower, has stopped turning and the arms had **1 s** (`FLOWER_DOWN_S`).
-  3. Intake on, straight in to 12 in: there the arms' tips are at the wall (CAD).
+  3. Intake on, straight in to 12 in: there the arms' tips are at the wall (CAD). It pushes gently until they touch.
   4. It loads: until 4 are counted or the wait is over.
   5. Straight back out with the arms down. They go up 23 in away, while it drives on.
   - Why that far: coming down over the top the arms reach 15 in from the robot's middle (CAD, `ROBOT_FRONT_SWING_IN`), down only 13.5. In TeleOp the drivers stood about 22 in away for it.
@@ -1944,7 +1974,7 @@ Of the 10 bursts reported on 25 Dec 3 did that. If a tip fails, everything after
 - **Never tried on the robot:** a flower in Auto, and picking up what fell out of the hive.
 - **The pollen that fell out** (3 tips): the robot stands still at x -45, y -15 with the intake on, outside the place where they land (G409: don't catch them before they touch the
   floor), and they have to roll to it. The simulator puts them there 2 s after the burst. That is a guess.
-- How the loading is simulated: garden 4 within 0.9 s (real autos: 3 or 4 were in), a flower's first pollen after 0.5 s and one every 0.6 s (27 visits in TeleOp, 24-25 Dec).
+- How the loading is simulated, from the moment it touches: garden 4 within 0.9 s (real autos: 3 or 4 were in), a flower's first pollen after 0.5 s and one every 0.6 s (27 visits in TeleOp, 24-25 Dec).
 - **Every auto gains about 0.5 s (estimated):** the shooter's tables are now read at INIT. Until now that happened after START: the logs of 24-25 Dec begin 0.8-0.9 s after it.
 - **Try it like this:** first "2 tips + park" at half speed (Y) without balls, a hand on STOP: does it stand right at the garden and at the flower, do the arms fit?
   Then with pollen at full speed. "3 tips" only once most bursts are 4 of 4.
@@ -1957,6 +1987,7 @@ Open http://192.168.43.1:8080/33541 (home / practice only). Pick an auto, **Edit
   keys move it by an inch, Ctrl+Z takes a change back.
 - **On the way:** line, curve or S curve (drag the white squares); the robot turns evenly, or goes front or back first; **Intake on**; **Flower arms down**.
   At a flower: one point 22 in or more from its middle and pointing at it, the next one at the flower with "Flower arms down", "Intake on" and a wait, then straight back out.
+  Loading at a wall: a point within 4 in of it, facing it, with "Intake on" and a wait. The robot pushes on until it touches.
   The robot adds the stop for the arms by itself, and keeps them down until there is room.
 - **At the point:** **Stop and shoot** (it points at the hive by itself; the green area shows where a burst scores), **Wait** some seconds (before the burst).
 - **Speed** 30, 50, 75 or 100 %: start low.
