@@ -248,7 +248,7 @@ public class BurstController {
 
     // ---- score + status
     private int lastIn = -1, lastReported = 0, perfectStreak = 0, bestStreak = 0;
-    private String lastAction = "Spin up (A), hold right trigger: a burst";
+    private String lastAction = "Hold right trigger: a burst";
     /** IN per burst the battery costs now (full power can't reach the best start speed). */
     private double batteryCostIn = 0;
     /** Warn the driver from this much. */

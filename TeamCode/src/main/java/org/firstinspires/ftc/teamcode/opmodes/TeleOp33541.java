@@ -41,21 +41,22 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *   left stick held   down for 0.5 s, robot standing flat against a wall: the position is set to that wall (rumble).
  *     down            A short click does nothing (it happens by accident). Small errors are fixed
  *                     without it, by pushing on a wall for 0.3 s (see subsystems/FieldWalls).
- *   left bumper       hold: slow drive (DRIVE_SLOW_SCALE), for lining up a shot
- *   A                 shooter ON - A speed (SHOOTER_NEAR_RPM)
+ *   right trigger     hold: THE SHOOTER ON ONE BUTTON: it spins up, shoots the 1 to 4 balls that are in and goes off by itself (a
+ *                     rumble: let go). Let go earlier: it stops there. With A pressed before, it needn't spin up first (~0.9 s).
+ *   A                 shooter ON - A speed (SHOOTER_NEAR_RPM), to have it at speed before the right trigger
  *   Y                 shooter ON - Y speed (SHOOTER_FAR_RPM)
  *   B                 shooter OFF
  *   dpad up / down    all 4 pollen this much faster / slower (+/- step; A or Y again: back to 0)
- *   right trigger     hold: shooter OFF -> intake + supply forward (loading; the supply at SUPPLY_INTAKE_RPM)
- *                     shooter ON  -> a burst: the supply starts once the flywheel holds pollen 1's
+ *   left trigger      hold: shooter OFF -> intake + supply forward (loading; the supply at SUPPLY_INTAKE_RPM)
+ *                     shooter ON (A / Y) -> a burst, the shooter stays on after it: the supply starts once the flywheel holds pollen 1's
  *                     aim; per-pollen control (BURST_PER_POLLEN) then holds each next pollen until
  *                     the flywheel is at ITS aim (see BurstController), until released.
  *                     B in a burst stops the feed too; loading starts with the next press.
- *                     WHILE THE LEFT STICK DRIVES (speed by distance on, position known): the robot turns to the hive by
+ *                     WHILE THE LEFT STICK DRIVES (either trigger; speed by distance on, position known): the robot turns to the hive by
  *                     itself, aims beside it for the drift, and each pollen waits until it is aimed. The left stick drives
  *                     slowly (SHOT_WALK_MAX_IPS) until the 4th pollen is out or the trigger is let go; the right stick takes
  *                     the turning back until the trigger is let go (control/WalkingShot)
- *   left trigger      hold: intake + supply reverse (spit out / unjam)
+ *   left bumper       hold: intake + supply reverse (spit out / unjam)
  *   right bumper      auto aim ON / OFF: the robot turns to the hive cell of the half it is in and stays on
  *                     it, also while the left stick drives (trigger held: it aims ahead, the pollen drifts along with it).
  *                     The right stick turns it off.
@@ -196,8 +197,7 @@ public class TeleOp33541 extends LinearOpMode {
             double turn = deadband(gamepad1.right_stick_x);
             if (gamepad1.right_bumper && !prev.right_bumper) autoAim = !autoAim;
             if (turn != 0) autoAim = false;
-            double driveScale = gamepad1.left_bumper ? DRIVE_SLOW_SCALE : 1.0;
-            double forward = driveScale * deadband(-gamepad1.left_stick_y), sideways = driveScale * deadband(gamepad1.left_stick_x);
+            double forward = deadband(-gamepad1.left_stick_y), sideways = deadband(gamepad1.left_stick_x);
             share = 1;
             if (feed.shooting && !(feed.feeding && burst.getNextBall() >= BALLS_PER_BURST)) {      // pollen left: slowly
                 share = WalkingShot.share(Math.hypot(forward, sideways), robot.getVoltage(), burst.strength());
@@ -210,7 +210,7 @@ public class TeleOp33541 extends LinearOpMode {
             assist.drive(
                     forward,
                     sideways,
-                    driveScale * turn,
+                    turn,
                     feed.shooting, aim, robot.localizer, robot.drive);
             assist.publishView(robot.localizer);
 
@@ -240,6 +240,8 @@ public class TeleOp33541 extends LinearOpMode {
             // ------------------------------------------------ intake + supply + burst, report
             feed.update(gamepad1, robot, burst, walk, walk.waits(feed.feeding, aim, robot.shotLight.canGoIn(robot.localizer)));
             String report = ballReport.update(gamepad2, burst);
+
+            if (feed.oneButton.isOverByItself()) gamepad1.rumble(400);   // everything is out: let go
 
             // ------------------------------------------------ balls the color sensor counted in
             int balls = robot.balls.size();
@@ -300,7 +302,7 @@ public class TeleOp33541 extends LinearOpMode {
             }
             if (!MODEL_CONTROL) telemetry.addLine("!! MODEL CONTROL OFF (gamepad 2 both triggers): plain PIDF, no start-speed plan !!");
             telemetry.addData("Drive", robot.drive.isAvailable()
-                    ? (gamepad1.left_bumper ? "SLOW" : "full speed")
+                    ? (share < 1 ? "SLOW until the balls are out" : "full speed")
                     : "OFF - " + robot.drive.getMissing() + " not in the configuration");
             telemetry.addData("Auto aim", !autoAim && !walk.isOn() ? "off (GP1 right bumper; by itself for a shot while driving)" : aim == null
                     ? "CAN'T AIM: no position (check Pinpoint and Odometry Setup)"
@@ -388,7 +390,7 @@ public class TeleOp33541 extends LinearOpMode {
         telemetry.addData("Light", robot.light.describe());
         telemetry.addData("Shot", robot.shotLight.describe());
         String wait = burst.startWaitInfo(robot.shooter.isEnabled(), feed.shooting);
-        telemetry.addData("Shooter", !robot.shooter.isEnabled() ? "off (A)" : String.format(Locale.US, "%s | %.0f of %.0f rpm",
+        telemetry.addData("Shooter", !robot.shooter.isEnabled() ? "off (RT shoots)" + (feed.oneButton.getEnded().isEmpty() ? "" : " | last: " + feed.oneButton.getEnded()) : String.format(Locale.US, "%s | %.0f of %.0f rpm",
                 feed.spinWait ? burst.spinUpStatus(feed.sinceTrigger()) : feed.feeding ? "pollen " + Math.min(4, burst.getNextBall() + 1)
                         : wait.isEmpty() ? robot.shooter.getStatus() : wait, robot.shooter.getCurrentRpm(), robot.shooter.getTargetRpm()));
         telemetry.addData("Aim", !autoAim && !walk.isOn() ? "by hand" : aim == null ? "CAN'T AIM: no position"
@@ -396,7 +398,7 @@ public class TeleOp33541 extends LinearOpMode {
                         walk.waitsFor().isEmpty() ? walk.isOn() ? " | shooting while driving" : "" : " | WAITS: " + walk.waitsFor()));
         if (robot.localizer.hasCamera()) telemetry.addData("Camera", robot.localizer.describeCamera());
         telemetry.addData("Balls", robot.balls.getStatus());
-        telemetry.addData("Drive", "%s%s", gamepad1.left_bumper ? "SLOW, " : share < 1 ? "SLOW until the pollen are out, " : "", assist.getState());
+        telemetry.addData("Drive", "%s%s", share < 1 ? "SLOW until the pollen are out, " : "", assist.getState());
         telemetry.addData("Flowers", robot.flowers.isDown() ? "DOWN" : "up");
         telemetry.addData("Battery", "%.1f V | loop %.0f ms", robot.getVoltage(), loopMs);
         telemetry.addData("Last burst", burst.getLastBurstInfo());

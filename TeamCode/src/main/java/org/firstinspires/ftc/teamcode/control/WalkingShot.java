@@ -3,7 +3,7 @@ package org.firstinspires.ftc.teamcode.control;
 import static org.firstinspires.ftc.teamcode.RobotConstants.*;
 
 /**
- * SHOOTING WHILE DRIVING (team, 23 Dec 2026: "Allow walking-shot"). The right trigger held with the shooter on while the left stick
+ * SHOOTING WHILE DRIVING (team, 23 Dec 2026: "Allow walking-shot"). A burst wanted (right trigger, or the left one with the shooter on) while the left stick
  * drives: the robot turns to the hive by itself (ShotLight.aim, ahead of the pollen's drift), and the supply starts once it is
  * aimed and the shot can go in from there at this speed. The left stick stays the driver's, but until the last pollen is out it
  * drives at most SHOT_WALK_MAX_IPS (share).
@@ -25,7 +25,7 @@ public class WalkingShot {
 
     /**
      * Once per loop, before the drive.
-     * @param burst   right trigger held, shooter on, and the speed follows the distance
+     * @param burst   a burst is wanted, and the speed follows the distance
      * @param drives  the left stick is used    @param turns  the right stick is used    @param speed  the robot's (in/s)
      */
     public void update(double dt, boolean burst, boolean drives, boolean turns, double speed) {

@@ -18,8 +18,8 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * (Until 22 Dec 2026 this tested the AndyMark sensor.)
  *
  * Controls (gamepad 1):
- *   right trigger - intake + supply in, as in the TeleOp
- *   left trigger  - intake + supply out
+ *   left trigger - intake + supply in, as in the TeleOp
+ *   left bumper  - intake + supply out
  *
  * Every reading goes into /sdcard/FIRST/data/33541_color_<time>.csv.
  */
@@ -35,7 +35,7 @@ public class ColorSensorTest33541 extends LinearOpMode {
         VoltageSensor battery = hardwareMap.voltageSensor.iterator().next();
 
         telemetry.addData("Balls", balls.getStatus());
-        telemetry.addLine("START, then right trigger = INTAKE + SUPPLY RUN, left trigger = reverse.");
+        telemetry.addLine("START, then left trigger = INTAKE + SUPPLY RUN, left bumper = reverse.");
         telemetry.update();
         waitForStart();
         if (isStopRequested()) return;
@@ -44,10 +44,10 @@ public class ColorSensorTest33541 extends LinearOpMode {
         double nearest = 6, farthest = 0, shownNearest = 6, shownFarthest = 6, sinceT = getRuntime(), rate = 0;
         int readings = 0;
         while (opModeIsActive()) {
-            if (gamepad1.right_trigger > 0.2) {
+            if (gamepad1.left_trigger > 0.2) {
                 intake.in();
                 supply.intake(battery.getVoltage());
-            } else if (gamepad1.left_trigger > 0.2) {
+            } else if (gamepad1.left_bumper) {
                 intake.out();
                 supply.reverse();
             } else {

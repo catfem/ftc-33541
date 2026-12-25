@@ -38,12 +38,12 @@ far past its range (`BallServos`).
 | Left stick held down 0.5 s at INIT | Its back stands flat on the wall and the camera has it somewhere else (camera moved): sets the camera by the wall. Also in Auto |
 | dpad left | Field-centric on / off (off = robot-centric, as before) |
 | dpad right | Counter hit on / off: standing still, hit from any side, the robot drives and turns back to its spot (driving is the driver's) |
-| Left bumper (hold) | Slow drive (`DRIVE_SLOW_SCALE` 35%), for lining up a shot |
-| A / Y | Shooter on at the A / Y speed. Also picks the scoring window (A or Y) the bursts plan from and the reports teach |
-| B | Shooter off. In a burst the feed stops too, until the right trigger is let go |
+| **Right trigger (hold)** | **The shooter on one button:** spins up, shoots the 1 to 4 balls that are in, goes off by itself (rumble: let go). Let go earlier: it stops there. See [below](#the-shooter-on-one-button-and-new-buttons-26-dec-2026-0045) |
+| A / Y | Shooter on at the A / Y speed, to have it at speed before the right trigger. Also picks the scoring window (A or Y) the bursts plan from and the reports teach |
+| B | Shooter off. In a burst the feed stops too, until the trigger is let go |
 | dpad up / down | All 4 pollen 50 rpm faster / slower, on top of the planned speeds (the A / Y window stays; A or Y again = back to 0) |
-| Right trigger | Shooter off: load (intake + supply). Shooter on: a burst (below). Hold it until all 4 pollen are out. Turning the shooter on while loading starts a fresh spin-up wait: the supply never feeds before the flywheel is ready. **While the left stick drives, the robot turns to the hive by itself and each pollen waits until it is aimed** ([Shooting while driving](#shooting-while-driving-23-dec-night)). In a burst the intake gives the last pollen a short push ("Intake push") |
-| Left trigger | Reverse (unjam) |
+| Left trigger | Shooter off: load (intake + supply). Shooter on (A / Y): a burst (below), and the shooter stays on. Hold it until all 4 pollen are out. Turning the shooter on while loading starts a fresh spin-up wait: the supply never feeds before the flywheel is ready. **While the left stick drives, the robot turns to the hive by itself and each pollen waits until it is aimed** ([Shooting while driving](#shooting-while-driving-23-dec-night)). In a burst the intake gives the last pollen a short push ("Intake push") |
+| Left bumper (hold) | Reverse (unjam, spit out) |
 | X | Flowers (`flower1`, `flower2`, opposite ways) up / down. Down: 0.66 for both (`FLOWER_1_DOWN`, `FLOWER_2_DOWN`; the same since the servo was fixed, 24 Dec), held. Up: 0, driven there and released after 1 s (`FLOWER_HOLD_UP` = true: held). Both go up at START, nothing moves at INIT |
 | Right stick click | Driver Station screen: short / with all details |
 | Right bumper (tap) | Auto aim on/off: turns the robot to the hive cell selected on gamepad 2 and stays on it, see [Auto aim](#auto-aim-22-dec-2026) |
@@ -60,7 +60,7 @@ one again, with nothing turned round in software. Run the Odometry Setup once af
 question ("did it go LEFT?") also checks the plugs. Shooter Bot has its own signs, tested with the old wiring: if left / right is
 now wrong there, it is `STRAFE_SIGN` in `DriverControls`.
 
-**Supply while intaking (22 Dec).** Right trigger with the shooter off: the supply no longer runs flat out but at
+**Supply while intaking (22 Dec).** Left trigger with the shooter off: the supply no longer runs flat out but at
 `SUPPLY_INTAKE_RPM` (800, half of its 1620), held by a PID on its own encoder. When a pollen brakes it, the PID adds
 power, up to full. **Shooting is unchanged: a burst feeds at full power.**
 - A fixed half power would stall there. Simulated with a pollen that takes 0.28 N·m to pull in: fixed half power
@@ -561,7 +561,7 @@ At 48 in 8 deg costs about 0.6 of the 4 pollen. The middle of the opening is wit
 
 ### Shooting while driving (23 Dec, night)
 
-Hold the right trigger while the left stick drives (shooter on, speed by distance on, position known):
+Hold the right trigger while the left stick drives (speed by distance on, position known):
 
 - **The robot turns to the hive by itself** and you keep driving. The right stick takes the turning back until the trigger is let go. Auto aim need not be on.
 - **It aims beside the hive on purpose:** a pollen flies 0.6-0.9 s and drifts along with the robot, at 30 in/s across about 18 in. The flywheel's speed counts
@@ -816,6 +816,25 @@ cases, within 0.2 %), and it predicts the team's 13 newest real bursts as well a
 and up to 0.2 s shorter; if it is about 150 rpm lower, as the new reports hint, 26 -> 48 % and 5 -> 26 % before any new report. Then only reports move it further. 318 tests.
 
 With speed by distance off, the light compares the A speed with the tables by the robot's own window (`ShotLight.setAhead`).
+
+### The shooter on one button, and new buttons (26 Dec 2026, 00:45)
+
+The team: "Change the button RT to LT, and reverse to LB. RT to one-buttoned shooter, and allow to shot 1-4 ball."
+
+| Gamepad 1 | Until now | Now |
+|---|---|---|
+| **Right trigger** (hold) | load; shooter on: a burst | **The whole shot: spins up, shoots the 1 to 4 balls that are in, goes off by itself** (long rumble: let go) |
+| **Left trigger** (hold) | reverse | load; with the shooter on (A / Y) a burst, as the right trigger did |
+| **Left bumper** (hold) | slow drive | reverse. **Slow drive is gone from TeleOp:** the logs of 24 and 25 Dec show no sign that it was used |
+
+- **How many:** hold it and everything that is in goes out. Let go earlier and it stops there, with the next ball if that one was on its way already.
+- **When is it empty?** 4 counted, or the supply ran 0.7 s without another ball (`SHOT_EMPTY_S`). In 1518 real balls the next one came within 0.41 s (99 %). Waiting for the flywheel doesn't count. It
+  goes by the flywheel's drops, not by the color sensor, which miscounts now and then. No ball at all for 1.5 s: "NO BALL CAME", off.
+- **From a standing flywheel the first ball waits about 1 s** (279 real bursts started that way: the supply ran after 1.0 s, 90 % within 1.4). **A beforehand saves that,** the right trigger then shoots at once.
+- After it the shooter is always off, so the left trigger loads. A left trigger still held then loads only after it was let go once: the gate needs the time to close.
+- Fewer than 4: nothing is adjusted or learned from it, as before.
+- The same buttons in the Shooter Test and the Color Sensor Test. Computer Drive keeps slow drive on its left bumper.
+- Simulated: 1, 2, 3 and 4 balls at 11.8, 12.6 and 13.4 V, from standing and with A before: all out, off by itself, one burst per press. 365 tests. **Not tried on the robot.**
 
 ### Battery, and why the hit rates here are too low (25 Dec 2026, 21:20)
 
@@ -2304,11 +2323,11 @@ One goBILDA RGB Indicator Light, a **servo named `rgb`**. It shows what matters 
 
 | Light | Means | Driver |
 |---|---|---|
-| **Red, flashing** | The opponent's nectar is in the robot (G408) | Left trigger: spit it out |
-| **Orange** | The supply is at full power and doesn't turn for 0.4 s: stuck (or its encoder cable is out). Not while 4 of 4 wait at the closed gate | Left trigger, then again |
+| **Red, flashing** | The opponent's nectar is in the robot (G408) | Left bumper: spit it out |
+| **Orange** | The supply is at full power and doesn't turn for 0.4 s: stuck (or its encoder cable is out). Not while 4 of 4 wait at the closed gate | Left bumper, then again |
 | **White**, a short blink | The color sensor counted a ball in | |
 | **Purple** | **4 of 4 balls**, shooter off | Drive to where it turns green |
-| **Purple / green in turn** | 4 of 4 balls, and a burst scores from here | A, then right trigger |
+| **Purple / green in turn** | 4 of 4 balls, and a burst scores from here | Right trigger |
 | **Blue** | Shooter on, right spot, the flywheel is not at its speed yet | Wait |
 | **Purple / yellow in turn** | 4 of 4 balls, and only the math says that a burst scores from here | As yellow |
 | **Green** | A burst scores from here: **the math and the camera agree** (shooter on: and the flywheel is ready) | Shoot |

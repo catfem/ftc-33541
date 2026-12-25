@@ -91,7 +91,7 @@ public class RobotConstants {
     public static boolean REVERSE_RIGHT_DRIVE = false;
 
     // ---------------------------------------------------------------- drive
-    /** Drive speed while gamepad 1 left bumper is held (slow mode, for lining up a shot). */
+    /** Computer Drive only: drive speed while gamepad 1's left bumper is held. (TeleOp's left bumper is reverse since 26 Dec 2026.) */
     public static double DRIVE_SLOW_SCALE = 0.35;
     /** Stick values smaller than this count as 0 (worn sticks don't creep the robot). */
     public static double STICK_DEADBAND   = 0.05;
@@ -298,7 +298,7 @@ public class RobotConstants {
      */
     public static double SHOT_WALK_DEG = 6, SHOT_WALK_IN = 0.5, SHOT_WALK_WAIT_S = 0.6, SHOT_WALK_ON_DEG = 9, SHOT_WALK_OVER_RPM = 40;
     /**
-     * While the right trigger is held with the shooter on and pollen are left, the left stick drives at most this fast (in/s; 0 = no
+     * While a burst is wanted and pollen are left, the left stick drives at most this fast (in/s; 0 = no
      * limit): MAX from BURST_STRONG_V up, WEAK up to BURST_WEAK_V (battery at rest). Team, 25 Dec 2026: "restrict the moving speed
      * while opening shooter". In those logs the robot drove 28-65 in/s in the bursts and the right speed changed faster than the
      * flywheel can follow. Simulated, trigger and stick together, all 4 in / burst: 13.2 V no limit 73 % 1.32 s, 26 in/s 88 % 1.09 s,
@@ -524,7 +524,7 @@ public class RobotConstants {
     /** At full power and not turning for this long (s): the light says it is stuck. */
     public static double SUPPLY_STUCK_S = 0.4;
     /**
-     * INTAKING (right trigger, shooter OFF) the supply runs slower, at this speed, held by a PID (22 Dec
+     * INTAKING (left trigger, shooter OFF) the supply runs slower, at this speed, held by a PID (22 Dec
      * 2026, team request). A pollen that brakes it gets more power, up to full. Shooting never uses this:
      * a burst feeds at SUPPLY_FEED_POWER as before. 0 = off (full power while intaking too).
      * Half of the motor's 1620 rpm. Lower = the wheels grip slower, but loading takes longer.
@@ -552,11 +552,17 @@ public class RobotConstants {
     public static double SHOOTER_RPM_STEP = 50;
 
     /**
-     * Right trigger pressed with the shooter on: wait this long (s), then the supply feeds.
+     * A burst asked for: wait this long (s), then the supply feeds.
      * Only with MODEL_CONTROL off: otherwise the burst waits until the flywheel holds pollen 1's
      * start speed instead.
      */
     public static double BURST_SPINUP_DELAY = 0.5;
+    /**
+     * The shooter on one button (OneButtonShot): the supply ran this long (s) without another ball = the robot is empty. 1518 real balls of
+     * 24 and 25 Dec: the next one came within 0.41 s of it (99 %), two took longer than 0.7 s. SHOT_NOTHING_S: no ball at all yet (the
+     * first took 1.4 s twice), or the 4th's count is not sure yet.
+     */
+    public static double SHOT_EMPTY_S = 0.7, SHOT_NOTHING_S = 1.5;
 
     /** Shooter is "ready" when within this many RPM of the target (status / rumble only). */
     public static double SHOOTER_TOLERANCE_RPM = 75;

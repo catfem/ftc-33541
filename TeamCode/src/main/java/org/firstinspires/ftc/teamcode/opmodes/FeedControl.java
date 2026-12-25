@@ -6,14 +6,21 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import org.firstinspires.ftc.teamcode.Robot;
 import org.firstinspires.ftc.teamcode.control.IntakeHold;
 import org.firstinspires.ftc.teamcode.control.IntakePush;
+import org.firstinspires.ftc.teamcode.control.OneButtonShot;
 import org.firstinspires.ftc.teamcode.control.WalkingShot;
 import org.firstinspires.ftc.teamcode.tuning.BurstController;
+
+import static org.firstinspires.ftc.teamcode.RobotConstants.SHOOTER_NEAR_RPM;
 
 /**
  * Gamepad 1 triggers -> intake + supply, then the burst controller. The same in TeleOp and in
  * the shooter test, so a test burst is exactly a match burst.
  *
- *   right trigger  shooter OFF: intake + supply forward (loading), the supply slower, its speed held by a
+ * Buttons since 26 Dec 2026 (team): what the right trigger did is on the left one, reverse on the left bumper.
+ *
+ *   right trigger  hold: ONE BUTTON for everything (OneButtonShot): shooter on, a burst of the 1 to 4 balls that are in, shooter off.
+ *                  Let go = it stops there. The left trigger, still held after it, loads only after it was let go once.
+ *   left trigger   shooter OFF: intake + supply forward (loading), the supply slower, its speed held by a
  *                  PID (SUPPLY_INTAKE_RPM). Only here: a burst feeds at full power.
  *                  shooter ON: a burst - the spin-up wait (supply off) until BurstController.startReady
  *                  (the flywheel holds the start speed; model control off: a fixed BURST_SPINUP_DELAY),
@@ -27,7 +34,7 @@ import org.firstinspires.ftc.teamcode.tuning.BurstController;
  *                  intake with it.
  *                  Shooter switched off in a burst with the trigger still held: both stop, until the
  *                  trigger is released. The flywheel still turns and the gate needs time to close.
- *   left trigger   intake + supply reverse (spit out / unjam).
+ *   left bumper    intake + supply reverse (spit out / unjam).
  *   none           both stand. Only while the robot drives with balls in and the shooter off, and one could roll out, the intake holds them (IntakeHold).
  */
 public class FeedControl {
@@ -35,10 +42,12 @@ public class FeedControl {
     private final ElapsedTime burstTimer = new ElapsedTime();
     private final IntakePush push = new IntakePush();
     private final IntakeHold hold = new IntakeHold();
+    /** The right trigger. */
+    public final OneButtonShot oneButton = new OneButtonShot();
     private final ElapsedTime clock = new ElapsedTime();
     private boolean prevShooting = false, started = false, offInBurst = false, walkWaits = false;
 
-    /** This loop: right trigger held with the shooter on. */
+    /** This loop: a burst is wanted: the right trigger, or the left one with the shooter on. */
     public boolean shooting;
     /** This loop: still in the spin-up wait. */
     public boolean spinWait;
@@ -54,13 +63,21 @@ public class FeedControl {
     public void update(Gamepad g, Robot robot, BurstController burst, WalkingShot walk, boolean waits) {
         burst.setWalking(walk != null && walk.isOn(), waits);
         walkWaits = waits;
-        boolean held = g.right_trigger > 0.2;
-        if (!held || robot.shooter.isEnabled()) offInBurst = false;
+        boolean held = g.left_trigger > 0.2;
+        boolean shoot = oneButton.update(clock.seconds(), g.right_trigger > 0.2, robot.shooter.isEnabled(), feeding && supply == 1,
+                burst.getLiveCount(), burst.getBurstsDone());
+        if (oneButton.turnsOn()) {                           // as A does
+            robot.shooter.setTargetRpm(SHOOTER_NEAR_RPM);
+            burst.setPreset(false);
+        }
+        if (oneButton.turnsOff()) robot.shooter.stop();
+        if (oneButton.isBusy()) offInBurst = held;
+        else if (!held || robot.shooter.isEnabled()) offInBurst = false;
         else if (prevShooting) offInBurst = true;            // (Auto loads right after its burst: not there)
-        update(held && !offInBurst, g.left_trigger > 0.2, robot, burst);
+        update(shoot || held && !offInBurst, g.left_bumper, robot, burst);
     }
 
-    /** The same without a gamepad (Auto): forwardHeld = right trigger, reverseHeld = left trigger. */
+    /** The same without a gamepad (Auto): forwardHeld = left trigger, reverseHeld = left bumper. */
     public void update(boolean forwardHeld, boolean reverseHeld, Robot robot, BurstController burst) {
         shooting = forwardHeld && robot.shooter.isEnabled();
         // The spin-up wait counts from when a burst is asked for: the trigger pressed with the
@@ -120,7 +137,7 @@ public class FeedControl {
         robot.intake.setPower(push.update(burstTimer.seconds(), supplyRuns, burst.getNextBall()));
     }
 
-    /** Seconds since the burst was asked for (right trigger held with the shooter on). */
+    /** Seconds since the burst was asked for (a trigger held with the shooter on). */
     public double sinceTrigger() {
         return burstTimer.seconds();
     }

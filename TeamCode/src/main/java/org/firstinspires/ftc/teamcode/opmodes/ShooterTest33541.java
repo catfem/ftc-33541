@@ -28,7 +28,8 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *                        This is what measures the motor + flywheel physics.
  *   2. HOLD              normal speed control at the A speed, 2.5 s.
  *   3. BURSTS            load pollen, hold RIGHT TRIGGER for a burst (exactly like TeleOp).
- *                        X = shooter off / on (to load), left trigger = reverse,
+ *                        It turns the shooter off after it; the next one turns it on again.
+ *                        X = shooter off / on, LEFT TRIGGER = load (shooter on: a burst), left bumper = reverse,
  *                        dpad up/down = target RPM. Shoot as many bursts as you like.
  *                        GAMEPAD 2 after each burst: report every pollen IN / LOW / HIGH
  *                        (same as TeleOp, it is learned the same way).
@@ -202,7 +203,7 @@ public class ShooterTest33541 extends LinearOpMode {
             case STEP:  return String.format(Locale.US, "STEP %d/%d  power %.2f", step + 1, STEPS.length,
                     STEPS[Math.min(step, STEPS.length - 1)][0]);
             case HOLD:  return "HOLD at the A speed";
-            case BURST: return "BURSTS: load, hold RT to shoot.  X shooter on/off.  B = DONE";
+            case BURST: return "BURSTS: LT loads, hold RT to shoot, LB reverse.  X shooter on/off.  B = DONE";
             default:    return "DONE - calibrated from this test's log";
         }
     }

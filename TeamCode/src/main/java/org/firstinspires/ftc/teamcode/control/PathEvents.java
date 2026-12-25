@@ -5,7 +5,7 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
 /**
  * What the intake, the supply and the shooter do along a path (team, 22 Dec 2026: "integrate shooter and supply event to auto").
  *
- *  - Intake on the way to a point: intake and supply load, like gamepad 1's right trigger with the shooter off, until
+ *  - Intake on the way to a point: intake and supply load, like gamepad 1's left trigger with the shooter off, until
  *    PATH_INTAKE_MORE_S after that point (after the wait there, if it waits).
  *    The color sensor (25 Dec 2026): 4 balls in = it doesn't wait there any longer. Fewer = the intake runs on while it drives, until the
  *    flywheel must start: of 3 loaded only 2 came out, 3 times of 3 on 24 Dec, the last one was still at the intake.

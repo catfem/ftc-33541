@@ -5,6 +5,13 @@ What is on the robot, what is new and waiting, what to try first, what is open. 
 [SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md) (the shooter's physics). The passdown of 21-22 Dec, with
 the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541.md`.
 
+## New buttons on gamepad 1, waiting to be installed (26 Dec, 00:45)
+
+- **Asked for by the team:** "Change the button RT to LT, and reverse to LB. RT to one-buttoned shooter, and allow to shot 1-4 ball." README "The shooter on one button".
+- **RT (hold):** spins up, shoots the 1 to 4 balls that are in, goes off by itself. **LT (hold):** load. **LB (hold):** reverse. Slow drive is gone from TeleOp.
+- **Try it first:** wheels free, hold LT and LB, look that both turn the right way. Then RT with 1, 2, 3 and 4 balls. Does it stop too early with a ball still inside? Then `SHOT_EMPTY_S` (0.7) up.
+- **Tell every driver before the next match.** The old RT habit (load) now spins the shooter up and shoots.
+
 ## The hit rates in this project are too low, and nobody knows by how much (25 Dec, 21:20)
 
 - **The team:** "some time the 4/4 is not recorded on gp2. a lot of time." Only 51 of 467 bursts have a complete report. README "Battery, and why the hit rates here are too low".
@@ -233,7 +240,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 - **In the same build: the code review's 14 fixes, and no mark mode any more.** What you notice:
   - The shooting area is always the calculated one. Gamepad 2 START does nothing now, left stick click = the other cell.
   - Assigning a gamepad (START + A / B) no longer starts the shooter or marks a pollen.
-  - B in a burst also stops the feed, until the right trigger is let go.
+  - B in a burst also stops the feed, until the trigger is let go.
   - Gamepad 1 dpad up / down now really changes the shots (before only the number on the screen).
   - The flywheel stays at pollen 4's speed while the trigger is held (before it ran up to 5000).
   - Reports from the side at the wall's distance are learned; reports without a known place, or shot with the wall's speed from elsewhere, are not
