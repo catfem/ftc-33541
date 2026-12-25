@@ -73,7 +73,7 @@ public class DistanceSpeedTest {
         assertEquals(0, d.rpm(77, 86), 0);               // 23 Dec: INIT in the middle of the field, +294 rpm for 9 bursts
         assertEquals(0, d.rpm(40, 120), 0);              // behind the cell: nothing to follow
         assertEquals(0, d.narrower(WALL, 0), 3);
-        assertTrue(d.narrower(34, 0) < -30);             // straight on and close the opening looks taller
+        for (double r = 26; r < 46; r += 2) assertEquals(0, d.narrower(r, 5), 0);   // the table says wider here, the team's reports don't
         assertTrue(d.narrower(26, 60) > 60);             // from the side its roof comes down: close in that cuts the window
         assertEquals(0, d.rpm(Double.NaN, 0), 0);
     }

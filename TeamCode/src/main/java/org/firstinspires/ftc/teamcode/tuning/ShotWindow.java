@@ -116,7 +116,11 @@ public class ShotWindow {
     private double fitLo, fitHi;
     /** Per-pollen shift (rpm added to a pollen's speed before judging it), pollen 2 = 0. */
     private final double[] fitShift = new double[4];
-    private static final double SHIFT_PRIOR = 100;       // rpm: how far a shift may go on thin data
+    /**
+     * How far a shift may go on thin data (rpm). It was 100 until 25 Dec 2026: each pollen's own shift comes from a quarter of the reports, and
+     * followed chance. The real reports fit 0 to 100 alike; on pretend robots 50 gets about 1 more pollen of 100 in.
+     */
+    private static final double SHIFT_PRIOR = 50;
     /** Share of pollen k that falls short whatever its speed. */
     private final double[] fitShort = new double[4];
     private static final double[] SHORT = {0, 0.1, 0.2, 0.3, 0.4};
@@ -358,7 +362,7 @@ public class ShotWindow {
 
         int width = (int) Math.round(SimShotDatabase.WALL_WINDOW_RPM / U), widthStep = (int) Math.max(1, Math.round(0.8 * SHOT_WIDTH_SURE_RPM / U));
         int falls = (int) Math.round(SHOT_FALLS_BACK_RPM / U);
-        int shiftStep = 3, shifts = (int) (2.5 * SHIFT_PRIOR / U / shiftStep);
+        int shiftStep = 2, shifts = (int) (2.5 * SHIFT_PRIOR / U / shiftStep);
         int first = minIn - width - 3 * widthStep, last = maxIn + 3 * widthStep;
         int from = first - shifts * shiftStep, n = last + width + 3 * widthStep + shifts * shiftStep - from + 1;
         double[][][] low = new double[4][SOFT.length][n], high = new double[4][SOFT.length][n];

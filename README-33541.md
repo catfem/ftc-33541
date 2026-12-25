@@ -817,6 +817,48 @@ and up to 0.2 s shorter; if it is about 150 rpm lower, as the new reports hint, 
 
 With speed by distance off, the light compares the A speed with the tables by the robot's own window (`ShotLight.setAhead`).
 
+### What the math says about the misses (25 Dec 2026, 20:30): the aim is nearly right, the scatter is the limit
+
+The team: "math algorithms to perfect the robot". All 199 pollen reported on 24 and 25 Dec (51 bursts, 65 % in, 11 bursts with 4 of 4), each with
+what the robot measured when it left, fitted with one model: a target, a scatter, and pollen that hit the top edge and fall back.
+
+**1. The scatter.** Pollen that leave with the same speed from the same place land as if their speed differed by **98 rpm** (72 to 124). The target
+is only about +-117 rpm (92 to 142). So even a perfect aim gets about **75 % per pollen (67 to 84), and 4 of 4 in about 3 of 10 bursts.** What less scatter
+would bring, with the same aim:
+
+| Scatter | Per pollen | 4 of 4 |
+|---|---|---|
+| **98 rpm (now)** | **73 %** | **28 %** |
+| 80 | 81 % | 43 % |
+| 65 | 88 % | 59 % |
+| 50 | 93 % | 75 % |
+| 35 | 96 % | 86 % |
+
+**2. Nothing the robot measures explains it.** Tried one by one: how much speed the pollen took, the battery, the gap to the one before, how long it
+waited, climbing or holding, motor power, intake, turning, the angle, the sideways aim (177 of 199 left aimed within 1 in), the camera's distance, the time of day, the
+burst number. None is clear (a few would look a little better by chance alone; "driving" is one single burst). So no formula can take
+it out: it happens between the roller and the hive. Section 17 of SHOOTER-MATH had the same rest unexplained on 19 Dec, and names grip as the only cause big enough. **What finds
+it: the slow-motion video.** Same speed, same place, 10 pollen: does the launch angle differ, or the speed, or does it slip?
+
+**3. The aims the robot has now** get about 70 % (62 to 79) of the possible 75 %. Two things in the learning followed chance, changed:
+
+| | Before | Now | Real reports, one burst left out and foretold (ln, higher is better) |
+|---|---|---|---|
+| Target closer in | up to 70 rpm wider on each side, from the physics table | as wide as at the wall; from the side still narrower | places -114.6 -> -111.9 |
+| How far the 4 pollen may differ on thin data | +-100 rpm | +-50 rpm | wall -97.1 -> -97.2, the same |
+
+The four aims of one burst now differ by about 15 rpm instead of 40; at the wall they are 5 to 20 rpm lower (pollen 3 9 higher), at 30 in 9 to 37 higher. The robot's own learning code on 18
+pretend robots per case: **about 1 pollen more of 100 goes in**, at once and after 20 to 40 reported bursts; after a big change (new grip) it is 2 to 3 of 100
+behind for the first 5 to 10 reported bursts. That is small, and other settings (reach, memory, how sure the table is) didn't win more. The learning is at its end.
+
+**4. The waits are right.** With the measured scatter in the simulator (`-Dsigma=98 -Dlo=4180 -Dhi=4414`; 675 bursts each at 48 in): never giving up a hit for time 73 % and 1.19 s,
+**now 72 % and 1.16 s**, giving up 10 % 69 % and 1.12 s. Not changed.
+
+**5. The simulator was too kind.** Until today it scattered 60 rpm on a target of +-200: 97 % of the bursts 4 of 4, on the field it was 22 %. With the numbers above it
+says 73 % per pollen and 30 % 4 of 4. **Every "95 %" further down in this file comes from the kind one.**
+
+359 tests. The changes are simulated and checked against old reports, not tried on the robot.
+
 ### Consistent learning: saved, calmer, and a report in one press (25 Dec 2026, 18:30)
 
 The team: "make it consistent learning". Looked at in all logs since 22 Dec and by replaying every report:

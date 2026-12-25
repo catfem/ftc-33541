@@ -716,6 +716,10 @@ work is therefore: more μ·N at the roller (squeeze held at 0.2 in, a stiffer b
 grippier surface) and a longer contact path, so every pollen rolls before it leaves. Raising μ·N
 until the exit speed stops changing (§13: μ·N ≈ 10 N at L 30 mm) would remove it, if grip is the cause.
 
+**Again on 25 Dec** (aluminium robot, 199 reported pollen, exits measured): σ = 98 rpm (72 to 124), target ±117 rpm (92 to 142), 4 % random
+landings assumed. Common to a whole burst: 60 rpm fits about as well as 0 (1 in ln), so it is not known which part belongs to the burst. None of 27 measured
+quantities explains it (best: 3.3 in ln, one single burst). P(IN) at the best aim = 0.96·[1 − 2Φ(−117/σ)] + 0.013 ≈ 0.75.
+
 ---
 
 ## 18. Statistics of the tests

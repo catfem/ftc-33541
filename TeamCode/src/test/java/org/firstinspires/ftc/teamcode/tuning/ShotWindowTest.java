@@ -70,8 +70,8 @@ public class ShotWindowTest {
         w.start();
         assertEquals(120, w.count("A"));
         assertEquals(120, w.ownCount("A"));
-        assertEquals(4109, w.lo("A"), 15);                   // as in the logs of that day, replayed
-        assertEquals(4510, w.hi("A"), 15);
+        assertEquals(4091, w.lo("A"), 15);                   // the logs of that day, replayed (4109-4510 with SHIFT_PRIOR 100)
+        assertEquals(4490, w.hi("A"), 15);
         w.learn("A", new int[]{ShotWindow.IN, ShotWindow.IN, ShotWindow.IN, ShotWindow.LOW}, new double[]{4380, 4350, 4340, 4300}, 1);
         assertEquals(120, w.ownCount("A"));                  // the oldest go
         RobotConstants.SHOT_WINDOW_BUILD = "dec19b";

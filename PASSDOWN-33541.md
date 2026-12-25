@@ -5,7 +5,15 @@ What is on the robot, what is new and waiting, what to try first, what is open. 
 [SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md) (the shooter's physics). The passdown of 21-22 Dec, with
 the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541.md`.
 
-## New, waiting to be installed: consistent learning
+## The most important number: the scatter (25 Dec, 20:30)
+
+- **Asked for by the team:** "math algorithms to perfect the robot". README "What the math says about the misses".
+- **199 reported pollen:** equal shots land as if their speed differed by 98 rpm, on a target of +-117. A perfect aim would get about 75 % per pollen, 4 of 4 in 3 of 10 bursts. The robot's aims now get about 70 %. **More code can win at most about 5 of 100 pollen; half the scatter would win 20.**
+- **Nothing the robot measures explains the scatter.** Next step is not code: slow-motion video of 10 equal shots (angle, speed, slipping?).
+- **Don't trust the older "95 %" numbers:** that simulator scattered 60 rpm. Use `-Dsigma=98 -Dlo=4180 -Dhi=4414`.
+- **Changed, waiting to be installed:** closer in the target counts as wide as at the wall, and the 4 aims of a burst stay closer together. About 1 pollen of 100 more, simulated.
+
+## Also waiting to be installed: consistent learning
 
 - **Asked for by the team:** "make it consistent learning". README "Consistent learning".
 - **Gamepad 2: all 4 in = only the right bumper,** one press. 53 of 496 bursts had a report until now. The screen says "Learned from 3 of 11 bursts". Report the misses too, or it never hears that it shoots too low.

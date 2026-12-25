@@ -107,12 +107,13 @@ public class DistanceSpeed {
     }
 
     /**
-     * How much farther in than at the wall each edge of that window is (rpm; less than 0: it is wider). The opening is a house
-     * with a sloped roof: from the side it looks narrower and its roof comes down.
+     * How much farther in than at the wall each edge of that window is (rpm). The opening is a house with a sloped roof: from
+     * the side it looks narrower and its roof comes down. Closer in the table says it is wider (50 to 70 rpm each edge at 30 in), but the
+     * team's 199 reported pollen of 24 and 25 Dec don't: "as wide as at the wall" foretells them better (by 3 to 4 in ln). So never less than 0.
      */
     public double narrower(double range, double bearing) {
         double f = inFront(range, bearing);
-        return f <= 0 ? 0 : f * (table(SimShotDatabase.LOWEST, range, bearing) - table(SimShotDatabase.HIGHEST, range, bearing)) / 2;
+        return f <= 0 ? 0 : Math.max(0, f * (table(SimShotDatabase.LOWEST, range, bearing) - table(SimShotDatabase.HIGHEST, range, bearing)) / 2);
     }
 
     private static double inFront(double range, double bearing) {

@@ -878,7 +878,7 @@ Also: `back`, `model`, `load`
 
 #### ShotWindow
 
-THE ONE LEARNER of the robot. [tuning/ShotWindow.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java), 730 lines.
+THE ONE LEARNER of the robot. [tuning/ShotWindow.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java), 734 lines.
 
 Uses: [`SafeFile`](#safefile)  
 Used by: [`BurstController`](#burstcontroller), [`DistanceSpeed`](#distancespeed), [`DrivingSpeed`](#drivingspeed)
@@ -886,39 +886,39 @@ Used by: [`BurstController`](#burstcontroller), [`DistanceSpeed`](#distancespeed
 | Function | What it does | Called from |
 |---|---|---|
 | [`Plan(speeds, lo, hi, w, tag, narrower)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L98) | speeds[k] = each pollen's planned speed (speeds[0] = the start speed). | itself |
-| [`copy()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L130) | The same reports, burst shape and fit: a new report is learned and fitted on a copy, beside the drive loop. | BurstController |
-| [`prepare(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L147) | Does the slow part now (the first lo(), hi() or plan after a report does it otherwise). | BurstController |
-| [`learn(tag, status, exits, counts)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L193) | Learns from ONE reported burst: status = IN / LOW / HIGH per pollen (Integer.MIN_VALUE = not reported), exits = detected speed of pollen 1-4 (NaN = not seen), counts = how much it says about the wall (1 = shot there). | BurstController |
-| [`changed(tag, status, exits, narrower)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L210) | Did the shot itself change before this burst (a new grip layer, tightened screws)? | BurstController |
-| [`fade(tag, share)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L226) | The reports so far were shot like today's only by this share: they count that much less from now on. | BurstController |
-| [`learnShape(exits)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L245) | Learns the burst shape from one burst's detected speeds. | itself |
-| [`known(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L268) | True when there is at least one IN for this preset. | BurstController, itself |
-| [`lo(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L275) | Lower edge (pollen 2 speed; pollen k: minus shift(k)): 50% chance of LOW (vs IN). | BurstController, itself |
-| [`hi(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L278) | Upper edge (pollen 2 speed; pollen k: minus shift(k)): 50% chance of HIGH (vs IN). | BurstController, itself |
-| [`chanceIn(tag, rpm, pos)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L286) | Chance that pollen `pos` (0-3; -1 = like pollen 2) leaving at this speed goes IN | itself |
-| [`chance(tag, status, rpm, pos, narrower)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L297) | Chance that a pollen leaving at this speed is reported LOW / IN / HIGH, with the window's edges this much farther in. | DistanceSpeed, DrivingSpeed, itself |
-| [`seen(p, stray)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L308) | What the reports see of a chance | itself |
-| [`shift(tag, k)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L312) | rpm added to pollen k's speed before it is judged against the window (pollen 2 = 0). | BurstController |
-| [`shortShare(tag, k)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L319) | Share of pollen k that falls short whatever its speed. |  |
-| [`fit(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L339) | The window from the reports: not the one that fits best (two dozen reports more or less move its edges by 100 rpm), but the average of all that could be true, each as likely as it makes the reports (Bayes). | itself |
-| [`far(shift)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L430) | Prior of a shift (in U): pollen 2, the reference, has none. | itself |
-| [`plan(tag, topRpm)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L438) | Start speed for pollen 1 with the MOST POLLEN EXPECTED IN (sum of each pollen's chance, each with its own shift), up to what the motor can reach now (topRpm, battery). | BurstController |
-| [`planPerPollen(tag, maxStart, maxRest, topRpm, tau, feedTop, feedS, narrower)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L466) | PER-POLLEN plan (RobotConstants.BURST_PER_POLLEN): every pollen gets ITS OWN speed, at most maxStart for pollen 1 and maxRest for pollen 2-4 (what the flywheel can reach in time). | BurstController |
-| [`seconds(v, topRpm, tau, feedTop, lost)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L527) | The time (s) the flywheel needs between the pollen of a burst with these speeds, as planPerPollen counts it. | itself |
-| [`path(ln, start, end, weight)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L543) | The 4 speeds with the highest  ln(chance that all 4 go in) - weight x seconds. | itself |
-| [`bestSpeed(tag, k, maxRpm)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L572) | Pollen k's best speed: the middle of the plateau of its highest chance IN, at most maxRpm. | itself |
-| [`count(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L591) | Reported pollen the window uses for this preset: the analyzed base + the team's own. |  |
-| [`newest(n)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L598) | The speeds of the last n reported pollen. | BurstController |
-| [`ownCount(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L605) | The team's own reported pollen since this build's file started (without the base). | BurstController |
-| [`fileName()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L626) | Each build's own window file: 33541_shooter_window_<RobotConstants.SHOT_WINDOW_BUILD>.txt (19 Dec build: 33541_shooter_window_dec19.txt; the old 33541_shooter_window.txt is not read). | itself |
-| [`start()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L699) | This build has no file yet, or an empty one: the corrected reports are its first ones. | itself |
-| [`read(t)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L707) | "4618I0*0.71": a pollen 1 that went in at 4618 rpm, and counts 0.71 (without a number: all of it). | itself |
+| [`copy()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L134) | The same reports, burst shape and fit: a new report is learned and fitted on a copy, beside the drive loop. | BurstController |
+| [`prepare(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L151) | Does the slow part now (the first lo(), hi() or plan after a report does it otherwise). | BurstController |
+| [`learn(tag, status, exits, counts)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L197) | Learns from ONE reported burst: status = IN / LOW / HIGH per pollen (Integer.MIN_VALUE = not reported), exits = detected speed of pollen 1-4 (NaN = not seen), counts = how much it says about the wall (1 = shot there). | BurstController |
+| [`changed(tag, status, exits, narrower)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L214) | Did the shot itself change before this burst (a new grip layer, tightened screws)? | BurstController |
+| [`fade(tag, share)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L230) | The reports so far were shot like today's only by this share: they count that much less from now on. | BurstController |
+| [`learnShape(exits)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L249) | Learns the burst shape from one burst's detected speeds. | itself |
+| [`known(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L272) | True when there is at least one IN for this preset. | BurstController, itself |
+| [`lo(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L279) | Lower edge (pollen 2 speed; pollen k: minus shift(k)): 50% chance of LOW (vs IN). | BurstController, itself |
+| [`hi(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L282) | Upper edge (pollen 2 speed; pollen k: minus shift(k)): 50% chance of HIGH (vs IN). | BurstController, itself |
+| [`chanceIn(tag, rpm, pos)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L290) | Chance that pollen `pos` (0-3; -1 = like pollen 2) leaving at this speed goes IN | itself |
+| [`chance(tag, status, rpm, pos, narrower)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L301) | Chance that a pollen leaving at this speed is reported LOW / IN / HIGH, with the window's edges this much farther in. | DistanceSpeed, DrivingSpeed, itself |
+| [`seen(p, stray)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L312) | What the reports see of a chance | itself |
+| [`shift(tag, k)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L316) | rpm added to pollen k's speed before it is judged against the window (pollen 2 = 0). | BurstController |
+| [`shortShare(tag, k)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L323) | Share of pollen k that falls short whatever its speed. |  |
+| [`fit(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L343) | The window from the reports: not the one that fits best (two dozen reports more or less move its edges by 100 rpm), but the average of all that could be true, each as likely as it makes the reports (Bayes). | itself |
+| [`far(shift)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L434) | Prior of a shift (in U): pollen 2, the reference, has none. | itself |
+| [`plan(tag, topRpm)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L442) | Start speed for pollen 1 with the MOST POLLEN EXPECTED IN (sum of each pollen's chance, each with its own shift), up to what the motor can reach now (topRpm, battery). | BurstController |
+| [`planPerPollen(tag, maxStart, maxRest, topRpm, tau, feedTop, feedS, narrower)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L470) | PER-POLLEN plan (RobotConstants.BURST_PER_POLLEN): every pollen gets ITS OWN speed, at most maxStart for pollen 1 and maxRest for pollen 2-4 (what the flywheel can reach in time). | BurstController |
+| [`seconds(v, topRpm, tau, feedTop, lost)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L531) | The time (s) the flywheel needs between the pollen of a burst with these speeds, as planPerPollen counts it. | itself |
+| [`path(ln, start, end, weight)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L547) | The 4 speeds with the highest  ln(chance that all 4 go in) - weight x seconds. | itself |
+| [`bestSpeed(tag, k, maxRpm)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L576) | Pollen k's best speed: the middle of the plateau of its highest chance IN, at most maxRpm. | itself |
+| [`count(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L595) | Reported pollen the window uses for this preset: the analyzed base + the team's own. |  |
+| [`newest(n)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L602) | The speeds of the last n reported pollen. | BurstController |
+| [`ownCount(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L609) | The team's own reported pollen since this build's file started (without the base). | BurstController |
+| [`fileName()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L630) | Each build's own window file: 33541_shooter_window_<RobotConstants.SHOT_WINDOW_BUILD>.txt (19 Dec build: 33541_shooter_window_dec19.txt; the old 33541_shooter_window.txt is not read). | itself |
+| [`start()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L703) | This build has no file yet, or an empty one: the corrected reports are its first ones. | itself |
+| [`read(t)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L711) | "4618I0*0.71": a pollen 1 that went in at 4618 rpm, and counts 0.71 (without a number: all of it). | itself |
 
 Also: `Obs`, `seed`, `trim`, `shiftOf`, `sig`, `at`, `clip`, `offset`, `all`, `file`, `load`, `save`
 
 #### DistanceSpeed
 
-How much faster (+) or slower (-) the flywheel must turn from a spot than with the robot's back against the wall, straight at the hive. [subsystems/DistanceSpeed.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java), 332 lines.
+How much faster (+) or slower (-) the flywheel must turn from a spot than with the robot's back against the wall, straight at the hive. [subsystems/DistanceSpeed.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java), 333 lines.
 
 Uses: [`SafeFile`](#safefile), [`ShotWindow`](#shotwindow)  
 Used by: [`BurstController`](#burstcontroller), [`DrivingSpeed`](#drivingspeed), [`ShotLight`](#shotlight)
@@ -930,20 +930,20 @@ Used by: [`BurstController`](#burstcontroller), [`DrivingSpeed`](#drivingspeed),
 | [`canScore(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L89) | Could a burst go in from here at all? | BurstController, DrivingSpeed, ShotLight |
 | [`rpm(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L97) | Rpm to add to the wall's speeds here: how far the middle of the window that scores has moved, plus what the reports taught. | BurstController, DrivingSpeed |
 | [`added(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L103) | What the table alone adds here. | itself |
-| [`narrower(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L113) | How much farther in than at the wall each edge of that window is (rpm; less than 0: it is wider). | BurstController, DrivingSpeed, itself |
-| [`learned(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L131) | The reports' part here. | itself |
-| [`learn(range, bearing, codes, exits)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L140) | One report of a burst shot from here | BurstController |
-| [`fade(range, bearing, share, changed)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L152) | The shot changed (ShotWindow.changed: this sure) before a burst from here: the older reports from around here count less, and as much of all the others as a shot from here is like one from the wall (share), where it changed for all. | BurstController |
-| [`copy()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L161) | The same reports and corrections, to learn on beside the drive loop. | BurstController |
-| [`take(learner)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L169) | The drive loop takes over what the learner worked out. | BurstController |
-| [`fit(window)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L172) | Works out every place's correction again, against this scoring window (A). | BurstController |
-| [`ownMove(range, bearing, says)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L200) | How far this place moves by its own reports, as far as those from around it agree. | itself |
-| [`likely(range, bearing, says, closer)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L206) | The most likely correction here (its mean), by all reports from around here; closer = 2: from half as far around. | itself |
-| [`unsure(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L227) | How far the table may be off here (rpm, one sigma): next to nothing where the scoring window was learned. | itself |
-| [`read(line)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L255) | One line of the file: a reported pollen. | itself |
-| [`text()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L271) | The file's text: every reported pollen with the speed it really left with. | itself |
-| [`start()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L297) | There is no file yet, or an empty one: the reports so far. | itself |
-| [`save()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L323) | Beside the drive loop: a slow write must not hold it up. | BurstController |
+| [`narrower(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L114) | How much farther in than at the wall each edge of that window is (rpm). | BurstController, DrivingSpeed, itself |
+| [`learned(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L132) | The reports' part here. | itself |
+| [`learn(range, bearing, codes, exits)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L141) | One report of a burst shot from here | BurstController |
+| [`fade(range, bearing, share, changed)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L153) | The shot changed (ShotWindow.changed: this sure) before a burst from here: the older reports from around here count less, and as much of all the others as a shot from here is like one from the wall (share), where it changed for all. | BurstController |
+| [`copy()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L162) | The same reports and corrections, to learn on beside the drive loop. | BurstController |
+| [`take(learner)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L170) | The drive loop takes over what the learner worked out. | BurstController |
+| [`fit(window)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L173) | Works out every place's correction again, against this scoring window (A). | BurstController |
+| [`ownMove(range, bearing, says)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L201) | How far this place moves by its own reports, as far as those from around it agree. | itself |
+| [`likely(range, bearing, says, closer)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L207) | The most likely correction here (its mean), by all reports from around here; closer = 2: from half as far around. | itself |
+| [`unsure(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L228) | How far the table may be off here (rpm, one sigma): next to nothing where the scoring window was learned. | itself |
+| [`read(line)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L256) | One line of the file: a reported pollen. | itself |
+| [`text()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L272) | The file's text: every reported pollen with the speed it really left with. | itself |
+| [`start()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L298) | There is no file yet, or an empty one: the reports so far. | itself |
+| [`save()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L324) | Beside the drive loop: a slow write must not hold it up. | BurstController |
 
 Also: `Shot`, `near`, `tableRpm`, `inFront`, `table`, `samePlace`, `clamp`, `addedBefore`, `file`, `load`
 
