@@ -17,7 +17,8 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *   strength  how hard the motor really pushes, as a share of the calibrated model (rubbing, a warm motor, an old
  *             calibration). Learned while the flywheel climbs or holds without pollen, so before the first shot too.
  *   extra     per pollen 2-4: it left more than ADJUST_SHORT_RPM below its aim again and again although the numbers
- *             above are right: its supply waits until the flywheel would be this much (rpm) further.
+ *             above are right: its supply waits until the flywheel would be this much (rpm) further. Less than 0: it leaves above its
+ *             aim, so its supply starts that much earlier (from ADJUST_EARLY_RPM on; as many then leave above the aim as below it).
  *
  * It can't see where a pollen lands: the scoring window and the aims are still learned only from gamepad 2 reports (an aim
  * only drops when the flywheel can't reach it). The supply still runs at full power; only when it lets a pollen go changes.
@@ -40,7 +41,7 @@ public class AutoAdjust {
     public static void forget() { kept = new AutoAdjust(); }
 
     private double takes = POLLEN_TAKES_RPM, strength = 1;
-    private final double[] extra = new double[N];
+    private final double[] extra = {0, -ADJUST_EARLY_RPM, -ADJUST_EARLY_RPM, -ADJUST_EARLY_RPM};
     private double lostSum = 0, pushSum = 0, prevT = -1, prevRpm = 0, freeSince = -1;
 
     /** What one pollen takes from the flywheel now (rpm). */
@@ -90,8 +91,9 @@ public class AutoAdjust {
     /** Pollen k (0-3), let go by the supply when its speed was right, left at exit instead of aim. */
     public void left(int k, double aim, double exit) {
         if (k < 1 || k >= N || Double.isNaN(aim + exit)) return;
-        // Up quickly, down slowly: it settles where about one pollen in four is still that short.
-        extra[k] = Range.clip(extra[k] + (exit < aim - ADJUST_SHORT_RPM ? ADJUST_UP_RPM : -ADJUST_DOWN_RPM), 0, ADJUST_EXTRA_MAX);
+        // Up quickly, down slowly: it settles where about one pollen in four is still that short. Below 0 as many above the aim as below it.
+        double by = exit < aim - ADJUST_SHORT_RPM ? ADJUST_UP_RPM : extra[k] > 0 ? -ADJUST_DOWN_RPM : ADJUST_DOWN_RPM * Math.signum(aim - exit);
+        extra[k] = Range.clip(extra[k] + by, -ADJUST_EARLY_MAX, ADJUST_EXTRA_MAX);
     }
 
     /** What the pollen taught so far, to go back to (the motor's strength is measured between the bursts). */
@@ -107,7 +109,7 @@ public class AutoAdjust {
     /** One line for the Driver Station. */
     public String describe() {
         if (!AUTO_ADJUST) return "AUTO ADJUST off";
-        return String.format(Locale.US, "AUTO ADJUST: a pollen takes %.0f rpm (normal %.0f) | flywheel push %.0f%%%s | pollen 2-4 wait for +%.0f +%.0f +%.0f rpm",
+        return String.format(Locale.US, "AUTO ADJUST: a pollen takes %.0f rpm (normal %.0f) | flywheel push %.0f%%%s | pollen 2-4 wait for %+.0f %+.0f %+.0f rpm",
                 takes, POLLEN_TAKES_RPM, 100 * strength, isWeak() ? " !! WEAK: rubbing, hot motor?" : "", extra[1], extra[2], extra[3]);
     }
 

@@ -263,6 +263,55 @@ public class BallCounterTest {
         assertTrue("standing because nothing pulls says nothing", !sim.counter.isFull());
     }
 
+    /** Driving with the intake only holding the balls: what comes into view is one of them, not a new one. */
+    @Test
+    public void aBallThatComesIntoViewWhileDrivingIsNotANewOne() {
+        Sim sim = sim(YELLOW, YELLOW, YELLOW);
+        sim.run(0.8, 40);
+        assertEquals(3, sim.counter.size());
+        sim.counter.setKeeping(true);
+        sim.readMs = COLOR_KEEP_PERIOD_S * 1000;
+        sim.run(0.5, 0);
+        sim.balls = new Rolling[]{new Rolling(3)};
+        while (sim.balls[0].x > 0.3) sim.run(0.005, -15);
+        sim.run(0.5, 0);
+        sim.run(0.5, 20);
+        assertEquals("rolled back in", 3, sim.counter.size());
+        sim.counter.setKeeping(false);
+        sim.readMs = COLOR_PERIOD_S * 1000;
+        sim.balls = new Rolling[]{new Rolling(-5)};
+        sim.run(0.3, 40);
+        assertEquals("loading again: the 4th", 4, sim.counter.size());
+    }
+
+    @Test
+    public void the4thOneThatIsLostOnTheWayIsNotCountedAnyLonger() {
+        for (int seed = 0; seed < 40; seed++) for (boolean lost : new boolean[]{false, true}) {
+            Sim sim = new Sim(seed);
+            sim.balls = new Rolling[4];
+            for (int k = 0; k < 4; k++) {
+                sim.balls[k] = new Rolling(-5 - 6 * k);
+                sim.balls[k].stop = 2.9 * (3 - k);
+            }
+            sim.run(1.6, 40);
+            assertEquals("4 of 4 FULL", sim.counter.toString());
+            sim.direction = 0;
+            sim.run(0.5, 0);
+            sim.direction = 1;
+            sim.counter.setKeeping(true);
+            sim.readMs = COLOR_KEEP_PERIOD_S * 1000;
+            sim.balls[3].wobble = 0.5;
+            sim.run(3, 20);
+            assertEquals("held", "4 of 4 FULL", sim.counter.toString());
+            sim.balls = new Rolling[]{sim.balls[3]};             // only the last one rolls
+            while (sim.balls[0].x > -4) sim.run(0.005, -30);
+            assertEquals("not given up yet", 4, sim.counter.size());
+            if (lost) sim.balls = new Rolling[0];
+            sim.run(1, 20);
+            assertEquals(lost ? "3 of 4" : "4 of 4 FULL", sim.counter.toString());
+        }
+    }
+
     /** Every reading of a Color Sensor Test on the robot, played back; the count and "F" for full at these times (s). */
     static String replay(String log, double... at) throws Exception {
         BallCounter counter = new BallCounter();

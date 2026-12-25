@@ -13,6 +13,7 @@ import org.firstinspires.ftc.teamcode.web.FieldStart;
 import org.junit.Before;
 import org.junit.Test;
 
+import org.firstinspires.ftc.teamcode.RobotConstants;
 import java.io.File;
 import java.nio.file.Files;
 import java.util.regex.Matcher;
@@ -28,6 +29,9 @@ public class FieldFixTest {
         FieldFix.forgetLearned();
         CameraSim.stuckShare = CameraSim.coverShare = 0;
     }
+
+    /** The camera as it stood on 23 Dec 2026, for real(): 2.4 in too far, turned by 2.5 deg, 0.7 in too low. */
+    private static void cameraOf23Dec() { FieldFix.setLearned(2.4, Math.toRadians(-2.5), -0.7); }
 
     /** The real camera, 23 Dec 2026, middle of 40 pictures: {id, ahead, left, up} in metres from the robot's turning point. */
     private static HiveTags real() {
@@ -92,6 +96,7 @@ public class FieldFixTest {
 
     @Test
     public void atTheWallTheDistanceStaysTheTunedOne() {
+        cameraOf23Dec();
         FieldFix fix = new FieldFix();
         HiveTags tags = real();
         for (int i = 0; i < 60; i++) fix.picture(tags, 0, 0, 0, true);
@@ -193,18 +198,35 @@ public class FieldFixTest {
     public void theCamerasOwnErrorIsLearnedOnlyAtTheWall() {
         CameraSim s = putDown(1, 3, 0);
         double reads = FieldFix.getTooFar();
-        assertEquals(2.4, reads, 1);
+        assertEquals(RobotConstants.LL_READS_FAR_IN, reads, 0.3);
         assertNotNull(FieldFix.takeLearned());
         for (int i = 0; i < 60; i++) s.step(0, 0, 0);
         assertEquals(reads, FieldFix.getTooFar(), 0);
         assertNull("nothing new to save", FieldFix.takeLearned());
-        s = putDown(1, 1, 0);
-        for (int i = 0; i < 60; i++) s.step(0, 0, 0);
-        assertEquals("a little off the wall: a little", reads - 0.1, FieldFix.getTooFar(), 0.06);
-        FieldFix.setLearned(reads - 3, 0, FieldFix.takeLearned()[2]);                                // from a sloppy first time
-        s = new CameraSim(1);
-        for (int i = 0; i < 60; i++) s.step(0, 0, 0);
-        assertEquals("it can't stand in the wall", reads, FieldFix.getTooFar(), 0.2);
+    }
+
+    /**
+     * The same robot at the wall read 0.7 to 2.7 in too far, start by start (23 to 25 Dec 2026). Until 25 Dec a reading further away counted fully
+     * and a nearer one by a tenth: the number only grew, to 3.5 in, and it thought it stood that much nearer to the hive.
+     */
+    @Test
+    public void manyStartsDoNotPushTheCamerasErrorAway() {
+        for (double real : new double[]{0.3, 1, 1.9}) for (int seed = 0; seed < 5; seed++) {
+            FieldFix.forgetLearned();
+            java.util.Random random = new java.util.Random(seed);
+            double sum = 0, most = 0;
+            for (int k = 0; k < 40; k++) {
+                CameraSim s = new CameraSim(100 * seed + k);
+                double more = real - 1 + 0.8 * random.nextGaussian();                 // and 0.3 in higher for every inch, as at those starts
+                s.pitchOff = 1.4 + 0.36 * more;
+                s.scale = 1 + 0.015 * more;
+                for (int i = 0; i < 40; i++) s.step(0, 0, 0);
+                if (k >= 10) sum += FieldFix.getTooFar() / 30;
+                most = Math.max(most, FieldFix.getTooFar());
+            }
+            assertEquals("seed " + seed, real, sum, 0.5);
+            assertTrue(real + " in: " + most, most <= RobotConstants.LL_READS_FAR_IN + RobotConstants.LL_LEARN_IN);
+        }
     }
 
     @Test
@@ -267,7 +289,7 @@ public class FieldFixTest {
     public void aFlippedTagIsLeftOut() {
         double[][] seen = {{31, 53.39, 1.93, 49.21}, {32, 53.66, -3.70, 49.49}, {30, 52.48, 5.63, 48.43}, {33, 53.46, -7.48, 49.37}};
         for (int wrong = 0; wrong < 4; wrong++) for (double by : new double[]{-0.2, -0.1, -0.06, 0.06, 0.1, 0.2}) {
-            FieldFix.forgetLearned();
+            cameraOf23Dec();
             FieldFix fix = new FieldFix();
             for (int i = 0; i < 60; i++) fix.picture(real(), 0, 0, 0, true);
             double x = fix.getX(), y = fix.getY(), rot = fix.getRot();
@@ -286,6 +308,7 @@ public class FieldFixTest {
 
     @Test
     public void twoTagsThatDisagreeDoNotCount() {
+        cameraOf23Dec();
         FieldFix fix = new FieldFix();
         for (int i = 0; i < 60; i++) fix.picture(real(), 0, 0, 0, true);
         for (double by : new double[]{0, 0.05}) {

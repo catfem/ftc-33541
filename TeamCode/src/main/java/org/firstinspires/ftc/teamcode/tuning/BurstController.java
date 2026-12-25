@@ -589,6 +589,9 @@ public class BurstController {
                 k == 0 || ranS < INTAKE_PUSH_S ? INTAKE_PUSH_POWER : 0)[1] - (k == 0 ? 0 : adjust.getExtra(k));
     }
 
+    /** Too fast on arrival? What the flywheel gains while it still climbs (AutoAdjust, extra below 0) it doesn't gain when it holds its speed. */
+    private double whenHolding(double at, int k) { return at + Math.min(0, adjust.getExtra(k)); }
+
     /** The flywheel goes this far for pollen k: what scores as well, and as far as its supply waits for (AutoAdjust, "extra"). */
     private double goal(int k) { return Math.max(most[k], aims[k] + adjust.getExtra(k)); }
 
@@ -769,7 +772,7 @@ public class BurstController {
 
         // Driving, and the driver turned round or stopped: the pollen on its way waits again.
         if (walking && perPollen() && burstActive && released && hits >= 1 && hits < N
-                && (walkWaits || speedOnArrival(now, rpm, voltage, model, hits) > aims[hits] + 2 * SHOT_WALK_OVER_RPM)) {
+                && (walkWaits || whenHolding(speedOnArrival(now, rpm, voltage, model, hits), hits) > aims[hits] + 2 * SHOT_WALK_OVER_RPM)) {
             released = false;
             holdSince = now;
         }
@@ -780,7 +783,7 @@ public class BurstController {
             double at = speedOnArrival(now, rpm, voltage, model, hits);
             boolean settled = now - lastHit >= POLLEN_DROP_S;
             if (walkWaits) holdSince = now;                  // turning to the hive is not waiting for the speed
-            rightSpeed = !walkWaits && at >= aim - POLLEN_TOL_RPM && at <= (walking ? aim + SHOT_WALK_OVER_RPM : Math.max(most[hits], aim + POLLEN_OVER_RPM));
+            rightSpeed = !walkWaits && at >= aim - POLLEN_TOL_RPM && whenHolding(at, hits) <= (walking ? aim + SHOT_WALK_OVER_RPM : Math.max(most[hits], aim + POLLEN_OVER_RPM));
             if (rightSpeed || settled && !walkWaits && (now - holdSince >= POLLEN_WAIT_MAX_S || stuckBelow(aim))) {
                 released = true;
                 waitMs[hits] = 1000 * (now - holdSince);

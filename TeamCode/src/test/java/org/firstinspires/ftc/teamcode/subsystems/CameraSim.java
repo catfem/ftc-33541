@@ -9,7 +9,7 @@ import java.util.Random;
 /**
  * The robot drives about the field, its pods count a little wrong, and the camera sees the hive's tags now and then: does HiveTags +
  * FieldFix know the distance and the direction to the hive? Like the real camera on 23 Dec 2026 (187 pictures, standing):
- *  - it reads 2.4 in too far and 0.7 in too low from the wall: pitch 1.8 deg off and distances 2 % too long do that;
+ *  - it reads 1.0 in too far and 1.2 in too low from the wall (25 Dec; 23 Dec 2.4 and 0.7): pitch 1.4 deg off does that;
  *  - each picture's place is good to 0.15 in, its HEADING is not: it wandered from -7 to +3.6 deg within 15 s, each value for seconds
  *    (the tags' distances wander against each other, WANDER_IN), so averaging doesn't help.
  * The rest is assumed: those errors differ a little from robot to robot, the camera is turned by 1 deg, the pods count 2 % too far, 1 in a slip,
@@ -55,8 +55,8 @@ class CameraSim {
     CameraSim(long seed) {
         random = new Random(seed);
         faults = new Random(seed * 13 + 5);
-        pitchOff = 1.8 + 0.4 * random.nextGaussian();
-        scale = 1.02 + 0.005 * random.nextGaussian();
+        pitchOff = 1.4 + 0.4 * random.nextGaussian();
+        scale = 1 + 0.005 * random.nextGaussian();
         for (int id = HiveTags.FIRST; id <= HiveTags.LAST; id++) wander[id] = WANDER_IN * random.nextGaussian();
         yawOff = random.nextGaussian();
         podStretch = 1.02 + 0.01 * random.nextGaussian();

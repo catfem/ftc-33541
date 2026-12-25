@@ -28,14 +28,14 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * place more than its own (LIMIT). Left and right of the
  * cell are the same shot. A place never moves the wall's speeds; near the wall the report teaches the scoring window too
  * (wallShare), because what changed there (a new grip layer) changed the shot everywhere.
- * Saved in FIRST/settings/33541_shot_places.txt. Nothing is learned without a report.
+ * Saved in FIRST/settings/ (FILE_NAME); until there is a file, START_REPORTS count. Nothing is learned without a report.
  *
  * Range (in) from the robot centre to the middle of the raised cell's opening; bearing (deg) from
  * the way the opening faces.
  */
 public class DistanceSpeed {
 
-    public static final String FILE_NAME = "33541_shot_places.txt";
+    public static final String FILE_NAME = "33541_shot_places_dec25b.txt";
     private static final double NODE_R0 = 24, NODE_STEP = 4, NODE_DEG = 15;
     private static final int NODES = 13, ANGLES = 5;     // 24-72 in, 0-60 deg to either side
     private static final double REACH_IN = 6, REACH_DEG = 25;
@@ -277,6 +277,35 @@ public class DistanceSpeed {
         return sb.toString();
     }
 
+    /**
+     * The team's reports of 25 Dec 2026 from places off the wall, "38.2,12,0.69:4237I0,4325L1" = 38.2 in, 12 deg, how much they still count: pollen
+     * 1 at 4237 rpm IN, pollen 2 at 4325 LOW. From the logs, with 2.5 in more than the robot wrote down then: its camera error was that much off
+     * (LL_LEARN_SHARE). The old file (33541_shot_places.txt) has the wrong distances and stays on the hub unused.
+     */
+    static final String START_REPORTS = ""
+            + "48.9,17,0.42:4237I0,4325L1,4329L2,4407L3 48.2,13,0.49:4176L0,4255L1,4192H2,4223H3 48.2,15,0.51:4180I0,4249I1,4215I2,4200I3 "
+            + "42.4,8,0.45:4178I0,4175I1,4169I2,4198L3 52.0,14,0.67:4319I0,4305I1,4317I2,4255I3 29.1,6,0.52:4249H0,4248I1,4256H2,4243I3 "
+            + "34.8,14,0.46:4072H0,3969I1,4054I2,3890L3 44.2,7,0.52:4159I0,4188I1,4169I2,4025L3 45.3,3,0.56:4213I0,4197I1,4184I2,4235I3 "
+            + "39.8,3,0.50:4123I0,4129I1,4112L2,4164L3 40.0,2,0.52:4128I0,4129I1,4095I2,4110I3 42.2,2,0.56:4158I0,4179L1,4122I2,4118I3 "
+            + "29.7,8,0.61:4189H0,4265H1,4245L2,4268L3 39.0,11,0.62:4118I0,4117L1,4125I2,4147I3 45.4,3,0.71:4243I0,4254I1,4240I2,4228I3 "
+            + "32.4,13,0.72:4020L0,4051L1,3661L2,4024L3 39.9,19,0.70:4128L0,4146I1,4132I2,4166I3 44.2,18,0.75:4205H0,4222I1,4225I2,4235L3 "
+            + "35.2,5,0.74:4114I0,4101I1,4106H2,4062I3 43.4,1,0.76:4203I0,4206I1,4182I2,4186I3 40.4,10,0.78:4148I0,4156I1,4153I2,4165I3 "
+            + "42.8,9,0.82:4170I0,4176L1,4176I2,4160L3 42.8,5,0.85:4175I0,4198I1,4193I2,4196L3 36.9,9,0.85:4079I0,4135I1,4117I2,4137I3 "
+            + "31.4,14,0.91:4084I0,4119I1,4124I2,4115H3 44.1,18,0.91:4216I0,4219L1,4203I2,4221I3 41.3,8,0.92:4174I0,4178L1,4173I2,4169I3 "
+            + "39.8,3,0.94:4147L0,4158I1,4170I2,4167I3 36.0,8,0.97:4095I0,4125I1,4124I2,4124L3 50.0,9,1.00:4242I0,4274L1,4119I2,4133L3 ";
+
+    /** There is no file yet: the reports so far. */
+    void start() {
+        for (String burst : START_REPORTS.trim().split("\\s+")) {
+            String[] p = burst.split("[,:]");
+            for (int i = 3; i < p.length; i++) {
+                int n = p[i].length();
+                char s = p[i].charAt(n - 2);
+                read("exit " + p[0] + " " + p[1] + (s == 'I' ? " IN " : s == 'L' ? " LOW " : " HIGH ") + p[i].substring(0, n - 2) + " " + p[i].charAt(n - 1) + " " + p[2]);
+            }
+        }
+    }
+
     private static File file() {
         return AppUtil.getInstance().getSettingsFile(FILE_NAME);
     }
@@ -285,8 +314,8 @@ public class DistanceSpeed {
         if (!ShooterGainStore.persist) return;
         try {
             File f = file();
-            if (!f.exists()) return;
-            for (String line : ReadWriteFile.readFile(f).split("\n")) read(line);
+            if (!f.exists()) start();
+            else for (String line : ReadWriteFile.readFile(f).split("\n")) read(line);
         } catch (RuntimeException ignored) {
             // corrupt file: what was read, or the table alone
         }

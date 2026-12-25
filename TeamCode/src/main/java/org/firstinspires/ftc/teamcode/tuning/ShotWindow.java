@@ -675,21 +675,25 @@ public class ShotWindow {
     }
 
     /**
-     * The team's last 30 reported bursts of 19-24 Dec 2026 with the speeds the pollen REALLY had, worked out again from the shooter
-     * logs. What the robot had noted (window file dec19b) was wrong by more than 60 rpm, or missing, for one pollen in five: a jump
-     * of the reading counted as a pollen, one pollen as two, the highest reading taken for the speed. The build START_BUILD starts
-     * from these like from its own reports: new ones push them out, a changed shot fades them.
+     * The wall's window of 25 Dec 2026, 08:00: the team's last 30 reported bursts from there (24 and 25 Dec), "4324I0*0.71" = pollen 1, 4324 rpm,
+     * IN, and how much it still counts. Learned again from the logs in the order they were reported, because the robot had them wrong: its
+     * camera error was 2.5 in off (LL_LEARN_SHARE), so every burst looked that much nearer to the hive than it was shot, and it forgot too fast
+     * (CHANGE_CHANCE). The build START_BUILD starts from these like from its own reports: new ones push them out, a changed shot fades them.
      */
     static final String START_REPORTS = ""
-            + "4350L3 4349I0 4276I1 4201I2 4302L3 4379I0 4309I1 4298L2 4420I3 4375L0 4321L1 4221L2 4354L3 4372I0 4317I1 4283I2 "
-            + "4402H3 4359I0 4241L1 4273I2 4341I3 4354I0 4313I1 4289I2 4356H0 4307I1 4159I2 4321L3 4344I0 4292I1 4266L2 4330I3 "
-            + "4366I0 4327I1 4259I2 4323I3 4346I0 4322I1 4222I2 4362L3 4348L0 4272L1 4203L2 4313I3 4375I0 4310I1 4301L2 4321I3 "
-            + "4386I0 4338I1 4291I2 4326I3 4368I0 4321I1 4219I2 4447I3 4383I0 4265I1 4319I2 4379I3 4392I0 4287L1 4125L2 4411I3 "
-            + "4368I0 4317I1 4281I2 4391I3 4364I0 4340I1 4401L2 4388L3 4363I0 4326I1 4375I2 4385I3 4371I0 4248I1 4310H2 4341L3 "
-            + "4359I0 4290I1 4260I2 4402L3 4387I0 4290I1 4377I2 4382L3 4363H0 4361I1 4291I2 4363L3 4367I0 4316I1 4271I2 4415I3 "
-            + "4374H0 4208H1 4381I2 4390I3 4324I0 4247I1 4414I2 4173L3 4328I0 4318I1 4129I2 4397L3 4268H0 4287I1 4306I2 4283L3 "
-            + "4237I0 4226L1 4247L2 4017I3 4257H0 4258I1 4263I2 4243H3 ";
-    static final String START_BUILD = "dec25";
+            + "4374H0*0.45 4208H1*0.45 4381I2*0.45 4390I3*0.45 4324I0*0.45 4247I1*0.45 4414I2*0.45 4173L3*0.45 4328I0*0.45 4318I1*0.45 "
+            + "4129I2*0.45 4397L3*0.45 4268H0*0.45 4287I1*0.45 4306I2*0.45 4283L3*0.45 4237I0*0.45 4226L1*0.45 4247L2*0.45 4017I3*0.45 "
+            + "4257H0*0.45 4258I1*0.45 4263I2*0.45 4243H3*0.45 4234I0*0.38 4322L1*0.38 4326L2*0.38 4404L3*0.38 4248I0*0.46 4269I1*0.46 "
+            + "4340L2*0.46 4371I3*0.46 4266I0*0.48 4340L1*0.48 4318H2*0.48 4369H3*0.48 4169L0*0.49 4248L1*0.49 4185H2*0.49 4216H3*0.49 "
+            + "4150I0*0.49 4219I1*0.49 4185I2*0.49 4170I3*0.49 4248I0*0.55 4262I1*0.55 4262I2*0.55 4259I3*0.55 4254I0*0.59 4297L1*0.59 "
+            + "4261I2*0.59 4260L3*0.59 4286L0*0.60 4318I1*0.60 4295I2*0.60 4324H3*0.60 4260I0*0.60 4317I1*0.60 4298I2*0.60 4345I3*0.60 "
+            + "4319I0*0.40 4316I1*0.40 4310I2*0.40 4339L3*0.40 4278I0*0.49 4264I1*0.49 4276I2*0.49 4214I3*0.49 4281I0*0.54 4310I1*0.54 "
+            + "4291I2*0.54 4147L3*0.54 4298I0*0.63 4282I1*0.63 4269I2*0.63 4320I3*0.63 4302I0*0.44 4323L1*0.44 4266I2*0.44 4262I3*0.44 "
+            + "4261L0*0.74 4283I1*0.74 4275L2*0.74 4284L3*0.74 4283I0*0.81 4322I1*0.81 4291L2*0.81 4302I3*0.81 4313I0*0.75 4324I1*0.75 "
+            + "4310I2*0.75 4298I3*0.75 4290H0*0.53 4307I1*0.53 4310I2*0.53 4320L3*0.53 4305I0*0.63 4308I1*0.63 4284I2*0.63 4288I3*0.63 "
+            + "4282I0*0.88 4292I1*0.88 4292I2*0.88 4296L3*0.88 4278I0*0.57 4284L1*0.57 4284I2*0.57 4268L3*0.57 4280I0*0.61 4303I1*0.61 "
+            + "4298I2*0.61 4301L3*0.61 4302I0*0.59 4305L1*0.59 4289I2*0.59 4307I3*0.59 4216I0*0.90 4248L1*0.90 4093I2*0.90 4107L3*0.90 ";
+    static final String START_BUILD = "dec25b";
 
     /** This build has no file yet: the corrected reports are its first ones. */
     void start() {
@@ -699,11 +703,12 @@ public class ShotWindow {
         fitTag = null;
     }
 
-    /** "4618I0": a pollen 1 that went in at 4618 rpm. */
+    /** "4618I0*0.71": a pollen 1 that went in at 4618 rpm, and counts 0.71 (without a number: all of it). */
     private static Obs read(String t) {
-        int n = t.length();
+        if (t.indexOf('*') < 0) t += "*1";
+        int n = t.indexOf('*');
         char s = t.charAt(n - 2);
-        return new Obs("A", s == 'I' ? IN : s == 'L' ? LOW : HIGH, Double.parseDouble(t.substring(0, n - 2)), t.charAt(n - 1) - '0', 1);
+        return new Obs("A", s == 'I' ? IN : s == 'L' ? LOW : HIGH, Double.parseDouble(t.substring(0, n - 2)), t.charAt(n - 1) - '0', Double.parseDouble(t.substring(n + 1)));
     }
 
     /** Plain java.io read (the PC simulation has no Android time library for ReadWriteFile). */
