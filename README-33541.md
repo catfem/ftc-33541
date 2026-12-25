@@ -817,6 +817,31 @@ and up to 0.2 s shorter; if it is about 150 rpm lower, as the new reports hint, 
 
 With speed by distance off, the light compares the A speed with the tables by the robot's own window (`ShotLight.setAhead`).
 
+### The light says when the battery is nearly empty; what the run of 12:30 shows (25 Dec 2026, 13:00)
+
+The team: "its voltage too low, the battery signal rgb doesn't flash". Read: the logs of 25 Dec 12:29-12:50 (one "Tip + garden + park", one TeleOp of 20 min with 30 bursts,
+6 of them reported), with the build of 12:15.
+
+**The battery sign**
+
+- It only meant "the flywheel can't reach the speed for a burst" (~11.4 V at rest). In this run the battery went from 12.5 to 12.0 V at rest: the flywheel still got there, so the light stayed quiet.
+- **Now it looks at the battery itself** (`subsystems/BatteryWatch`): below **12.2 V at rest** (`BATTERY_LOW_V`) the light flashes red / orange for 1 s every 4 s, before START too.
+  In between it shows its usual color, and while the shooter is on only that. The Driver Station says "BATTERY NEARLY EMPTY". All the time red / orange = too weak for a burst, as before.
+- "At rest" = no motor has run for 0.8 s, and three readings. Every battery sags while the robot drives, a full one too.
+- Replayed on the 30 longer logs of 23-25 Dec: this run would have been told from minute 13 on, before all 6 reported bursts. The runs that ended at 12.3 V or more stay quiet; it comes on
+  once per run and doesn't flicker. No motor does anything different. 348 tests. Not tried on the robot.
+
+**The rest of that run**
+
+- **The Pinpoint went silent at 19:28 min**, as pollen 1 of burst 30 left, and never answered again (26 s, to STOP): no position, no auto aim, no speed by distance, light yellow blinking. The color
+  sensor on another I2C port still worked, so it is most likely the Pinpoint's plug or cable, like on 22 Dec. Once in 90 logs of 23-25 Dec. The battery gave 10.4-12.0 V at that moment.
+- **14 of 24 reported pollen in** (6 LOW, 4 HIGH). A miss didn't leave with another speed than a hit: all fully reported bursts of 25 Dec, speed less aim: IN +8, LOW +6, HIGH +17 rpm.
+  So the flywheel holds its speed; the pollen fly differently at the same speed.
+- One burst from 39 in was HIGH four times, where the same speeds had been IN before. The robot then aimed 40-60 rpm lower between 32 and 40 in, and the next three reported bursts had 5 LOW and no HIGH. More
+  reports move it back; a separate fit of all reports can't tell yet which is right (+-40 rpm).
+- Bursts: 4th pollen out 1.08 s after the trigger (median of 28), first to 4th 0.89 s.
+- The Auto: no pollen came in at the garden, the color sensor saw none. It drove in as at 12:17, when 3 came in: probably no pollen lay there.
+
 ### Auto didn't get all the balls: more push, into the corner, and again (25 Dec 2026, 12:40)
 
 The team: "garden need just a little bit more push, and flower need to push harder into it too, just a little", "auto doesn't really intake all the balls", and "there's an example of good garden intake, the tip and garden and park auto".
@@ -2083,7 +2108,8 @@ One goBILDA RGB Indicator Light, a **servo named `rgb`**. It shows what matters 
 | **Green** | A burst scores from here: **the math and the camera agree** (shooter on: and the flywheel is ready) | Shoot |
 | **Yellow** | Only the math says so. The camera doesn't confirm the place | Your decision. Let the camera see the hive's tags |
 | **Red** | No burst scores from here (the Driver Station says why) | Drive |
-| **Red / orange in turn** | **The battery is empty**: no burst scores from here, and not at the wall either (below ~11.4 V at rest) | Charge it |
+| **Red / orange, 1 s every 4 s** | **The battery is nearly empty** (below 12.2 V at rest, `BATTERY_LOW_V`). Before START too; not while the shooter is on | Put in a full one |
+| **Red / orange all the time** | **The battery is empty**: no burst scores from here, and not at the wall either (below ~11.4 V at rest) | Put in a full one |
 | **Yellow, blinking** | It doesn't know: no position, or no good spot at this speed | See the Driver Station |
 
 - **Green needs the camera since 24 Dec** (`SHOT_LIGHT_NEEDS_CAMERA`): it must have been sure where the robot is within the last 2 s (`LL_AGREE_S`), at most 4 in from

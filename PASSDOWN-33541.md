@@ -5,7 +5,14 @@ What is on the robot, what is new and waiting, what to try first, what is open. 
 [SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md) (the shooter's physics). The passdown of 21-22 Dec, with
 the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541.md`.
 
-## New, waiting to be installed: Auto gets the corner pollen, and tries again
+## New, waiting to be installed: the light says when the battery is nearly empty
+
+- **Asked for by the team:** "its voltage too low, the battery signal rgb doesn't flash". README "The light says when the battery is nearly empty".
+- **Now:** below 12.2 V at rest the light flashes red / orange for 1 s every 4 s, before START too, and the Driver Station says it. Before it only came at ~11.4 V. Replayed on 30 logs, 348 tests, not tried on the robot.
+- **Check the Pinpoint's plug and cable at both ends.** On 25 Dec 12:50 it went silent in the middle of a burst and never came back; on 22 Dec its cable failed now and then. Without it: no position, no auto aim, no speed by distance (light yellow, blinking).
+- **Next reports with a full battery:** one burst from 39 in, HIGH four times, made the robot aim 40-60 rpm lower from 32 to 40 in; the next three had 5 LOW. 3-4 reported bursts from there tell which is right.
+
+## Also waiting to be installed: Auto gets the corner pollen, and tries again
 
 - **Asked for by the team:** "garden need just a little bit more push, and flower need to push harder", "auto doesn't really intake all the balls". README "Auto didn't get all the balls".
 - **Why:** at the garden the last pollen lies in the corner, and the intake didn't reach that far. At the flower steady pushing got 1 in 4 s; the drivers let go in between.
@@ -16,7 +23,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 ## On the robot since 25 Dec 12:15: Auto pushes until it touches
 
 - **It ran 25 Dec 12:16-12:23** (one full Auto, one TeleOp of 5 min, no reports): it touches and pushes at both places, the ghost ball is gone. Garden 3 of 4, flower 1.
-
+- **And 12:29-12:50** (one Auto, one TeleOp of 20 min, 6 reports): 14 of 24 in, battery at 12.0 V at the end, Pinpoint silent for the last 26 s.
 - **Asked for by the team:** "auto now goes too soft on some position, not achieving it". README "Auto stopped short of the wall: it pushes now".
 - **Why:** the build of 11:36 knows its position 2-3 in better. The old one loaded well only because it ran into the wall by mistake. The new one stopped 1.4-2 in short of it, motors off: 0, 2 and 3 pollen at the garden, 1, 3 and 0 at the flower.
 - **Now** it drives on until it touches and keeps pushing while it loads (power 0.5 at a wall, 0.3 at a flower, at most 4 in past the point). No auto gets slower.

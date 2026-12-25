@@ -1,6 +1,6 @@
 # Code map: FTC 33541
 
-What the robot can do (43 things), and how the code behind it is connected: 91 classes, 1193 functions, 2248 calls.
+What the robot can do (44 things), and how the code behind it is connected: 92 classes, 1202 functions, 2264 calls.
 The calls are read from the compiled code, the descriptions from the comments in it. **Don't edit this file:** `python tools/codemap/codemap.py` writes it.
 
 To click through it: open [`tools/codemap/code-map.html`](tools/codemap/code-map.html) in a browser (works without internet).
@@ -56,6 +56,7 @@ To click through it: open [`tools/codemap/code-map.html`](tools/codemap/code-map
 | **Last pollen push** | By itself, in a burst | A short push of the intake brings the last pollen into the line. | `FeedControl.pushIntake` → `IntakePush.update` |
 | **Keeping pollen in** | By itself, while driving with the shooter off | The intake turns slowly inwards while the last pollen could roll out: braking, backing up, turning, driving sideways. | `FeedControl.update` → `IntakeHold.update` → `IntakeHold.rollsOut` → `BallCounter.watchKept` |
 | **Counting** | By itself | The color sensor counts pollen and nectar. Three blips at 4 balls, a long rumble for the opponent's nectar. | `BallSensor.update` → `BallSensor.read` → `BallCounter.update` → `BallCounter.closest` → `Robot.hasWrongNectar` |
+| **Battery warning** | By itself | Below 12.2 V at rest the light flashes red and orange for a second now and then, before START too. | `BatteryWatch.load` → `BatteryWatch.reading` → `BatteryWatch.isLow` → `StatusLight.setBatteryLow` → `StatusLight.withBattery` |
 | **Stuck supply** | By itself | The light turns orange when the supply gets power but does not turn. | `Supply.isStuck` → `Robot.showLight` → `StatusLight.choose` |
 | **Flower arms** | GP1 X: up / down | Two servos turn opposite ways. Down is held, up is let go. | `Flowers.toggle` → `Flowers.update` |
 
@@ -135,12 +136,13 @@ flowchart LR
   g5 -->|39| g2
   g0 -->|35| g5
   g1 -->|33| g2
+  g0 -->|28| g10
   g8 -->|26| g0
-  g0 -->|26| g10
   g7 -->|23| g6
   g0 -->|22| g7
   g8 -->|18| g3
   g10 -->|17| g4
+  g10 -->|14| g5
   g3 -->|14| g4
   g10 -->|11| g2
   g10 -->|10| g3
@@ -159,7 +161,7 @@ Chosen on the Driver Station.
 
 #### TeleOp33541
 
-**"33541 TeleOp"** on the Driver Station. FTC 33541 TeleOp - mecanum drive + intake / supply / shooter. [opmodes/TeleOp33541.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/TeleOp33541.java), 413 lines.
+**"33541 TeleOp"** on the Driver Station. FTC 33541 TeleOp - mecanum drive + intake / supply / shooter. [opmodes/TeleOp33541.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/TeleOp33541.java), 414 lines.
 
 Uses: [`BallGate`](#ballgate), [`BallReport`](#ballreport), [`BallSensor`](#ballsensor), [`BurstController`](#burstcontroller), [`DriveAssist`](#driveassist), [`Drivetrain`](#drivetrain), [`FeedControl`](#feedcontrol), [`FieldView`](#fieldview), [`Flowers`](#flowers), [`FlywheelModel`](#flywheelmodel), [`Intake`](#intake), [`Localizer`](#localizer), [`PollenLog`](#pollenlog), [`Robot`](#robot), [`Shooter`](#shooter), [`ShooterGainStore`](#shootergainstore), [`ShooterLog`](#shooterlog), [`ShotLight`](#shotlight), [`StatusLight`](#statuslight), [`Supply`](#supply), [`WalkingShot`](#walkingshot)  
 
@@ -1160,18 +1162,33 @@ Functions: `rows`
 
 #### StatusLight
 
-The goBILDA RGB Indicator Light: a servo named "rgb" (SHOT_LIGHT_NAME). [subsystems/StatusLight.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/StatusLight.java), 136 lines.
+The goBILDA RGB Indicator Light: a servo named "rgb" (SHOT_LIGHT_NAME). [subsystems/StatusLight.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/StatusLight.java), 150 lines.
 
 Used by: [`Auto33541`](#auto33541), [`RgbTest33541`](#rgbtest33541), [`Robot`](#robot), [`ShooterTest33541`](#shootertest33541), [`TeleOp33541`](#teleop33541)
 
 | Function | What it does | Called from |
 |---|---|---|
 | [`describe()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/StatusLight.java#L41) | For the Driver Station | Auto33541, RgbTest33541, TeleOp33541 |
-| [`update(shot, balls, wrong, shooterOn, atSpeed, stuck)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/StatusLight.java#L65) | Every loop. shot    SHOOT, MATH_ONLY, NO_SHOT, LOW_BATTERY, UNKNOWN or OFF: what the place and the battery say (ShotLight.getSign) wrong   the opponent's nectar is in the robot atSpeed the flywheel is ready, or a burst runs | Robot |
-| [`position(sign, t)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/StatusLight.java#L85) | The servo position now: the second color every other LIGHT_BLINK_S. | RgbTest33541, itself |
-| [`breatheUntilStart(opMode)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/StatusLight.java#L106) | Waits for START like waitForStart(), the light breathing through all its colors: red to violet and back in LIGHT_BREATH_S. | Auto33541, ShooterTest33541, TeleOp33541 |
+| [`update(shot, balls, wrong, shooterOn, atSpeed, stuck)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/StatusLight.java#L66) | Every loop. shot    SHOOT, MATH_ONLY, NO_SHOT, LOW_BATTERY, UNKNOWN or OFF: what the place and the battery say (ShotLight.getSign) wrong   the opponent's nectar is in the robot atSpeed the flywheel is ready, or a burst runs | Robot |
+| [`setBatteryLow(low)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/StatusLight.java#L75) | The battery is nearly empty (BatteryWatch): the light says so now and then, from INIT on. | Robot |
+| [`withBattery(sign, low, t)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/StatusLight.java#L78) | A nearly empty battery shows for LIGHT_BATTERY_S every LIGHT_BATTERY_EVERY_S; in between the driver sees the usual sign. | itself |
+| [`position(sign, t)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/StatusLight.java#L97) | The servo position now: the second color every other LIGHT_BLINK_S. | RgbTest33541, itself |
+| [`breatheUntilStart(opMode)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/StatusLight.java#L118) | Waits for START like waitForStart(), the light breathing through all its colors: red to violet and back in LIGHT_BREATH_S. | Auto33541, ShooterTest33541, TeleOp33541 |
 
-Also: `Sign`, `choose`, `breath`, `set`, `isAvailable`, `getSign`
+Also: `Sign`, `batteryTurn`, `choose`, `breath`, `set`, `isAvailable`, `getSign`
+
+#### BatteryWatch
+
+Is the battery nearly empty? [subsystems/BatteryWatch.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/BatteryWatch.java), 48 lines.
+
+Used by: [`Robot`](#robot)
+
+| Function | What it does | Called from |
+|---|---|---|
+| [`load(t, amps)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/BatteryWatch.java#L25) | Every loop: the time (s) and what the motors take now (A). | Robot |
+| [`reading(t, volts)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/BatteryWatch.java#L33) | Every reading of the battery (V), after load(). | Robot |
+| [`isLow()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/BatteryWatch.java#L44) | Put in a full one. | Robot |
+| [`getRest()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/BatteryWatch.java#L46) | What it gave when nothing ran, the last time (V), NaN = not seen yet. | Robot |
 
 ### Paths
 
@@ -1713,26 +1730,27 @@ The robot and its numbers.
 
 #### Robot
 
-FTC 33541 robot: mecanum drive + intake + supply + PIDF flywheel shooter + localization. [Robot.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/Robot.java), 167 lines.
+FTC 33541 robot: mecanum drive + intake + supply + PIDF flywheel shooter + localization. [Robot.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/Robot.java), 181 lines.
 
-Uses: [`BallGate`](#ballgate), [`BallSensor`](#ballsensor), [`CalibrationStore`](#calibrationstore), [`Drivetrain`](#drivetrain), [`FeedMotor`](#feedmotor), [`Flowers`](#flowers), [`Intake`](#intake), [`Localizer`](#localizer), [`Shooter`](#shooter), [`ShotLight`](#shotlight), [`StatusLight`](#statuslight), [`Supply`](#supply)  
+Uses: [`BallGate`](#ballgate), [`BallSensor`](#ballsensor), [`BatteryWatch`](#batterywatch), [`CalibrationStore`](#calibrationstore), [`Drivetrain`](#drivetrain), [`FeedMotor`](#feedmotor), [`Flowers`](#flowers), [`Intake`](#intake), [`Localizer`](#localizer), [`Shooter`](#shooter), [`ShotLight`](#shotlight), [`StatusLight`](#statuslight), [`Supply`](#supply)  
 Used by: [`Auto33541`](#auto33541), [`FeedControl`](#feedcontrol), [`ShooterTest33541`](#shootertest33541), [`TeleOp33541`](#teleop33541)
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`look()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/Robot.java#L86) | Between INIT and START: reads the position and the battery (once a second), moves nothing. | Auto33541, TeleOp33541 |
-| [`update()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/Robot.java#L96) | Call exactly once at the top of every loop. | Auto33541, ShooterTest33541, TeleOp33541 |
-| [`showLight(atSpeed)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/Robot.java#L133) | Every loop, after shotLight.update(): the light's color for what matters most now. atSpeed: the flywheel is ready, or a burst runs. | Auto33541, TeleOp33541 |
-| [`hasWrongNectar()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/Robot.java#L138) | The opponent's nectar is in the robot (G408). | TeleOp33541, itself |
-| [`getVoltage()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/Robot.java#L153) | Battery volts this loop (last reading, corrected for current changes since). | Auto33541, FeedControl, ShooterTest33541, TeleOp33541 |
-| [`getVoltageRead()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/Robot.java#L158) | The last real battery reading. | Auto33541, TeleOp33541 |
-| [`getKnownAmps()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/Robot.java#L163) | Battery current the robot can see: drive (from odometry) + flywheel, A. | Auto33541, TeleOp33541 |
+| [`look()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/Robot.java#L88) | Between INIT and START: reads the position and the battery (once a second), moves nothing. | Auto33541, TeleOp33541 |
+| [`update()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/Robot.java#L103) | Call exactly once at the top of every loop. | Auto33541, ShooterTest33541, TeleOp33541 |
+| [`showLight(atSpeed)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/Robot.java#L142) | Every loop, after shotLight.update(): the light's color for what matters most now. atSpeed: the flywheel is ready, or a burst runs. | Auto33541, TeleOp33541 |
+| [`hasWrongNectar()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/Robot.java#L148) | The opponent's nectar is in the robot (G408). | TeleOp33541, itself |
+| [`getVoltage()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/Robot.java#L163) | Battery volts this loop (last reading, corrected for current changes since). | Auto33541, FeedControl, ShooterTest33541, TeleOp33541 |
+| [`isBatteryLow()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/Robot.java#L168) | Nearly empty (BatteryWatch), and what it gives at rest (V, NaN = not seen yet). | TeleOp33541 |
+| [`getVoltageRead()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/Robot.java#L172) | The last real battery reading. | Auto33541, TeleOp33541 |
+| [`getKnownAmps()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/Robot.java#L177) | Battery current the robot can see: drive (from odometry) + flywheel, A. | Auto33541, TeleOp33541 |
 
-Also: `stopAll`
+Also: `stopAll`, `getRestVoltage`
 
 #### RobotConstants
 
-FTC 33541 - every hardware name and tuning number lives here. [RobotConstants.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/RobotConstants.java), 1018 lines.
+FTC 33541 - every hardware name and tuning number lives here. [RobotConstants.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/RobotConstants.java), 1026 lines.
 
 
 ### Old Shooter Bot
