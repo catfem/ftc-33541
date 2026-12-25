@@ -5,7 +5,15 @@ What is on the robot, what is new and waiting, what to try first, what is open. 
 [SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md) (the shooter's physics). The passdown of 21-22 Dec, with
 the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541.md`.
 
-## The most important number: the scatter (25 Dec, 20:30)
+## The hit rates in this project are too low, and nobody knows by how much (25 Dec, 21:20)
+
+- **The team:** "some time the 4/4 is not recorded on gp2. a lot of time." Only 51 of 467 bursts have a complete report. README "Battery, and why the hit rates here are too low".
+- **So "4 of 4 in 1 of 4 bursts" is the lowest it can be.** Were good bursts reported a fifth as often, it is 6 of 10. The best speed is the same either way.
+- **What is needed most: one run in which EVERY burst gets its report,** 20 or more. All 4 in = only RB, with the new build. Without it nobody can say how far 95 % is.
+- **Fixed, waiting to be installed:** a press right after the last pollen is kept for that burst. The one-press report built this afternoon would have given it to the burst before.
+- **Battery:** full = a burst in 0.66 s, nearly empty = 1.38 s. No clear difference in the hits.
+
+## The scatter (25 Dec, 18:15; read the part above first)
 
 - **Asked for by the team:** "math algorithms to perfect the robot". README "What the math says about the misses".
 - **199 reported pollen:** equal shots land as if their speed differed by 98 rpm, on a target of +-117. A perfect aim would get about 75 % per pollen, 4 of 4 in 3 of 10 bursts. The robot's aims now get about 70 %. **More code can win at most about 5 of 100 pollen; half the scatter would win 20.**

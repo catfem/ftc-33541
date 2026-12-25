@@ -1,6 +1,6 @@
 # Code map: FTC 33541
 
-What the robot can do (44 things), and how the code behind it is connected: 93 classes, 1217 functions, 2307 calls.
+What the robot can do (44 things), and how the code behind it is connected: 93 classes, 1218 functions, 2309 calls.
 The calls are read from the compiled code, the descriptions from the comments in it. **Don't edit this file:** `python tools/codemap/codemap.py` writes it.
 
 To click through it: open [`tools/codemap/code-map.html`](tools/codemap/code-map.html) in a browser (works without internet).
@@ -656,7 +656,7 @@ Also: `stopBoth`, `pushIntake`
 
 #### BurstController
 
-One burst of 4 pollen, and the gamepad 2 reports that teach it. [tuning/BurstController.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java), 1398 lines.
+One burst of 4 pollen, and the gamepad 2 reports that teach it. [tuning/BurstController.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java), 1400 lines.
 
 Uses: [`AutoAdjust`](#autoadjust), [`DistanceSpeed`](#distancespeed), [`DrivingSpeed`](#drivingspeed), [`FeedMotor`](#feedmotor), [`FlywheelModel`](#flywheelmodel), [`PollenDetector`](#pollendetector), [`PollenLog`](#pollenlog), [`Shooter`](#shooter), [`ShooterGainStore`](#shootergainstore), [`ShotWindow`](#shotwindow)  
 Used by: [`Auto33541`](#auto33541), [`BallReport`](#ballreport), [`FeedControl`](#feedcontrol), [`ShooterTest33541`](#shootertest33541), [`TeleOp33541`](#teleop33541)
@@ -718,21 +718,22 @@ Used by: [`Auto33541`](#auto33541), [`BallReport`](#ballreport), [`FeedControl`]
 | [`tagFor(target)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1233) | Window: the A / Y button pressed (setPreset); none pressed | itself |
 | [`describeWindow(target)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1241) | One-line summary of the window and its plan, for the init screen. | TeleOp33541 |
 | [`getAdjust()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1333) | What the shooter adjusted by itself (AutoAdjust). |  |
-| [`getLearnedReports()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1337) | How many of this run's bursts have taught something: reported, and not undone. | BallReport |
-| [`isLastFull()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1339) | The last burst was all 4 pollen: only such a one teaches. | BallReport |
-| [`getLogBurst()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1341) | Burst number for the log while its supply is still running, else 0. | Auto33541, ShooterTest33541, TeleOp33541 |
-| [`getLastExit()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1343) | RPM right before the last pollen hit (its exit speed). | Auto33541, ShooterTest33541, TeleOp33541 |
-| [`getLastExits()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1345) | The speeds of the last finished burst, and the last four the window has learned (tests). |  |
-| [`getLastHitGapMs()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1348) | ms between the last detected pollen and the one before it (pollen 1: since the supply started). | Auto33541, ShooterTest33541, TeleOp33541 |
-| [`getAims()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1350) | The last burst's planned speed per pollen (rpm, as the robot sees it; NaN without a window). |  |
-| [`getLastWaitMs()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1352) | The last finished burst: ms the supply held each pollen (NaN: not held / pollen 1). |  |
-| [`getCurrentAim()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1354) | Planned speed for the next pollen, NaN when not planning. | Auto33541, ShooterTest33541, TeleOp33541 |
-| [`aheadOfTables()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1359) | How much higher this robot's window at the wall lies than the one of the preset tables (rpm; 0 while it knows none). | Auto33541, TeleOp33541 |
-| [`getShotStartRpm(target)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1364) | Preview A before spin-up, then remember the last first-pollen aim through shooter stops. | Auto33541, TeleOp33541 |
-| [`getNextBall()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1378) | 0-based index of the next pollen in the current burst. | Auto33541, FeedControl, ShooterTest33541, TeleOp33541 |
-| [`getGone()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1380) | Pollen of this burst that have really left: one just seen counts once it is sure (60 ms). | FeedControl |
-| [`getFalseHits()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1382) | Counts of this run that turned out to be no pollen. |  |
-| [`getEarlyStops()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1387) | Early stops (POLLEN_EARLY_STOP): pollen 1-3 stopped early, chances, avg ms before the hit, false. |  |
+| [`getLiveCount()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1337) | Pollen that have left in the burst that still runs; 0 = none runs. | BallReport |
+| [`getLastCounted()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1339) | Pollen counted in the last burst. | BallReport |
+| [`getLearnedReports()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1341) | How many of this run's bursts have taught something: reported, and not undone. | BallReport |
+| [`getLogBurst()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1343) | Burst number for the log while its supply is still running, else 0. | Auto33541, ShooterTest33541, TeleOp33541 |
+| [`getLastExit()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1345) | RPM right before the last pollen hit (its exit speed). | Auto33541, ShooterTest33541, TeleOp33541 |
+| [`getLastExits()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1347) | The speeds of the last finished burst, and the last four the window has learned (tests). |  |
+| [`getLastHitGapMs()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1350) | ms between the last detected pollen and the one before it (pollen 1: since the supply started). | Auto33541, ShooterTest33541, TeleOp33541 |
+| [`getAims()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1352) | The last burst's planned speed per pollen (rpm, as the robot sees it; NaN without a window). |  |
+| [`getLastWaitMs()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1354) | The last finished burst: ms the supply held each pollen (NaN: not held / pollen 1). |  |
+| [`getCurrentAim()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1356) | Planned speed for the next pollen, NaN when not planning. | Auto33541, ShooterTest33541, TeleOp33541 |
+| [`aheadOfTables()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1361) | How much higher this robot's window at the wall lies than the one of the preset tables (rpm; 0 while it knows none). | Auto33541, TeleOp33541 |
+| [`getShotStartRpm(target)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1366) | Preview A before spin-up, then remember the last first-pollen aim through shooter stops. | Auto33541, TeleOp33541 |
+| [`getNextBall()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1380) | 0-based index of the next pollen in the current burst. | Auto33541, FeedControl, ShooterTest33541, TeleOp33541 |
+| [`getGone()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1382) | Pollen of this burst that have really left: one just seen counts once it is sure (60 ms). | FeedControl |
+| [`getFalseHits()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1384) | Counts of this run that turned out to be no pollen. |  |
+| [`getEarlyStops()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1389) | Early stops (POLLEN_EARLY_STOP): pollen 1-3 stopped early, chances, avg ms before the hit, false. |  |
 
 Also: `now`, `Learned`, `Step`, `plan`, `startRpm`, `hold`, `finishBurst`, `addTelemetry`, `getStartTrimInfo`, `getBurstsDone`, `learnedSpeeds`, `getLastAction`, `ms`, `getEarlyChances`, `getAvgEarlyMs`, `getEarlyFalse`, `nan`
 
@@ -972,14 +973,14 @@ Also: `Shot`, `along`, `copy`, `count`, `text`, `file`, `load`
 
 #### BallReport
 
-GAMEPAD 2: report how pollen 1-4 of the last burst landed. [tuning/BallReport.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BallReport.java), 149 lines.
+GAMEPAD 2: report how pollen 1-4 of the last burst landed. [tuning/BallReport.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BallReport.java), 171 lines.
 
 Uses: [`BurstController`](#burstcontroller)  
 Used by: [`ShooterTest33541`](#shootertest33541), [`TeleOp33541`](#teleop33541)
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`update(g, burst)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BallReport.java#L61) | One loop of gamepad 2. the log stage of a report submitted this loop ("REPORT_burst3_IN/IN/LOW/---"), else null | ShooterTest33541, TeleOp33541 |
+| [`update(g, burst)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BallReport.java#L66) | One loop of gamepad 2. the log stage of a report submitted this loop ("REPORT_burst3_IN/IN/LOW/---"), else null | ShooterTest33541, TeleOp33541 |
 
 Also: `Status`, `clear`, `nothingMarked`, `mark`, `addTelemetry`
 

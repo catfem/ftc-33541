@@ -1333,10 +1333,12 @@ public class BurstController {
     public AutoAdjust getAdjust() { return adjust; }
 
     public int getBurstsDone() { return bursts; }
+    /** Pollen that have left in the burst that still runs; 0 = none runs. It counts as finished only once the last hit is sure. */
+    public int getLiveCount() { return burstActive ? Math.min(hits, N) : 0; }
+    /** Pollen counted in the last burst. */
+    public int getLastCounted() { return bursts > 0 ? lastCounted : 0; }
     /** How many of this run's bursts have taught something: reported, and not undone. */
     public int getLearnedReports() { return learnedReports; }
-    /** The last burst was all 4 pollen: only such a one teaches. */
-    public boolean isLastFull() { return bursts > 0 && lastCounted == N; }
     /** Burst number for the log while its supply is still running, else 0. */
     public int getLogBurst() { return liveBurstNo; }
     /** RPM right before the last pollen hit (its exit speed). */

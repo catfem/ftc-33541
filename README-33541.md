@@ -817,7 +817,59 @@ and up to 0.2 s shorter; if it is about 150 rpm lower, as the new reports hint, 
 
 With speed by distance off, the light compares the A speed with the tables by the robot's own window (`ShotLight.setAhead`).
 
-### What the math says about the misses (25 Dec 2026, 20:30): the aim is nearly right, the scatter is the limit
+### Battery, and why the hit rates here are too low (25 Dec 2026, 21:20)
+
+The team: "did you check about voltage?", "pull the new log", and then the important one: **"some time the 4/4 is not recorded on gp2. a lot of time."**
+
+**1. The measured hit rates are too low.** 51 of the 467 bursts of 23-25 Dec have a complete report. If bursts with 4 of 4 were left out more often than bursts with
+a miss, the real numbers are better than "65 % in, 4 of 4 in 1 of 4", and so is the limit in the next section:
+
+| Bursts with 4 of 4 were reported | Real 4 of 4 | Real pollen in | Scatter | A perfect aim would get |
+|---|---|---|---|---|
+| as often as the others | 23 % | 65 % | 96 rpm | 73 % per pollen, ~29 % 4 of 4 |
+| half as often | 37 % | 72 % | 87 | 80 %, ~40 % |
+| a third | 47 % | 76 % | 80 | 84 %, ~49 % |
+| a fifth | 60 % | 82 % | 71 | 89 %, ~62 % |
+| an eighth | 70 % | 86 % | 65 | 92 %, ~73 % |
+| a twelfth | 78 % | 90 % | 60 | 95 %, ~81 % |
+
+Which row is true is **not known**: a burst without a report left no trace of where it went. **The best speed is the same in every row (4283 to 4294 rpm),** so the aims
+are not wrong because of it. To know the real rate: one run in which every burst gets its report, 20 or more, misses too.
+
+**2. How a report got lost.** Looked at in the logs:
+
+| | Measured | Now |
+|---|---|---|
+| No report at all | 413 of 467 bursts | Only RB = all 4 in (built, not on the robot yet) |
+| RB pressed twice | 3 times. The screen then said "nothing reported", but the first press had counted | It says "Burst 5 has its report" |
+| Pressed early: the robot calls a burst finished ~0.7 s after the last pollen left (up to 1.5 s) and wiped the marks made before that | Can't be seen in the logs: single marks aren't written down. RB itself never came earlier than 2.9 s | Marks and RB are kept for that burst |
+| Only RB, that early, **would have gone to the burst before.** A mistake in the one-press report of this afternoon, never on the robot | found while looking for this | Fixed, with a test |
+| The robot counted fewer than 4 | 60 of 467 bursts. One of them was reported as 4 in. Of 33 counted as 3, about 5 show a drop big enough for a 4th that was not counted; in the others it stayed inside | Written down in the log, still not learned (only full bursts teach) |
+
+**3. The battery.** 241 full bursts of 25 Dec; the voltage is the one at the burst's start:
+
+| Battery | Bursts | Burst time (median) | Pollen more than 60 rpm off their aim |
+|---|---|---|---|
+| below 11.6 V | 13 | 1.38 s | 6 % |
+| 11.6-12.0 | 34 | 1.10 s | 3 % |
+| 12.0-12.4 | 84 | 0.87 s | 8 % |
+| 12.4-12.8 | 92 | 0.77 s | 10 % |
+| above 12.8 | 18 | 0.66 s | 12 % |
+
+- **A full battery makes the burst twice as fast,** not more exact. In the reports the battery makes no clear difference to the hits, but no burst above 13.0 V was ever reported.
+- **The voltage the robot calculates with is right:** while shooting it is 0.02 V beside the measured one (70 ms later) in the middle, 0.8 V at the worst tenth.
+- **The deepest dips (8.5 V, a quarter of a second) come from driving against something with intake and supply on,** flywheel off. Not during a burst.
+
+**4. Tried and not changed.** Pollen 2-4 leave 12 to 30 rpm above their aim. Taking that away (`ADJUST_UP_RPM` 15 or 8, with and without a smaller `ADJUST_EARLY_MAX`; 540 simulated
+bursts each at 42 and 48 in): the same hits (71-73 %), 0-17 ms faster. Chance, so it stays.
+
+**5. The camera can't be the judge.** The hive's tags don't move measurably when pollen go in (50 reported bursts, 12 ways to look), so the robot can't report by itself.
+
+360 tests. Not tried on the robot.
+
+### What the math says about the misses (25 Dec 2026, 18:15): the aim is nearly right, the scatter is the limit
+
+**Corrected at 21:20:** the 98 rpm, the 75 % and the 3 of 10 below are only right if bursts with 4 of 4 were reported as often as the others. They were not, says the team. See the section above.
 
 The team: "math algorithms to perfect the robot". All 199 pollen reported on 24 and 25 Dec (51 bursts, 65 % in, 11 bursts with 4 of 4), each with
 what the robot measured when it left, fitted with one model: a target, a scatter, and pollen that hit the top edge and fall back.
@@ -859,7 +911,7 @@ says 73 % per pollen and 30 % 4 of 4. **Every "95 %" further down in this file c
 
 359 tests. The changes are simulated and checked against old reports, not tried on the robot.
 
-### Consistent learning: saved, calmer, and a report in one press (25 Dec 2026, 18:30)
+### Consistent learning: saved, calmer, and a report in one press (25 Dec 2026, 18:00)
 
 The team: "make it consistent learning". Looked at in all logs since 22 Dec and by replaying every report:
 
@@ -870,7 +922,7 @@ The team: "make it consistent learning". Looked at in all logs since 22 Dec and 
 | Its waits for pollen 2-4 ran after chance | 139 real bursts: one burst's error says nothing about the next (correlation -0.07 to 0.05), but the waits went from -16 to -80 rpm and back | Steps a third as big once it knows a pollen. Too slow twice, or 5 times on the same side: the full step again |
 | How far one report moves the aims | 2 to 13 rpm mostly, 80 rpm after four HIGH in one burst | Was steady. Not changed |
 
-- **The right bumper alone** counts only for a burst of 4 that has no report yet. Pressed twice, or after a report with LOW in it, it changes nothing. SHARE takes it back. **Report the misses too:** with only good bursts reported the robot never hears that it shoots too low.
+- **The right bumper alone** counts only for a burst that has no report yet (fewer than 4 counted: written down, not learned). Pressed twice, or after a report with LOW in it, it changes nothing. SHARE takes it back. **Report the misses too:** with only good bursts reported the robot never hears that it shoots too low.
 - **Not read back from the file:** the motor's push when the flywheel was calibrated since, or when it was WEAK (below 93 %). It measures that again while spinning up.
 - **Simulated,** 900 bursts each (normal, new grip layer, pollen 2 and 4 heavier, 4 % weaker flywheel): the waits wander 40 % less, as many go in (96.7 -> 97.6 % 4 of 4 normal, that is chance), the burst takes as long (1.07 s).
 - Bursts of Auto still can't be reported. Report one from the same spot in TeleOp: Auto uses the same speeds.

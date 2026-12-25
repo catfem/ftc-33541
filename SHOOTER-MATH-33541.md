@@ -719,6 +719,8 @@ until the exit speed stops changing (§13: μ·N ≈ 10 N at L 30 mm) would remo
 **Again on 25 Dec** (aluminium robot, 199 reported pollen, exits measured): σ = 98 rpm (72 to 124), target ±117 rpm (92 to 142), 4 % random
 landings assumed. Common to a whole burst: 60 rpm fits about as well as 0 (1 in ln), so it is not known which part belongs to the burst. None of 27 measured
 quantities explains it (best: 3.3 in ln, one single burst). P(IN) at the best aim = 0.96·[1 − 2Φ(−117/σ)] + 0.013 ≈ 0.75.
+**This holds only if all bursts were reported equally often.** With weight w on every 4-of-4 burst (w = how many times less often they were reported): w = 1: σ 96; 2: 87; 3: 80;
+5: 71; 8: 65; 12: 60 rpm, the target ±109 to ±125, the best speed 4283 to 4294 rpm. w is not known.
 
 ---
 

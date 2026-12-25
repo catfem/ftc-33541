@@ -17,7 +17,10 @@ import org.junit.rules.TemporaryFolder;
 
 import java.io.File;
 import java.io.PrintWriter;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 
 import static org.firstinspires.ftc.teamcode.tuning.ShotWindow.HIGH;
 import static org.firstinspires.ftc.teamcode.tuning.ShotWindow.IN;
@@ -365,9 +368,65 @@ public class DistanceSpeedTest {
         shoot(b, WALL, 0, false);
         r.update(g, b);
         before = learned(b);
-        assertNull("only 3 came", rightBumper(r, g, b));
+        assertEquals("only 3 came: written down, not learned", "REPORT_burst3_IN/IN/IN/---", rightBumper(r, g, b));
         assertEquals(before, learned(b));
         assertEquals(1, b.getLearnedReports());
+    }
+
+    /** Pressed while the robot still counts (~0.7 s after the last pollen left): that report is for this burst, not for the one before. */
+    @Test public void anEarlyReportIsKeptForItsBurst() {
+        now = 100;
+        BurstController b = new BurstController();
+        b.setPreset(false);
+        BallReport r = new BallReport();
+        Gamepad g = new Gamepad();
+        List<String> said = new ArrayList<>();
+        int[] at = {0};                                      // loops since the 4th left
+        Runnable listen = () -> {
+            String s = r.update(g, b);
+            if (s != null) said.add(s);
+        };
+        shoot(b, WALL, 0, false);                            // no report for this one
+        listen.run();
+
+        eachLoop = () -> {                                   // only RB
+            if (b.getLiveCount() == 4) at[0]++;
+            g.right_bumper = at[0] == 2;
+            listen.run();
+        };
+        shoot(b, WALL, 0, false);
+        assertTrue("pressed before the burst was over", at[0] > 2);
+        assertEquals(Collections.singletonList("REPORT_burst2_IN/IN/IN/IN"), said);
+        assertEquals(1, b.getLearnedReports());
+
+        said.clear();
+        at[0] = 0;
+        eachLoop = () -> {                                   // low, in, in, in, RB: one press every second loop
+            if (b.getLiveCount() == 4 || at[0] > 0) at[0]++;
+            g.x = at[0] == 2;
+            g.a = at[0] == 4 || at[0] == 6 || at[0] == 8;
+            g.right_bumper = at[0] == 10;
+            listen.run();
+        };
+        shoot(b, WALL, 0, false);
+        while (at[0] < 12) eachLoop.run();
+        assertEquals(Collections.singletonList("REPORT_burst3_LOW/IN/IN/IN"), said);
+        assertEquals(2, b.getLearnedReports());
+
+        said.clear();
+        at[0] = 0;
+        String before = learned(b);
+        eachLoop = () -> {                                   // RB, and taken back at once: nothing of the burst before is undone
+            if (b.getLiveCount() == 4) at[0]++;
+            g.right_bumper = at[0] == 2;
+            g.share = at[0] == 4;
+            listen.run();
+        };
+        shoot(b, WALL, 0, false);
+        eachLoop = null;
+        assertTrue(said.isEmpty());
+        assertEquals(before, learned(b));
+        assertEquals(2, b.getLearnedReports());
     }
 
     /** Every full burst saves what the shooter measured, and taking it back saves that too. */
@@ -583,6 +642,8 @@ public class DistanceSpeedTest {
     /** This many pollen are in the robot; it drives this fast (in/s) away from the hive while it shoots. */
     private int loaded = 4;
     private double drives = 0, takes = 330;
+    /** Runs after every loop of shoot(). */
+    private Runnable eachLoop = null;
 
     private void shoot(BurstController b, double range, double bearing, boolean far) {
         double t0 = now, r = range;
@@ -614,6 +675,7 @@ public class DistanceSpeedTest {
             recent[3] = rpm;
             double p = b.update(now, true, target, Arrays.stream(recent).average().orElse(rpm), power, volts, model, feeding, held);
             power = Double.isNaN(p) ? 0.9 : p;
+            if (eachLoop != null) eachLoop.run();
         }
         assertEquals("the burst finished: " + b.getLastAction() + ", pollen out " + out + ", rpm " + rpm + ", feeding " + feeding, done + 1, b.getBurstsDone());
     }
