@@ -5,18 +5,18 @@ What is on the robot, what is new and waiting, what to try first, what is open. 
 [SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md) (the shooter's physics). The passdown of 21-22 Dec, with
 the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541.md`.
 
-## Built, NOT on the robot yet: more accurate Auto shots, and the 4th pollen stays in
+## On the robot since 25 Dec 11:36: more accurate Auto shots, and the 4th pollen stays in
 
 - **Asked for by the team:** "The auto shot is not that accurate", and the 4th ball rolls out of the intake. README "Auto shots: the camera's right distance".
 - **The camera's own error is 1.0 in, not the 3.5 in the robot had learned.** It thought it stood 2.5 in too near to the hive. The learning at INIT can't run away any more.
 - **The reports of 25 Dec are kept,** at their right distances, in the code. New files: `33541_shooter_window_dec25b.txt`, `33541_shot_places_dec25b.txt`, `33541_camera_dec25.txt`. The old ones stay on the hub, unread.
-  **Before installing:** pull the logs. Bursts reported on the old build after 25 Dec 09:18 are not in it.
+  Nothing was lost: before the installation there was no new log on the hub, and its learning file was unchanged since 07:23.
 - **START aims lower:** about 4280 rpm for all four (before 4275-4317, pollen 4 up to 4367). Pollen 2-4 should leave nearer to their aim, and the burst should be 0.05-0.14 s shorter.
 - **A slow intake roll** (power 0.25) keeps the 4th pollen in while the robot brakes, backs up, turns or strafes, in TeleOp and Auto. If it gets out all the same, the count goes to 3.
-- **Simulated only, 336 tests.** The roll's power is a guess (`INTAKE_HOLD_POWER`, 0 = off).
+- **Simulated only, 336 tests, not run on the robot yet.** The roll's power is a guess (`INTAKE_HOLD_POWER`, 0 = off).
 - **Try it first:** INIT with the back flat on the wall. "Tip + garden + park" at full speed: does the 4th stay in? Then 5 bursts at the wall, **each reported on gamepad 2**.
 
-## On the robot since 25 Dec 09:13: the flower in Auto, arms first
+## Also in it (first installed 25 Dec 09:13): the flower in Auto, arms first
 
 - **Asked for by the team:** a distance, arms down, then in, get the balls, out, arms up. Before, the arms went down while the robot was already driving and turning in, and went up while they still touched the flower.
 - **Now:** turn to the flower 23 in away with the arms going down, stop until they are down, straight in to 12 in, load, straight back out, arms up. In "2 tips + park", "3 tips" and every auto drawn on the page

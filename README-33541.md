@@ -830,7 +830,7 @@ The team: "The auto shot is not that accurate." Two Autos and the drives of 25 D
 4. **The 4th pollen rolled out on the way** in both Autos: 4 counted at the garden, 3 shot. See below.
 
 Simulated, all Autos, 6 robots each, before -> now: every pollen out in both; Tip + park 6.39 -> 6.36 s, Tip + garden + park 13.1 -> 13.0, 2 tips + park 20.5 -> 20.2, 3 tips 31.9 -> 31.2 (still too long).
-**Not on the robot yet, and no promise:** in all reports of 25 Dec about 68 % of the pollen went in, and equal shots land differently. The speed at START explains maybe 10-15 % of the misses.
+**On the robot since 25 Dec 11:36, not run yet, and no promise:** in all reports of 25 Dec about 68 % of the pollen went in, and equal shots land differently. The speed at START explains maybe 10-15 % of the misses.
 
 **The intake keeps the 4th pollen in** (`control/IntakeHold`, TeleOp and Auto). With balls in, no trigger held and the shooter off, the intake turns slowly inwards while a ball can roll out: the robot brakes, backs up, turns fast
 or strafes, and 0.5 s longer. Driving fast straight ahead it stands: that keeps them in anyway, and a 5th ball could lie there (G407).
