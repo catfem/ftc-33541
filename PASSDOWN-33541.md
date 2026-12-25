@@ -5,7 +5,7 @@ What is on the robot, what is new and waiting, what to try first, what is open. 
 [SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md) (the shooter's physics). The passdown of 21-22 Dec, with
 the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541.md`.
 
-## New buttons on gamepad 1, waiting to be installed (26 Dec, 00:45)
+## New buttons on gamepad 1: on the robot since 26 Dec 01:14 (`018716d`, md5 `10a70948`), not tried yet
 
 - **Asked for by the team:** "Change the button RT to LT, and reverse to LB. RT to one-buttoned shooter, and allow to shot 1-4 ball." README "The shooter on one button".
 - **RT (hold):** spins up, shoots the 1 to 4 balls that are in, goes off by itself. **LT (hold):** load. **LB (hold):** reverse. Slow drive is gone from TeleOp.
