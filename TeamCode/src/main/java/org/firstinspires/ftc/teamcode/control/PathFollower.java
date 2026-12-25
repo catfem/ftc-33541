@@ -18,6 +18,7 @@ import java.util.Locale;
  *  4. Heading: TurnLoop, like the heading hold and the auto aim. It gets its power first.
  *  5. The last inches: like the counter hit goes back to its spot (HoldSpot.power).
  *  6. At a stop (a burst, a wait) it stops the same way (AT_STOP) and waits for goOn(). PathEvents and the OpMode shoot.
+ *     Loading at a wall or a flower it pushes on until it touches (press).
  *
  * It can't get on (something is in the way): motors off for REST_S, don't press on it, then it tries again; after TRIES
  * times it gives up (BLOCKED). Far off the path (the position leaped, or the robot was carried away) it stops at once (LOST).
@@ -31,6 +32,8 @@ public class PathFollower {
     private static final double END_IN = 2.5, END_OK_IN = 0.6, END_OK_RAD = Math.toRadians(1.5), END_STILL_IPS = 2, END_MAX_S = 1.5;
     /** Near enough to a shooting point: the aiming holds the rest of it, and the speed follows the distance. */
     private static final double SHOT_OK_IN = 1.5, SHOT_OK_IPS = 6;
+    /** Where it only waits or loads nothing aims it: the turn must be over (a flower belongs between the arms, not under them). */
+    private static final double STOP_OK_RAD = Math.toRadians(5), STOP_OK_RADPS = 0.5;
     private static final double BLOCKED_S = 1.0, REST_S = 0.7, LOST_IN = 18;
     private static final int TRIES = 5;
 
@@ -111,7 +114,8 @@ public class PathFollower {
             off = Math.hypot(tx, ty);
             out = HoldSpot.power(new double[]{tx * c + ty * sn, -tx * sn + ty * c}, vf, vl, 1, pods);
             endS += dt;
-            if (stop < plan.stops.length && (off < SHOT_OK_IN && Math.hypot(vf, vl) < SHOT_OK_IPS || endS >= END_MAX_S)) return stop(State.AT_STOP);
+            if (stop < plan.stops.length && (off < SHOT_OK_IN && Math.hypot(vf, vl) < SHOT_OK_IPS && (plan.shoots[stop] || Math.abs(turnErr) < STOP_OK_RAD && Math.abs(w) < STOP_OK_RADPS)
+                    || endS >= (plan.lowerS[stop] > 0 ? 2 : 1) * END_MAX_S)) return stop(State.AT_STOP);     // before a flower the turn may take longer
             okS = off < END_OK_IN && Math.abs(turnErr) < END_OK_RAD && Math.hypot(vf, vl) < END_STILL_IPS ? okS + dt : 0;
             if (okS >= 0.1 || endS >= END_MAX_S) return stop(State.DONE);
         } else {
@@ -143,6 +147,20 @@ public class PathFollower {
         double turn = turnLoop.power(turnErr, w, turnRate, true, dt);
         double room = Math.max(0.5, 1 - Math.abs(turn)), sum = Math.abs(out[0]) + Math.abs(out[1]), share = sum > room ? room / sum : 1;
         return new double[]{out[0] * share, out[1] * share, turn};
+    }
+
+    /**
+     * It loads at this stop (PathEvents.isPressing): power {forward, left} against what is there, and no further than PATH_PRESS_IN past the point.
+     * @param letGo  not now (PathEvents.isLettingGo): off a wall a little, at a flower just nothing
+     * @return null: nothing to push against, stand still
+     */
+    public double[] press(double x, double y, double h, boolean letGo) {
+        if (state != State.AT_STOP || plan.press[stop] == 0) return null;
+        double c = Math.cos(h), sn = Math.sin(h), dx = x - plan.x[end], dy = y - plan.y[end], side = plan.side[stop];
+        if (dx * c + dy * sn >= PATH_PRESS_IN) return null;
+        boolean flower = end > 0 && plan.arms[end - 1];
+        return new double[]{!letGo ? plan.press[stop] : flower ? 0 : -PATH_BUMP_POWER,
+                (dy * c - dx * sn) * Math.signum(side) < PATH_PRESS_IN ? side : 0};
     }
 
     /** Power for this speed (in/s) and its change (in/s2), from the speed it has. */

@@ -441,8 +441,8 @@ public class BurstControllerTest {
                 shoot(4, loop, 3);
                 double normal = lastTouch;
                 AutoAdjust.forget();
-                for (int i = 0; i < 2; i++) for (int k = 1; k < 4; k++) AutoAdjust.shared().left(k, 4300, 4200);
-                assertEquals(60, AutoAdjust.shared().getExtra(1), 1);
+                for (int i = 0; i < 4; i++) for (int k = 1; k < 4; k++) AutoAdjust.shared().left(k, 4300, 4200);
+                assertEquals(80, AutoAdjust.shared().getExtra(1), 1);
                 shoot(4, loop, 3);
                 assertEquals("loop " + loop, 4, touched);
                 assertTrue("loop " + loop + ": pollen 4 after " + lastTouch + " s, normally " + normal, lastTouch < normal + 0.5);

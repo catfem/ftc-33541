@@ -62,7 +62,7 @@ public class ShotWindowTest {
         }
     }
 
-    /** The build of 25 Dec starts from the team's corrected reports, and new ones are learned on top of them. */
+    /** The build of 25 Dec starts from the team's reports with the right distances, and new ones are learned on top of them. */
     @Test public void theNewBuildStartsFromTheCorrectedReports() {
         RobotConstants.SHOT_WINDOW_BUILD = ShotWindow.START_BUILD;
         ShotWindow w = new ShotWindow();
@@ -70,8 +70,8 @@ public class ShotWindowTest {
         w.start();
         assertEquals(120, w.count("A"));
         assertEquals(120, w.ownCount("A"));
-        assertEquals(4146, w.lo("A"), 40);
-        assertEquals(4575, w.hi("A"), 40);
+        assertEquals(4109, w.lo("A"), 15);                   // as in the logs of that day, replayed
+        assertEquals(4510, w.hi("A"), 15);
         w.learn("A", new int[]{ShotWindow.IN, ShotWindow.IN, ShotWindow.IN, ShotWindow.LOW}, new double[]{4380, 4350, 4340, 4300}, 1);
         assertEquals(120, w.ownCount("A"));                  // the oldest go
         RobotConstants.SHOT_WINDOW_BUILD = "dec19b";

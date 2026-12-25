@@ -18,6 +18,10 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *  - FULL (team, 23 Dec 2026): the balls line up from the gate at the end of the supply, so the one that stays at the sensor
  *    while the intake pulls is the 4th: 4 of 4, whatever was counted. A ball passing by, however slowly, changes the reading
  *    all the time; one that stands there doesn't. Never more than 4: there is no room, it was one ball seen twice.
+ *  - A ball that stood here when the reading stopped (INIT, a burst) and is gone when it starts again went while nobody looked: it was shot, it
+ *    didn't come in. Until 25 Dec it counted as one more: every Auto with 4 preloaded thought it had 1 ball before it loaded, and drove on with 3.
+ *  - KEEPING (team, 25 Dec 2026; IntakeHold): the robot drives with balls in and the intake only holds them. What comes into view then is one of
+ *    them, not a new one; and a 4th one that goes out of view and doesn't come back is lost: 3 balls.
  */
 public class BallCounter {
 
@@ -46,10 +50,22 @@ public class BallCounter {
     private double hereT = Double.NaN, steadyT, smooth, low, high, seenT, readT, hereMatch;
     private Ball here = Ball.NONE;
     private int assumed = 0;                             // balls that were not counted, but full says they are in
+    private boolean keeping = false;
 
     /** One reading: time (s), reflection (0 to 2047), red / green / blue, and which way the intake runs (+1 in, -1 out, 0 off). */
     public void update(double t, int near, int r, int g, int b, int direction) {
-        watchFull(t, near, r, g, b, direction > 0);
+        if (front && t - readT > COLOR_PAUSE_S) {            // before the watchers: they set readT
+            peak = near - EMPTY;
+            frontT = t;
+            forgetColor();
+            lateUntil = -1;
+            if (near < rawAt(COLOR_BALL_IN)) {
+                front = false;
+                valley = peak;
+            }
+        }
+        if (keeping) watchKept(t, near, r, g, b);
+        else watchFull(t, near, r, g, b, direction > 0);
         double level = near - EMPTY;
         if (direction != 0 && inward != direction > 0) {
             // The ball that passed last and still stands there comes back: it counts again on its way.
@@ -66,7 +82,7 @@ public class BallCounter {
             valley = Math.min(valley, level);
             if (near >= rawAt(COLOR_BALL_IN) && level >= COLOR_RISE * valley) {
                 front = true;
-                frontIsIn = !inward || full;                 // spitting out, or the 4th one wobbling: it comes from inside
+                frontIsIn = !inward || full || keeping;      // spitting out, slipping out, or the 4th one wobbling: it comes from inside
                 frontT = t;
                 peak = level;
                 if (lateUntil < 0) forgetColor();
@@ -160,6 +176,24 @@ public class BallCounter {
         for (; inside.size() < MAX_BALLS; assumed++) inside.addFirst(Ball.POLLEN);
     }
 
+    /** The intake only holds the balls while the robot drives (true), or it loads, spits out or stands (false). */
+    public void setKeeping(boolean keeping) {
+        if (keeping && !this.keeping) hereT = Double.NaN;
+        this.keeping = keeping;
+    }
+
+    /** The robot was full: is the 4th one still at the sensor? */
+    private void watchKept(double t, int near, int r, int g, int b) {
+        boolean resumed = t - readT > 0.25;
+        readT = t;
+        if (resumed || near >= rawAt(COLOR_BALL_IN) && ballColor(r, g, b) != null) {
+            seenT = t;
+        } else if (full && t - seenT > COLOR_LOST_S) {
+            last = inside.pollLast();
+            notFull();
+        }
+    }
+
     private void notFull() {
         full = false;
         assumed = 0;
@@ -209,7 +243,13 @@ public class BallCounter {
     /** How many pollen this burst has shot so far (0 to 4): they are not in the robot any more. */
     public void setFired(int hits) {
         for (int i = fired; i < hits; i++) inside.pollFirst();
-        if (hits >= MAX_BALLS && fired < hits) inside.clear();   // a full burst empties it, whatever was counted
+        if (hits >= MAX_BALLS && fired < hits) {         // a full burst empties it, whatever was counted, and the one at the sensor went too
+            inside.clear();
+            front = false;
+            valley = EMPTY;
+            forgetColor();
+            lateUntil = -1;
+        }
         if (hits > fired) notFull();
         fired = hits;
     }

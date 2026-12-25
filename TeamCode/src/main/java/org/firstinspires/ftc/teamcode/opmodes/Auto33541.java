@@ -174,7 +174,8 @@ public class Auto33541 extends LinearOpMode {
         if (robot.getVoltage() < AUTO_BATTERY_V) fine = warn(String.format(Locale.US, "BATTERY %.1f V: put in a full one", robot.getVoltage()));
         if (!plan.warning.isEmpty()) fine = warn("This auto " + plan.warning);
         if (!plan.startNote.isEmpty()) fine = warn("Not allowed in a match: " + plan.startNote + " (G304)");
-        if (delay + plan.seconds > PathPlan.AUTO_S && plan.seconds <= PathPlan.AUTO_S) fine = warn("The start delay is too long: it won't finish");
+        if (delay + plan.seconds > PathPlan.AUTO_S && plan.seconds <= PathPlan.AUTO_S)
+            fine = warn(delay + plan.seconds - plan.loadWaits() > PathPlan.AUTO_S ? "The start delay is too long: it won't finish" : "The start delay leaves less time to load");
         if (fine) telemetry.addLine(String.format(Locale.US, "OK  position%s, path, battery %.1f V", robot.localizer.isOnField() ? " (by the camera)" : robot.localizer.hasCamera() ? " (its spot, not the camera)" : "", robot.getVoltage()));
         if (robot.localizer.hasCamera() && !robot.localizer.isOnField() && sees == null) telemetry.addLine("    Camera: " + robot.localizer.describeCamera());
         if (!robot.localizer.describeMovedStart().isEmpty()) {
@@ -245,7 +246,12 @@ public class Auto33541 extends LinearOpMode {
             boolean atStop = follower.getState() == PathFollower.State.AT_STOP;
             wrongWay = !loc.isDirectionOk() && !atStop;
             if (atStop) {
-                assist.drive(0, 0, 0, feed.shooting, plan.nextShot(stop) == stop ? robot.shotLight.aim(loc, feed.shooting) : null, loc, robot.drive);
+                // to the hive where it shoots; else as it was drawn (the hold alone would keep a turn that isn't over yet)
+                double[] turn = plan.nextShot(stop) == stop ? robot.shotLight.aim(loc, feed.shooting)
+                        : loc.hasPose() ? new double[]{Localizer.wrap(plan.stopPlace(stop)[2] - pose[2]), 0} : null;
+                double[] push = events.isPressing() && loc.hasPose() ? follower.press(pose[0], pose[1], pose[2], events.isLettingGo()) : null;
+                if (push != null) assist.press(push, turn, loc, robot.drive);
+                else assist.drive(0, 0, 0, feed.shooting, turn, loc, robot.drive);
                 power = new double[]{robot.drive.getPowerForward(), robot.drive.getPowerLeft(), -robot.drive.getPowerTurn()};
             } else if (wrongWay || !loc.hasPose()) {
                 robot.drive.stop();

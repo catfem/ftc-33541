@@ -29,11 +29,13 @@ import java.util.Locale;
  *            the speed followed the distance (NaN: it didn't); dist_rpm = what that added to the aim
  *   takes    AutoAdjust: what it reckons one pollen takes (rpm), push = the flywheel's strength (1 = as calibrated),
  *            extra = rpm this pollen's supply waits for on top
+ *   left_range, left_bearing   where the robot was when this pollen left (range and bearing: when the burst began)
+ *   to, left   how fast it drove then: at the hive (- = away from it) and to the left of it (in/s, DrivingShot; 0 = it stood)
  */
 public class PollenLog {
 
     public static final String PREFIX = "33541_pollen_";
-    public static final String HEADER = "t,kind,burst,pollen,aim,trim,exit,gap_ms,wait_ms,lead_ms,volts,target,result,early_ms,range,bearing,dist_rpm,takes,push,extra";
+    public static final String HEADER = "t,kind,burst,pollen,aim,trim,exit,gap_ms,wait_ms,lead_ms,volts,target,result,early_ms,range,bearing,dist_rpm,takes,push,extra,left_range,left_bearing,to,left";
 
     private final File file;
     private BufferedWriter out;
@@ -55,10 +57,11 @@ public class PollenLog {
 
     public void pollen(double t, int burst, int pollen, double aim, double trim, double exit,
                        double gapMs, double waitMs, double leadMs, double volts, double target, double earlyMs,
-                       double range, double bearing, double distanceRpm, double takes, double push, double extra) {
-        write(String.format(Locale.US, "%.3f,POLLEN,%d,%d,%.0f,%.0f,%.0f,%.0f,%.0f,%.0f,%.2f,%.0f,,%.0f,%.1f,%.0f,%.0f,%.0f,%.3f,%.0f",
+                       double range, double bearing, double distanceRpm, double takes, double push, double extra, double[] leftAt) {
+        write(String.format(Locale.US, "%.3f,POLLEN,%d,%d,%.0f,%.0f,%.0f,%.0f,%.0f,%.0f,%.2f,%.0f,,%.0f,%.1f,%.0f,%.0f,%.0f,%.3f,%.0f,%.1f,%.0f,%.1f,%.1f",
                 t, burst, pollen, aim, trim, exit, gapMs, waitMs, leadMs, volts, target, earlyMs, range, bearing, distanceRpm,
-                takes, push, extra));
+                takes, push, extra, leftAt == null ? Double.NaN : leftAt[0], leftAt == null ? Double.NaN : leftAt[1],
+                leftAt == null ? Double.NaN : leftAt[2], leftAt == null ? Double.NaN : leftAt[3]));
     }
 
     public void report(double t, int burst, BallReport.Status[] st) {

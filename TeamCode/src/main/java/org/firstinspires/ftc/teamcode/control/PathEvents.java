@@ -9,7 +9,11 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *    PATH_INTAKE_MORE_S after that point (after the wait there, if it waits).
  *    The color sensor (25 Dec 2026): 4 balls in = it doesn't wait there any longer. Fewer = the intake runs on while it drives, until the
  *    flywheel must start: of 3 loaded only 2 came out, 3 times of 3 on 24 Dec, the last one was still at the intake.
- *  - Arms down on the way to a point: the flower arms, like gamepad 1's X; up again when it drives on from that point.
+ *    Loading at a wall or a flower the robot pushes against it (PATH_PRESS_POWER, isPressing). No new ball for PATH_BUMP_AFTER_S (a flower:
+ *    PATH_BUMP_FLOWER_AFTER_S): it lets go for a moment and pushes again, as the drivers do (isLettingGo).
+ *    With balls in it stops loading in time to shoot them too (PathPlan.toShoot): a late start or a slow robot loads less, but nothing is loaded in vain.
+ *  - Arms down on the way to a point: the flower arms, like gamepad 1's X. They need FLOWER_DOWN_S; where the plan stops for them before a
+ *    flower, it drives in once they had that time. Up again when it drives on from that point and they have room (PathPlan).
  *  - Wait at a point: it stands there that long, before the burst if it shoots there.
  *  - Shoot at a point: the flywheel starts PATH_SPINUP_S before the robot gets there (not while it loads: the shooter opens the
  *    ball gate). There the robot turns to the hive; once it is aimed, or after PATH_AIM_MAX_S, the burst goes off like with the
@@ -31,8 +35,12 @@ public class PathEvents {
 
     private final PathPlan plan;
     private final PathFollower follower;
-    private boolean loading = false, spinning = false, firing = false, armsDown = false;
+    private boolean loading = false, spinning = false, firing = false, armsDown = false, pressing = false, lettingGo = false;
     private double moreS = 0, aimS = 0, feedS = -1, gapS = 0, waitS = 0;
+    /** Pushing to load, and no new ball for so long (s). */
+    private double quietS = 0;
+    /** How long the flower arms had to get down (s). */
+    private double downS = 0;
     private int counted = 0;
     /** Balls the color sensor counted in since the last burst, -1 = unknown (the preload, or no sensor). */
     private int loaded = -1;
@@ -57,7 +65,7 @@ public class PathEvents {
      */
     public int update(double dt, boolean aimed, boolean feeding, int hits, double left, int balls) {
         int ended = -1, stop = follower.getStop();
-        if (follower.getState() == PathFollower.State.AT_STOP && plan.driveAfter[stop] > 0 && left < plan.driveAfter[stop] + SPARE_S) {
+        if (follower.getState() == PathFollower.State.AT_STOP && !armsComing(stop) && plan.driveAfter[stop] > 0 && left < plan.driveAfter[stop] + SPARE_S) {
             if (firing) ended = hits;
             firing = false;
             cut = true;
@@ -86,9 +94,11 @@ public class PathEvents {
         stop = follower.getStop();
         int at = follower.getAt(), shot = plan.nextShot(stop), next = shot < 0 ? -1 : plan.stops[shot];
         if (there && at > 0 && plan.intake[at - 1] && loaded >= BALLS_PER_BURST) waitS = Math.max(waitS, plan.waits[stop]);      // full: go on
-        boolean waiting = there && waitS < plan.waits[stop];
+        if (there && at > 0 && plan.intake[at - 1] && !plan.shoots[stop] && loaded != 0 && left < plan.toShoot(stop) + SPARE_S) waitS = Math.max(waitS, plan.waits[stop]);   // no more: shoot these
+        boolean waiting = there && (waitS < plan.waits[stop] || armsComing(stop));
         if (waiting) waitS += dt;
 
+        boolean newBall = balls > loaded;
         if (ended >= 0) loaded = -1;
         else if (loading && balls >= 0) loaded = balls;                    // (a reading that fails now and then doesn't matter)
         moreS = driving && plan.intake[at] || waiting && at > 0 && plan.intake[at - 1] ? PATH_INTAKE_MORE_S : moreS - dt;
@@ -96,7 +106,12 @@ public class PathEvents {
         boolean spinUp = driving && next > at && !plan.loadsBetween(at, next) && plan.t[next] - plan.t[at + 1] <= PATH_SPINUP_S;
         boolean notFull = driving && !spinUp && next > at && loaded >= 0 && loaded < BALLS_PER_BURST;
         loading = (there || driving) && (moreS > 0 || notFull);
+        pressing = waiting && loading && !armsComing(stop) && plan.press[stop] > 0;
+        quietS = pressing && !newBall ? quietS + dt : 0;
+        double pushS = at > 0 && plan.arms[at - 1] ? PATH_BUMP_FLOWER_AFTER_S : PATH_BUMP_AFTER_S;
+        lettingGo = PATH_BUMP_S > 0 && quietS % (pushS + PATH_BUMP_S) > pushS;
         armsDown = driving && plan.arms[at] || there && at > 0 && plan.arms[at - 1];
+        downS = armsDown ? downS + dt : 0;
         there &= !waiting;
         spinning = !loading && (there && plan.shoots[stop] || waiting && plan.shoots[stop] && plan.waits[stop] - waitS <= PATH_SPINUP_S || spinUp);
         if (there && !plan.shoots[stop]) {                                 // it only waited here
@@ -111,12 +126,22 @@ public class PathEvents {
         return ended;
     }
 
+    /** At this stop it stands until the flower arms are down, and they aren't yet. */
+    private boolean armsComing(int stop) { return plan.lowerS[stop] > 0 && downS < FLOWER_DOWN_S; }
+
     /** The flower arms. */
     public boolean isArmsDown() { return armsDown; }
     /** The time ran out: it left a stop early to get to the end. */
     public boolean isCut() { return cut; }
     /** It stands and waits. */
-    public boolean isWaiting() { return follower.getState() == PathFollower.State.AT_STOP && waitS < plan.waits[follower.getStop()]; }
+    public boolean isWaiting() {
+        int stop = follower.getStop();
+        return follower.getState() == PathFollower.State.AT_STOP && (waitS < plan.waits[stop] || armsComing(stop));
+    }
+    /** It loads at a wall or a flower: push against it (PathFollower.press). */
+    public boolean isPressing() { return pressing; }
+    /** ... but not at this moment: no new ball came, so it lets go and pushes again. */
+    public boolean isLettingGo() { return lettingGo; }
     /** Intake and supply on, shooter off. */
     public boolean isLoading() { return loading; }
     /** The flywheel is on. */
@@ -126,7 +151,8 @@ public class PathEvents {
 
     /** For the Driver Station, the page and the log. */
     public String describe() {
-        return firing ? "SHOOTING" : follower.getState() == PathFollower.State.AT_STOP ? loading ? "INTAKE" : isWaiting() ? "WAITING" : "AIMING"
+        boolean there = follower.getState() == PathFollower.State.AT_STOP;
+        return firing ? "SHOOTING" : there && armsComing(follower.getStop()) ? "ARMS DOWN" : there ? loading ? "INTAKE" : isWaiting() ? "WAITING" : "AIMING"
                 : loading ? "INTAKE" : spinning ? "SPIN UP" : "DRIVE";
     }
 }

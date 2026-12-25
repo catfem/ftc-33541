@@ -11,6 +11,7 @@ import org.firstinspires.ftc.teamcode.control.FeedMotor;
 import org.firstinspires.ftc.teamcode.subsystems.BallCounter;
 import org.firstinspires.ftc.teamcode.subsystems.BallGate;
 import org.firstinspires.ftc.teamcode.subsystems.BallSensor;
+import org.firstinspires.ftc.teamcode.subsystems.BatteryWatch;
 import org.firstinspires.ftc.teamcode.subsystems.Drivetrain;
 import org.firstinspires.ftc.teamcode.subsystems.Flowers;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
@@ -59,6 +60,7 @@ public class Robot {
     private final FeedMotor supplyMotor = new FeedMotor(), intakeMotor = new FeedMotor();
     private double ampsAtRead = 0;        // current the robot could see at that reading
     private int voltReads = 0;
+    private final BatteryWatch battery = new BatteryWatch();
 
     public Robot(HardwareMap hw) {
         CalibrationStore.load();              // first: the parts below use its numbers
@@ -86,10 +88,15 @@ public class Robot {
     public void look() {
         for (LynxModule hub : hubs) hub.clearBulkCache();
         localizer.update();
+        double now = System.nanoTime() / 1e9;
+        battery.load(now, 0);
         if (voltageTimer.seconds() < 1) return;
         voltageTimer.reset();
         double v = voltageSensor.getVoltage();
-        if (v > 1) voltage = voltRead = v;
+        if (v <= 1) return;
+        voltage = voltRead = v;
+        battery.reading(now, v);
+        light.setBatteryLow(battery.isLow());
     }
 
     /** Call exactly once at the top of every loop. */
@@ -107,6 +114,7 @@ public class Robot {
         supplyMotor.update(now, supply.getPower(), voltage);
         intakeMotor.update(now, intake.getPower(), voltage);
         double ampsNow = drive.batteryAmps(voltage) + shooter.batteryAmps(voltage) + supplyMotor.amps() + intakeMotor.amps();
+        battery.load(now, ampsNow);
         double period = shooter.isEnabled() ? VOLT_PERIOD_SHOOTING_S : VOLT_PERIOD_S;
         if (voltageTimer.seconds() >= period) {
             double v = voltageSensor.getVoltage();
@@ -114,6 +122,7 @@ public class Robot {
                 voltRead = v;
                 ampsAtRead = ampsNow;
                 voltReads++;
+                battery.reading(now, v);
             }
             voltageTimer.reset();
         }
@@ -131,6 +140,7 @@ public class Robot {
 
     /** Every loop, after shotLight.update(): the light's color for what matters most now. atSpeed: the flywheel is ready, or a burst runs. */
     public void showLight(boolean atSpeed) {
+        light.setBatteryLow(battery.isLow());
         light.update(shotLight.getSign(), balls.size(), hasWrongNectar(), shooter.isEnabled(), atSpeed, supply.isStuck());
     }
 
@@ -153,6 +163,10 @@ public class Robot {
     public double getVoltage() {
         return voltage;
     }
+
+    /** Nearly empty (BatteryWatch), and what it gives at rest (V, NaN = not seen yet). */
+    public boolean isBatteryLow() { return battery.isLow(); }
+    public double getRestVoltage() { return battery.getRest(); }
 
     /** The last real battery reading. */
     public double getVoltageRead() {

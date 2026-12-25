@@ -25,7 +25,7 @@ public class WalkingShotTest {
             assertFalse(walk.waits(false, OFF, false));
             walk.update(0.02, true, false, false, 30);       // pushed by another robot
             assertFalse(walk.isOn());
-            walk.update(0.02, true, true, false, 3);         // a touch of the stick
+            walk.update(0.02, true, true, false, 1.5);       // a touch of the stick
             assertFalse(walk.isOn());
             walk.update(0.02, false, true, false, 40);       // driving without the trigger
             assertFalse(walk.isOn());

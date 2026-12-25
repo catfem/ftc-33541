@@ -169,7 +169,8 @@
         <div id="eWay"><h2 style="margin-top:14px">On the way to <span class="eWho"></span></h2>
           <div class="row"><span class="seg" id="eBends"><button data-n="0">Line</button><button data-n="1">Curve</button><button data-n="2">S curve</button></span></div>
           <div class="row"><span class="seg" id="eMode"><button data-m="h">Turns evenly</button><button data-m="f">Front first</button><button data-m="b">Back first</button></span></div>
-          <div class="row"><button id="eIntake">Intake on</button><button id="eArms">Flower arms down</button></div></div>
+          <div class="row"><button id="eIntake">Intake on</button><button id="eArms">Flower arms down</button></div>
+          <p class="note" id="eArmsHow" hidden>Start this way 22 in or more from the flower's middle, pointing at it. The robot stops there until the arms are down, then drives in. Draw the way out straight back too: they go up when there is room.</p></div>
         <h2 style="margin-top:14px">At <span class="eWho"></span></h2>
         <div class="row"><button id="eShoot">Stop and shoot</button><label id="eWaitL">Wait <input id="eWait" type="number" min="0" max="29" step="1"> s</label></div>
         <div class="row"><label>x <input id="eX" type="number" min="-72" max="72" step="1"></label><label>y <input id="eY" type="number" min="-72" max="72" step="1"></label>
@@ -722,7 +723,7 @@ function ghost() {
 function drawGhost() {
   if (!(T > 0 || playing)) return;
   const g = ghost();
-  if (g) drawBody(g[1], g[2], rad(g[3]), C.robot, false, 1);
+  if (g) drawBody(g[1], g[2], rad(g[3]), C.robot, g[4] > 0.5, 1);
 }
 function part() { const t = T - delayS(), p = plan && plan.parts.find(q => t >= q[1] && t < q[2]); return t < 0 ? "waits for its start delay" : p ? ["drives", "drives, intake on", "waits", "shoots"][p[0]] : "stands"; }
 function timeText() { $("tlText").textContent = T > 0 || playing ? T.toFixed(1) + " s: " + part() : ""; }
@@ -853,6 +854,7 @@ function editPanel() {
   for (const b of $("eMode").children) b.classList.toggle("on", !!q && q.mode === b.dataset.m);
   $("eIntake").classList.toggle("on", !!q && q.intake);
   $("eArms").classList.toggle("on", !!q && q.arms);
+  $("eArmsHow").hidden = !q || !q.arms;
   $("eShoot").classList.toggle("on", !!(q ? q.shoot : cur.path.shoot));
   for (const b of $("eSpeed").children) b.classList.toggle("on", cur.path.speed === +b.dataset.v);
   $("eUndo").disabled = !undo.length;

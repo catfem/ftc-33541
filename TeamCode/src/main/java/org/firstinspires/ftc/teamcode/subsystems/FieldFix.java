@@ -23,8 +23,8 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * IS IT NOT SURE, THE PICTURE DOESN'T COUNT (doubt): the pods go on alone from the last sure place, or from the start spot.
  *
  * THE CAMERA'S OWN ERROR (how much too far it reads, how much it is turned) is learned with the back on the wall at INIT and kept
- * (takeLearned / setLearned). The first time the wall is all there is to go by. Later: beyond the wall the robot can't be, so that is the camera's
- * error; a little off the wall changes it a little; LL_AT_WALL_IN off the wall or more = the robot doesn't stand there, nothing is learned.
+ * (takeLearned / setLearned): every INIT there moves it a little (LL_LEARN_SHARE), further or nearer alike, and not far from the measured
+ * number (LL_LEARN_IN). LL_AT_WALL_IN off the wall or more = the robot doesn't stand there, nothing is learned.
  *
  * No hardware in here. Inches, radians.
  */
@@ -248,14 +248,14 @@ public class FieldFix {
         double dx = m[0] - p[0], reads = (near[3] - p[0]) * Math.hypot(dx, m[1] - p[1]) / dx, more = reads - tooFar;
         boolean anew = sag || byWall;
         if (!anew && more < -LL_AT_WALL_IN) return;          // it stands off the wall: the camera's word counts
-        if (anew || !learned) {
+        if (anew) {
             tooFar = reads;
             turned = wrap(seen - near[2]);
             high = up;
         } else {
-            tooFar += more > 0 ? more : 0.1 * more;          // it can't stand in the wall, but easily a little off it
-            turned += 0.2 * wrap(seen - near[2] - turned);
-            high += 0.2 * (up - high);
+            tooFar = Math.max(LL_READS_FAR_IN - LL_LEARN_IN, Math.min(LL_READS_FAR_IN + LL_LEARN_IN, tooFar + LL_LEARN_SHARE * more));
+            turned += LL_LEARN_SHARE * wrap(seen - near[2] - turned);
+            high += LL_LEARN_SHARE * (up - high);
         }
         tooFar = Math.max(-LL_TOO_FAR_IN, Math.min(LL_TOO_FAR_IN, tooFar));
         learned = toSave = taught = true;

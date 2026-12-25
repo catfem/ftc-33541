@@ -81,10 +81,24 @@ public class AutoAdjustTest {
         }
         assertEquals(0, adjust.getExtra(0), 0);                        // pollen 1 waits at its aim anyway
         assertEquals(ADJUST_EXTRA_MAX, adjust.getExtra(1), 0);
-        assertEquals(0, adjust.getExtra(2), 0);
-        assertEquals(0, adjust.getExtra(3), 0);
+        assertEquals("a little too slow: no earlier start, no wait", 0, adjust.getExtra(2), ADJUST_DOWN_RPM);
+        assertEquals("nothing seen: as at first", -ADJUST_EARLY_RPM, adjust.getExtra(3), 0);
         for (int i = 0; i < 25; i++) adjust.left(1, 4310, 4310);
-        assertEquals(0, adjust.getExtra(1), 0);
+        assertEquals(0, adjust.getExtra(1), ADJUST_DOWN_RPM);
+    }
+
+    /** Pollen 2-4 leave above their aim (25 Dec 2026: 22 rpm): the supply starts earlier until as many leave above it as below it. */
+    @Test public void startsEarlierForPollenThatLeaveTooFast() {
+        for (double tooFast : new double[]{0, 30, 60, 200}) {
+            AutoAdjust adjust = new AutoAdjust();
+            java.util.Random random = new java.util.Random(3);
+            double sum = 0;
+            for (int i = 0; i < 200; i++) {
+                adjust.left(2, 4300, 4300 + tooFast + adjust.getExtra(2) + 15 * random.nextGaussian());
+                if (i >= 20) sum += adjust.getExtra(2);
+            }
+            assertEquals("" + tooFast, -Math.min(tooFast, ADJUST_EARLY_MAX), sum / 180, 6);
+        }
     }
 
     @Test public void offMeansTheFixedNumbers() {

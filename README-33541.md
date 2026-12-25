@@ -71,7 +71,7 @@ power, up to full. **Shooting is unchanged: a burst feeds at full power.**
   `supply_power`. Too slow or still slipping: change `SUPPLY_INTAKE_RPM`. 0 = full power as before.
 
 **Color sensor at the intake (22 Dec).** A REV Color Sensor V3 named `color` counts the balls that go in and out
-(`subsystems/BallSensor` reads it, `BallCounter` counts). **It only watches: no motor follows it.**
+(`subsystems/BallSensor` reads it, `BallCounter` counts). **In TeleOp it only watches: no motor follows it.**
 - The Driver Station line "Balls" shows how many are in the robot and which, next to be shot first: "3 of 4: pollen pollen RED".
   A burst takes the shot ones off; after 4 it is 0.
 - **One ball alone dips too (23 Dec).** "3 balls, 4 shown" in the Color Sensor Test: one pollen, 79 ms, one reading of 327 between 543 and 459.
@@ -565,13 +565,13 @@ Hold the right trigger while the left stick drives (shooter on, speed by distanc
 
 - **The robot turns to the hive by itself** and you keep driving. The right stick takes the turning back until the trigger is let go. Auto aim need not be on.
 - **It aims beside the hive on purpose:** a pollen flies 0.6-0.9 s and drifts along with the robot, at 30 in/s across about 18 in. The flywheel's speed counts
-  that in too: driving away it needs more, driving at the hive from far less, from close up much more (`DrivingShot`, from 6 in/s on).
+  that in too: driving away it needs more, driving at the hive from far less, from close up much more (`DrivingShot`, from 2 in/s on, all of it from 4; 6 and 12 until 25 Dec).
 - **Each pollen waits until it is aimed:** within 6° to start, 9° during the burst, and only where at least half can go in. If you turn round or stop, a pollen on its
   way is held again. Let go of the stick and it waits at most 0.6 s more, so a wrong position never blocks the burst. The screen says "WAITS: ..." and why.
 - **Until the 4th pollen is out the left stick drives slowly** (since 25 Dec, 16 in/s, 12 on a weak battery: [why](#the-first-runs-of-it-shots-off-the-wall-went-too-far-and-shooting-while-driving-25-dec-2026)). The table below is from before that.
 - **Standing nothing changes:** no turning by itself, no waiting, the same bursts to the last digit (`PhySim2`, 12 and 13 V, at the wall and from 40 in / 30°).
 - The light now counts the drive as well (before it did not, although this page said so): red = driving this fast this way, few go in.
-- Nothing is learned from these bursts ("the robot drove while it shot").
+- **These bursts have their own learning** since 25 Dec: [why and how](#the-long-run-of-25-dec-shots-while-driving-learn-for-themselves). Before, a report of one taught nothing.
 
 Pollen in, of 4 (six robots of ~12 kg, 648 drives, shot at 30-60 in; 0.3 / 0.5 / 0.75 / 1 = how far the left stick is pushed). Before = heading held, trigger pulled while driving:
 
@@ -816,6 +816,212 @@ cases, within 0.2 %), and it predicts the team's 13 newest real bursts as well a
 and up to 0.2 s shorter; if it is about 150 rpm lower, as the new reports hint, 26 -> 48 % and 5 -> 26 % before any new report. Then only reports move it further. 318 tests.
 
 With speed by distance off, the light compares the A speed with the tables by the robot's own window (`ShotLight.setAhead`).
+
+### The flower in Auto: shorter pushes, and longer while it isn't full (25 Dec 2026, 14:00)
+
+The team: "change the flower part", after the runs of 13:20 and 13:30 (next section): 1 and 2 pollen in 4 s, all of them within 0.2 s after a new push began.
+
+| At a flower | before | now |
+|---|---|---|
+| No new ball: it pushes for | 0.5 s | **0.3 s** (`PATH_BUMP_FLOWER_AFTER_S`), then lets go for 0.25 s as before |
+| New pushes in 4 s | 5 | **7** |
+| "2 tips + park" stays there | up to 4 s | **up to 8 s**, about 14 pushes. With 4 in it leaves at once |
+
+- 0.3 s is long enough: in the logs the robot springs back 0.5 in when it lets go, and is at the wall again after 0.13-0.18 s, 9 times of 9.
+- The push at the garden and at other walls is the same as before. "3 tips" gets the shorter pushes too, but not more time: it has none.
+- **It keeps the time to shoot.** The time guard only kept the time to drive to the end, not for the last burst. Now it stops loading when the rest of the time is needed to shoot what is in (`PathPlan.toShoot`): 5.5 s from the flower (the real runs needed 4.7 and 5.0 s).
+  With a start delay it loads less. The Driver Station says "The start delay leaves less time to load".
+
+**Simulated**, 6 robots like ours, a flower that gives a ball only with a new push (new in PathSim, `flowerPushes`). In the logs 10 pushes brought 3 pollen: one every 3.3.
+
+| One pollen every | before: from the flower, parked after | now |
+|---|---|---|
+| 2 pushes | 3, 23.6 s | 4, 22.9 s |
+| **3.3 pushes (the logs)** | **1, 22.9 s** | **4, 26.2 s (longest 27.7 s)** |
+| 5 pushes | 1, 22.9 s | 3, 27.4 s (longest 28.7 s) |
+
+All of them get to the end, red and blue. With a start delay of 6 s they still shoot 1 or 2 from the flower, before 1.
+**Few numbers: 10 pushes in 2 Autos.** So 4 from the flower is not promised, and with 3 from the garden the second tip needs all of them, and every shot in. 350 tests. **Not tried on the robot.**
+
+### What the runs of 13:20 and 13:30 show: 3 at most in the garden (25 Dec 2026, 13:45)
+
+Read: 10 logs, two "2 tips + park" and two TeleOps (343 and 328 s) with build `3f7184f`, and the hub's own log. No gamepad 2 reports, so what went into the hive is not known. No code was changed.
+
+**Auto, both ran to the end (21.7 and 22.4 s of 30)**
+
+| | 13:20 | 13:30 |
+|---|---|---|
+| Preload, 4 of 4 shot after | 1.65 s | 2.03 s |
+| Garden | 2 | 3 |
+| Flower (4 s) | 1 | 2 |
+| For the second tip (7 needed) | 3 | 5 |
+
+- **The push to the side works:** the robot touched both walls and tried again. The 4th pollen still didn't come: the color sensor saw nothing more in the last 1.3-2 s.
+- **Never 4 in the garden.** 14 Autos stood in that corner on 24-25 Dec: 3 pollen six times, 2 five times, 0 three times (without the ghost ball of the builds before 12:15; on 24 Dec 14:03 the team saw 4, the sensor counted 3).
+  Also not with the nose at the side wall (13:20, 13:30). So more push doesn't help. Likely: the side plate (1.25 in, CAD) meets the corner pollen, not the intake.
+- **Flower:** all 3 pollen came within 0.2 s after the robot had let go and pushed again. Steady pushing for the rest of the 0.5 s brought nothing. 2 of about 10 tries brought pollen.
+- **START came 0.5 s after INIT, both times.** At 13:20 the camera gave no picture until 10.3 s; then the position jumped 2.6 in, in the middle of the second burst. At 13:30 it saw the robot 4.5 in to the side of its spot and turned 4 deg.
+
+**TeleOp**
+
+- 41 bursts, 157 pollen. 4 were inside at 40 of them, and 4 came out in 37; one was a second try for a pollen that stayed inside. The 4th came 0.86 and 0.91 s after the feeding began (median), 0.69 and 0.72 s after the 1st.
+- The flywheel was within 60 rpm of its aim for 144 of 157 pollen.
+- Battery 13.5 V at the start, about 12.3 V at rest at the end. The battery light stayed off, as it should (replayed). It only measures while nothing runs for 0.8 s: in the first TeleOp that never happened until the end.
+
+**Wiring:** Expansion Hub 2 didn't drop out (12 minutes). The Pinpoint failed for one read three times (13:20:38, 13:30:20, 13:35:46) and came back by itself. That is not new: 18 such short faults since 24 Dec 22:15 with these three, besides the long silence of 25 Dec 12:50.
+
+### The light says when the battery is nearly empty; what the run of 12:30 shows (25 Dec 2026, 13:00)
+
+The team: "its voltage too low, the battery signal rgb doesn't flash". Read: the logs of 25 Dec 12:29-12:50 (one "Tip + garden + park", one TeleOp of 20 min with 30 bursts,
+6 of them reported), with the build of 12:15.
+
+**The battery sign**
+
+- It only meant "the flywheel can't reach the speed for a burst" (~11.4 V at rest). In this run the battery went from 12.5 to 12.0 V at rest: the flywheel still got there, so the light stayed quiet.
+- **Now it looks at the battery itself** (`subsystems/BatteryWatch`): below **12.2 V at rest** (`BATTERY_LOW_V`) the light flashes red / orange for 1 s every 4 s, before START too.
+  In between it shows its usual color, and while the shooter is on only that. The Driver Station says "BATTERY NEARLY EMPTY". All the time red / orange = too weak for a burst, as before.
+- "At rest" = no motor has run for 0.8 s, and three readings. Every battery sags while the robot drives, a full one too.
+- Replayed on the 30 longer logs of 23-25 Dec: this run would have been told from minute 13 on, before all 6 reported bursts. The runs that ended at 12.3 V or more stay quiet; it comes on
+  once per run and doesn't flicker. No motor does anything different. 348 tests. Not tried on the robot.
+
+**The rest of that run**
+
+- **The Pinpoint went silent at 19:28 min**, as pollen 1 of burst 30 left, and never answered again (26 s, to STOP): no position, no auto aim, no speed by distance, light yellow blinking. The color
+  sensor on another I2C port still worked, so it is most likely the Pinpoint's plug or cable, like on 22 Dec. Once in 90 logs of 23-25 Dec. The battery gave 10.4-12.0 V at that moment.
+- **14 of 24 reported pollen in** (6 LOW, 4 HIGH). A miss didn't leave with another speed than a hit: all fully reported bursts of 25 Dec, speed less aim: IN +8, LOW +6, HIGH +17 rpm.
+  So the flywheel holds its speed; the pollen fly differently at the same speed.
+- One burst from 39 in was HIGH four times, where the same speeds had been IN before. The robot then aimed 40-60 rpm lower between 32 and 40 in, and the next three reported bursts had 5 LOW and no HIGH. More
+  reports move it back; a separate fit of all reports can't tell yet which is right (+-40 rpm).
+- Bursts: 4th pollen out 1.08 s after the trigger (median of 28), first to 4th 0.89 s.
+- The Auto: no pollen came in at the garden, the color sensor saw none. It drove in as at 12:17, when 3 came in: probably no pollen lay there.
+
+### Auto didn't get all the balls: more push, into the corner, and again (25 Dec 2026, 12:40)
+
+The team: "garden need just a little bit more push, and flower need to push harder into it too, just a little", "auto doesn't really intake all the balls", and "there's an example of good garden intake, the tip and garden and park auto".
+Read: the logs of 25 Dec 12:16-12:23 (one full "2 tips + park" with the build that pushes), and every Auto and TeleOp of 24-25 Dec at a garden or a flower.
+
+**What the logs say**
+
+- The push works: it touched and stayed there, at both places. The ghost ball is gone: in all 13 bursts the count was what was shot.
+- **Garden: 3 of 4.** The 4 pollen lie in a line that starts in the corner (manual), so the last one is 0-2.8 in from the side wall. The intake is 12.1 in wide, the robot 14.6 (CAD). At y -62 the intake ended 2.4 in from that wall: it only brushed that pollen.
+- **The good example (Tip + garden + park, 24 Dec 14:03) pushed to the side as well:** 0.4 forward and 0.36 to the side wall for a second, standing still. By the team all 4 were in (the color sensor counted 3), and one fell out on the drive to the hive: the intake was off there. Since 25 Dec 11:36 it rolls slowly on that drive.
+- **Flower: 1 in 4 s,** pushing steadily with 0.3. The drivers' pollen came when they let go for a moment between two pushes: 2.2 a second, 1.3 while they pushed (6 and 7 pollen: few).
+
+**Now**
+
+| | before | now |
+|---|---|---|
+| Push at a wall, `PATH_PRESS_POWER` | 0.5 | **0.6** (the drivers: 0.62) |
+| Push at a flower, `PATH_PRESS_FLOWER_POWER` | 0.3 | **0.4** |
+| In a corner also to the side wall, `PATH_PRESS_SIDE_POWER` | - | **0.3** |
+| Way into the garden (red) | 48,-55 to 61,-62 | **48,-57 to 61,-63**: along the side wall |
+| No new ball for 0.5 s (`PATH_BUMP_AFTER_S`) | pushes on | **lets go for 0.25 s and pushes again** (`PATH_BUMP_S`, 0 = never). At a wall it backs off 1-2 in (`PATH_BUMP_POWER` 0.45), at a flower the motors are just off |
+
+The waits are the same, and with 4 in it still leaves at once. The wall fix isn't fooled by the push to the side: it only counts a push that is 1.5 times the one in the other direction.
+
+Simulated, 6 robots, red and blue: every auto gets to its end, none is more than 0.2 s slower, 2 tips + park 20.2 s as before. It meets the wall at 14 in/s at most (18 before). The robot's side gets to the side wall every time, with a position 1.5 in wrong too.
+**That the intake then gets the corner pollen is not simulated, it is an assumption** (`cornerIn` in PathSim): touching both walls its side plate is still 1 in from the wall, so it meets the outer half of that pollen. The good example says it works. 343 tests. **Not tried on the robot.**
+
+### Auto stopped short of the wall: it pushes now (25 Dec 2026, 12:00)
+
+*It ran on 25 Dec 12:17: see above, the numbers are higher now.*
+
+The team: "auto now goes too soft on some position, not achieving it, and make the auto broke". Read: the 18 logs of 25 Dec 11:42-11:49 (three full "2 tips + park", one stopped after 2 s, three TeleOps with one burst and no report). Two faults:
+
+1. **It stopped short of the wall.** Until 25 Dec 09:16 the robot thought it stood 2-3 in nearer to the hive than it did. So "x 61" was in the wall, and it pushed against the wall by mistake: 3 pollen in 0.7 s, both times.
+   The camera's distance is right now (section below), so it stopped at x 59.9-60.6, touches at 62.0, motors off, and waited: 0, 2 and 3 pollen. At the flower it stood at -55.9 to -56.3 instead of -57: 1, 3 and 0.
+2. **A pollen that wasn't there was counted.** The 4th preloaded one stands at the color sensor at INIT. It was shot, and with the first reading after that the counter took it for one that had rolled in: 1 before anything was loaded.
+   In 9 of 9 Autos of 24-25 Dec that started with balls in. "4 of 4" was 3, so the robot left too early, and the second tip (4 + 3 more) was never possible.
+
+**Now:**
+
+- **Where it waits to load at a wall or a flower, it drives on until it touches and keeps pushing** while it loads: power 0.5 at a wall (`PATH_PRESS_POWER`; the drivers push with about that), 0.3 at a flower (`PATH_PRESS_FLOWER_POWER`: the
+  arms' tips are at the wall there), at most 4 in past the drawn point (`PATH_PRESS_IN`). In every auto, drawn ones too: "Intake on" and a wait, with the wall or a flower in front. Not on the open floor.
+- **A ball that stood at the sensor when it was last read, and is gone when it is read again, was shot.** It isn't counted.
+- The push at the garden also puts the position right (the wall fix). At a flower it doesn't: the arms touch there, not the front.
+
+Simulated, 6 robots, red and blue, every auto gets to its end and takes as long as before (2 tips + park 20.2 s). It touches the wall at 10-20 in/s; the old build ran into it at 25. The simulator has walls now, and lets balls in at a wall or
+a flower only when the robot touches: strict, the real one got some without. A position 2 in wrong, either way: still 4 in every load.
+
+**The shots were not softer.** Every Auto pollen, rated with what the reports taught (calculated, nobody reported these bursts):
+
+| | left the robot, against the best speed | goes in | LOW | HIGH |
+|---|---|---|---|---|
+| START, old build (8 pollen) | +65 rpm | 65 % | 23 % | 13 % |
+| START, this build (12) | -22 rpm | 65 % | 27 % | 9 % |
+| 32-38 in, old build (9) | +21 rpm | 69 % | 22 % | 10 % |
+| 32-38 in, this build (9) | 0 rpm | 75 % | 17 % | 8 % |
+
+So the aims stay. **Not tried on the robot.** 341 tests.
+
+### Auto shots: the camera's right distance (25 Dec 2026, 10:00)
+
+The team: "The auto shot is not that accurate." Two Autos and the drives of 25 Dec 07:56-09:18 were read (10 logs). Four things were wrong, all changed:
+
+1. **The camera's own error had grown to 3.5 in; it is about 1.0.** Measured with the robot's back on the wall at two STARTs: 0.7 and 1.2 in; with the arms at the wall behind a flower: 1.0. The learning at INIT took
+   every reading that was further off at once, and one that was nearer only a little: the number could only grow. The robot thought it stood 2.5 in nearer to the hive than it did. Now one INIT moves it by a fifth, both
+   ways, and all together at most 1.5 in from the measured one (`LL_READS_FAR_IN`, `LL_LEARN_SHARE`, `LL_LEARN_IN`). Averaging the 4 tags was there already and is fine: 2, 3 or 4 tags give the same distance within 0.1 in.
+2. **The reports of 25 Dec stood at wrong distances.** They are learned again with the right ones and are the start of two new files (`..._dec25b.txt`). START aims at 4285 / 4279 / 4279 / 4276 rpm now; before 4316 / 4294 /
+   4275 / 4317, pollen 4 up to 4367. In the reports from 43-47 in, 9 of 12 pollen at 4176-4215 rpm went in, and 5 of 12 at 4283-4415. A sudden change is believed less easily (`CHANGE_CHANCE` 0.2 -> 0.05).
+3. **Pollen 2-4 left 22 rpm above their aim** (middle of 548 pollen, at every battery). The supply starts 40 rpm earlier for them and follows what they really do from there (`ADJUST_EARLY_RPM`). Simulated: +11 to +14 rpm.
+4. **The 4th pollen rolled out on the way** in both Autos: 4 counted at the garden, 3 shot. See below.
+
+Simulated, all Autos, 6 robots each, before -> now: every pollen out in both; Tip + park 6.39 -> 6.36 s, Tip + garden + park 13.1 -> 13.0, 2 tips + park 20.5 -> 20.2, 3 tips 31.9 -> 31.2 (still too long).
+**On the robot since 25 Dec 11:36, and no promise:** in all reports of 25 Dec about 68 % of the pollen went in, and equal shots land differently. The speed at START explains maybe 10-15 % of the misses.
+
+**The intake keeps the 4th pollen in** (`control/IntakeHold`, TeleOp and Auto). With balls in, no trigger held and the shooter off, the intake turns slowly inwards while a ball can roll out: the robot brakes, backs up, turns fast
+or strafes, and 0.5 s longer. Driving fast straight ahead it stands: that keeps them in anyway, and a 5th ball could lie there (G407).
+
+- **Only a slow roll,** `INTAKE_HOLD_POWER` 0.25 (0 = off), so the drive keeps its voltage: 0.04-0.1 V by the motor model. A full-power pull would cost 1.2 V at its start: not in it. In the drives of 25 Dec it would have run
+  about 80 % of the time the robot moved with balls in.
+- **The count is put right:** the color sensor looks 10 times a second meanwhile. The 4th one out of view for 0.6 s = 3 of 4, and the purple light goes. Reading at the full rate made a loop 24 ms long instead of 4 (logs),
+  too slow for driving. A lost one is only noticed after 4 of 4 FULL: with 3 in, the last one isn't in the sensor's view.
+- **Not tried on the robot.** The power is a guess: if the 4th still rolls out, 0.3; if a 5th comes in, less.
+
+336 tests.
+
+### The long run of 25 Dec: shots while driving learn for themselves
+
+Logs of 25 Dec 06:58-07:24 (`64da183`, two TeleOp runs, 62 bursts, 13.1 down to 11.4 V). The team: "the walking shot maybe need a special learning, it cannot be used as same", "while walking shot, the voltage will gave to
+chassis, so shooter will get less power". **30 bursts were reported completely: all 4 in 8 of 30 (27 %), pollen 84 of 120 (70 %), 28 LOW, 8 HIGH.** The version before: all 4 in 3 of 10, pollen 24 of 40 (60 %).
+
+| Standing, reported | Bursts | All 4 in | Pollen in | LOW | HIGH |
+|---|---|---|---|---|---|
+| Closer than 34 in | 6 | 0 | 13 of 24 | 4 | 7 |
+| 34-42 in | 16 | 5 | 50 of 64 | 13 | 1 |
+| Farther than 42 in | 7 | 3 | 21 of 28 | 7 | 0 |
+
+Pollen 4 is the weakest: 17 of 29 in, 11 LOW (the others 22-23 of 29). Only one burst shot while driving was reported: 29 in from the hive, driving at it with 6.5 in/s, LOW LOW LOW LOW.
+
+**Why shots while driving miss, from the logs:**
+
+1. **The calculated part was hardly there.** It began at 6 in/s and was complete at 12, but with a burst asked for the robot really drives only 5-7 in/s. In that reported burst about 130 rpm were missing. Now from 2 in/s, complete at 4
+   (`SHOT_LEAD_FROM_IPS`). Standing doesn't notice: held by the hold, the robot is faster than 2 in/s in 0.06 % of the time.
+2. **The next pollen slips in.** In 3 of 8 bursts while driving a pollen left ~80 ms after the one before, about 350 rpm too slow; in none of 52 standing. Now the supply stops earlier behind each pollen while driving, see below.
+3. **Nothing was learned from these bursts.** Now it is.
+
+**Voltage: true.** From the same battery the voltage while feeding is 11.35 V driving and 11.73 V standing (middle values), at the lowest 10.2 and 10.7 V. The pollen still left at their aim (+14 rpm driving, +18 standing): the control makes
+up for it, but the flywheel needs longer (e.g. 89 instead of 62 ms per pollen), and on a weak battery the highest speed is lower.
+
+**Their own learning** (`subsystems/DrivingSpeed`, file `33541_shot_driving.txt`). Speed while driving = what is right standing there + the calculated part + what the reports of bursts shot while driving say. Two numbers per distance, because
+there are few reports: one for driving at all, one for driving at the hive (the other way round when driving away).
+
+- A burst counts as shot while driving when at least 2 pollen left at 3 in/s or more. **Its report changes only this learning, and a report of a standing burst never changes it.** Neither can spoil the other.
+- As before: only full bursts, all 4 reported; undo (gamepad 2 share / back) takes this back too. A burst during which the robot was pushed or the position jumped still teaches nothing ("the robot moved while it shot").
+- The pollen log has four new columns: where each pollen left (`left_range`, `left_bearing`) and how fast the robot drove (`to`, `left`).
+- **It needs several reports.** Simulated, the speed's error after 0 / 4 / 12 / 20 reported bursts when the calculation is far off: 182 / 115 / 73 / 58 rpm. When the calculation is right already, reports make it a little worse
+  (all 4 in 26.3 -> 25.0-25.8 % in that test, whose best is 27 %): the price of learning from few pollen.
+
+**Simulated while driving** (at the speeds from the logs, the pollen spaced +-25 ms, 162 bursts each, nothing learned yet):
+
+| Battery | Before | Only the lead from 2 in/s | Now, with the earlier supply stop too |
+|---|---|---|---|
+| 11.6 V | 87 %, 1.82 s | 87 %, 1.83 s | 92 %, 2.03 s |
+| 12.2 V | 85 %, 1.70 s | 87 %, 1.72 s | 94 %, 1.93 s |
+| 13.0 V | 86 %, 1.49 s | 88 %, 1.51 s | 91 %, 1.73 s |
+
+(All 4 in, and the time until the 4th is out.) **The simulator is too kind:** standing, only 28 % of the reported bursts had all 4 in. Use it to compare, not as a promise. The last column is `POLLEN_STOP_MARGIN_WALK_S` = 0.065 instead of 0.035:
+the supply stops earlier behind each pollen, so fewer slip in, but a burst while driving takes 0.2 s longer. The team said yes to that on 25 Dec ("Yes, turn it on"). Standing bursts keep 0.075, as before. 328 tests.
 
 ### 4 of 4 more often (25 Dec 2026)
 
@@ -1431,8 +1637,8 @@ light, maps and Auto all use it. Simulated and checked against 187 real pictures
 - **The heading stays the gyro's.** The real camera's place was steady to 0.15 in, but its heading wandered from -7 to +3.6 deg within 15 s with the robot standing still, and
   averaging doesn't help. So the start spot's heading is kept unless the camera is more than 12 deg away from it for 2 s, and then a long average corrects it
   (`LL_HEADING_FIRST`, `LL_HEADING_GAIN`). Until 24 Dec the robot's heading followed that wandering within 2 s.
-- **The camera's own error** is learned at INIT with the back flat on the wall and kept in `33541_camera.txt`. On 23 Dec it had the robot 2.4 in inside the wall. Beyond the wall can't be:
-  that is the camera's error. Up to 1.5 in off the wall changes it a little, further off nothing: the robot isn't at the wall then.
+- **The camera's own error** is learned at INIT with the back flat on the wall and kept in `33541_camera_dec25.txt`. It starts at the measured 1.0 in, each INIT at the wall moves it by a fifth of what
+  is left, at most 1.5 in in all ([why](#auto-shots-the-cameras-right-distance-25-dec-2026-1000)). Further off the wall it changes nothing: the robot isn't at the wall then.
   **Camera taken off, turned, or its page's numbers changed?** INIT flat on the wall, then **hold gamepad 1's left stick down 0.5 s** (TeleOp or Auto, before START): it is set by the wall again.
 - **While driving** each sure picture (~48 a second, below 30 in/s and 1 rad/s) takes 10 % of the difference (`LL_GAIN`). More than 8 in off is believed after 25 pictures in a row.
 - **Auto** starts from where the camera sees the robot, up to 12 in and 15 deg from the auto's spot (`LL_AUTO_IN`, `LL_AUTO_DEG`), and drives to its path from there. Further off: wrong spot or
@@ -1812,7 +2018,7 @@ on the hub, so the page isn't needed in a match. It replaces "Auto: Shoot Preloa
 | Tip + leave | shoots, drives 3 ft away from the wall | 23 | 4 s |
 | Side start: tip + park | starts at our own drivers' wall, for a partner that needs the other spot | 28 | 7 s |
 | Only shoot | shoots | 20 | 3 s |
-| 2 tips + park | tips the hive, loads the garden corner and then the flower at the rear wall, shoots both loads at the other cell, parks | 48 | 18–21 s |
+| 2 tips + park | tips the hive, loads the garden corner and then the flower at the rear wall, shoots both loads at the other cell, parks | 48 | 19–29 s (up to 8 s at the flower) |
 | 3 tips | tips the hive, flower at the red wall, flower at the rear wall (2nd tip), 4 of the pollen that just fell out, garden (3rd tip) | 63 | all 30 s, [see below](#2-and-3-tips-25-dec-2026) |
 
 They are drawn for red; blue gets them turned by half a turn, like the field.
@@ -1857,17 +2063,25 @@ Of the 10 bursts reported on 25 Dec 3 did that. If a tip fails, everything after
 
 | Simulated, every shot in, 6 robots like ours | 2 tips + park | 3 tips |
 |---|---|---|
-| After START (0.3 s until the first loop counted in) | parked at 18–21 s | the 7th pollen for the 3rd tip leaves at 27–30 s, on the weak battery at 32.5 s |
-| In time (the motors stop at 29.8 s) | 6 of 6 | 2 tips: 6 of 6. **3 tips: 3 of 6**, two more miss it by 0.1–0.3 s |
-| A flower gives one pollen every 0.4 s instead of 0.6 s | | 5 of 6 |
-| ... every 0.8 s | | 1 of 6 |
+| After START (0.3 s until the first loop counted in) | parked at 19–23 s, up to 29 s if the flower gives little | the last burst is over at 30–33 s, on the weak battery at 35 s |
+| In time (the motors stop at 29.8 s) | 6 of 6 | 2 tips: 6 of 6. **3 tips: 1 of 6** (3 of 6 before the stops at the flowers) |
+| A flower gives one pollen every 0.4 s instead of 0.6 s | | 3 of 6 |
 
 - **Why so tight:** 3 tips alone are 5 bursts and 4 loads at 4 places. The page and the Driver Station say "needs longer than the 30 s of Auto" for it: that counts every wait in full.
-- **2 tips** has ~9 s left, so it waits up to 2 s at the garden and 4 s at the flower for a full load.
-- **Never tried on the robot:** a flower in Auto (arms down on the way, the robot's middle 12 in from the flower's), and picking up what fell out of the hive.
+- **2 tips** has ~7 s left, so it waits up to 2 s at the garden and 8 s at the flower (4 before 25 Dec 14:00) for a full load.
+- **At a flower** (changed later on 25 Dec, team: "it need to have a distance because it gets down, and after gets down it should tuck inside and get balls out, and leave and lift it back up"):
+  1. The robot turns to the flower **23 in** away (its middle from the flower's). The arms go down meanwhile.
+  2. It stops there until it points at the flower, has stopped turning and the arms had **1 s** (`FLOWER_DOWN_S`).
+  3. Intake on, straight in to 12 in: there the arms' tips are at the wall (CAD). It pushes (0.4) until they touch, and lets go for a moment when no pollen comes.
+  4. It loads: until 4 are counted or the wait is over.
+  5. Straight back out with the arms down. They go up 23 in away, while it drives on.
+  - Why that far: coming down over the top the arms reach 15 in from the robot's middle (CAD, `ROBOT_FRONT_SWING_IN`), down only 13.5. In TeleOp the drivers stood about 22 in away for it.
+  - Before, the arms went down while it was already driving in and turning: simulated up to 50 degrees crooked at the flower, and they went up while they still touched it. Now 6 degrees at most, 3 in of room going down, 2.5 in going up.
+  - **The 1 s is not timed yet.** Arms slower than that: raise `FLOWER_DOWN_S`. Doesn't it reach the pollen: -57 -> -58 in the auto (the drivers' logs say about 10 in, but those positions can be 2 in off).
+- **Never tried on the robot:** a flower in Auto, and picking up what fell out of the hive.
 - **The pollen that fell out** (3 tips): the robot stands still at x -45, y -15 with the intake on, outside the place where they land (G409: don't catch them before they touch the
   floor), and they have to roll to it. The simulator puts them there 2 s after the burst. That is a guess.
-- How the loading is simulated: garden 4 within 0.9 s (real autos: 3 or 4 were in), a flower's first pollen after 0.5 s and one every 0.6 s (27 visits in TeleOp, 24-25 Dec).
+- How the loading is simulated, from the moment it touches: garden 4 within 0.9 s (real autos: 3 or 4 were in), a flower's first pollen after 0.5 s and one every 0.6 s (27 visits in TeleOp, 24-25 Dec).
 - **Every auto gains about 0.5 s (estimated):** the shooter's tables are now read at INIT. Until now that happened after START: the logs of 24-25 Dec begin 0.8-0.9 s after it.
 - **Try it like this:** first "2 tips + park" at half speed (Y) without balls, a hand on STOP: does it stand right at the garden and at the flower, do the arms fit?
   Then with pollen at full speed. "3 tips" only once most bursts are 4 of 4.
@@ -1879,11 +2093,14 @@ Open http://192.168.43.1:8080/33541 (home / practice only). Pick an auto, **Edit
 - **S** is where the robot stands at INIT. Tap the field for the next point (20 at most). Drag a point to move it, its small circle to turn the robot there. Arrow
   keys move it by an inch, Ctrl+Z takes a change back.
 - **On the way:** line, curve or S curve (drag the white squares); the robot turns evenly, or goes front or back first; **Intake on**; **Flower arms down**.
+  At a flower: one point 22 in or more from its middle and pointing at it, the next one at the flower with "Flower arms down", "Intake on" and a wait, then straight back out.
+  Loading at a wall: a point within 4 in of it, facing it, with "Intake on" and a wait. The robot pushes on until it touches.
+  The robot adds the stop for the arms by itself, and keeps them down until there is room.
 - **At the point:** **Stop and shoot** (it points at the hive by itself; the green area shows where a burst scores), **Wait** some seconds (before the burst).
 - **Speed** 30, 50, 75 or 100 %: start low.
 - **Play** or drag along the 30 s bar to see where the robot is when.
 
-The page says in red when the robot would come within 1 in of the hive's frame or a flower, go into a wall or over the middle line (G402), shoot from where it can't
+The page says in red when the robot would come within 1 in of the hive's frame or a flower, has no room to lower the arms, go into a wall or over the middle line (G402), shoot from where it can't
 score, start where it may not (G304) or need more than 30 s. Every change is saved on the hub at once. The page never moves the robot.
 
 Made after the example of [Pedro Pathing](https://pedropathing.com) (Bézier curves, a heading that follows the place on the path and not the clock, braking planned ahead),
@@ -1944,7 +2161,8 @@ One goBILDA RGB Indicator Light, a **servo named `rgb`**. It shows what matters 
 | **Green** | A burst scores from here: **the math and the camera agree** (shooter on: and the flywheel is ready) | Shoot |
 | **Yellow** | Only the math says so. The camera doesn't confirm the place | Your decision. Let the camera see the hive's tags |
 | **Red** | No burst scores from here (the Driver Station says why) | Drive |
-| **Red / orange in turn** | **The battery is empty**: no burst scores from here, and not at the wall either (below ~11.4 V at rest) | Charge it |
+| **Red / orange, 1 s every 4 s** | **The battery is nearly empty** (below 12.2 V at rest, `BATTERY_LOW_V`). Before START too; not while the shooter is on | Put in a full one |
+| **Red / orange all the time** | **The battery is empty**: no burst scores from here, and not at the wall either (below ~11.4 V at rest) | Put in a full one |
 | **Yellow, blinking** | It doesn't know: no position, or no good spot at this speed | See the Driver Station |
 
 - **Green needs the camera since 24 Dec** (`SHOT_LIGHT_NEEDS_CAMERA`): it must have been sure where the robot is within the last 2 s (`LL_AGREE_S`), at most 4 in from
@@ -2043,8 +2261,9 @@ team tuned (0 change). Everywhere else each of the 4 pollen gets the same change
 **Reports teach the place** (rewritten in the night of 23 Dec, `subsystems/DistanceSpeed`). Close in, the table is unsure (about ±190 rpm at 28 in,
 ±260 at 26 in), because nobody has measured the launch angle. So report bursts from there on gamepad 2. How it learns:
 [Shots from the side](#shots-from-the-side-away-from-the-wall-and-while-driving-23-dec-night). A burst with fewer than 4 pollen counted or
-reported, with no position, from where nothing can go in, or shot while the robot drove teaches nothing: the Driver Station says "NOT learned" and why.
-Submitting again replaces the report, share/back undoes it. Saved in `33541_shot_places.txt`.
+reported, with no position, or from where nothing can go in teaches nothing: the Driver Station says "NOT learned" and why.
+Submitting again replaces the report, share/back undoes it. Saved in `33541_shot_places_dec25b.txt`. A burst shot while driving teaches only `subsystems/DrivingSpeed`:
+[the long run of 25 Dec](#the-long-run-of-25-dec-shots-while-driving-learn-for-themselves).
 
 **The fixed-speed presets.** With speed by distance off, there are 496 best spots at 20 speeds
 (3,700–4,175 rpm, every 25, for a wall speed of 4,130; moved by how much the robot's own is higher). Each speed and cell has its own green area. The light uses the planned
@@ -2143,9 +2362,9 @@ Everything else changes only when:
   bursts you don't report. The fit and the files are done beside the drive loop (since 23 Dec), so a report
   doesn't hold up the driving; the Driver Station shows what it learned a moment later. `SHOT_WINDOW_BUILD` other than `"dec19"` (e.g. `"dec19b"`, used while
   the new cross-bar was on) starts a window in its own file, without the base. **Since 25 Dec it is `"dec25"`:** it starts from the
-  120 reported pollen up to 24 Dec with their corrected speeds (`START_REPORTS`, in the code).
+  120 reported pollen up to 24 Dec with their corrected speeds (`START_REPORTS`, in the code). Since 25 Dec, 10:00, `"dec25b"`: with the reports of 25 Dec too, at their right distances.
 - **A burst shot away from the wall is reported.** It moves the speed for that place and what is near it
-  (`33541_shot_places.txt`). Close to the wall's spot it counts for the window too, the less the farther away.
+  (`33541_shot_places_dec25b.txt`). Close to the wall's spot it counts for the window too, the less the farther away.
 - **Only full bursts count, for all of this and for the auto adjust:** 4 pollen counted, and all 4 reported. With 3 of 3 nothing changes.
 - **You change a pollen's trim** (gamepad 2 dpad up / down). Saved at once. Submitting the same burst
   again replaces its report, and share/back undoes it.
@@ -2162,11 +2381,13 @@ The settings are saved on the hub in `/sdcard/FIRST/settings/`:
 - `33541_shooter_pidf.txt`: model, gains, speeds, per-pollen trims (`pollenTrim1`–`4`)
 - `33541_shooter_window_dec19.txt`: your reports on the 19 Dec build (the analyzed 19 Dec base is
   in the code, not in this file; `33541_shooter_window.txt` is the old file, no longer read)
-- `33541_shooter_window_dec25.txt`: your reports since the build of 25 Dec (`SHOT_WINDOW_BUILD = "dec25"`)
+- `33541_shooter_window_dec25b.txt`: your reports since the build of 25 Dec, 10:00 (`SHOT_WINDOW_BUILD = "dec25b"`)
+- `33541_shooter_window_dec25.txt`: the reports of 25 Dec before that, at distances 2.5 in off; kept, no longer read (they are in the code, corrected)
 - `33541_shooter_window_dec19b.txt`: the reports from 19 to 24 Dec, with speeds up to 40 rpm too high; kept, no longer read
-- `33541_shot_places.txt`: the reports from away from the wall, with the place and the speed (the old `33541_shot_distance.txt` is no longer read)
+- `33541_shot_places_dec25b.txt`: the reports from away from the wall, with the place and the speed (the old `33541_shot_places.txt` and `33541_shot_distance.txt` are no longer read)
+- `33541_shot_driving.txt`: the reports of bursts shot while driving
 - `33541_odometry.txt`: the odometry setup
-- `33541_camera.txt`: the camera's own error, learned at the wall at INIT
+- `33541_camera_dec25.txt`: the camera's own error, learned at the wall at INIT (the old `33541_camera.txt` is no longer read)
 - `33541_calibration.txt`, `33541_before_calibration.txt`: Auto Calibrate, and the numbers from before it
 
 The learned state from 17 Dec is backed up in `backups/v17dec-learned/`.

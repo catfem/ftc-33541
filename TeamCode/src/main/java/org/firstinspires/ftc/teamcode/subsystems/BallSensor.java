@@ -25,12 +25,12 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
 
 /**
  * REV Color Sensor V3 "color" at the intake (team, 22 Dec 2026): tells BallCounter what rolls past it, so the robot knows
- * how many balls it holds and which. It only watches: no motor follows it.
+ * how many balls it holds and which. In TeleOp it only watches: no motor follows it.
  *
  * A ball is past the sensor in 20-70 ms. The SDK sets the sensor to measure every 100 ms, and the TeleOp loop takes about
  * 26 ms: in the simulation that saw no load right. So here the sensor measures every 6 ms (color 25 ms), and a thread of
  * its own reads it every COLOR_PERIOD_S. The thread lives only while the intake runs (and COAST_S longer), never during a
- * burst: shooting has the hub to itself.
+ * burst: shooting has the hub to itself. While the intake only holds the balls in (IntakeHold) it looks every COLOR_KEEP_PERIOD_S.
  *
  * Optional: missing from the configuration, or not answering, the rest of the robot still works.
  */
@@ -42,7 +42,8 @@ public class BallSensor {
     private final RevColorSensorV3 sensor;
     private final BallCounter counter = new BallCounter();   // locked by itself: the loop and the thread both use it
     private Thread reader;
-    private volatile boolean wanted = false;
+    private volatile boolean wanted = false, quiet = false;
+    private boolean keeping = false;
     private volatile int direction = 0, bad = 0;
     private volatile long updateNs;
     private volatile int[] now = new int[4];             // reflection, red, green, blue
@@ -69,7 +70,8 @@ public class BallSensor {
         long t = System.nanoTime();
         updateNs = t;
         direction = (int) Math.signum(intakePower);
-        if (direction != 0) { ranNs = t; ran = true; }
+        if (direction != 0 && !keeping) { ranNs = t; ran = true; }
+        quiet = keeping && !(ran && (t - ranNs) * 1e-9 < COAST_S);       // just loaded: a ball may still be rolling in
         wanted = always || direction != 0 || ran && !shooterOn && (t - ranNs) * 1e-9 < COAST_S;
         if (wanted && (reader == null || !reader.isAlive())) {
             reader = new Thread(this::readOn, "33541 ball sensor");
@@ -78,6 +80,9 @@ public class BallSensor {
         }
     }
 
+    /** The intake runs only to keep the balls in while the robot drives (IntakeHold): before update(). */
+    public void setKeeping(boolean keeping) { this.keeping = keeping; }
+
     /** The thread. Ends by itself when the intake stops, or when no loop calls update() any more. */
     private void readOn() {
         while (wanted && System.nanoTime() - updateNs < 500_000_000L) {
@@ -85,7 +90,7 @@ public class BallSensor {
             boolean silent = bad >= 5;
             boolean ok = read();
             if (ok && silent) setUp();                   // back: it may have lost its power
-            double left = COLOR_PERIOD_S - (System.nanoTime() - start) * 1e-9;
+            double left = (quiet ? COLOR_KEEP_PERIOD_S : COLOR_PERIOD_S) - (System.nanoTime() - start) * 1e-9;
             try {
                 // A silent sensor only once a second (hammering a silent Pinpoint hung the hub, 19 Dec).
                 Thread.sleep(bad >= 5 ? 1000 : Math.max(2, Math.round(left * 1000)));
@@ -113,6 +118,7 @@ public class BallSensor {
         now = v;
         readings++;
         synchronized (counter) {
+            counter.setKeeping(quiet);
             counter.update(t * 1e-9, v[0], v[1], v[2], v[3], direction);
             if (log != null) write(t, v);
         }

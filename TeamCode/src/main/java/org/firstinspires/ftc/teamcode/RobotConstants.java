@@ -42,6 +42,11 @@ public class RobotConstants {
     /** Up they are not held (team, 22 Dec): this long (s) to get there, then no power until X. */
     public static boolean FLOWER_HOLD_UP = false;
     public static double FLOWER_RELEASE_S = 1.0;
+    /**
+     * Auto (25 Dec): so long (s) the arms need to get down; before that the robot doesn't come near a flower. Not timed yet: the same
+     * second as above. In TeleOp the drivers stood 0.6-1 s for it, about 22 in from the flower's middle (24-25 Dec logs).
+     */
+    public static double FLOWER_DOWN_S = 1.0;
     // REV Color Sensor V3 at the intake (22 Dec): sees which balls go in and out (subsystems/BallSensor).
     public static final String COLOR_SENSOR = "color";
     /** Rule G407: never more than 4 balls in the robot. */
@@ -64,6 +69,13 @@ public class RobotConstants {
      * went by changed 1.3 times in 0.4 s and was gone after 1.15 s.
      */
     public static double COLOR_STEADY = 1.2, COLOR_FULL_S = 0.4, COLOR_FULL_ANY_S = 1.5, COLOR_EMPTY_S = 0.3;
+    /**
+     * While the intake only holds the balls (INTAKE_HOLD_POWER) the 4th one stays in view. Out of view this long (s) = lost: 3 balls. Then a
+     * reading only every COLOR_KEEP_PERIOD_S: at the full rate a loop took 24 ms instead of 4 (25 Dec logs), too slow for driving.
+     */
+    public static double COLOR_LOST_S = 0.6, COLOR_KEEP_PERIOD_S = 0.1;
+    /** No reading for longer than this (s): the sensor was off (intake off, a burst), balls may have gone meanwhile. */
+    public static double COLOR_PAUSE_S = 0.3;
     /** Darker than this (red + green + blue) says nothing about the color. */
     public static double COLOR_MIN_LIGHT = 60;
     /** Time between two readings (s). Only while the intake runs, on a thread of its own. */
@@ -149,6 +161,8 @@ public class RobotConstants {
     public static double FIELD_SIZE_IN = 141;
     public static double ROBOT_BACK_IN = 6.45, ROBOT_FRONT_IN = 8.5, ROBOT_LEFT_IN = 7.3, ROBOT_RIGHT_IN = 7.3;
     public static double ROBOT_FRONT_ARMS_IN = 13.5, ROBOT_SIZE_UNSURE_IN = 1;
+    /** On their way down or up the flower arms reach further (CAD: 8 in from their axle to the tip). */
+    public static double ROBOT_FRONT_SWING_IN = 15.0;
     /**
      * Turn rate = the Pinpoint gyro's own rate (same bulk read), not the heading change between
      * two reads with a 0.6 filter (~25 ms late): the heading hold controls it (TURN_KP).
@@ -193,10 +207,18 @@ public class RobotConstants {
     /** Tags further than this (in) from the height they have with the cell up or down: neither. Nearer, LL_SURE_HIGH_IN decides if they count. */
     public static double LL_HEIGHT_IN = 5;
     /**
-     * The camera's own error: it reads this much too far (in), and its tags this much too high (in). Measured 23 Dec 2026: it had the robot
-     * 2.4 in inside the wall. Learned again at INIT with the back on the wall (FieldFix; kept in FIRST/settings/33541_camera.txt), at most this much.
+     * The camera's own error: it reads this much too far (in), and its tags this much too high (in). Measured 25 Dec 2026: 0.7 and 1.2 in at
+     * two STARTs with the back on the wall, 1.0 with the arms at the wall behind a flower. Across the field the pods say 0 (9 runs, -1.1 to
+     * +1.4; a wrong number here shows twice there). 23 and 24 Dec: 2.0 to 2.7 at three STARTs. Learned on at INIT with the back on the wall
+     * (FieldFix; kept in FIRST/settings/), at most LL_TOO_FAR_IN.
      */
-    public static double LL_READS_FAR_IN = 2.4, LL_READS_HIGH_IN = -0.7, LL_TOO_FAR_IN = 5;
+    public static double LL_READS_FAR_IN = 1.0, LL_READS_HIGH_IN = -1.0, LL_TOO_FAR_IN = 5;
+    /**
+     * One INIT at the wall reads up to 1 in too far or too near, so it counts only by this share, both ways, and all of them together move the
+     * distance at most this much (in) from the measured one. Until 25 Dec a reading further away counted fully and a nearer one by a tenth: the
+     * number only grew (3.5 in), and the robot thought it stood 3 in nearer to the hive than it did. The driver's word (GP1 left stick) counts fully.
+     */
+    public static double LL_LEARN_SHARE = 0.2, LL_LEARN_IN = 1.5;
     /** The camera has the robot this much (in) off the wall or more: then it doesn't stand at the wall, and nothing is learned from it. */
     public static double LL_AT_WALL_IN = 1.5;
     /** The walls correct the position again this long (s) after the last picture with tags. */
@@ -236,6 +258,14 @@ public class RobotConstants {
     public static double LL_AGREE_S = 2, LL_AGREE_IN = 4;
     /** Two colors in turn: each this long (s). White this long for every ball the color sensor counts in (s). */
     public static double LIGHT_BLINK_S = 0.25, LIGHT_COUNTED_S = 0.15;
+    /**
+     * The battery is nearly empty below this voltage at rest (BatteryWatch): the light flashes red and orange for LIGHT_BATTERY_S every
+     * LIGHT_BATTERY_EVERY_S, and shows its usual color in between; not while the shooter is on. 12.2: in 30 runs of 23-25 Dec 2026 the
+     * full batteries (12.4 V or more to the end) stay quiet, and the runs that ended below 12.1 V are told minutes before. It ends
+     * BATTERY_LOW_BACK_V higher (V). BATTERY_QUIET_S: the motors are off this long first (s).
+     */
+    public static double BATTERY_LOW_V = 12.2, BATTERY_LOW_BACK_V = 0.15, BATTERY_QUIET_S = 0.8;
+    public static double LIGHT_BATTERY_S = 1, LIGHT_BATTERY_EVERY_S = 4;
     /** After INIT, until START: through all the colors and back in this long (s). 0 = just yellow. */
     public static double LIGHT_BREATH_S = 6;
     /** Which way the shooter fires, degrees from the robot's front (0 = forward, 180 = backward). */
@@ -256,8 +286,8 @@ public class RobotConstants {
     public static double AIM_EXIT_RIGHT_IN = 0;
     /** "AIMED" on the Driver Station: within this angle (deg). The simulated burst wants +-4. */
     public static double AIM_DONE_DEG = 2.5;
-    /** SHOOTING WHILE DRIVING (subsystems/DrivingShot): aim and speed count on the pollen drifting along with the robot, from this speed on (in/s; all of it from twice that). */
-    public static double SHOT_LEAD_FROM_IPS = 6;
+    /** SHOOTING WHILE DRIVING (subsystems/DrivingShot): aim and speed count on the pollen drifting along with the robot, from this speed on (in/s; all of it from twice that). 6 until 25 Dec 2026: with a burst asked for the robot drives only 5-7 in/s. */
+    public static double SHOT_LEAD_FROM_IPS = 2;
     /** Auto aim while driving: how fast the aim beside the cell swings over is measured over this time (s), and counts up to this much (rad/s). */
     public static double SHOT_LEAD_RATE_S = 0.1, SHOT_LEAD_RATE_MAX = 3;
     /**
@@ -478,6 +508,16 @@ public class RobotConstants {
     public static double INTAKE_PUSH_S = 0.35, INTAKE_PUSH_POWER = 0.7;
     /** ... and again, at full power, when the supply runs this long (s) without a hit: the last one still hangs. Real bursts need up to 0.24. */
     public static double INTAKE_PUSH_AGAIN_S = 0.25;
+    /**
+     * KEEP THE LAST POLLEN IN (team, 25 Dec 2026: "add a little spin to intake to keep it in"; control/IntakeHold): the 4th one rolled out of the
+     * stopped intake when the robot drove off. With balls in and the shooter off the intake turns at INTAKE_HOLD_POWER (0 = off) while one can
+     * roll out: the robot brakes or backs up (its drive power asks for INTAKE_HOLD_IPS (in/s) less than it drives forward, or it drives back that fast), turns faster than
+     * INTAKE_HOLD_TURN (rad/s) or drives sideways faster than INTAKE_HOLD_SIDE_IPS, and INTAKE_HOLD_S longer. Not straight ahead: that keeps
+     * them in anyway, and there it could pull in a 5th ball (G407). Only a slow roll (team: "do not take away the chassis voltage"): 0.3-0.6 A,
+     * 0.04-0.1 V of the battery, by the motor model. Slower may not turn: the supply's friction, the same motor, eats 0.16-0.35 (25 Dec logs).
+     * Not tried on the robot yet.
+     */
+    public static double INTAKE_HOLD_POWER = 0.25, INTAKE_HOLD_IPS = 12, INTAKE_HOLD_TURN = 2.5, INTAKE_HOLD_SIDE_IPS = 20, INTAKE_HOLD_S = 0.5;
     /** Supply power while feeding (1 = full). No battery slow-down, no stops, no slow feed. */
     public static double SUPPLY_FEED_POWER = 1.0;
     public static double SUPPLY_REVERSE_POWER = -0.6;
@@ -719,8 +759,10 @@ public class RobotConstants {
      * robot-works4of4-dec19b, hub settings *.works4of4_dec19b.
      * "dec25" since 25 Dec 2026: the same reports with their speeds corrected (ShotWindow.START_REPORTS), then the team's new
      * ones. The dec19b file stays on the hub; "dec19b" here goes back to it.
+     * "dec25b" since 25 Dec 2026, 10:00: the same and the reports of 25 Dec with the right distances (ShotWindow.START_REPORTS,
+     * DistanceSpeed.START_REPORTS): the camera error the robot had learned was 2.5 in off.
      */
-    public static String SHOT_WINDOW_BUILD = "dec25";
+    public static String SHOT_WINDOW_BUILD = "dec25b";
     /**
      * The share of the best chance that all 4 go in which a burst may give up to be faster (ShotWindow.planPerPollen; team,
      * 25 Dec 2026: "while keeping fastest shooting ... get 4/4 and 95+%"). 0 = only the chance counts. Simulated from 13 V up:
@@ -743,9 +785,11 @@ public class RobotConstants {
     /**
      * THE SHOT CHANGED (a new grip layer, tightened screws): when a reported burst fits a window that moved by about CHANGE_RPM
      * better than the learned one, the older reports count less, by up to FADES. CHANGE_CHANCE: how likely that is before
-     * looking at the burst. Otherwise all reports count alike, however old.
+     * looking at the burst. Otherwise all reports count alike, however old. It was 0.2 until 25 Dec: then every few bursts look like a change by
+     * chance alone, a few reports decide, and the aim at START was 20 to 60 rpm higher. The 39 bursts of 25 Dec, each foretold from those before:
+     * 0.05 foretells best (0.7 better in ln than 0.2; little, so look again with more reports).
      */
-    public static double CHANGE_RPM = 120, CHANGE_CHANCE = 0.2, FADES = 0.8;
+    public static double CHANGE_RPM = 120, CHANGE_CHANCE = 0.05, FADES = 0.8;
     /**
      * AUTO ADJUST (tuning/AutoAdjust, 23 Dec 2026): the shooter measures while it shoots how much speed a pollen really takes
      * and how hard the motor really pushes, and counts and times the pollen with that instead of the fixed numbers.
@@ -764,6 +808,13 @@ public class RobotConstants {
     /** Pollen 2-4 more than ADJUST_SHORT_RPM below the aim: wait for UP more; otherwise DOWN less; at most MAX (rpm). */
     public static double ADJUST_SHORT_RPM = 60, ADJUST_UP_RPM = 30, ADJUST_DOWN_RPM = 6, ADJUST_EXTRA_MAX = 120;
     /**
+     * ... and the other way: they left 22 rpm ABOVE the aim (median of 548 pollen, 24 and 25 Dec 2026, the same at every battery, however long
+     * they waited): the flywheel gains a little longer than counted until they touch. The simulated shooter does the same (+18 to +21). So their
+     * supply starts this much (rpm) earlier from the first burst on, and from there it follows what they really do, down to EARLY_MAX. Simulated
+     * with 40: +11 to +14, none of 540 pollen 60 too slow, and the burst is 0.14 s (11.8 V) to 0.05 s (13.2 V) faster. 20: +15; 60: +7.
+     */
+    public static double ADJUST_EARLY_RPM = 40, ADJUST_EARLY_MAX = 80;
+    /**
      * STOP AHEAD (23 Dec 2026, team: "optimize the algorithm of shooter to get 4/4 every time"). A hit is seen ~60 ms after the
      * touch, and pollen 3 needs only ~72 ms of supply behind pollen 2: a supply that stops when it sees the hit is often too
      * late, and the next pollen slips in at a slow flywheel (11-14 % of pollen 3 and 4 LOW in the simulator, the main cause of
@@ -775,8 +826,12 @@ public class RobotConstants {
      * too slow in 98 / 98 / 97 % of the bursts, before (0.065, 0.05 s, no more looks) in 94 / 92 / 94 %; 0.03-0.05 s longer.
      */
     public static double POLLEN_STOP_MARGIN_S = 0.075;
-    /** While the robot drives: a pollen stopped for nothing waits long there (aim and battery change). Simulated: 1.34 s per burst, with 0.075 1.67 s. */
-    public static double POLLEN_STOP_MARGIN_WALK_S = 0.035;
+    /**
+     * The same while the robot drives: a little less, because a pollen stopped for nothing waits longer there. 0.035 until 25 Dec 2026: in
+     * the logs of that day the next pollen slipped in ~80 ms behind, 350 rpm too slow, in 3 of 8 bursts while driving and in none of 52
+     * standing. A burst while driving takes 0.2 s longer with 0.065; the team said yes to that (README "The long run of 25 Dec").
+     */
+    public static double POLLEN_STOP_MARGIN_WALK_S = 0.065;
     public static double POLLEN_AHEAD_WAIT_S  = 0.06;
     public static double POLLEN_LOOK_STEP_S   = 0.02;
     public static int POLLEN_LOOKS_MORE = 2;
@@ -948,4 +1003,25 @@ public class RobotConstants {
      * the logs of 19-21 Dec the 4th came at most 1 s after the 3rd). PATH_SHOT_S: only for the page's time, a stop with a burst.
      */
     public static double PATH_SPINUP_S = 1.5, PATH_AIM_MAX_S = 2.0, PATH_INTAKE_MORE_S = 0.3, PATH_LAST_GAP_S = 1.0, PATH_SHOT_S = 1.9;
+    /**
+     * PRESS TO LOAD (25 Dec 2026, team: "auto now goes too soft on some position, not achieving it"): where it waits to load at a wall or a flower, the
+     * robot drives on until it touches and keeps pushing while it loads, instead of standing at the drawn point. It pushes with PATH_PRESS_POWER,
+     * at a flower with PATH_PRESS_FLOWER_POWER (the arms' tips are at the wall there), and never goes further than PATH_PRESS_IN (in) past the point.
+     * A little more since 25 Dec 12:40 (team: "garden need just a little bit more push, and flower need to push harder"): 0.5 and 0.3 before.
+     * In a corner (a side wall within PATH_PRESS_IN too) it also pushes to that side with PATH_PRESS_SIDE_POWER: the garden's 4 pollen lie in a line that
+     * starts in the corner (manual), and the intake only reaches the last one when the robot's side is at the wall. The team's good example, 24 Dec 14:03:
+     * 0.4 forward and 0.36 to the side, all 4 in.
+     * Until 25 Dec 09:16 it pushed by accident: it thought it stood 2-3 in too near to the hive, so the point was in the wall. Power 0.55-0.7 for
+     * 1 s: 3 pollen in 0.7 s, both times. With the right position it stood 1.4-2 in off the wall, motors off: 0, 2 and 3 in 2 s. The drivers push with
+     * 0.47-0.49 (13 times at the audience and the red wall, 24-25 Dec).
+     */
+    public static double PATH_PRESS_POWER = 0.6, PATH_PRESS_FLOWER_POWER = 0.4, PATH_PRESS_SIDE_POWER = 0.3, PATH_PRESS_IN = 4;
+    /**
+     * No new ball for PATH_BUMP_AFTER_S while it pushes to load: it lets go for PATH_BUMP_S and pushes again, like the drivers. At a flower the motors are
+     * just off for it: the drivers' pollen came right after they let go (2 a second, pushing steadily 1.3; Auto pushed steadily: 1 in 4 s, 25 Dec 12:18).
+     * At a wall it backs off with PATH_BUMP_POWER (simulated: 1-2 in, touching again after 0.4 s): that frees a stuck ball and lets the robot straighten. PATH_BUMP_S = 0: never.
+     * At a flower it pushes only PATH_BUMP_FLOWER_AFTER_S (25 Dec 13:45, the team: "change the flower part"; 0.5 before): in the logs of 13:20 and 13:30 all 3
+     * pollen came within 0.2 s after a new push began, 2 of 10 pushes brought some. The robot springs back 0.5 in and is at the wall again after 0.13-0.18 s.
+     */
+    public static double PATH_BUMP_AFTER_S = 0.5, PATH_BUMP_FLOWER_AFTER_S = 0.3, PATH_BUMP_S = 0.25, PATH_BUMP_POWER = 0.45;
 }

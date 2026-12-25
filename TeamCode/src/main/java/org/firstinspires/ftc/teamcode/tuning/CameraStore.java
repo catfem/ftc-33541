@@ -12,11 +12,11 @@ import java.util.Locale;
 
 /**
  * The camera's own error, as learned with the robot's back on the wall at INIT (FieldFix), on the Robot Controller:
- * FIRST/settings/33541_camera.txt. Without the file the numbers of 23 Dec 2026 count (LL_READS_*).
+ * FIRST/settings/33541_camera_dec25.txt. Without the file the measured numbers count (LL_READS_*).
  */
 public final class CameraStore {
 
-    private static final String FILE_NAME = "33541_camera.txt";
+    private static final String FILE_NAME = "33541_camera_dec25.txt";        // (33541_camera.txt: learned one-sided, 3 in wrong)
     /** false = never touch the file (PC tests). */
     public static boolean persist = true;
 

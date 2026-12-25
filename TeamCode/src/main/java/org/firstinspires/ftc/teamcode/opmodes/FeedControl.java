@@ -4,6 +4,7 @@ import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.Robot;
+import org.firstinspires.ftc.teamcode.control.IntakeHold;
 import org.firstinspires.ftc.teamcode.control.IntakePush;
 import org.firstinspires.ftc.teamcode.control.WalkingShot;
 import org.firstinspires.ftc.teamcode.tuning.BurstController;
@@ -27,11 +28,14 @@ import org.firstinspires.ftc.teamcode.tuning.BurstController;
  *                  Shooter switched off in a burst with the trigger still held: both stop, until the
  *                  trigger is released. The flywheel still turns and the gate needs time to close.
  *   left trigger   intake + supply reverse (spit out / unjam).
+ *   none           both stand. Only while the robot drives with balls in and the shooter off, and one could roll out, the intake holds them (IntakeHold).
  */
 public class FeedControl {
 
     private final ElapsedTime burstTimer = new ElapsedTime();
     private final IntakePush push = new IntakePush();
+    private final IntakeHold hold = new IntakeHold();
+    private final ElapsedTime clock = new ElapsedTime();
     private boolean prevShooting = false, started = false, offInBurst = false, walkWaits = false;
 
     /** This loop: right trigger held with the shooter on. */
@@ -72,6 +76,9 @@ public class FeedControl {
         // Once the supply has started, the burst keeps going until the trigger is released.
         if (shooting && !started && !walkWaits && burst.startReady(burstTimer.seconds(), robot.shooter.getTargetRpm())) started = true;
         spinWait = shooting && !started;
+        double keep = hold.update(clock.seconds(), !forwardHeld && !reverseHeld && !robot.shooter.isEnabled(), robot.balls.size(),
+                robot.drive.getPowerForward(), robot.localizer.getVx(), robot.localizer.getVy(), robot.localizer.getOmega());
+        robot.balls.setKeeping(keep > 0);
         feeding = shooting && !spinWait;
         if (spinWait) {
             robot.intake.stop();
@@ -92,7 +99,7 @@ public class FeedControl {
             robot.supply.reverse();
             supply = -1;
         } else {
-            robot.intake.stop();
+            robot.intake.setPower(keep);
             robot.supply.stop();
             supply = 0;
         }

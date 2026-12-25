@@ -42,7 +42,7 @@ public class AutoAimTest {
     /** Shooting while driving: aim, place and speed count on the pollen drifting along. */
     @Test public void aimsAheadOnlyWhenTheRobotReallyDrives() {
         double x = SimShotDatabase.CELL_OFFSET_IN, y = SimShotDatabase.RED_INIT_Y, far = x + 46;     // the cell opens to +x
-        for (double[] v : new double[][]{{0, 0}, {3, -5}, {Double.NaN, 0}}) {                       // the hold's own small corrections
+        for (double[] v : new double[][]{{0, 0}, {1, -1.5}, {Double.NaN, 0}}) {                     // the hold's own small corrections
             DrivingShot d = new DrivingShot(far, y, v[0], v[1], x, y);
             assertFalse(d.driving);
             assertArrayEquals(new double[]{far, y, far, y, 0, 0, 1}, new double[]{d.aimX, d.aimY, d.speedX, d.speedY, d.rpm, d.lead, d.in}, 0);

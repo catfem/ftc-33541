@@ -235,7 +235,7 @@ public class TeleOp33541 extends LinearOpMode {
             if (gamepad1.start) startAlone = (startAlone || !prev.start) && !gamepad1.a && !gamepad1.b;
             else if (prev.start && startAlone) SHOT_SPEED_BY_DISTANCE = !SHOT_SPEED_BY_DISTANCE;
             double[] standing = robot.shotLight.spot(robot.localizer);
-            burst.setSpot(standing == null ? Double.NaN : standing[0], standing == null ? Double.NaN : standing[1], standing == null ? 0 : standing[2]);
+            burst.setSpot(standing);
 
             // ------------------------------------------------ intake + supply + burst, report
             feed.update(gamepad1, robot, burst, walk, walk.waits(feed.feeding, aim, robot.shotLight.canGoIn(robot.localizer)));
@@ -384,6 +384,7 @@ public class TeleOp33541 extends LinearOpMode {
         if (!robot.drive.isAvailable()) telemetry.addLine("!! NO DRIVING: " + robot.drive.getMissing() + " not in the configuration");
         if (!robot.localizer.hasPose()) telemetry.addLine("!! NO POSITION: check the Pinpoint and the Odometry Setup");
         if (wrongNectar) telemetry.addLine("!! THE OPPONENT'S NECTAR (G408): spit it out");
+        if (robot.isBatteryLow()) telemetry.addLine(String.format(Locale.US, "!! BATTERY NEARLY EMPTY (%.1f V at rest): put in a full one", robot.getRestVoltage()));
         telemetry.addData("Light", robot.light.describe());
         telemetry.addData("Shot", robot.shotLight.describe());
         String wait = burst.startWaitInfo(robot.shooter.isEnabled(), feed.shooting);
