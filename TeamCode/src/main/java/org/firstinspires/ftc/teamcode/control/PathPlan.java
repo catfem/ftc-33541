@@ -208,6 +208,23 @@ public final class PathPlan {
     /** ... before the burst: the wait, and the flower arms get down meanwhile. */
     private double stands(int k) { return Math.max(waits[k], lowerS[k]); }
 
+    /** What it needs from stop k on to shoot the next burst and then drive to the end (s), without waiting to load anywhere. 0 = no burst comes. */
+    double toShoot(int k) {
+        double sum = driveAfter[k];
+        for (int j = k + 1; j < stops.length; j++) {
+            boolean loads = stops[j] > 0 && intake[stops[j] - 1] && !shoots[j];
+            sum += shoots[j] ? stopSeconds(j) : loads ? lowerS[j] : stands(j);
+            if (shoots[j]) return sum;
+        }
+        return 0;
+    }
+    /** Waits to load, all together (s): with 4 in, or late, they are shorter. */
+    public double loadWaits() {
+        double sum = 0;
+        for (int k = 0; k < stops.length; k++) if (stops[k] > 0 && intake[stops[k] - 1] && !shoots[k]) sum += stands(k) - lowerS[k];
+        return sum;
+    }
+
     public double length() { return s[n - 1]; }
     /** Bursts on the way. */
     public int bursts() {

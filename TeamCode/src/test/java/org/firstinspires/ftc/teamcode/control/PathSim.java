@@ -81,6 +81,9 @@ public final class PathSim {
         /** Loading at a stop with a wait: the 1st ball so long after it got there, then one after the other (s). The floor and the garden: 3 to 4 were in when
          *  it got there or within a second (6 autos, 23-24 Dec). A flower (arms down): 20 visits in TeleOp, 24-25 Dec. */
         double floorFirst = 0.1, floorEach = 0.25, flowerFirst = 0.5, flowerEach = 0.6;
+        /** More than 0: a flower gives nothing while it is pushed steadily, only every so many-th new push brings a ball. The Autos of 25 Dec 13:20 and
+         *  13:30: 3 pollen in 10 pushes, all within 0.2 s after a push began (few: 2 or 5 fit as well). */
+        double flowerPushes = 0;
         /** At a wall or a flower balls come in only when its front is this near to touching (in). Strict: 1.4-2 in off the garden's wall 0, 2 and 3 came in 2 s (25 Dec). */
         double touchIn = 0.7;
         /** The garden's 4th pollen lies in the corner, 0-2.8 in from the side wall. The intake ends 1.2 in inside the robot's side (CAD): it can get it only when that
@@ -165,6 +168,9 @@ public final class PathSim {
         /** The front is at a wall (the arms' tips, when they are down); the robot's side is at one too, and since when (s, -1 = not yet). */
         boolean touches, atSide;
         double cornerFrom = -1;
+        /** At this flower: pushes that touched, and if this one did already. */
+        int pushes = 0;
+        boolean pushed = false;
         /** The travel of the supply every pollen needs, and by how much it differs from burst to burst (s; the logs of 24-25 Dec: 0.015, and then these on average). */
         static double spread = 0;
         final double[] need = spread > 0 ? new double[]{0.072, 0.082, 0.072, 0.064} : new double[]{0.072, 0.072, 0.068, 0.072};
@@ -183,6 +189,7 @@ public final class PathSim {
                 boolean spilled = !flower && Math.max(Math.abs(plan.x[at]), Math.abs(plan.y[at])) < 50;
                 double first = flower ? w.flowerFirst : spilled ? Math.max(w.floorFirst, burstOver + w.fallS - loadsFrom) : w.floorFirst, each = flower ? w.flowerEach : w.floorEach;
                 now = Math.min(w.there, (int) Math.floor((t - loadsFrom - first) / each) + 1);
+                if (flower && w.flowerPushes > 0) now = Math.min(w.there, (int) (pushes / w.flowerPushes));
             } else if (waits || !plan.intake[at]) now = 0;                    // (driving on with the intake still running: nothing lies there)
             if (cornerFrom < 0 && there && touches && atSide) cornerFrom = t;
             if (there && plan.side[stop] != 0 && (cornerFrom < 0 || t < cornerFrom + w.floorEach)) now = Math.min(now, 3);
@@ -329,6 +336,8 @@ public final class PathSim {
                     now[8] = shooter.balls;
                     shooter.in = 0;
                     shooter.loadsFrom = shooter.cornerFrom = -1;
+                    shooter.pushes = 0;
+                    shooter.pushed = false;
                     shooter.burstOver = t;
                     now = null;
                     held = false;
@@ -342,7 +351,15 @@ public final class PathSim {
                 double beside = FIELD_SIZE_IN / 2 - ROBOT_LEFT_IN - Math.abs(along ? y : x) / IN;
                 if (atShot && events.isPressing()) out.besideIn = Math.min(out.besideIn, beside);
                 if (events.isLettingGo()) out.letGoS += dt;
-                if (shooter != null) { shooter.touches = near < trouble.touchIn; shooter.atSide = beside < trouble.cornerIn; }
+                if (shooter != null) {
+                    shooter.touches = near < trouble.touchIn;
+                    shooter.atSide = beside < trouble.cornerIn;
+                    if (!events.isPressing() || events.isLettingGo() || !events.isArmsDown()) shooter.pushed = false;
+                    else if (!shooter.pushed && near < 0.15) {              // back at the wall: a new push
+                        shooter.pushed = true;
+                        shooter.pushes++;
+                    }
+                }
                 if (atShot && events.isLoading() && near < trouble.touchIn) out.touchS += dt;
                 armsOut = events.isArmsDown();
                 if (events.isLoading() && events.isSpinning()) out.loadedIntoShooter = true;

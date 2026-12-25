@@ -9,8 +9,9 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *    PATH_INTAKE_MORE_S after that point (after the wait there, if it waits).
  *    The color sensor (25 Dec 2026): 4 balls in = it doesn't wait there any longer. Fewer = the intake runs on while it drives, until the
  *    flywheel must start: of 3 loaded only 2 came out, 3 times of 3 on 24 Dec, the last one was still at the intake.
- *    Loading at a wall or a flower the robot pushes against it (PATH_PRESS_POWER, isPressing). No new ball for PATH_BUMP_AFTER_S: it lets go
- *    for a moment and pushes again, as the drivers do (isLettingGo).
+ *    Loading at a wall or a flower the robot pushes against it (PATH_PRESS_POWER, isPressing). No new ball for PATH_BUMP_AFTER_S (a flower:
+ *    PATH_BUMP_FLOWER_AFTER_S): it lets go for a moment and pushes again, as the drivers do (isLettingGo).
+ *    With balls in it stops loading in time to shoot them too (PathPlan.toShoot): a late start or a slow robot loads less, but nothing is loaded in vain.
  *  - Arms down on the way to a point: the flower arms, like gamepad 1's X. They need FLOWER_DOWN_S; where the plan stops for them before a
  *    flower, it drives in once they had that time. Up again when it drives on from that point and they have room (PathPlan).
  *  - Wait at a point: it stands there that long, before the burst if it shoots there.
@@ -93,6 +94,7 @@ public class PathEvents {
         stop = follower.getStop();
         int at = follower.getAt(), shot = plan.nextShot(stop), next = shot < 0 ? -1 : plan.stops[shot];
         if (there && at > 0 && plan.intake[at - 1] && loaded >= BALLS_PER_BURST) waitS = Math.max(waitS, plan.waits[stop]);      // full: go on
+        if (there && at > 0 && plan.intake[at - 1] && !plan.shoots[stop] && loaded != 0 && left < plan.toShoot(stop) + SPARE_S) waitS = Math.max(waitS, plan.waits[stop]);   // no more: shoot these
         boolean waiting = there && (waitS < plan.waits[stop] || armsComing(stop));
         if (waiting) waitS += dt;
 
@@ -106,7 +108,8 @@ public class PathEvents {
         loading = (there || driving) && (moreS > 0 || notFull);
         pressing = waiting && loading && !armsComing(stop) && plan.press[stop] > 0;
         quietS = pressing && !newBall ? quietS + dt : 0;
-        lettingGo = PATH_BUMP_S > 0 && quietS % (PATH_BUMP_AFTER_S + PATH_BUMP_S) > PATH_BUMP_AFTER_S;
+        double pushS = at > 0 && plan.arms[at - 1] ? PATH_BUMP_FLOWER_AFTER_S : PATH_BUMP_AFTER_S;
+        lettingGo = PATH_BUMP_S > 0 && quietS % (pushS + PATH_BUMP_S) > pushS;
         armsDown = driving && plan.arms[at] || there && at > 0 && plan.arms[at - 1];
         downS = armsDown ? downS + dt : 0;
         there &= !waiting;

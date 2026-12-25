@@ -1020,6 +1020,8 @@ public class RobotConstants {
      * No new ball for PATH_BUMP_AFTER_S while it pushes to load: it lets go for PATH_BUMP_S and pushes again, like the drivers. At a flower the motors are
      * just off for it: the drivers' pollen came right after they let go (2 a second, pushing steadily 1.3; Auto pushed steadily: 1 in 4 s, 25 Dec 12:18).
      * At a wall it backs off with PATH_BUMP_POWER (simulated: 1-2 in, touching again after 0.4 s): that frees a stuck ball and lets the robot straighten. PATH_BUMP_S = 0: never.
+     * At a flower it pushes only PATH_BUMP_FLOWER_AFTER_S (25 Dec 13:45, the team: "change the flower part"; 0.5 before): in the logs of 13:20 and 13:30 all 3
+     * pollen came within 0.2 s after a new push began, 2 of 10 pushes brought some. The robot springs back 0.5 in and is at the wall again after 0.13-0.18 s.
      */
-    public static double PATH_BUMP_AFTER_S = 0.5, PATH_BUMP_S = 0.25, PATH_BUMP_POWER = 0.45;
+    public static double PATH_BUMP_AFTER_S = 0.5, PATH_BUMP_FLOWER_AFTER_S = 0.3, PATH_BUMP_S = 0.25, PATH_BUMP_POWER = 0.45;
 }

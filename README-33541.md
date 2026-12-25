@@ -817,6 +817,32 @@ and up to 0.2 s shorter; if it is about 150 rpm lower, as the new reports hint, 
 
 With speed by distance off, the light compares the A speed with the tables by the robot's own window (`ShotLight.setAhead`).
 
+### The flower in Auto: shorter pushes, and longer while it isn't full (25 Dec 2026, 14:00)
+
+The team: "change the flower part", after the runs of 13:20 and 13:30 (next section): 1 and 2 pollen in 4 s, all of them within 0.2 s after a new push began.
+
+| At a flower | before | now |
+|---|---|---|
+| No new ball: it pushes for | 0.5 s | **0.3 s** (`PATH_BUMP_FLOWER_AFTER_S`), then lets go for 0.25 s as before |
+| New pushes in 4 s | 5 | **7** |
+| "2 tips + park" stays there | up to 4 s | **up to 8 s**, about 14 pushes. With 4 in it leaves at once |
+
+- 0.3 s is long enough: in the logs the robot springs back 0.5 in when it lets go, and is at the wall again after 0.13-0.18 s, 9 times of 9.
+- The push at the garden and at other walls is the same as before. "3 tips" gets the shorter pushes too, but not more time: it has none.
+- **It keeps the time to shoot.** The time guard only kept the time to drive to the end, not for the last burst. Now it stops loading when the rest of the time is needed to shoot what is in (`PathPlan.toShoot`): 5.5 s from the flower (the real runs needed 4.7 and 5.0 s).
+  With a start delay it loads less. The Driver Station says "The start delay leaves less time to load".
+
+**Simulated**, 6 robots like ours, a flower that gives a ball only with a new push (new in PathSim, `flowerPushes`). In the logs 10 pushes brought 3 pollen: one every 3.3.
+
+| One pollen every | before: from the flower, parked after | now |
+|---|---|---|
+| 2 pushes | 3, 23.6 s | 4, 22.9 s |
+| **3.3 pushes (the logs)** | **1, 22.9 s** | **4, 26.2 s (longest 27.7 s)** |
+| 5 pushes | 1, 22.9 s | 3, 27.4 s (longest 28.7 s) |
+
+All of them get to the end, red and blue. With a start delay of 6 s they still shoot 1 or 2 from the flower, before 1.
+**Few numbers: 10 pushes in 2 Autos.** So 4 from the flower is not promised, and with 3 from the garden the second tip needs all of them, and every shot in. 350 tests. **Not tried on the robot.**
+
 ### What the runs of 13:20 and 13:30 show: 3 at most in the garden (25 Dec 2026, 13:45)
 
 Read: 10 logs, two "2 tips + park" and two TeleOps (343 and 328 s) with build `3f7184f`, and the hub's own log. No gamepad 2 reports, so what went into the hive is not known. No code was changed.
@@ -1992,7 +2018,7 @@ on the hub, so the page isn't needed in a match. It replaces "Auto: Shoot Preloa
 | Tip + leave | shoots, drives 3 ft away from the wall | 23 | 4 s |
 | Side start: tip + park | starts at our own drivers' wall, for a partner that needs the other spot | 28 | 7 s |
 | Only shoot | shoots | 20 | 3 s |
-| 2 tips + park | tips the hive, loads the garden corner and then the flower at the rear wall, shoots both loads at the other cell, parks | 48 | 19–23 s |
+| 2 tips + park | tips the hive, loads the garden corner and then the flower at the rear wall, shoots both loads at the other cell, parks | 48 | 19–29 s (up to 8 s at the flower) |
 | 3 tips | tips the hive, flower at the red wall, flower at the rear wall (2nd tip), 4 of the pollen that just fell out, garden (3rd tip) | 63 | all 30 s, [see below](#2-and-3-tips-25-dec-2026) |
 
 They are drawn for red; blue gets them turned by half a turn, like the field.
@@ -2037,12 +2063,12 @@ Of the 10 bursts reported on 25 Dec 3 did that. If a tip fails, everything after
 
 | Simulated, every shot in, 6 robots like ours | 2 tips + park | 3 tips |
 |---|---|---|
-| After START (0.3 s until the first loop counted in) | parked at 19–23 s | the last burst is over at 30–33 s, on the weak battery at 35 s |
+| After START (0.3 s until the first loop counted in) | parked at 19–23 s, up to 29 s if the flower gives little | the last burst is over at 30–33 s, on the weak battery at 35 s |
 | In time (the motors stop at 29.8 s) | 6 of 6 | 2 tips: 6 of 6. **3 tips: 1 of 6** (3 of 6 before the stops at the flowers) |
 | A flower gives one pollen every 0.4 s instead of 0.6 s | | 3 of 6 |
 
 - **Why so tight:** 3 tips alone are 5 bursts and 4 loads at 4 places. The page and the Driver Station say "needs longer than the 30 s of Auto" for it: that counts every wait in full.
-- **2 tips** has ~7 s left, so it waits up to 2 s at the garden and 4 s at the flower for a full load.
+- **2 tips** has ~7 s left, so it waits up to 2 s at the garden and 8 s at the flower (4 before 25 Dec 14:00) for a full load.
 - **At a flower** (changed later on 25 Dec, team: "it need to have a distance because it gets down, and after gets down it should tuck inside and get balls out, and leave and lift it back up"):
   1. The robot turns to the flower **23 in** away (its middle from the flower's). The arms go down meanwhile.
   2. It stops there until it points at the flower, has stopped turning and the arms had **1 s** (`FLOWER_DOWN_S`).

@@ -44,7 +44,7 @@ public class AutoTest {
             assertEquals(a.name, three ? "needs longer than the 30 s of Auto" : "", plan.warning);
             assertEquals(a.name, "", plan.startNote);
             assertEquals(a.name, three ? 3 : a.name.startsWith("2") ? 2 : 1, plan.tips);
-            assertTrue(a.name, plan.seconds < (three ? 34.5 : plan.tips == 2 ? 25 : 20));
+            assertTrue(a.name, plan.seconds - (plan.tips == 2 ? 4 : 0) < (three ? 34.5 : plan.tips == 2 ? 25 : 20));
             assertEquals(a.name, a.path.contains("-36,-59") || a.path.contains("36,59"), plan.parks);
             assertNotNull(a.name, a.atSpeed(50).plan());
             assertTrue(a.name, plan.tips > 1 || a.atSpeed(50).plan().seconds < 30);

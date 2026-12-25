@@ -5,11 +5,19 @@ What is on the robot, what is new and waiting, what to try first, what is open. 
 [SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md) (the shooter's physics). The passdown of 21-22 Dec, with
 the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541.md`.
 
+## New, waiting to be installed: more tries at the flower in Auto
+
+- **Asked for by the team:** "change the flower part". README "The flower in Auto: shorter pushes".
+- **Why:** at 13:20 and 13:30 the flower gave 1 and 2 pollen in 4 s, always right after a new push began.
+- **Now:** it pushes 0.3 s and lets go 0.25 s (0.5 and 0.25 before). "2 tips + park" stays there up to 8 s (4 before), with 4 in it leaves at once. It stops loading in time to shoot what is in.
+- **Simulated only, 350 tests:** 3-4 pollen from the flower instead of 1-3, parked after 23-27 s, 28.7 s at the longest. The flower of the simulator comes from only 10 real pushes.
+- **Try it first:** "2 tips + park" with a full battery. Count what comes out of the flower. Do the arms take the many short pushes? If they bend or rattle: less `PATH_PRESS_FLOWER_POWER` (0.4). Is it parked before 30 s?
+
 ## On the robot since 25 Dec 13:12: the light says when the battery is nearly empty
 
 - **Installed 25 Dec 13:12** (`3f7184f`, md5 `b6c7ac91`, the same file as on the PC). Ran 13:20-13:36: two "2 tips + park", two TeleOps, no reports. README "What the runs of 13:20 and 13:30 show".
 - **Open: Auto never got 4 in the garden** (14 tries, 3 at most), also touching both walls. Likely the side plate meets the corner pollen. The flower gave 1 and 2 in 4 s, always right after letting go and pushing again. So 3 and 5 of the 7 pollen for the second tip; ~8 s of the 30 were left.
-  Idea, not built, the team decides: at the flower shorter pushes and up to 4 s longer while not full.
+  At the flower: changed, see above. The garden: open, have a look at the side plate.
 - **Before Auto: INIT, then wait for "OK position (by the camera)", then START.** START came 0.5 s after INIT; at 13:20 the camera only answered at 10.3 s, at 13:30 the robot stood 4.5 in beside its spot.
 - **Asked for by the team:** "its voltage too low, the battery signal rgb doesn't flash". README "The light says when the battery is nearly empty".
 - **Now:** below 12.2 V at rest the light flashes red / orange for 1 s every 4 s, before START too, and the Driver Station says it. Before it only came at ~11.4 V. Replayed on 30 logs, 348 tests, not tried on the robot.
@@ -55,7 +63,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 - **Now:** turn to the flower 23 in away with the arms going down, stop until they are down, straight in to 12 in, load, straight back out, arms up. In "2 tips + park", "3 tips" and every auto drawn on the page
   (the stop comes by itself, the page warns if there is no room). README "2 and 3 tips", "At a flower".
 - **At every stop where it doesn't shoot, the robot now finishes its turn first.** Before, the real robot kept a heading that wasn't there yet; the simulator didn't show that.
-- **Costs time:** "2 tips + park" 19-23 s (about 7 s left). **"3 tips" makes the third in time only on 1 of 6 simulated robots** (before 3 of 6): use "2 tips + park".
+- **Costs time:** "2 tips + park" 19-23 s (about 7 s left; since 25 Dec 14:00 the flower may use 4 s of it). **"3 tips" makes the third in time only on 1 of 6 simulated robots** (before 3 of 6): use "2 tips + park".
 - **Simulated only, 330 tests.** Not timed: how long the arms need (`FLOWER_DOWN_S` = 1 s).
 - **Try it first:** "2 tips + park" at half speed (Y), no balls, a hand on STOP. Look at the flower: are the arms down before it drives in, is it deep enough, do they clear it on the way up?
 

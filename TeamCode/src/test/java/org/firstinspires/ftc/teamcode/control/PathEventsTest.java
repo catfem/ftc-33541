@@ -268,19 +268,64 @@ public class PathEventsTest {
         double pushS = 0, most = 0, offS = 0;
         int off = 0;
         boolean before = false;
-        for (double t = 0; t < 3.9; t += 0.02) {
-            int balls = t < 1.5 ? (int) (t / 0.4) : 3;                                           // one every 0.4 s, then none
+        for (double t = 0; t < 3.8; t += 0.02) {
+            int balls = t < 1.1 ? (int) (t / 0.28) : 3;                                          // one every 0.28 s, the last at 0.84 s
             e.update(0.02, false, false, 0, 20, balls);
             if (!e.isPressing()) continue;
             boolean now = e.isLettingGo();
-            if (t < 1.5) assertFalse("" + t, now);
+            if (t < 1.1) assertFalse("" + t, now);
             if (now && !before) { off++; most = Math.max(most, pushS); pushS = 0; }
             if (now) offS += 0.02; else pushS += 0.02;
             before = now;
         }
-        assertEquals(3, off);
-        assertEquals(3 * PATH_BUMP_S, offS, 0.08);
-        assertTrue("" + most, most < 1.5 + PATH_BUMP_AFTER_S + 0.1);
+        assertEquals("a flower: shorter pushes", 5, off);
+        assertEquals(5 * PATH_BUMP_S, offS, 0.12);
+        assertTrue("" + most, most < 0.84 + PATH_BUMP_FLOWER_AFTER_S + 0.1);
+
+        f = new PathFollower(PathPlan.parse("50;61,-50,0,hiw4", 49, -50, 0));
+        for (double t = 0; t < 9 && f.getState() == PathFollower.State.DRIVING; t += 0.02) f.update(0.02, 49 + 12 * Math.min(1, t), -50, 0, 0, 0, 0, 12, new PodDirections(true));
+        e = new PathEvents(f.plan(), f);
+        for (double t = 0; t < PATH_BUMP_AFTER_S - 0.05; t += 0.02) {
+            e.update(0.02, false, false, 0, 20, 0);
+            assertTrue("a wall: as long as before, " + t, e.isPressing() && !e.isLettingGo());
+        }
+    }
+
+    /** The Autos of 25 Dec 13:20 and 13:30 got 1 and 2 pollen in 4 s at the flower, only when a new push began: shorter pushes and up to 8 s get the load. */
+    @Test public void getsTheFlowersPollenWithNewPushes() {
+        double push = PATH_BUMP_FLOWER_AFTER_S;
+        PathPlan two = Auto.READY.get(5).plan(), old = PathPlan.parse(Auto.READY.get(5).path.replace("hiaw8", "hiaw4"), 64, -13, Math.PI);
+        for (PathSim.Robot r : PathSim.ALU) {
+            PathSim.Trouble w = new PathSim.Trouble();
+            w.flowerPushes = 3.3;
+            w.stopAt = AUTO_STOP_S - 0.3;
+            PathSim.Result now = PathSim.drive(two, r, w), before;
+            try {
+                PATH_BUMP_FLOWER_AFTER_S = PATH_BUMP_AFTER_S;
+                before = PathSim.drive(old, r, w);
+            } finally {
+                PATH_BUMP_FLOWER_AFTER_S = push;
+            }
+            assertTrue("" + before, before.bursts.get(2)[4] >= 1 && before.bursts.get(2)[4] <= 2);
+            assertEquals("" + now, 4, now.bursts.get(2)[4], 0);
+            assertEquals("" + now, PathFollower.State.DONE, now.state);
+        }
+    }
+
+    /** Late (a start delay, a slow robot) it stops loading early enough: what is in is shot, and it parks. */
+    @Test public void keepsTheTimeToShootWhatItLoaded() {
+        PathPlan two = Auto.READY.get(5).plan();
+        assertEquals("nothing to shoot any more", 0, two.toShoot(two.stops.length - 1), 0);
+        assertTrue("" + two.toShoot(4), two.toShoot(4) > two.driveAfter[4] + 1.5 && two.toShoot(4) < 6);
+        for (double late : new double[]{2, 4, 6}) for (PathSim.Robot r : PathSim.ALU) {
+            PathSim.Trouble w = new PathSim.Trouble();
+            w.flowerPushes = 5;
+            w.stopAt = AUTO_STOP_S - 0.3 - late;
+            PathSim.Result q = PathSim.drive(two, r, w);
+            double[] last = q.bursts.get(2);
+            assertEquals(late + " " + q, PathFollower.State.DONE, q.state);
+            assertTrue(late + " " + q + " " + last[4], last[4] >= 1 && last[8] == 0);
+        }
     }
 
     /** The position can be 2 in wrong, either way (the camera, 25 Dec): it touches, in the garden its side too, gets 4 every time, and isn't slower. */

@@ -174,7 +174,8 @@ public class Auto33541 extends LinearOpMode {
         if (robot.getVoltage() < AUTO_BATTERY_V) fine = warn(String.format(Locale.US, "BATTERY %.1f V: put in a full one", robot.getVoltage()));
         if (!plan.warning.isEmpty()) fine = warn("This auto " + plan.warning);
         if (!plan.startNote.isEmpty()) fine = warn("Not allowed in a match: " + plan.startNote + " (G304)");
-        if (delay + plan.seconds > PathPlan.AUTO_S && plan.seconds <= PathPlan.AUTO_S) fine = warn("The start delay is too long: it won't finish");
+        if (delay + plan.seconds > PathPlan.AUTO_S && plan.seconds <= PathPlan.AUTO_S)
+            fine = warn(delay + plan.seconds - plan.loadWaits() > PathPlan.AUTO_S ? "The start delay is too long: it won't finish" : "The start delay leaves less time to load");
         if (fine) telemetry.addLine(String.format(Locale.US, "OK  position%s, path, battery %.1f V", robot.localizer.isOnField() ? " (by the camera)" : robot.localizer.hasCamera() ? " (its spot, not the camera)" : "", robot.getVoltage()));
         if (robot.localizer.hasCamera() && !robot.localizer.isOnField() && sees == null) telemetry.addLine("    Camera: " + robot.localizer.describeCamera());
         if (!robot.localizer.describeMovedStart().isEmpty()) {
