@@ -5,7 +5,18 @@ What is on the robot, what is new and waiting, what to try first, what is open. 
 [SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md) (the shooter's physics). The passdown of 21-22 Dec, with
 the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541.md`.
 
-## On the robot since 25 Dec 09:13, not tried yet: the flower in Auto, arms first
+## Built, NOT on the robot yet: more accurate Auto shots, and the 4th pollen stays in
+
+- **Asked for by the team:** "The auto shot is not that accurate", and the 4th ball rolls out of the intake. README "Auto shots: the camera's right distance".
+- **The camera's own error is 1.0 in, not the 3.5 in the robot had learned.** It thought it stood 2.5 in too near to the hive. The learning at INIT can't run away any more.
+- **The reports of 25 Dec are kept,** at their right distances, in the code. New files: `33541_shooter_window_dec25b.txt`, `33541_shot_places_dec25b.txt`, `33541_camera_dec25.txt`. The old ones stay on the hub, unread.
+  **Before installing:** pull the logs. Bursts reported on the old build after 25 Dec 09:18 are not in it.
+- **START aims lower:** about 4280 rpm for all four (before 4275-4317, pollen 4 up to 4367). Pollen 2-4 should leave nearer to their aim, and the burst should be 0.05-0.14 s shorter.
+- **A slow intake roll** (power 0.25) keeps the 4th pollen in while the robot brakes, backs up, turns or strafes, in TeleOp and Auto. If it gets out all the same, the count goes to 3.
+- **Simulated only, 336 tests.** The roll's power is a guess (`INTAKE_HOLD_POWER`, 0 = off).
+- **Try it first:** INIT with the back flat on the wall. "Tip + garden + park" at full speed: does the 4th stay in? Then 5 bursts at the wall, **each reported on gamepad 2**.
+
+## On the robot since 25 Dec 09:13: the flower in Auto, arms first
 
 - **Asked for by the team:** a distance, arms down, then in, get the balls, out, arms up. Before, the arms went down while the robot was already driving and turning in, and went up while they still touched the flower.
 - **Now:** turn to the flower 23 in away with the arms going down, stop until they are down, straight in to 12 in, load, straight back out, arms up. In "2 tips + park", "3 tips" and every auto drawn on the page
@@ -68,7 +79,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 
 ## In one minute
 
-- **On the robot now:** commit `c7c31fc` (branch `team33541-auto-calibration`), installed 25 Dec 09:13 (hub and laptop file identical, md5 1bac8801), no OpMode run with it yet. Not pushed. The learned files stayed as they were. Before it: `4c4bcd8` (07:47, md5 41eab271): one Auto 07:56, one TeleOp 08:00-08:02, their logs are still on the hub, not read. Before it: `64da183`, installed 25 Dec 06:56 (hub and laptop file identical, md5 9b014a5d), two TeleOp runs 06:58-07:24, logs pulled and deleted on the hub. Pushed with `07dcbe7`. The learned files stayed as they were. Before it: `22970db` (04:58, md5 359e6321), ran 25 Dec 05:17-05:30. Before it: `8da4dca` (24 Dec 18:44, md5 1a59ce12), `89e6866` (18:16, never run), `d8c2ccc` (15:48), which was `8720289` (15:04) with both flower arms down at 0.66; `4eaafb4` (15:44, one TeleOp run) had them at 0.63.
+- **On the robot now:** commit `c7c31fc` (branch `team33541-auto-calibration`), installed 25 Dec 09:13 (hub and laptop file identical, md5 1bac8801), ran one TeleOp 09:14 and one Auto 09:16. Not pushed. The learned files stayed as they were. Before it: `4c4bcd8` (07:47, md5 41eab271): one Auto 07:56, one TeleOp 08:00-08:02. All these logs were pulled, read and deleted on the hub (25 Dec 09:25). Before it: `64da183`, installed 25 Dec 06:56 (hub and laptop file identical, md5 9b014a5d), two TeleOp runs 06:58-07:24, logs pulled and deleted on the hub. Pushed with `07dcbe7`. The learned files stayed as they were. Before it: `22970db` (04:58, md5 359e6321), ran 25 Dec 05:17-05:30. Before it: `8da4dca` (24 Dec 18:44, md5 1a59ce12), `89e6866` (18:16, never run), `d8c2ccc` (15:48), which was `8720289` (15:04) with both flower arms down at 0.66; `4eaafb4` (15:44, one TeleOp run) had them at 0.63.
 - **`limelight` is in the robot configuration since 24 Dec 15:22, and the camera works.** Logs of 24 Dec 14:00-15:49 pulled and read (README "The first real runs with it"):
   - **The battery was never charged:** 13.46 V at 14:09, 11.3 V at 15:49, 7.8 V under load. That is why the shots were slow. Charge it before judging the new shooter.
   - Two runs started with a **wrong INIT spot** (15:08, 15:48). With the camera: stand still for 2-3 s in front of the hive after START, it puts the robot right.
@@ -92,7 +103,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
   - **The whole code on one map:** `CODE-MAP-33541.md`, or open `tools/codemap/code-map.html`.
   - **Try it first:** a full battery, robot at the wall, 5 bursts, each reported. Then auto aim on and drive slowly around the hive.
 - **Also new in it, not tried yet: the camera is trusted for the starting point** (README "Limelight: the hive's tags"). A sure camera says where the robot starts, in TeleOp and Auto; when it isn't
-  sure, it isn't used and the pods go on alone. The heading stays the gyro's. Its own error is kept in `33541_camera.txt`. Tested on the PC only: 285 tests, and the real TeleOp and Auto with a fake Limelight.
+  sure, it isn't used and the pods go on alone. The heading stays the gyro's. Its own error is kept in `33541_camera_dec25.txt`. Tested on the PC only: 285 tests, and the real TeleOp and Auto with a fake Limelight.
   - It needs `limelight` in the robot configuration (there since 24 Dec 15:22).
   - **Try it first:** INIT TeleOp flat on the wall, facing the hive with its cell up: "x 64" or "x -64" and "reads about +2.4 in". STOP, pull the robot 3 in off the wall, INIT again: it must say about
     x 61 (or -61) and "The camera moved the start: about 3 in". Then cover the camera: "no hive tags", and the position must stay.
@@ -128,7 +139,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
   - **Shooting while driving:** right trigger held + left stick: the robot turns to the hive by itself, aims beside it for the pollen's drift (no fault), and each pollen waits until
     it is aimed. Right stick = you turn, until the trigger is let go. Standing bursts are exactly as before. Simulated: 3.3 of 4 in (before 0.3), best slowly across or away,
     bad when driving at the hive. README "Shooting while driving". It needs the right position: INIT at the wrong spot turns it to the wrong place.
-  - The new file on the hub is `33541_shot_places.txt`; the old `33541_shot_distance.txt` is no longer read.
+  - The new file on the hub is `33541_shot_places.txt` (`..._dec25b.txt` since 25 Dec, 10:00); the old `33541_shot_distance.txt` is no longer read.
   - **Try it first:** 3 bursts of 4 from one place at the side with auto aim on, each reported; then undo once and look at the line it writes. Then hold the trigger while driving across, stick at 0.3, then 0.5. Room around the robot: it turns by itself.
 - **Installed 23 Dec 23:19, not driven yet: what that log showed.** README "The evening log of 23 Dec" and "Walls".
   - The hive cell follows the robot. 10 of 23 bursts were shot from the other half with the wrong cell picked. **With auto aim on, driving over the middle turns the robot round.**
@@ -243,7 +254,7 @@ Since 23 Dec it shows the **proposed new shooter** ("New shooter in the 3D model
 | Odometry | `pinpoint` (goBILDA Pinpoint, Control Hub I2C bus 1) | 2 pods; the heading is the Pinpoint's own gyro (the navX code was removed 20 Dec) |
 | Light | servo `rgb` (goBILDA RGB Indicator Light) | one color per state (README "The RGB light"); missing = just no light |
 | Flowers | servos `flower1` `flower2` | mirrored: opposite ways. Up (0) at START and then not held; gamepad 1 X = down 0.66 for both (`FLOWER_1_DOWN`, `FLOWER_2_DOWN`; the same since the servo was fixed, 24 Dec), held, and back up. Model control on/off moved from X to gamepad 2 both triggers |
-| Color sensor | `color` (REV Color Sensor V3, Control Hub I2C 0) | at the intake: counts the balls in and out, one that stays there = full, 4 of 4 (23 Dec); only watches. `subsystems/BallSensor`, `BallCounter` |
+| Color sensor | `color` (REV Color Sensor V3, Control Hub I2C 0) | at the intake: counts the balls in and out, one that stays there = full, 4 of 4 (23 Dec); in TeleOp it only watches. `subsystems/BallSensor`, `BallCounter` |
 
 - There's no `imu` in the config, and the code doesn't need one. The Control Hub's built-in
   BHI260AP answers on I2C bus 0, but nothing uses it.
@@ -393,11 +404,11 @@ noted); the order of the rows still holds:
 - **Read the logs:** `tools/burst_log.py`. Watch live: `tools/live_watch.py`.
 - **Settings on the hub** (`/sdcard/FIRST/settings/`):
   - `33541_shooter_pidf.txt`: model, gains, speeds, trims
-  - `33541_shooter_window_dec25.txt`: gamepad 2 reports from the wall (the installed build still writes `..._dec19b.txt`)
-  - `33541_shot_places.txt`: gamepad 2 reports from everywhere else
+  - `33541_shooter_window_dec25b.txt`: gamepad 2 reports from the wall (the installed build still writes `..._dec25.txt`)
+  - `33541_shot_places_dec25b.txt`: gamepad 2 reports from everywhere else (the installed build: `33541_shot_places.txt`)
   - `33541_shot_driving.txt`: gamepad 2 reports of bursts shot while driving (new: there after the first such report)
   - `33541_odometry.txt`: the setup (must say `setup=pinpoint3`)
-  - `33541_camera.txt`: the camera's own error, learned at the wall (new, only once a build after `d8a8cdc` ran with the camera)
+  - `33541_camera_dec25.txt`: the camera's own error, learned at the wall (the installed build: `33541_camera.txt`)
   - `33541_autos.txt`: your own autos from the web page, and which one is chosen
 - **Sims:**
   - Autos: `TeamCode/src/test/.../control/PathSim` (README "Simulated driving")

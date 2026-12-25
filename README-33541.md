@@ -71,7 +71,7 @@ power, up to full. **Shooting is unchanged: a burst feeds at full power.**
   `supply_power`. Too slow or still slipping: change `SUPPLY_INTAKE_RPM`. 0 = full power as before.
 
 **Color sensor at the intake (22 Dec).** A REV Color Sensor V3 named `color` counts the balls that go in and out
-(`subsystems/BallSensor` reads it, `BallCounter` counts). **It only watches: no motor follows it.**
+(`subsystems/BallSensor` reads it, `BallCounter` counts). **In TeleOp it only watches: no motor follows it.**
 - The Driver Station line "Balls" shows how many are in the robot and which, next to be shot first: "3 of 4: pollen pollen RED".
   A burst takes the shot ones off; after 4 it is 0.
 - **One ball alone dips too (23 Dec).** "3 balls, 4 shown" in the Color Sensor Test: one pollen, 79 ms, one reading of 327 between 543 and 459.
@@ -817,6 +817,32 @@ and up to 0.2 s shorter; if it is about 150 rpm lower, as the new reports hint, 
 
 With speed by distance off, the light compares the A speed with the tables by the robot's own window (`ShotLight.setAhead`).
 
+### Auto shots: the camera's right distance (25 Dec 2026, 10:00)
+
+The team: "The auto shot is not that accurate." Two Autos and the drives of 25 Dec 07:56-09:18 were read (10 logs). Four things were wrong, all changed:
+
+1. **The camera's own error had grown to 3.5 in; it is about 1.0.** Measured with the robot's back on the wall at two STARTs: 0.7 and 1.2 in; with the arms at the wall behind a flower: 1.0. The learning at INIT took
+   every reading that was further off at once, and one that was nearer only a little: the number could only grow. The robot thought it stood 2.5 in nearer to the hive than it did. Now one INIT moves it by a fifth, both
+   ways, and all together at most 1.5 in from the measured one (`LL_READS_FAR_IN`, `LL_LEARN_SHARE`, `LL_LEARN_IN`). Averaging the 4 tags was there already and is fine: 2, 3 or 4 tags give the same distance within 0.1 in.
+2. **The reports of 25 Dec stood at wrong distances.** They are learned again with the right ones and are the start of two new files (`..._dec25b.txt`). START aims at 4285 / 4279 / 4279 / 4276 rpm now; before 4316 / 4294 /
+   4275 / 4317, pollen 4 up to 4367. In the reports from 43-47 in, 9 of 12 pollen at 4176-4215 rpm went in, and 5 of 12 at 4283-4415. A sudden change is believed less easily (`CHANGE_CHANCE` 0.2 -> 0.05).
+3. **Pollen 2-4 left 22 rpm above their aim** (middle of 548 pollen, at every battery). The supply starts 40 rpm earlier for them and follows what they really do from there (`ADJUST_EARLY_RPM`). Simulated: +11 to +14 rpm.
+4. **The 4th pollen rolled out on the way** in both Autos: 4 counted at the garden, 3 shot. See below.
+
+Simulated, all Autos, 6 robots each, before -> now: every pollen out in both; Tip + park 6.39 -> 6.36 s, Tip + garden + park 13.1 -> 13.0, 2 tips + park 20.5 -> 20.2, 3 tips 31.9 -> 31.2 (still too long).
+**Not on the robot yet, and no promise:** in all reports of 25 Dec about 68 % of the pollen went in, and equal shots land differently. The speed at START explains maybe 10-15 % of the misses.
+
+**The intake keeps the 4th pollen in** (`control/IntakeHold`, TeleOp and Auto). With balls in, no trigger held and the shooter off, the intake turns slowly inwards while a ball can roll out: the robot brakes, backs up, turns fast
+or strafes, and 0.5 s longer. Driving fast straight ahead it stands: that keeps them in anyway, and a 5th ball could lie there (G407).
+
+- **Only a slow roll,** `INTAKE_HOLD_POWER` 0.25 (0 = off), so the drive keeps its voltage: 0.04-0.1 V by the motor model. A full-power pull would cost 1.2 V at its start: not in it. In the drives of 25 Dec it would have run
+  about 80 % of the time the robot moved with balls in.
+- **The count is put right:** the color sensor looks 10 times a second meanwhile. The 4th one out of view for 0.6 s = 3 of 4, and the purple light goes. Reading at the full rate made a loop 24 ms long instead of 4 (logs),
+  too slow for driving. A lost one is only noticed after 4 of 4 FULL: with 3 in, the last one isn't in the sensor's view.
+- **Not tried on the robot.** The power is a guess: if the 4th still rolls out, 0.3; if a 5th comes in, less.
+
+336 tests.
+
 ### The long run of 25 Dec: shots while driving learn for themselves
 
 Logs of 25 Dec 06:58-07:24 (`64da183`, two TeleOp runs, 62 bursts, 13.1 down to 11.4 V). The team: "the walking shot maybe need a special learning, it cannot be used as same", "while walking shot, the voltage will gave to
@@ -1474,8 +1500,8 @@ light, maps and Auto all use it. Simulated and checked against 187 real pictures
 - **The heading stays the gyro's.** The real camera's place was steady to 0.15 in, but its heading wandered from -7 to +3.6 deg within 15 s with the robot standing still, and
   averaging doesn't help. So the start spot's heading is kept unless the camera is more than 12 deg away from it for 2 s, and then a long average corrects it
   (`LL_HEADING_FIRST`, `LL_HEADING_GAIN`). Until 24 Dec the robot's heading followed that wandering within 2 s.
-- **The camera's own error** is learned at INIT with the back flat on the wall and kept in `33541_camera.txt`. On 23 Dec it had the robot 2.4 in inside the wall. Beyond the wall can't be:
-  that is the camera's error. Up to 1.5 in off the wall changes it a little, further off nothing: the robot isn't at the wall then.
+- **The camera's own error** is learned at INIT with the back flat on the wall and kept in `33541_camera_dec25.txt`. It starts at the measured 1.0 in, each INIT at the wall moves it by a fifth of what
+  is left, at most 1.5 in in all ([why](#auto-shots-the-cameras-right-distance-25-dec-2026-1000)). Further off the wall it changes nothing: the robot isn't at the wall then.
   **Camera taken off, turned, or its page's numbers changed?** INIT flat on the wall, then **hold gamepad 1's left stick down 0.5 s** (TeleOp or Auto, before START): it is set by the wall again.
 - **While driving** each sure picture (~48 a second, below 30 in/s and 1 rad/s) takes 10 % of the difference (`LL_GAIN`). More than 8 in off is believed after 25 pictures in a row.
 - **Auto** starts from where the camera sees the robot, up to 12 in and 15 deg from the auto's spot (`LL_AUTO_IN`, `LL_AUTO_DEG`), and drives to its path from there. Further off: wrong spot or
@@ -2097,7 +2123,7 @@ team tuned (0 change). Everywhere else each of the 4 pollen gets the same change
 ±260 at 26 in), because nobody has measured the launch angle. So report bursts from there on gamepad 2. How it learns:
 [Shots from the side](#shots-from-the-side-away-from-the-wall-and-while-driving-23-dec-night). A burst with fewer than 4 pollen counted or
 reported, with no position, or from where nothing can go in teaches nothing: the Driver Station says "NOT learned" and why.
-Submitting again replaces the report, share/back undoes it. Saved in `33541_shot_places.txt`. A burst shot while driving teaches only `subsystems/DrivingSpeed`:
+Submitting again replaces the report, share/back undoes it. Saved in `33541_shot_places_dec25b.txt`. A burst shot while driving teaches only `subsystems/DrivingSpeed`:
 [the long run of 25 Dec](#the-long-run-of-25-dec-shots-while-driving-learn-for-themselves).
 
 **The fixed-speed presets.** With speed by distance off, there are 496 best spots at 20 speeds
@@ -2197,9 +2223,9 @@ Everything else changes only when:
   bursts you don't report. The fit and the files are done beside the drive loop (since 23 Dec), so a report
   doesn't hold up the driving; the Driver Station shows what it learned a moment later. `SHOT_WINDOW_BUILD` other than `"dec19"` (e.g. `"dec19b"`, used while
   the new cross-bar was on) starts a window in its own file, without the base. **Since 25 Dec it is `"dec25"`:** it starts from the
-  120 reported pollen up to 24 Dec with their corrected speeds (`START_REPORTS`, in the code).
+  120 reported pollen up to 24 Dec with their corrected speeds (`START_REPORTS`, in the code). Since 25 Dec, 10:00, `"dec25b"`: with the reports of 25 Dec too, at their right distances.
 - **A burst shot away from the wall is reported.** It moves the speed for that place and what is near it
-  (`33541_shot_places.txt`). Close to the wall's spot it counts for the window too, the less the farther away.
+  (`33541_shot_places_dec25b.txt`). Close to the wall's spot it counts for the window too, the less the farther away.
 - **Only full bursts count, for all of this and for the auto adjust:** 4 pollen counted, and all 4 reported. With 3 of 3 nothing changes.
 - **You change a pollen's trim** (gamepad 2 dpad up / down). Saved at once. Submitting the same burst
   again replaces its report, and share/back undoes it.
@@ -2216,12 +2242,13 @@ The settings are saved on the hub in `/sdcard/FIRST/settings/`:
 - `33541_shooter_pidf.txt`: model, gains, speeds, per-pollen trims (`pollenTrim1`–`4`)
 - `33541_shooter_window_dec19.txt`: your reports on the 19 Dec build (the analyzed 19 Dec base is
   in the code, not in this file; `33541_shooter_window.txt` is the old file, no longer read)
-- `33541_shooter_window_dec25.txt`: your reports since the build of 25 Dec (`SHOT_WINDOW_BUILD = "dec25"`)
+- `33541_shooter_window_dec25b.txt`: your reports since the build of 25 Dec, 10:00 (`SHOT_WINDOW_BUILD = "dec25b"`)
+- `33541_shooter_window_dec25.txt`: the reports of 25 Dec before that, at distances 2.5 in off; kept, no longer read (they are in the code, corrected)
 - `33541_shooter_window_dec19b.txt`: the reports from 19 to 24 Dec, with speeds up to 40 rpm too high; kept, no longer read
-- `33541_shot_places.txt`: the reports from away from the wall, with the place and the speed (the old `33541_shot_distance.txt` is no longer read)
+- `33541_shot_places_dec25b.txt`: the reports from away from the wall, with the place and the speed (the old `33541_shot_places.txt` and `33541_shot_distance.txt` are no longer read)
 - `33541_shot_driving.txt`: the reports of bursts shot while driving
 - `33541_odometry.txt`: the odometry setup
-- `33541_camera.txt`: the camera's own error, learned at the wall at INIT
+- `33541_camera_dec25.txt`: the camera's own error, learned at the wall at INIT (the old `33541_camera.txt` is no longer read)
 - `33541_calibration.txt`, `33541_before_calibration.txt`: Auto Calibrate, and the numbers from before it
 
 The learned state from 17 Dec is backed up in `backups/v17dec-learned/`.
