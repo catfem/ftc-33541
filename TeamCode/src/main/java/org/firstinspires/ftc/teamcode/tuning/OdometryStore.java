@@ -1,8 +1,5 @@
 package org.firstinspires.ftc.teamcode.tuning;
 
-import com.qualcomm.robotcore.util.ReadWriteFile;
-
-import org.firstinspires.ftc.robotcore.internal.system.AppUtil;
 import org.firstinspires.ftc.teamcode.RobotConstants;
 
 import java.io.File;
@@ -39,7 +36,7 @@ public final class OdometryStore {
     private OdometryStore() {}
 
     private static File file() {
-        return AppUtil.getInstance().getSettingsFile(FILE_NAME);
+        return SafeFile.settings(FILE_NAME);
     }
 
     /** Loads the saved setup into RobotConstants. Returns false if there is none. */
@@ -52,7 +49,7 @@ public final class OdometryStore {
             setUp = checked = false;
             if (!f.exists()) return false;
             boolean pinpoint = false, sure = true;
-            for (String line : ReadWriteFile.readFile(f).split("\n")) {
+            for (String line : SafeFile.read(f).split("\n")) {
                 String[] kv = line.trim().split("=");
                 if (kv.length != 2) continue;
                 String k = kv[0].trim(), s = kv[1].trim();
@@ -77,7 +74,7 @@ public final class OdometryStore {
             }
             checked = pinpoint && sure;
             return setUp = pinpoint;
-        } catch (RuntimeException e) {
+        } catch (IOException | RuntimeException e) {
             return false;
         }
     }
@@ -90,8 +87,7 @@ public final class OdometryStore {
         setUp = podsKnown;
         if (!persist) return true;
         try {
-            // OrThrow: writeFile() only logs a full storage, and this would then say "saved"
-            ReadWriteFile.writeFileOrThrow(file(), String.format(Locale.US,
+            SafeFile.write(file(), String.format(Locale.US,
                     "setup=%s\ndirections=%s\nforwardSign=%s\nsidewaysSign=%s\nforwardLeftMm=%s\nsidewaysAheadMm=%s\nticksPerMm=%s\nyawScalar=%s\n",
                     podsKnown ? "pinpoint3" : "none", checked ? "checked" : "unchecked", RobotConstants.ODO_FORWARD_SIGN, RobotConstants.ODO_SIDEWAYS_SIGN,
                     RobotConstants.ODO_FORWARD_LEFT_MM, RobotConstants.ODO_SIDEWAYS_AHEAD_MM, RobotConstants.ODO_TICKS_PER_MM, RobotConstants.ODO_YAW_SCALAR));

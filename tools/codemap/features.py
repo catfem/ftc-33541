@@ -105,7 +105,7 @@ GROUPS = [
     ('Paths', 'Autonomous', 'Auto AutoStore PathPlan PathFollower PathEvents'),
     ('Web page', 'Home only', 'FieldView FieldViewWeb WebDrive'),
     ('Checks and calibration', 'Pit Check, Auto Calibrate, setup', 'PitCheck PitStep PitSteps Calibration Part Item Finding DriveCalibration FlywheelCalibration SupplyTiming HandParts OdometryCalibration ShooterCalibrator'),
-    ('Logs and saved files', 'On the Control Hub', 'ShooterLog PollenLog PathLog CsvLine OdometryStore ShooterGainStore CameraStore CalibrationStore'),
+    ('Logs and saved files', 'On the Control Hub', 'ShooterLog PollenLog PathLog CsvLine OdometryStore SafeFile ShooterGainStore CameraStore CalibrationStore'),
     ('Shared by all', 'The robot and its numbers', 'Robot RobotConstants'),
     ('Old Shooter Bot', 'A program of its own', 'ShooterBot33541 DriverControls MecanumDrive Feeder ShooterControl BotShooter BallServos'),
 ]

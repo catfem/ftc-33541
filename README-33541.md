@@ -2390,6 +2390,16 @@ The settings are saved on the hub in `/sdcard/FIRST/settings/`:
 - `33541_camera_dec25.txt`: the camera's own error, learned at the wall at INIT (the old `33541_camera.txt` is no longer read)
 - `33541_calibration.txt`, `33541_before_calibration.txt`: Auto Calibrate, and the numbers from before it
 
+**A file is never half written** (25 Dec 2026, code review; `tuning/SafeFile`). Until then most of them were written straight over the old one: the
+power switch at that moment, or a full storage, could leave an empty file. Tried on the PC: with an empty window file the robot had no
+scoring window at all and aimed at the A speed. It was never seen on the robot. Now the new text goes into a file beside it (`....new`) and
+takes its place only when all of it is on the storage. If that fails, the old file stays. An empty or broken window or places file counts
+as none: the robot starts from the reports in the code.
+
+**Auto Calibrate's own file could have stopped every OpMode** (found the same day, never happened: nobody has saved a calibration yet). It
+was read with `java.nio.file`, which came with Android 8; the Control Hub has Android 7. So after the first SAVE every INIT would have ended
+with an error. It is read the plain way now, and a unit test looks for such calls in our code. 355 tests. Not tried on the robot.
+
 The learned state from 17 Dec is backed up in `backups/v17dec-learned/`.
 
 ## Pit Check (24 Dec 2026)
@@ -2566,9 +2576,10 @@ plugged in, is in [`SHOOTER-MATH-33541.md`](SHOOTER-MATH-33541.md).
 
 - `.\install-robot.ps1`: build and install over USB. It refuses while an OpMode is running.
 - `.\pull-logs.ps1`: copies our logs (`33541_*.csv`) from the Control Hub to `robot-logs\<day>\` in this project and then deletes them on
-  the hub to free its storage. A log is deleted only after its copy has the same MD5 checksum; settings and the SDK's own files are never
-  touched. It refuses while an OpMode is running. `-CopyOnly` deletes nothing. The logs are not in git: keep the folder if you need them.
-  Tested with a pretend hub on the PC, not on the real one yet.
+  the hub to free its storage. A log is deleted only after its copy has the same MD5 checksum. What the robot learned (`settings/33541_*`)
+  is copied too, to `robot-logs\settings\<time>\`, whenever something in it is new; on the hub the settings are only read, and the SDK's own
+  files are never touched. It refuses while an OpMode is running. `-CopyOnly` deletes nothing. The logs are not in git: keep the folder if you need them.
+  The logs part is in use on the real hub; the settings part was tried on a pretend hub only (25 Dec 2026).
 - `sh tools/physim/run.sh learn 120 1 12.9` runs a physics simulation of bursts on the 19 Dec build
   with the real robot code (Git Bash), fitted to the 19 Dec logs: driven push wheel, pollen gaps
   97 / 72 / 67 ms of supply running (`-Dg19`), speed loss `-Ddropx=0.65`, the 01:54 Shooter Test

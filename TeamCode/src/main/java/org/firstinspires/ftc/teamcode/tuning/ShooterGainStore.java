@@ -1,8 +1,5 @@
 package org.firstinspires.ftc.teamcode.tuning;
 
-import com.qualcomm.robotcore.util.ReadWriteFile;
-
-import org.firstinspires.ftc.robotcore.internal.system.AppUtil;
 import org.firstinspires.ftc.teamcode.RobotConstants;
 
 import java.io.File;
@@ -26,17 +23,15 @@ public final class ShooterGainStore {
     private ShooterGainStore() {}
 
     private static File file() {
-        return AppUtil.getInstance().getSettingsFile(FILE_NAME);
+        return SafeFile.settings(FILE_NAME);
     }
 
     /** Loads saved values into RobotConstants. Returns false if there is no valid saved file. */
     public static boolean load() {
         if (!persist) return false;
         try {
-            File f = file();
-            if (!f.exists()) return false;
             boolean any = false;
-            for (String line : ReadWriteFile.readFile(f).split("\n")) {
+            for (String line : SafeFile.read(file()).split("\n")) {
                 String[] kv = line.trim().split("=");
                 if (kv.length != 2) continue;
                 double v;
@@ -68,7 +63,7 @@ public final class ShooterGainStore {
                 any = true;
             }
             return any;
-        } catch (RuntimeException e) {
+        } catch (IOException | RuntimeException e) {
             return false; // corrupt file: keep current values
         }
     }
@@ -76,8 +71,7 @@ public final class ShooterGainStore {
     public static boolean save() {
         if (!persist) return true;
         try {
-            // OrThrow: writeFile() only logs a full storage, and this would then say "saved"
-            ReadWriteFile.writeFileOrThrow(file(), String.format(Locale.US,
+            SafeFile.write(file(), String.format(Locale.US,
                     "kP=%s\nkI=%s\nkD=%s\nkF=%s\nkS=%s\nnearRpm=%s\nfarRpm=%s\n"
                             + "modelA=%s\nmodelB=%s\nmodelC=%s\nstartBoost=%s\ngap=%s\n"
                             + "pollenTrim1=%s\npollenTrim2=%s\npollenTrim3=%s\npollenTrim4=%s\n",

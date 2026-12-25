@@ -4,7 +4,9 @@
 #   .\pull-logs.ps1 -CopyOnly   copy and check only: nothing is deleted
 #
 # The logs go to robot-logs\<day>\ in this project (not in git). A log is deleted on the hub only after its copy here has
-# the same MD5 checksum. Only our own logs (33541_*.csv) are touched: no settings, nothing of the FTC SDK.
+# the same MD5 checksum. Only our own logs (33541_*.csv) are deleted: no settings, nothing of the FTC SDK.
+# What the robot learned (settings/33541_*) is copied too, to robot-logs\settings\<time>\, when it is not the same as in the newest copy
+# there. On the hub the settings are only read.
 # Refuses while an OpMode is running (its log is still growing).
 #
 # Needs: the Control Hub connected over USB (or adb over Wi-Fi) and Android Studio's SDK installed.
@@ -15,6 +17,7 @@ $ErrorActionPreference = 'Continue'
 function Say($msg) { Write-Host "[logs] $msg" }
 
 $hubDir = '/sdcard/FIRST/data'
+$hubSettings = '/sdcard/FIRST/settings'
 if (-not $To) { $To = Join-Path $PSScriptRoot 'robot-logs' }
 if (-not $Adb) {
     $sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { Join-Path $env:LOCALAPPDATA 'Android\Sdk' }
@@ -58,7 +61,41 @@ if ($null -eq $first -or $null -eq $logs) { Say 'FAIL: lost the connection to th
 foreach ($name in $logs.Keys) {
     if ($first[$name] -ne $logs[$name]) { Say "REFUSED: an OpMode is running ($name is still growing). Stop it first."; exit 2 }
 }
-if ($logs.Count -eq 0) { Say "No logs on the hub. Free space there: $(Get-HubFree)"; exit 0 }
+
+# --- the settings: what the shooter, the camera and the odometry learned. Copied, never changed or deleted on the hub
+function Copy-Settings {
+    $there = @{}
+    $out = @(& $Adb shell "cd $hubSettings && md5sum 33541_*; echo END" 2>$null)
+    if (-not ($out | Where-Object { $_.Trim() -eq 'END' })) { return $false }
+    foreach ($line in $out) {
+        if ($line.Trim() -match '^([0-9a-f]{32})\s+\*?(33541_[A-Za-z0-9_.-]+)$' -and $Matches[2] -notlike '*.new') { $there[$Matches[2]] = $Matches[1] }
+    }
+    if ($there.Count -eq 0) { Say 'No settings of ours on the hub.'; return $true }
+    $all = Join-Path $To 'settings'
+    $last = Get-ChildItem $all -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^\d{4}-\d\d-\d\d_\d{6}$' } | Sort-Object Name | Select-Object -Last 1
+    if ($last) {
+        $files = @(Get-ChildItem $last.FullName -File)
+        if ($files.Count -eq $there.Count -and @($files | Where-Object { $there[$_.Name] -ne (Get-Md5 $_.FullName) }).Count -eq 0) {
+            Say "Settings: the same as in settings\$($last.Name)"; return $true
+        }
+    }
+    # in a folder that gets its name only when every file in it was checked
+    $name = Get-Date -Format 'yyyy-MM-dd_HHmmss'
+    $part = Join-Path $all "$name.part"
+    New-Item -ItemType Directory -Force $part | Out-Null
+    foreach ($f in ($there.Keys | Sort-Object)) {
+        $copy = Join-Path $part $f
+        & $Adb pull "$hubSettings/$f" $copy 2>$null | Out-Null
+        if (-not (Test-Path $copy) -or (Get-Md5 $copy) -ne $there[$f]) { Say "$f : the copy is not the same"; return $false }
+    }
+    Rename-Item $part $name
+    Say "$($there.Count) settings files copied to $(Join-Path $all $name)"
+    return $true
+}
+$settingsOk = Copy-Settings
+if (-not $settingsOk) { Say 'FAIL: the settings were not copied. Run it again.' }
+
+if ($logs.Count -eq 0) { Say "No logs on the hub. Free space there: $(Get-HubFree)"; if ($settingsOk) { exit 0 } else { exit 3 } }
 $mb = ($logs.Values | Measure-Object -Sum).Sum / 1MB
 Say ('{0} logs on the hub, {1:n1} MB. Free space there: {2}' -f $logs.Count, $mb, (Get-HubFree))
 
@@ -110,4 +147,5 @@ Say "$copied new logs copied to $To"
 if ($CopyOnly) { Say 'Nothing deleted on the hub (-CopyOnly).' }
 else { Say ('{0} logs deleted on the hub: {1:n1} MB freed. Free space there now: {2}' -f $deleted, ($freed / 1MB), (Get-HubFree)) }
 if ($failed.Count -gt 0) { Say "FAIL: $($failed.Count) logs not finished, see above. Run it again."; exit 3 }
+if (-not $settingsOk) { Say 'FAIL: the logs are done, the settings are not. Run it again.'; exit 3 }
 Say 'DONE'

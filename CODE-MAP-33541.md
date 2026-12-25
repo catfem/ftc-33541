@@ -1,6 +1,6 @@
 # Code map: FTC 33541
 
-What the robot can do (44 things), and how the code behind it is connected: 92 classes, 1204 functions, 2269 calls.
+What the robot can do (44 things), and how the code behind it is connected: 93 classes, 1207 functions, 2291 calls.
 The calls are read from the compiled code, the descriptions from the comments in it. **Don't edit this file:** `python tools/codemap/codemap.py` writes it.
 
 To click through it: open [`tools/codemap/code-map.html`](tools/codemap/code-map.html) in a browser (works without internet).
@@ -144,13 +144,13 @@ flowchart LR
   g10 -->|17| g4
   g10 -->|14| g5
   g3 -->|14| g4
+  g3 -->|14| g9
   g10 -->|11| g2
   g10 -->|10| g3
   g8 -->|10| g9
   g9 -->|9| g8
   g10 -->|7| g1
   g8 -->|5| g4
-  g3 -->|5| g9
 ```
 
 ## Every class and function
@@ -871,95 +871,95 @@ Also: `back`
 
 #### ShotWindow
 
-THE ONE LEARNER of the robot. [tuning/ShotWindow.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java), 741 lines.
+THE ONE LEARNER of the robot. [tuning/ShotWindow.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java), 730 lines.
 
+Uses: [`SafeFile`](#safefile)  
 Used by: [`BurstController`](#burstcontroller), [`DistanceSpeed`](#distancespeed), [`DrivingSpeed`](#drivingspeed)
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`Plan(speeds, lo, hi, w, tag, narrower)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L100) | speeds[k] = each pollen's planned speed (speeds[0] = the start speed). | itself |
-| [`copy()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L132) | The same reports, burst shape and fit: a new report is learned and fitted on a copy, beside the drive loop. | BurstController |
-| [`prepare(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L149) | Does the slow part now (the first lo(), hi() or plan after a report does it otherwise). | BurstController |
-| [`learn(tag, status, exits, counts)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L195) | Learns from ONE reported burst: status = IN / LOW / HIGH per pollen (Integer.MIN_VALUE = not reported), exits = detected speed of pollen 1-4 (NaN = not seen), counts = how much it says about the wall (1 = shot there). | BurstController |
-| [`changed(tag, status, exits, narrower)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L212) | Did the shot itself change before this burst (a new grip layer, tightened screws)? | BurstController |
-| [`fade(tag, share)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L228) | The reports so far were shot like today's only by this share: they count that much less from now on. | BurstController |
-| [`learnShape(exits)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L247) | Learns the burst shape from one burst's detected speeds. | itself |
-| [`known(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L270) | True when there is at least one IN for this preset. | BurstController, itself |
-| [`lo(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L277) | Lower edge (pollen 2 speed; pollen k: minus shift(k)): 50% chance of LOW (vs IN). | BurstController, itself |
-| [`hi(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L280) | Upper edge (pollen 2 speed; pollen k: minus shift(k)): 50% chance of HIGH (vs IN). | BurstController, itself |
-| [`chanceIn(tag, rpm, pos)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L288) | Chance that pollen `pos` (0-3; -1 = like pollen 2) leaving at this speed goes IN | itself |
-| [`chance(tag, status, rpm, pos, narrower)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L299) | Chance that a pollen leaving at this speed is reported LOW / IN / HIGH, with the window's edges this much farther in. | DistanceSpeed, DrivingSpeed, itself |
-| [`seen(p, stray)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L310) | What the reports see of a chance | itself |
-| [`shift(tag, k)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L314) | rpm added to pollen k's speed before it is judged against the window (pollen 2 = 0). | BurstController |
-| [`shortShare(tag, k)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L321) | Share of pollen k that falls short whatever its speed. |  |
-| [`fit(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L341) | The window from the reports: not the one that fits best (two dozen reports more or less move its edges by 100 rpm), but the average of all that could be true, each as likely as it makes the reports (Bayes). | itself |
-| [`far(shift)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L432) | Prior of a shift (in U): pollen 2, the reference, has none. | itself |
-| [`plan(tag, topRpm)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L440) | Start speed for pollen 1 with the MOST POLLEN EXPECTED IN (sum of each pollen's chance, each with its own shift), up to what the motor can reach now (topRpm, battery). | BurstController |
-| [`planPerPollen(tag, maxStart, maxRest, topRpm, tau, feedTop, feedS, narrower)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L468) | PER-POLLEN plan (RobotConstants.BURST_PER_POLLEN): every pollen gets ITS OWN speed, at most maxStart for pollen 1 and maxRest for pollen 2-4 (what the flywheel can reach in time). | BurstController |
-| [`seconds(v, topRpm, tau, feedTop, lost)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L529) | The time (s) the flywheel needs between the pollen of a burst with these speeds, as planPerPollen counts it. | itself |
-| [`path(ln, start, end, weight)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L545) | The 4 speeds with the highest  ln(chance that all 4 go in) - weight x seconds. | itself |
-| [`bestSpeed(tag, k, maxRpm)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L574) | Pollen k's best speed: the middle of the plateau of its highest chance IN, at most maxRpm. | itself |
-| [`count(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L593) | Reported pollen the window uses for this preset: the analyzed base + the team's own. |  |
-| [`newest(n)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L600) | The speeds of the last n reported pollen. | BurstController |
-| [`ownCount(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L607) | The team's own reported pollen since this build's file started (without the base). | BurstController |
-| [`fileName()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L628) | Each build's own window file: 33541_shooter_window_<RobotConstants.SHOT_WINDOW_BUILD>.txt (19 Dec build: 33541_shooter_window_dec19.txt; the old 33541_shooter_window.txt is not read). | itself |
-| [`start()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L699) | This build has no file yet: the corrected reports are its first ones. | itself |
+| [`Plan(speeds, lo, hi, w, tag, narrower)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L98) | speeds[k] = each pollen's planned speed (speeds[0] = the start speed). | itself |
+| [`copy()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L130) | The same reports, burst shape and fit: a new report is learned and fitted on a copy, beside the drive loop. | BurstController |
+| [`prepare(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L147) | Does the slow part now (the first lo(), hi() or plan after a report does it otherwise). | BurstController |
+| [`learn(tag, status, exits, counts)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L193) | Learns from ONE reported burst: status = IN / LOW / HIGH per pollen (Integer.MIN_VALUE = not reported), exits = detected speed of pollen 1-4 (NaN = not seen), counts = how much it says about the wall (1 = shot there). | BurstController |
+| [`changed(tag, status, exits, narrower)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L210) | Did the shot itself change before this burst (a new grip layer, tightened screws)? | BurstController |
+| [`fade(tag, share)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L226) | The reports so far were shot like today's only by this share: they count that much less from now on. | BurstController |
+| [`learnShape(exits)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L245) | Learns the burst shape from one burst's detected speeds. | itself |
+| [`known(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L268) | True when there is at least one IN for this preset. | BurstController, itself |
+| [`lo(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L275) | Lower edge (pollen 2 speed; pollen k: minus shift(k)): 50% chance of LOW (vs IN). | BurstController, itself |
+| [`hi(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L278) | Upper edge (pollen 2 speed; pollen k: minus shift(k)): 50% chance of HIGH (vs IN). | BurstController, itself |
+| [`chanceIn(tag, rpm, pos)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L286) | Chance that pollen `pos` (0-3; -1 = like pollen 2) leaving at this speed goes IN | itself |
+| [`chance(tag, status, rpm, pos, narrower)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L297) | Chance that a pollen leaving at this speed is reported LOW / IN / HIGH, with the window's edges this much farther in. | DistanceSpeed, DrivingSpeed, itself |
+| [`seen(p, stray)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L308) | What the reports see of a chance | itself |
+| [`shift(tag, k)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L312) | rpm added to pollen k's speed before it is judged against the window (pollen 2 = 0). | BurstController |
+| [`shortShare(tag, k)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L319) | Share of pollen k that falls short whatever its speed. |  |
+| [`fit(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L339) | The window from the reports: not the one that fits best (two dozen reports more or less move its edges by 100 rpm), but the average of all that could be true, each as likely as it makes the reports (Bayes). | itself |
+| [`far(shift)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L430) | Prior of a shift (in U): pollen 2, the reference, has none. | itself |
+| [`plan(tag, topRpm)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L438) | Start speed for pollen 1 with the MOST POLLEN EXPECTED IN (sum of each pollen's chance, each with its own shift), up to what the motor can reach now (topRpm, battery). | BurstController |
+| [`planPerPollen(tag, maxStart, maxRest, topRpm, tau, feedTop, feedS, narrower)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L466) | PER-POLLEN plan (RobotConstants.BURST_PER_POLLEN): every pollen gets ITS OWN speed, at most maxStart for pollen 1 and maxRest for pollen 2-4 (what the flywheel can reach in time). | BurstController |
+| [`seconds(v, topRpm, tau, feedTop, lost)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L527) | The time (s) the flywheel needs between the pollen of a burst with these speeds, as planPerPollen counts it. | itself |
+| [`path(ln, start, end, weight)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L543) | The 4 speeds with the highest  ln(chance that all 4 go in) - weight x seconds. | itself |
+| [`bestSpeed(tag, k, maxRpm)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L572) | Pollen k's best speed: the middle of the plateau of its highest chance IN, at most maxRpm. | itself |
+| [`count(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L591) | Reported pollen the window uses for this preset: the analyzed base + the team's own. |  |
+| [`newest(n)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L598) | The speeds of the last n reported pollen. | BurstController |
+| [`ownCount(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L605) | The team's own reported pollen since this build's file started (without the base). | BurstController |
+| [`fileName()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L626) | Each build's own window file: 33541_shooter_window_<RobotConstants.SHOT_WINDOW_BUILD>.txt (19 Dec build: 33541_shooter_window_dec19.txt; the old 33541_shooter_window.txt is not read). | itself |
+| [`start()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L699) | This build has no file yet, or an empty one: the corrected reports are its first ones. | itself |
 | [`read(t)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L707) | "4618I0*0.71": a pollen 1 that went in at 4618 rpm, and counts 0.71 (without a number: all of it). | itself |
-| [`readPlain(f)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L715) | Plain java.io read (the PC simulation has no Android time library for ReadWriteFile). | itself |
 
 Also: `Obs`, `seed`, `trim`, `shiftOf`, `sig`, `at`, `clip`, `offset`, `all`, `file`, `load`, `save`
 
 #### DistanceSpeed
 
-How much faster (+) or slower (-) the flywheel must turn from a spot than with the robot's back against the wall, straight at the hive. [subsystems/DistanceSpeed.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java), 334 lines.
+How much faster (+) or slower (-) the flywheel must turn from a spot than with the robot's back against the wall, straight at the hive. [subsystems/DistanceSpeed.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java), 332 lines.
 
-Uses: [`ShotWindow`](#shotwindow)  
+Uses: [`SafeFile`](#safefile), [`ShotWindow`](#shotwindow)  
 Used by: [`BurstController`](#burstcontroller), [`DrivingSpeed`](#drivingspeed), [`ShotLight`](#shotlight)
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`like(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L75) | How much a shot from here is like one from the wall (1), where the scoring window was learned. | itself |
-| [`wallShare(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L84) | How much a report from here counts for the scoring window: 1 at the wall, 0 where it is another shot (or an unknown place). | BurstController |
-| [`canScore(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L90) | Could a burst go in from here at all? | BurstController, DrivingSpeed, ShotLight |
-| [`rpm(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L98) | Rpm to add to the wall's speeds here: how far the middle of the window that scores has moved, plus what the reports taught. | BurstController, DrivingSpeed |
-| [`added(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L104) | What the table alone adds here. | itself |
-| [`narrower(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L114) | How much farther in than at the wall each edge of that window is (rpm; less than 0: it is wider). | BurstController, DrivingSpeed, itself |
-| [`learned(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L132) | The reports' part here. | itself |
-| [`learn(range, bearing, codes, exits)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L141) | One report of a burst shot from here | BurstController |
-| [`fade(range, bearing, share, changed)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L153) | The shot changed (ShotWindow.changed: this sure) before a burst from here: the older reports from around here count less, and as much of all the others as a shot from here is like one from the wall (share), where it changed for all. | BurstController |
-| [`copy()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L162) | The same reports and corrections, to learn on beside the drive loop. | BurstController |
-| [`take(learner)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L170) | The drive loop takes over what the learner worked out. | BurstController |
-| [`fit(window)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L173) | Works out every place's correction again, against this scoring window (A). | BurstController |
-| [`ownMove(range, bearing, says)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L201) | How far this place moves by its own reports, as far as those from around it agree. | itself |
-| [`likely(range, bearing, says, closer)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L207) | The most likely correction here (its mean), by all reports from around here; closer = 2: from half as far around. | itself |
-| [`unsure(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L228) | How far the table may be off here (rpm, one sigma): next to nothing where the scoring window was learned. | itself |
-| [`read(line)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L256) | One line of the file: a reported pollen. | itself |
-| [`text()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L272) | The file's text: every reported pollen with the speed it really left with. | itself |
-| [`start()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L298) | There is no file yet: the reports so far. | itself |
-| [`save()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L325) | Beside the drive loop: a slow write must not hold it up. | BurstController |
+| [`like(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L74) | How much a shot from here is like one from the wall (1), where the scoring window was learned. | itself |
+| [`wallShare(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L83) | How much a report from here counts for the scoring window: 1 at the wall, 0 where it is another shot (or an unknown place). | BurstController |
+| [`canScore(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L89) | Could a burst go in from here at all? | BurstController, DrivingSpeed, ShotLight |
+| [`rpm(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L97) | Rpm to add to the wall's speeds here: how far the middle of the window that scores has moved, plus what the reports taught. | BurstController, DrivingSpeed |
+| [`added(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L103) | What the table alone adds here. | itself |
+| [`narrower(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L113) | How much farther in than at the wall each edge of that window is (rpm; less than 0: it is wider). | BurstController, DrivingSpeed, itself |
+| [`learned(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L131) | The reports' part here. | itself |
+| [`learn(range, bearing, codes, exits)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L140) | One report of a burst shot from here | BurstController |
+| [`fade(range, bearing, share, changed)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L152) | The shot changed (ShotWindow.changed: this sure) before a burst from here: the older reports from around here count less, and as much of all the others as a shot from here is like one from the wall (share), where it changed for all. | BurstController |
+| [`copy()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L161) | The same reports and corrections, to learn on beside the drive loop. | BurstController |
+| [`take(learner)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L169) | The drive loop takes over what the learner worked out. | BurstController |
+| [`fit(window)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L172) | Works out every place's correction again, against this scoring window (A). | BurstController |
+| [`ownMove(range, bearing, says)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L200) | How far this place moves by its own reports, as far as those from around it agree. | itself |
+| [`likely(range, bearing, says, closer)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L206) | The most likely correction here (its mean), by all reports from around here; closer = 2: from half as far around. | itself |
+| [`unsure(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L227) | How far the table may be off here (rpm, one sigma): next to nothing where the scoring window was learned. | itself |
+| [`read(line)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L255) | One line of the file: a reported pollen. | itself |
+| [`text()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L271) | The file's text: every reported pollen with the speed it really left with. | itself |
+| [`start()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L297) | There is no file yet, or an empty one: the reports so far. | itself |
+| [`save()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L323) | Beside the drive loop: a slow write must not hold it up. | BurstController |
 
 Also: `Shot`, `near`, `tableRpm`, `inFront`, `table`, `samePlace`, `clamp`, `addedBefore`, `file`, `load`
 
 #### DrivingSpeed
 
-What the reports of bursts shot WHILE DRIVING taught (team, 25 Dec 2026 [subsystems/DrivingSpeed.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java), 212 lines.
+What the reports of bursts shot WHILE DRIVING taught (team, 25 Dec 2026 [subsystems/DrivingSpeed.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java), 209 lines.
 
-Uses: [`DistanceSpeed`](#distancespeed), [`DrivingShot`](#drivingshot), [`ShotWindow`](#shotwindow)  
+Uses: [`DistanceSpeed`](#distancespeed), [`DrivingShot`](#drivingshot), [`SafeFile`](#safefile), [`ShotWindow`](#shotwindow)  
 Used by: [`BurstController`](#burstcontroller)
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`drove(to, left)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L57) | Did it drive when this pollen left? | BurstController, itself |
-| [`drives(to, left)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L60) | How much of ALWAYS counts: nothing standing, all of it from SHOT_LEAD_FROM_IPS x 2 on. | itself |
-| [`rpm(range, to, left)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L64) | Rpm to add from this far away at this speed (DrivingShot.to, left). | BurstController, itself |
-| [`learn(spots, codes, exits)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L73) | One report: per pollen where it left {range, bearing, to, left}, how it landed, its speed (NaN: not known). | BurstController |
-| [`fade(changed)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L87) | The shot itself changed (a new grip layer; ShotWindow.changed: this sure): the older reports count less. | BurstController |
-| [`take(learner)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L103) | The drive loop takes over what the learner worked out. | BurstController |
-| [`fit(window, places)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L108) | Works both numbers out again, on top of what is right standing (window A, places). | BurstController |
-| [`likely(range, says, far, half)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L124) | The mean of both over everything they may be. | itself |
-| [`describe(range)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L155) | For the Driver Station: what it adds from here, sideways and at the hive. | BurstController |
-| [`read(line)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L164) | One line of the file: a reported pollen. | itself |
-| [`save()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L203) | Beside the drive loop: a slow write must not hold it up. | BurstController |
+| [`drove(to, left)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L56) | Did it drive when this pollen left? | BurstController, itself |
+| [`drives(to, left)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L59) | How much of ALWAYS counts: nothing standing, all of it from SHOT_LEAD_FROM_IPS x 2 on. | itself |
+| [`rpm(range, to, left)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L63) | Rpm to add from this far away at this speed (DrivingShot.to, left). | BurstController, itself |
+| [`learn(spots, codes, exits)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L72) | One report: per pollen where it left {range, bearing, to, left}, how it landed, its speed (NaN: not known). | BurstController |
+| [`fade(changed)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L86) | The shot itself changed (a new grip layer; ShotWindow.changed: this sure): the older reports count less. | BurstController |
+| [`take(learner)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L102) | The drive loop takes over what the learner worked out. | BurstController |
+| [`fit(window, places)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L107) | Works both numbers out again, on top of what is right standing (window A, places). | BurstController |
+| [`likely(range, says, far, half)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L123) | The mean of both over everything they may be. | itself |
+| [`describe(range)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L154) | For the Driver Station: what it adds from here, sideways and at the hive. | BurstController |
+| [`read(line)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L163) | One line of the file: a reported pollen. | itself |
+| [`save()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L200) | Beside the drive loop: a slow write must not hold it up. | BurstController |
 
 Also: `Shot`, `along`, `copy`, `count`, `text`, `file`, `load`
 
@@ -1214,19 +1214,19 @@ Also: `isBlue`, `plan`, `capital`
 
 #### AutoStore
 
-The team's own autos and the one that is chosen, on the Robot Controller (FIRST/settings/33541_autos.txt): auto|name|x,y,degrees|path          one line each (control/PathPlan) choice|name|red|0                   the auto "33541 Auto" drives, for which alliance, START delay (s) Changed on the field web page and with the gamepad in "33541 Auto" before START, by nothing else. [tuning/AutoStore.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoStore.java), 148 lines.
+The team's own autos and the one that is chosen, on the Robot Controller (FIRST/settings/33541_autos.txt): auto|name|x,y,degrees|path          one line each (control/PathPlan) choice|name|red|0                   the auto "33541 Auto" drives, for which alliance, START delay (s) Changed on the field web page and with the gamepad in "33541 Auto" before START, by nothing else. [tuning/AutoStore.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoStore.java), 141 lines.
 
-Uses: [`Auto`](#auto), [`FieldStart`](#fieldstart)  
+Uses: [`Auto`](#auto), [`FieldStart`](#fieldstart), [`SafeFile`](#safefile)  
 Used by: [`Auto33541`](#auto33541), [`FieldView`](#fieldview), [`FieldViewWeb`](#fieldviewweb)
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`load(again)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoStore.java#L41) | Reads the file (once; again = also if it was read before). | Auto33541, itself |
-| [`write()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoStore.java#L72) | false = it couldn't be written. | itself |
-| [`all()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoStore.java#L91) | The team's own, then the ready-made ones. | Auto33541, FieldView |
-| [`getChosen()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoStore.java#L105) | The auto to drive, for the alliance that is chosen. | Auto33541, FieldView |
-| [`getRevision()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoStore.java#L112) | Changes with every change: the page then asks for the list again. | Auto33541, FieldView |
-| [`save(auto, old)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoStore.java#L127) | A new one, or a new version of one of the team's own; old = its name before (null: the same). | FieldViewWeb |
+| [`load(again)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoStore.java#L39) | Reads the file (once; again = also if it was read before). | Auto33541, itself |
+| [`write()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoStore.java#L70) | false = it couldn't be written. | itself |
+| [`all()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoStore.java#L84) | The team's own, then the ready-made ones. | Auto33541, FieldView |
+| [`getChosen()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoStore.java#L98) | The auto to drive, for the alliance that is chosen. | Auto33541, FieldView |
+| [`getRevision()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoStore.java#L105) | Changes with every change: the page then asks for the list again. | Auto33541, FieldView |
+| [`save(auto, old)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoStore.java#L120) | A new one, or a new version of one of the team's own; old = its name before (null: the same). | FieldViewWeb |
 
 Also: `file`, `seconds`, `find`, `isBlue`, `getDelay`, `choose`, `delete`
 
@@ -1669,62 +1669,75 @@ Also: `clear`, `comma`, `toString`
 
 #### OdometryStore
 
-Saved odometry setup on the Robot Controller (FIRST/settings/33541_odometry.txt): which way the two pods on the goBILDA Pinpoint count and where they sit, how many counts a mm is and the gyro's scale. [tuning/OdometryStore.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/OdometryStore.java), 104 lines.
+Saved odometry setup on the Robot Controller (FIRST/settings/33541_odometry.txt): which way the two pods on the goBILDA Pinpoint count and where they sit, how many counts a mm is and the gyro's scale. [tuning/OdometryStore.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/OdometryStore.java), 100 lines.
 
+Uses: [`SafeFile`](#safefile)  
 Used by: [`AutoCalibrate33541`](#autocalibrate33541), [`CalibrationStore`](#calibrationstore), [`Localizer`](#localizer), [`OdometrySetup33541`](#odometrysetup33541), [`PitCheck33541`](#pitcheck33541)
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`load()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/OdometryStore.java#L46) | Loads the saved setup into RobotConstants. | AutoCalibrate33541, CalibrationStore, Localizer, OdometrySetup33541, PitCheck33541 |
-| [`save()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/OdometryStore.java#L86) | The pods were measured. | CalibrationStore, OdometrySetup33541 |
+| [`load()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/OdometryStore.java#L43) | Loads the saved setup into RobotConstants. | AutoCalibrate33541, CalibrationStore, Localizer, OdometrySetup33541, PitCheck33541 |
+| [`save()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/OdometryStore.java#L83) | The pods were measured. | CalibrationStore, OdometrySetup33541 |
 
 Also: `file`
 
+#### SafeFile
+
+The robot's own settings files (FIRST/settings/33541_*.txt), never half written. [tuning/SafeFile.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/SafeFile.java), 59 lines.
+
+Used by: [`AutoStore`](#autostore), [`CalibrationStore`](#calibrationstore), [`CameraStore`](#camerastore), [`DistanceSpeed`](#distancespeed), [`DrivingSpeed`](#drivingspeed), [`OdometryStore`](#odometrystore), [`ShooterGainStore`](#shootergainstore), [`ShotWindow`](#shotwindow)
+
+| Function | What it does | Called from |
+|---|---|---|
+| [`settings(name)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/SafeFile.java#L29) | One of the settings files. | AutoStore, CalibrationStore, CameraStore, DistanceSpeed, DrivingSpeed, OdometryStore … |
+| [`write(file, text)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/SafeFile.java#L32) | The file is this text from now on, or, if that fails, what it was before. | AutoStore, CalibrationStore, CameraStore, DistanceSpeed, DrivingSpeed, OdometryStore … |
+| [`read(file)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/SafeFile.java#L50) | Its text. | CalibrationStore, CameraStore, DistanceSpeed, DrivingSpeed, OdometryStore, ShooterGainStore … |
+
 #### ShooterGainStore
 
-Saved shooter settings on the Robot Controller (FIRST/settings/33541_shooter_pidf.txt): flywheel model, PIDF gains, A / Y speeds, start boost, burst gap and the per-pollen trims. [tuning/ShooterGainStore.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShooterGainStore.java), 97 lines.
+Saved shooter settings on the Robot Controller (FIRST/settings/33541_shooter_pidf.txt): flywheel model, PIDF gains, A / Y speeds, start boost, burst gap and the per-pollen trims. [tuning/ShooterGainStore.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShooterGainStore.java), 91 lines.
 
+Uses: [`SafeFile`](#safefile)  
 Used by: [`BurstController`](#burstcontroller), [`CalibrationStore`](#calibrationstore), [`Shooter`](#shooter), [`ShooterCalibrate33541`](#shootercalibrate33541), [`ShooterCalibrator`](#shootercalibrator), [`TeleOp33541`](#teleop33541)
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`load()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShooterGainStore.java#L33) | Loads saved values into RobotConstants. | CalibrationStore, Shooter, ShooterCalibrate33541, TeleOp33541 |
+| [`load()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShooterGainStore.java#L30) | Loads saved values into RobotConstants. | CalibrationStore, Shooter, ShooterCalibrate33541, TeleOp33541 |
 
 Also: `file`, `save`
 
 #### CameraStore
 
-The camera's own error, as learned with the robot's back on the wall at INIT (FieldFix), on the Robot Controller [tuning/CameraStore.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/CameraStore.java), 73 lines.
+The camera's own error, as learned with the robot's back on the wall at INIT (FieldFix), on the Robot Controller [tuning/CameraStore.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/CameraStore.java), 69 lines.
 
-Uses: [`FieldFix`](#fieldfix)  
+Uses: [`FieldFix`](#fieldfix), [`SafeFile`](#safefile)  
 Used by: [`Localizer`](#localizer)
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`saveLearned()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/CameraStore.java#L38) | Saves what was learned since the last call, if anything was. | Localizer |
-| [`read(text)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/CameraStore.java#L53) | All three numbers, and possible ones, or none of them. | itself |
+| [`saveLearned()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/CameraStore.java#L34) | Saves what was learned since the last call, if anything was. | Localizer |
+| [`read(text)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/CameraStore.java#L49) | All three numbers, and possible ones, or none of them. | itself |
 
 Also: `file`, `load`, `text`
 
 #### CalibrationStore
 
-What "33541 [calib/CalibrationStore.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/calib/CalibrationStore.java), 222 lines.
+What "33541 [calib/CalibrationStore.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/calib/CalibrationStore.java), 207 lines.
 
-Uses: [`AutoAdjust`](#autoadjust), [`FlywheelModel`](#flywheelmodel), [`Item`](#item), [`OdometryStore`](#odometrystore), [`ShooterGainStore`](#shootergainstore)  
+Uses: [`AutoAdjust`](#autoadjust), [`FlywheelModel`](#flywheelmodel), [`Item`](#item), [`OdometryStore`](#odometrystore), [`SafeFile`](#safefile), [`ShooterGainStore`](#shootergainstore)  
 Used by: [`AutoCalibrate33541`](#autocalibrate33541), [`Calibration`](#calibration), [`ColorSensorTest33541`](#colorsensortest33541), [`ComputerDrive33541`](#computerdrive33541), [`OdometrySetup33541`](#odometrysetup33541), [`PitCheck33541`](#pitcheck33541), [`Robot`](#robot)
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`load()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/calib/CalibrationStore.java#L47) | At INIT, before any part of the robot is made: the measured numbers, else those of RobotConstants.java. | AutoCalibrate33541, ColorSensorTest33541, ComputerDrive33541, OdometrySetup33541, PitCheck33541, Robot … |
-| [`save(chosen, directionsSure)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/calib/CalibrationStore.java#L78) | Uses these numbers from now on and saves them. what happened, for the Driver Station | Calibration |
-| [`now(items)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/calib/CalibrationStore.java#L103) | What these numbers are now, one a line. | itself |
-| [`keep(items, setUp)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/calib/CalibrationStore.java#L117) | Writes the files these numbers live in. | itself |
-| [`undo()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/calib/CalibrationStore.java#L144) | The numbers the last save() changed back to before it; a second time: the calibration's again. | Calibration |
-| [`read(name)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/calib/CalibrationStore.java#L197) | "" = there is none. | itself |
-| [`write(name, text)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/calib/CalibrationStore.java#L203) | Written beside it first: a power cut in the middle leaves the old file. | itself |
-| [`describe()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/calib/CalibrationStore.java#L215) | For the Driver Station: numbers of RobotConstants.java that a calibration replaces, and those changed there since. | AutoCalibrate33541 |
+| [`load()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/calib/CalibrationStore.java#L43) | At INIT, before any part of the robot is made: the measured numbers, else those of RobotConstants.java. | AutoCalibrate33541, ColorSensorTest33541, ComputerDrive33541, OdometrySetup33541, PitCheck33541, Robot … |
+| [`save(chosen, directionsSure)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/calib/CalibrationStore.java#L74) | Uses these numbers from now on and saves them. what happened, for the Driver Station | Calibration |
+| [`now(items)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/calib/CalibrationStore.java#L99) | What these numbers are now, one a line. | itself |
+| [`keep(items, setUp)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/calib/CalibrationStore.java#L113) | Writes the files these numbers live in. | itself |
+| [`undo()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/calib/CalibrationStore.java#L140) | The numbers the last save() changed back to before it; a second time: the calibration's again. | Calibration |
+| [`read(name)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/calib/CalibrationStore.java#L193) | "" = there is none. | itself |
+| [`describe()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/calib/CalibrationStore.java#L200) | For the Driver Station: numbers of RobotConstants.java that a calibration replaces, and those changed there since. | AutoCalibrate33541 |
 
-Also: `file`, `has`, `canUndo`
+Also: `file`, `has`, `canUndo`, `write`
 
 ### Shared by all
 

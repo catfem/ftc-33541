@@ -1,12 +1,10 @@
 package org.firstinspires.ftc.teamcode.tuning;
 
-import org.firstinspires.ftc.robotcore.internal.system.AppUtil;
 import org.firstinspires.ftc.teamcode.control.Auto;
 
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
@@ -35,7 +33,7 @@ public final class AutoStore {
 
     private AutoStore() { }
 
-    private static File file() { return testFile != null ? testFile : AppUtil.getInstance().getSettingsFile(FILE_NAME); }
+    private static File file() { return testFile != null ? testFile : SafeFile.settings(FILE_NAME); }
 
     /** Reads the file (once; again = also if it was read before). */
     public static synchronized void load(boolean again) {
@@ -74,14 +72,9 @@ public final class AutoStore {
         StringBuilder out = new StringBuilder("# 33541 autos, made on the field web page\n");
         for (Auto a : own) out.append("auto|").append(a.name).append('|').append(a.start.text()).append('|').append(a.path).append('\n');
         out.append("choice|").append(chosen).append('|').append(blue ? "blue" : "red").append('|').append(delay).append('\n');
-        // first beside it, then in its place: the robot may be switched off at any moment
-        File file = file(), next = new File(file.getPath() + ".new");
         try {
-            try (FileOutputStream to = new FileOutputStream(next)) {
-                to.write(out.toString().getBytes("UTF-8"));
-                to.getFD().sync();
-            }
-            return next.renameTo(file) || file.delete() && next.renameTo(file);
+            SafeFile.write(file(), out.toString());
+            return true;
         } catch (IOException | RuntimeException e) {
             return false;
         }

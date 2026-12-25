@@ -5,7 +5,15 @@ What is on the robot, what is new and waiting, what to try first, what is open. 
 [SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md) (the shooter's physics). The passdown of 21-22 Dec, with
 the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541.md`.
 
-## New, waiting to be installed: more tries at the flower in Auto
+## New, waiting to be installed: what the robot learned can't get lost
+
+- **Found in the code review of 25 Dec.** README "What the robot learns, and when".
+- **Learned files:** switched off while it saved, or with a full storage, the robot could be left with an empty file, and then it had no scoring window. Now the old file stays until the new one is complete, and an empty one counts as none.
+- **Auto Calibrate:** after its first SAVE every OpMode would have stopped at INIT with an error (a Java call the hub's Android 7 doesn't have). Fixed. **Don't press SAVE in Auto Calibrate before this build is on the robot.**
+- **`pull-logs.ps1` copies the settings too** (`robot-logs\settings\<time>\`), only when something is new. On the hub it only reads them.
+- **355 tests; the script tried on a pretend hub.** Nothing of it was on the robot yet. No motor does anything different.
+
+## Also waiting to be installed: more tries at the flower in Auto
 
 - **Asked for by the team:** "change the flower part". README "The flower in Auto: shorter pushes".
 - **Why:** at 13:20 and 13:30 the flower gave 1 and 2 pollen in 4 s, always right after a new push began.
@@ -440,7 +448,7 @@ noted); the order of the rows still holds:
   - `33541_pollen_<time>.csv` has one row per pollen.
   - The hub has no clock battery, so file times can be off.
   - **Copy them here and free the hub:** `.\pull-logs.ps1` (to `robot-logs\<day>\`; deletes on the hub only what was copied and
-    checked; `-CopyOnly` deletes nothing). Tested with a pretend hub only.
+    checked; `-CopyOnly` deletes nothing). It also copies the settings to `robot-logs\settings\<time>\` when something in them is new.
 - **Replay a match:** open `tools/replay/replay33541.html` in a browser, then the day's folder in `robot-logs`.
 - **Read the logs:** `tools/burst_log.py`. Watch live: `tools/live_watch.py`.
 - **Settings on the hub** (`/sdcard/FIRST/settings/`):

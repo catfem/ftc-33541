@@ -1,8 +1,5 @@
 package org.firstinspires.ftc.teamcode.tuning;
 
-import com.qualcomm.robotcore.util.ReadWriteFile;
-
-import org.firstinspires.ftc.robotcore.internal.system.AppUtil;
 import org.firstinspires.ftc.teamcode.RobotConstants;
 import org.firstinspires.ftc.teamcode.subsystems.FieldFix;
 
@@ -22,14 +19,13 @@ public final class CameraStore {
 
     private CameraStore() {}
 
-    private static File file() { return AppUtil.getInstance().getSettingsFile(FILE_NAME); }
+    private static File file() { return SafeFile.settings(FILE_NAME); }
 
     public static void load() {
         if (!persist) return;
         try {
-            File f = file();
-            if (f.exists()) read(ReadWriteFile.readFile(f));
-        } catch (RuntimeException ignored) {
+            read(SafeFile.read(file()));
+        } catch (IOException | RuntimeException ignored) {
             // the numbers it has
         }
     }
@@ -39,7 +35,7 @@ public final class CameraStore {
         double[] v = FieldFix.takeLearned();
         if (v == null || !persist) return;
         try {
-            ReadWriteFile.writeFileOrThrow(file(), text(v));
+            SafeFile.write(file(), text(v));
         } catch (IOException | RuntimeException ignored) {
             // it counts until the robot is switched off
         }

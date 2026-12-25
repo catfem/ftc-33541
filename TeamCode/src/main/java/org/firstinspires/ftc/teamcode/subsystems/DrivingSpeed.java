@@ -1,12 +1,11 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
-import com.qualcomm.robotcore.util.ReadWriteFile;
-
-import org.firstinspires.ftc.robotcore.internal.system.AppUtil;
+import org.firstinspires.ftc.teamcode.tuning.SafeFile;
 import org.firstinspires.ftc.teamcode.tuning.ShooterGainStore;
 import org.firstinspires.ftc.teamcode.tuning.ShotWindow;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -186,15 +185,13 @@ public class DrivingSpeed {
         return sb.toString();
     }
 
-    private static File file() { return AppUtil.getInstance().getSettingsFile(FILE_NAME); }
+    private static File file() { return SafeFile.settings(FILE_NAME); }
 
     public void load() {
         if (!ShooterGainStore.persist) return;
         try {
-            File f = file();
-            if (!f.exists()) return;
-            for (String line : ReadWriteFile.readFile(f).split("\n")) read(line);
-        } catch (RuntimeException ignored) {
+            for (String line : SafeFile.read(file()).split("\n")) read(line);
+        } catch (IOException | RuntimeException ignored) {
             // corrupt file: what was read, or the calculation alone
         }
     }
@@ -203,9 +200,9 @@ public class DrivingSpeed {
     public void save() {
         if (!ShooterGainStore.persist || shots.isEmpty() && !file().exists()) return;
         try {
-            ReadWriteFile.writeFile(file(), text());
-        } catch (RuntimeException ignored) {
-            // can't save: keep going
+            SafeFile.write(file(), text());
+        } catch (IOException | RuntimeException ignored) {
+            // can't save: keep going, the old file stays
         }
     }
 }
