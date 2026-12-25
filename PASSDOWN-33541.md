@@ -16,6 +16,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 
 - **The team:** "some time the 4/4 is not recorded on gp2. a lot of time." Only 51 of 467 bursts have a complete report. README "Battery, and why the hit rates here are too low".
 - **So "4 of 4 in 1 of 4 bursts" is the lowest it can be.** Were good bursts reported a fifth as often, it is 6 of 10. The best speed is the same either way.
+- **25 Dec 23:23 to 00:37: 23 bursts, no report.** The one-press report was on the robot, but no press arrived: not pressed, or no gamepad 2 connected (START + B). README "The runs of 23:23 to 00:37".
 - **What is needed most: one run in which EVERY burst gets its report,** 20 or more. All 4 in = only RB, with the new build. Without it nobody can say how far 95 % is.
 - **Fixed, waiting to be installed:** a press right after the last pollen is kept for that burst. The one-press report built this afternoon would have given it to the burst before.
 - **Battery:** full = a burst in 0.66 s, nearly empty = 1.38 s. No clear difference in the hits.

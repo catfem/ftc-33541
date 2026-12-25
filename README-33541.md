@@ -836,6 +836,18 @@ The team: "Change the button RT to LT, and reverse to LB. RT to one-buttoned sho
 - The same buttons in the Shooter Test and the Color Sensor Test. Computer Drive keeps slow drive on its left bumper.
 - Simulated: 1, 2, 3 and 4 balls at 11.8, 12.6 and 13.4 V, from standing and with A before: all out, off by itself, one burst per press. 365 tests. **Not tried on the robot.**
 
+### The runs of 23:23 to 00:37: no reports, and the supply takes longer (26 Dec 2026, 01:18)
+
+19 logs pulled, 8 TeleOps and one Auto (stopped after 5 s) with build `8cd479e`, before the new buttons. 23 bursts, all 4 counted in 20.
+
+- **No report at all.** So the real 4 of 4 rate is still not known. In this build one press of the right bumper on gamepad 2 after a burst always writes a report, also when fewer than 4 were counted. None was
+  written, so the press never reached the robot: not pressed, or no gamepad 2 connected. The hub's log doesn't say which.
+- **The bursts were slower:** 0.10 s (median) than the 203 before, with battery and aim taken out. The aims were the same; the supply had to run longer: 140-148 ms for pollen 2 (104-158 before)
+  and 204-207 ms for pollen 4 (113-186 before). **The 4th ball sits about half a supply turn further back** (1.5 turns to the flywheel, before mostly 0.7-1.1). No supply code changed since. Cause not known.
+- **Three bursts left balls inside** (3, 2 and 2 out, supply running 0.7-1.4 s); two of them at 11.5 V. With the new right trigger such a burst ends as "empty" after 0.7 s: pull it again.
+- **Known faults, again:** Expansion Hub 2 dropped out once (23:30:54, 0.36 s). The color sensor's cable gave 4 read errors in the hub's log (23:26 to 23:29, "SDA stuck"): check its plug.
+- Supply and intake ran backwards 28 times, 61 s together, in the last run: jams, or balls cleared by hand. The battery light came on at 136 s in it, 11.9 V at the end.
+
 ### Battery, and why the hit rates here are too low (25 Dec 2026, 21:20)
 
 The team: "did you check about voltage?", "pull the new log", and then the important one: **"some time the 4/4 is not recorded on gp2. a lot of time."**
