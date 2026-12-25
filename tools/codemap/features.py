@@ -72,8 +72,8 @@ FEATURES = [
     ('Drive by itself', [
         ('Auto', 'Choose with GP1 at INIT, or on the web page', 'It drives the path and shoots, loads and waits at its stops. Seven are ready, with one, two or three hive tips.',
          ['Auto33541.choose', 'Auto.plan', 'PathPlan.parse', 'PathFollower.update', 'PathEvents.update', 'FeedControl.update'], AUTO),
-        ('Loading in Auto', 'By itself, with the color sensor', 'At a wall or a flower it pushes on until it touches. With 4 balls in it drives on at once. With fewer, the intake runs on while it drives.',
-         ['BallCounter.update', 'BallSensor.isReading', 'PathEvents.update', 'PathEvents.isPressing', 'PathFollower.press', 'DriveAssist.press', 'FeedControl.update'], AUTO),
+        ('Loading in Auto', 'By itself, with the color sensor', 'At a wall or a flower it pushes on until it touches, in a corner to the side too. No new ball: it lets go and pushes again. With 4 balls in it drives on at once. With fewer, the intake runs on while it drives.',
+         ['BallCounter.update', 'BallSensor.isReading', 'PathEvents.update', 'PathEvents.isPressing', 'PathEvents.isLettingGo', 'PathFollower.press', 'DriveAssist.press', 'FeedControl.update'], AUTO),
         ('Flower in Auto', 'By itself, where a way has the flower arms down', 'It stops before the flower until the arms are down, drives in, loads, backs out straight, and then lifts them.',
          ['PathPlan.armsStops', 'PathPlan.keepDown', 'PathFollower.update', 'PathEvents.update', 'PathEvents.isArmsDown', 'Flowers.setDown'], AUTO),
         ('Your own autos', 'Web page, tab Auto', 'Drawn autos are kept on the robot.', ['AutoStore.save', 'AutoStore.choose', 'AutoStore.getChosen'], None),

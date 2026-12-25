@@ -817,7 +817,36 @@ and up to 0.2 s shorter; if it is about 150 rpm lower, as the new reports hint, 
 
 With speed by distance off, the light compares the A speed with the tables by the robot's own window (`ShotLight.setAhead`).
 
+### Auto didn't get all the balls: more push, into the corner, and again (25 Dec 2026, 12:40)
+
+The team: "garden need just a little bit more push, and flower need to push harder into it too, just a little", "auto doesn't really intake all the balls", and "there's an example of good garden intake, the tip and garden and park auto".
+Read: the logs of 25 Dec 12:16-12:23 (one full "2 tips + park" with the build that pushes), and every Auto and TeleOp of 24-25 Dec at a garden or a flower.
+
+**What the logs say**
+
+- The push works: it touched and stayed there, at both places. The ghost ball is gone: in all 13 bursts the count was what was shot.
+- **Garden: 3 of 4.** The 4 pollen lie in a line that starts in the corner (manual), so the last one is 0-2.8 in from the side wall. The intake is 12.1 in wide, the robot 14.6 (CAD). At y -62 the intake ended 2.4 in from that wall: it only brushed that pollen.
+- **The good example (Tip + garden + park, 24 Dec 14:03) pushed to the side as well:** 0.4 forward and 0.36 to the side wall for a second, standing still. By the team all 4 were in, and one fell out on the drive to the hive: the intake was off there. Since 25 Dec 11:36 it rolls slowly on that drive.
+- **Flower: 1 in 4 s,** pushing steadily with 0.3. The drivers' pollen came when they let go for a moment between two pushes: 2.2 a second, 1.3 while they pushed (6 and 7 pollen: few).
+
+**Now**
+
+| | before | now |
+|---|---|---|
+| Push at a wall, `PATH_PRESS_POWER` | 0.5 | **0.6** (the drivers: 0.62) |
+| Push at a flower, `PATH_PRESS_FLOWER_POWER` | 0.3 | **0.4** |
+| In a corner also to the side wall, `PATH_PRESS_SIDE_POWER` | - | **0.3** |
+| Way into the garden (red) | 48,-55 to 61,-62 | **48,-57 to 61,-63**: along the side wall |
+| No new ball for 0.5 s (`PATH_BUMP_AFTER_S`) | pushes on | **lets go for 0.25 s and pushes again** (`PATH_BUMP_S`, 0 = never). At a wall it backs off 1-2 in (`PATH_BUMP_POWER` 0.45), at a flower the motors are just off |
+
+The waits are the same, and with 4 in it still leaves at once. The wall fix isn't fooled by the push to the side: it only counts a push that is 1.5 times the one in the other direction.
+
+Simulated, 6 robots, red and blue: every auto gets to its end, none is more than 0.2 s slower, 2 tips + park 20.2 s as before. It meets the wall at 14 in/s at most (18 before). The robot's side gets to the side wall every time, with a position 1.5 in wrong too.
+**That the intake then gets the corner pollen is not simulated, it is an assumption** (`cornerIn` in PathSim): touching both walls its side plate is still 1 in from the wall, so it meets the outer half of that pollen. The good example says it works. 343 tests. **Not tried on the robot.**
+
 ### Auto stopped short of the wall: it pushes now (25 Dec 2026, 12:00)
+
+*It ran on 25 Dec 12:17: see above, the numbers are higher now.*
 
 The team: "auto now goes too soft on some position, not achieving it, and make the auto broke". Read: the 18 logs of 25 Dec 11:42-11:49 (three full "2 tips + park", one stopped after 2 s, three TeleOps with one burst and no report). Two faults:
 
@@ -1965,7 +1994,7 @@ Of the 10 bursts reported on 25 Dec 3 did that. If a tip fails, everything after
 - **At a flower** (changed later on 25 Dec, team: "it need to have a distance because it gets down, and after gets down it should tuck inside and get balls out, and leave and lift it back up"):
   1. The robot turns to the flower **23 in** away (its middle from the flower's). The arms go down meanwhile.
   2. It stops there until it points at the flower, has stopped turning and the arms had **1 s** (`FLOWER_DOWN_S`).
-  3. Intake on, straight in to 12 in: there the arms' tips are at the wall (CAD). It pushes gently until they touch.
+  3. Intake on, straight in to 12 in: there the arms' tips are at the wall (CAD). It pushes (0.4) until they touch, and lets go for a moment when no pollen comes.
   4. It loads: until 4 are counted or the wait is over.
   5. Straight back out with the arms down. They go up 23 in away, while it drives on.
   - Why that far: coming down over the top the arms reach 15 in from the robot's middle (CAD, `ROBOT_FRONT_SWING_IN`), down only 13.5. In TeleOp the drivers stood about 22 in away for it.

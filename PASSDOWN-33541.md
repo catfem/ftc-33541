@@ -5,15 +5,23 @@ What is on the robot, what is new and waiting, what to try first, what is open. 
 [SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md) (the shooter's physics). The passdown of 21-22 Dec, with
 the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541.md`.
 
+## New, waiting to be installed: Auto gets the corner pollen, and tries again
+
+- **Asked for by the team:** "garden need just a little bit more push, and flower need to push harder", "auto doesn't really intake all the balls". README "Auto didn't get all the balls".
+- **Why:** at the garden the last pollen lies in the corner, and the intake didn't reach that far. At the flower steady pushing got 1 in 4 s; the drivers let go in between.
+- **Now:** push 0.6 at a wall and 0.4 at a flower (0.5 and 0.3 before). In the garden it drives in along the side wall and pushes to that side too (0.3), like the good run of 24 Dec 14:03. No new ball for 0.5 s: it lets go for 0.25 s and pushes again. The waits are the same.
+- **Simulated only, 343 tests.** That the intake gets the corner pollen once the robot touches both walls is an assumption.
+- **Try it first:** "Tip + garden + park" with 4 pollen in the garden. Does its right side touch the side wall? Are 4 in (purple light)? Do 4 come out? Then "2 tips + park": do the flower arms take 0.4? If they bend, less `PATH_PRESS_FLOWER_POWER`.
+
 ## On the robot since 25 Dec 12:15: Auto pushes until it touches
+
+- **It ran 25 Dec 12:16-12:23** (one full Auto, one TeleOp of 5 min, no reports): it touches and pushes at both places, the ghost ball is gone. Garden 3 of 4, flower 1.
 
 - **Asked for by the team:** "auto now goes too soft on some position, not achieving it". README "Auto stopped short of the wall: it pushes now".
 - **Why:** the build of 11:36 knows its position 2-3 in better. The old one loaded well only because it ran into the wall by mistake. The new one stopped 1.4-2 in short of it, motors off: 0, 2 and 3 pollen at the garden, 1, 3 and 0 at the flower.
 - **Now** it drives on until it touches and keeps pushing while it loads (power 0.5 at a wall, 0.3 at a flower, at most 4 in past the point). No auto gets slower.
 - **Also fixed:** the 4th preloaded pollen was counted again after the first burst, in 9 of 9 Autos. "4 of 4" was 3, so it left too early.
 - **The shots are not changed:** they left at the best speed the reports know. If they fall short on the field, it needs reports on gamepad 2.
-- **Simulated only, 341 tests, not run on the robot yet.** Nothing was pulled or deleted on the hub for this installation.
-- **Try it first:** "2 tips + park" at half speed (Y), a hand on STOP. Does it touch the garden wall? At the flower: do the arms take the push? If they bend, less `PATH_PRESS_FLOWER_POWER`.
 
 ## Also in it (first installed 25 Dec 11:36): more accurate Auto shots, and the 4th pollen stays in
 
