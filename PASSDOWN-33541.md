@@ -5,6 +5,15 @@ What is on the robot, what is new and waiting, what to try first, what is open. 
 [SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md) (the shooter's physics). The passdown of 21-22 Dec, with
 the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541.md`.
 
+## What the runs of 26 Dec 01:31 to 08:29 show (written 26 Dec, 09:31)
+
+- **33 logs pulled at 08:50** and deleted on the hub: 5 Autos, 9 TeleOps, the last three with the build of 08:06. README "What the runs of 01:31 to 08:29 show, and what could be better next".
+- **No report on gamepad 2 in any of them.** The tips of the hive say that about 2 of 3 balls go in (58-69 %, an estimate).
+- **Until it is fixed, always: INIT, wait for "OK position (by the camera)", then START.** Pressed within 2 s, the start spot never reaches the camera code, and the first burst can be aimed from a place up to 6 in off (36 of 386 bursts since 24 Dec).
+- **Three bugs found in the code review, not fixed yet:** that one; a Pinpoint that is silent at INIT is never asked again (26 Dec 02:13: Auto shot 4 and stood still); an early right bumper on gamepad 2 after a burst of 1-3 balls reports the burst before.
+- **Blue was never run on the real robot.** 103 of 103 runs were red. Do one Auto and one TeleOp on blue before the race.
+- **Where the time goes:** 25.6 s per cycle, 63 % finding balls, 29 % bringing them back, 8 % shooting. A shorter burst wins little now. 1 s less per cycle or 3 % more hits: ~1.5 points per match each (estimate).
+
 ## Waiting to be installed: gamepad 1 only drives, gamepad 2 can take over (26 Dec, 08:40)
 
 - **Asked for by the team.** README "Gamepad 1 only drives, and gamepad 2 can take over".
@@ -17,22 +26,20 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 
 ## On the robot since 26 Dec 08:06: the right trigger aims, faster loading loops
 
-- **Installed 26 Dec 08:06** (`8728409`, md5 `45f4ce27`, the same file as on the PC). Not tried yet. The two parts below are in it too. The md5 changes with every build, because the SDK puts the build time in.
-- **Logs of 26 Dec 01:32 to 07:28 are still on the hub,** the first runs with the new buttons. Not pulled or read yet.
+- **Installed 26 Dec 08:06** (`8728409`, md5 `45f4ce27`, the same file as on the PC). **Ran 08:08, 08:15 and 08:29** (10 min, no reports). The two parts below are in it too. The md5 changes with every build, because the SDK puts the build time in.
 - **Asked for by the team:** "pretrain the walking shot model, make auto aim passive with RT, optimize the loop", "optimize the walking-shot speed". README "The right trigger aims too".
 - **What the driver notices:** RT turns the robot to the hive while it spins up, standing too. The right stick takes it back. The right bumper is only needed to aim without shooting.
 - **Walking-shot speed:** 16 in/s is already the best (simulated); nothing changed. The spin-up is what takes long. **Not built in, needs the team's yes:** a flywheel that keeps turning at 3000 rpm would save ~0.36 s per burst and cost battery.
 - **Pretrained:** the learner for shots while driving believes a few reports less. Its start is still 0: only reports show what the real robot does differently.
-- **Loading loops:** ~20 instead of 24 ms, estimated. The next log shows it.
-- **Simulated only, 379 tests.**
-- **Try it first:** free space, turned ~30 deg away, 4 pollen, RT. Then with the back on the wall. If it swings or turns the wrong way: right stick, or let go.
+- **Measured:** loops 16 instead of 25 ms while loading and driving. RT turned the robot from up to 83 deg off to 3 deg or less in all 14 bursts that fed. The 4th ball is out ~2.0 s after the press, as before.
+- **Still to try:** RT with the back on the wall. If it swings or turns the wrong way: right stick, or let go.
 
 ## In the same build: nose first (26 Dec, 07:25)
 
 - **Asked for by the team:** "any way to make chassis faster", then "yes, on by default". README "Nose first".
 - **What the driver notices:** after ~0.5 s at full stick on a diagonal the robot turns its front or back the way it drives. The right stick stops it. **Off / on: START + dpad left on gamepad 1; in the build of 08:40 LT + LB on gamepad 2.**
 - **Also new:** turning by hand while driving on a diagonal costs less speed and turns faster (the idle wheels do it).
-- **Simulated only, 373 tests.** Wins ~0.14 s on 96 in, nothing under 48 in.
+- **Measured:** where it turned, 59 instead of 57 in/s after 1 s. Little, as simulated (~0.14 s on 96 in, nothing under 48 in).
 - **Try it first:** free space, no balls, full stick at 45 deg for 1-2 s. Does it turn the short way and stop without swinging? Then full stick at 45 deg with the right stick. Too annoying? `NOSE_FIRST` = false.
 
 ## New buttons on gamepad 1: on the robot since 26 Dec 01:14 (first `018716d`)
@@ -40,7 +47,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 - **Asked for by the team:** "Change the button RT to LT, and reverse to LB. RT to one-buttoned shooter, and allow to shot 1-4 ball." README "The shooter on one button".
 - **RT (hold):** spins up, shoots the 1 to 4 balls that are in, goes off by itself. **LT (hold):** load. **LB (hold):** reverse. Slow drive is gone from TeleOp.
 - **Try it first:** wheels free, hold LT and LB, look that both turn the right way. Then RT with 1, 2, 3 and 4 balls. Does it stop too early with a ball still inside? Then `SHOT_EMPTY_S` (0.7) up.
-- **Tell every driver before the next match.** The old RT habit (load) now spins the shooter up and shoots.
+- **Tell every driver before the next match.** The old RT habit (load) now spins the shooter up and shoots. 26 Dec: 16 of 78 times it went on for a moment with nothing in.
 
 ## The hit rates in this project are too low, and nobody knows by how much (25 Dec, 21:20)
 
@@ -192,7 +199,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 
 ## In one minute
 
-- **On the robot now:** commit `c7c31fc` (branch `team33541-auto-calibration`), installed 25 Dec 09:13 (hub and laptop file identical, md5 1bac8801), ran one TeleOp 09:14 and one Auto 09:16. Not pushed. The learned files stayed as they were. Before it: `4c4bcd8` (07:47, md5 41eab271): one Auto 07:56, one TeleOp 08:00-08:02. All these logs were pulled, read and deleted on the hub (25 Dec 09:25). Before it: `64da183`, installed 25 Dec 06:56 (hub and laptop file identical, md5 9b014a5d), two TeleOp runs 06:58-07:24, logs pulled and deleted on the hub. Pushed with `07dcbe7`. The learned files stayed as they were. Before it: `22970db` (04:58, md5 359e6321), ran 25 Dec 05:17-05:30. Before it: `8da4dca` (24 Dec 18:44, md5 1a59ce12), `89e6866` (18:16, never run), `d8c2ccc` (15:48), which was `8720289` (15:04) with both flower arms down at 0.66; `4eaafb4` (15:44, one TeleOp run) had them at 0.63.
+- **On the robot now:** `8728409` (26 Dec 08:06, see the top). On 25 Dec: commit `c7c31fc` (branch `team33541-auto-calibration`), installed 25 Dec 09:13 (hub and laptop file identical, md5 1bac8801), ran one TeleOp 09:14 and one Auto 09:16. Not pushed. The learned files stayed as they were. Before it: `4c4bcd8` (07:47, md5 41eab271): one Auto 07:56, one TeleOp 08:00-08:02. All these logs were pulled, read and deleted on the hub (25 Dec 09:25). Before it: `64da183`, installed 25 Dec 06:56 (hub and laptop file identical, md5 9b014a5d), two TeleOp runs 06:58-07:24, logs pulled and deleted on the hub. Pushed with `07dcbe7`. The learned files stayed as they were. Before it: `22970db` (04:58, md5 359e6321), ran 25 Dec 05:17-05:30. Before it: `8da4dca` (24 Dec 18:44, md5 1a59ce12), `89e6866` (18:16, never run), `d8c2ccc` (15:48), which was `8720289` (15:04) with both flower arms down at 0.66; `4eaafb4` (15:44, one TeleOp run) had them at 0.63.
 - **`limelight` is in the robot configuration since 24 Dec 15:22, and the camera works.** Logs of 24 Dec 14:00-15:49 pulled and read (README "The first real runs with it"):
   - **The battery was never charged:** 13.46 V at 14:09, 11.3 V at 15:49, 7.8 V under load. That is why the shots were slow. Charge it before judging the new shooter.
   - Two runs started with a **wrong INIT spot** (15:08, 15:48). With the camera: stand still for 2-3 s in front of the hive after START, it puts the robot right.
