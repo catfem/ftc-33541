@@ -5,8 +5,10 @@ What is on the robot, what is new and waiting, what to try first, what is open. 
 [SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md) (the shooter's physics). The passdown of 21-22 Dec, with
 the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541.md`.
 
-## Waiting to be installed: the right trigger aims, faster loading loops (26 Dec, 08:05)
+## On the robot since 26 Dec 08:06: the right trigger aims, faster loading loops
 
+- **Installed 26 Dec 08:06** (`8728409`, md5 `45f4ce27`, the same file as on the PC). Not tried yet. The two parts below are in it too. The md5 changes with every build, because the SDK puts the build time in.
+- **Logs of 26 Dec 01:32 to 07:28 are still on the hub,** the first runs with the new buttons. Not pulled or read yet.
 - **Asked for by the team:** "pretrain the walking shot model, make auto aim passive with RT, optimize the loop", "optimize the walking-shot speed". README "The right trigger aims too".
 - **What the driver notices:** RT turns the robot to the hive while it spins up, standing too. The right stick takes it back. The right bumper is only needed to aim without shooting.
 - **Walking-shot speed:** 16 in/s is already the best (simulated); nothing changed. The spin-up is what takes long. **Not built in, needs the team's yes:** a flywheel that keeps turning at 3000 rpm would save ~0.36 s per burst and cost battery.
@@ -15,7 +17,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 - **Simulated only, 379 tests.**
 - **Try it first:** free space, turned ~30 deg away, 4 pollen, RT. Then with the back on the wall. If it swings or turns the wrong way: right stick, or let go.
 
-## Waiting to be installed: nose first (26 Dec, 07:25)
+## In the same build: nose first (26 Dec, 07:25)
 
 - **Asked for by the team:** "any way to make chassis faster", then "yes, on by default". README "Nose first".
 - **What the driver notices:** after ~0.5 s at full stick on a diagonal the robot turns its front or back the way it drives. The right stick stops it. **START + dpad left on gamepad 1 = off / on.**
@@ -23,7 +25,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 - **Simulated only, 373 tests.** Wins ~0.14 s on 96 in, nothing under 48 in.
 - **Try it first:** free space, no balls, full stick at 45 deg for 1-2 s. Does it turn the short way and stop without swinging? Then full stick at 45 deg with the right stick. Too annoying? `NOSE_FIRST` = false.
 
-## New buttons on gamepad 1: on the robot since 26 Dec 01:14 (`018716d`, md5 `10a70948`), not tried yet
+## New buttons on gamepad 1: on the robot since 26 Dec 01:14 (first `018716d`)
 
 - **Asked for by the team:** "Change the button RT to LT, and reverse to LB. RT to one-buttoned shooter, and allow to shot 1-4 ball." README "The shooter on one button".
 - **RT (hold):** spins up, shoots the 1 to 4 balls that are in, goes off by itself. **LT (hold):** load. **LB (hold):** reverse. Slow drive is gone from TeleOp.
@@ -36,7 +38,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 - **So "4 of 4 in 1 of 4 bursts" is the lowest it can be.** Were good bursts reported a fifth as often, it is 6 of 10. The best speed is the same either way.
 - **25 Dec 23:23 to 00:37: 23 bursts, no report.** The one-press report was on the robot, but no press arrived: not pressed, or no gamepad 2 connected (START + B). README "The runs of 23:23 to 00:37".
 - **What is needed most: one run in which EVERY burst gets its report,** 20 or more. All 4 in = only RB, with the new build. Without it nobody can say how far 95 % is.
-- **Fixed, waiting to be installed:** a press right after the last pollen is kept for that burst. The one-press report built this afternoon would have given it to the burst before.
+- **Fixed, on the robot since 25 Dec 22:35:** a press right after the last pollen is kept for that burst. The one-press report built this afternoon would have given it to the burst before.
 - **Battery:** full = a burst in 0.66 s, nearly empty = 1.38 s. No clear difference in the hits.
 
 ## The scatter (25 Dec, 18:15; read the part above first)
@@ -45,9 +47,9 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 - **199 reported pollen:** equal shots land as if their speed differed by 98 rpm, on a target of +-117. A perfect aim would get about 75 % per pollen, 4 of 4 in 3 of 10 bursts. The robot's aims now get about 70 %. **More code can win at most about 5 of 100 pollen; half the scatter would win 20.**
 - **Nothing the robot measures explains the scatter.** Next step is not code: slow-motion video of 10 equal shots (angle, speed, slipping?).
 - **Don't trust the older "95 %" numbers:** that simulator scattered 60 rpm. Use `-Dsigma=98 -Dlo=4180 -Dhi=4414`.
-- **Changed, waiting to be installed:** closer in the target counts as wide as at the wall, and the 4 aims of a burst stay closer together. About 1 pollen of 100 more, simulated.
+- **Changed, on the robot since 25 Dec 22:35:** closer in the target counts as wide as at the wall, and the 4 aims of a burst stay closer together. About 1 pollen of 100 more, simulated.
 
-## Also waiting to be installed: consistent learning
+## On the robot since 25 Dec 22:35: consistent learning
 
 - **Asked for by the team:** "make it consistent learning". README "Consistent learning".
 - **Gamepad 2: all 4 in = only the right bumper,** one press. 53 of 496 bursts had a report until now. The screen says "Learned from 3 of 11 bursts". Report the misses too, or it never hears that it shoots too low.
@@ -55,7 +57,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 - **Its waits don't run after chance any more:** a third of the step, the full step when it is wrong again and again.
 - **Simulated only, 359 tests.** Try first: shoot, press RB, look at "Learned from"; switch the robot off and on, and "AUTO ADJUST" should show the same numbers as before.
 
-## Also waiting to be installed: what the robot learned can't get lost
+## On the robot since 25 Dec 22:35: what the robot learned can't get lost
 
 - **Found in the code review of 25 Dec.** README "What the robot learns, and when".
 - **Learned files:** switched off while it saved, or with a full storage, the robot could be left with an empty file, and then it had no scoring window. Now the old file stays until the new one is complete, and an empty one counts as none.
@@ -63,7 +65,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 - **`pull-logs.ps1` copies the settings too** (`robot-logs\settings\<time>\`), only when something is new. On the hub it only reads them.
 - **355 tests.** The script ran on the real hub 25 Dec 16:21 (47 settings files, 48 logs). The app was not on the robot yet. No motor does anything different.
 
-## Also waiting to be installed: more tries at the flower in Auto
+## On the robot since 25 Dec 22:35: more tries at the flower in Auto
 
 - **Asked for by the team:** "change the flower part". README "The flower in Auto: shorter pushes".
 - **Why:** at 13:20 and 13:30 the flower gave 1 and 2 pollen in 4 s, always right after a new push began.
