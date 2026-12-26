@@ -1,6 +1,6 @@
 # Code map: FTC 33541
 
-What the robot can do (44 things), and how the code behind it is connected: 92 classes, 1204 functions, 2269 calls.
+What the robot can do (49 things), and how the code behind it is connected: 99 classes, 1279 functions, 2410 calls.
 The calls are read from the compiled code, the descriptions from the comments in it. **Don't edit this file:** `python tools/codemap/codemap.py` writes it.
 
 To click through it: open [`tools/codemap/code-map.html`](tools/codemap/code-map.html) in a browser (works without internet).
@@ -16,14 +16,16 @@ To click through it: open [`tools/codemap/code-map.html`](tools/codemap/code-map
 
 | Function | How to use it | What it does | Goes through |
 |---|---|---|---|
-| **Field-centric driving** | GP1 left stick moves, right stick turns. Dpad left: on / off. Back: forward is here | Up on the stick is away from the driver, whichever way the robot faces. | `DriveAssist.drive` → `Localizer.getDriverHeading` → `Drivetrain.driveRobotCentric` → `Drivetrain.send` |
-| **Slow driving** | Hold GP1 left bumper | Everything the sticks ask for, at DRIVE_SLOW_SCALE. | `TeleOp33541.runOpMode` → `DriveAssist.drive` |
+| **Who drives** | GP2 START alone: it drives, again: back. GP1 START: takes it back | The two gamepads change their jobs. Every INIT begins with gamepad 1. | `Pads.update` → `Pads.driverPad` |
+| **Field-centric driving** | GP1 left stick moves, right stick turns. GP2 with LT held: dpad left: on / off, back: forward is here | Up on the stick is away from the driver, whichever way the robot faces. | `DriveAssist.drive` → `Localizer.getDriverHeading` → `Drivetrain.driveRobotCentric` → `Drivetrain.send` |
+| **Nose first** | By itself: 0.5 s at full stick. GP2 LT + LB: on / off | On a long way the robot turns its nearest end, front or back, the way it drives: that is its fastest way. | `NoseFirst.update` → `TurnLoop.power` → `DriveAssist.drive` → `Drivetrain.mix` |
+| **Soft walls and leg help** | By itself, with a sure place on the field. GP2 LT + LB held 0.5 s: on / off | Brakes just before a wall and touches softly, slides past the end of the hive frame or a flower, and turns flat to the wall while loading. Only what the sticks ask for is changed. | `DriveAssist.help` → `DriverHelp.turn` → `DriverHelp.power` → `DriveAssist.drive` |
 | **Heading hold** | By itself, with the right stick released | The robot keeps the heading it had. It steers its turning speed, so it does not wobble. | `DriveAssist.drive` → `Localizer.getOmega` → `TurnLoop.power` |
-| **Counter hit** | By itself, with both sticks released. GP1 dpad right: on / off | Pushed away while it stands, it drives back to its spot. | `DriveAssist.drive` → `HoldSpot.update` → `PodCount.getX` → `HoldSpot.power` → `Drivetrain.driveRobotCentric` |
+| **Counter hit** | By itself, with both sticks released. GP2 LT + dpad right: on / off | Pushed away while it stands, it drives back to its spot. | `DriveAssist.drive` → `HoldSpot.update` → `PodCount.getX` → `HoldSpot.power` → `Drivetrain.driveRobotCentric` |
 | **Pin guard** | By itself | It lets go within about 1 s when it would press on a robot that stays there (rule G421). Pushed by others, it holds on. | `DriveAssist.drive` → `DriveAssist.pinGuard` → `DriveAssist.fightOn` |
-| **Auto aim** | GP1 right bumper: on / off. The right stick takes over | It turns to the hive cell of its half and stays on it while the left stick drives. It aims ahead only while the trigger is held. | `ShotLight.followRobot` → `ShotLight.aim` → `ShotLight.presetAim` → `DriveAssist.drive` → `TurnLoop.power` |
+| **Auto aim** | By itself while GP1 right trigger is held. GP2 LT + RB: on / off without shooting. The right stick takes over | It turns to the hive cell of its half while the flywheel spins up, and stays on it while the left stick drives. It aims ahead only while the trigger is held. | `WalkingShot.isAiming` → `ShotLight.followRobot` → `ShotLight.aim` → `ShotLight.presetAim` → `DriveAssist.drive` → `TurnLoop.power` |
 | **Shooting while driving** | Hold GP1 right trigger while driving | It aims beside the hive for the drift, and each pollen waits until the aim is good. Reports of these bursts teach only the speed while driving. | `WalkingShot.update` → `ShotLight.driving` → `DrivingShot.DrivingShot` → `DrivingSpeed.rpm` → `DrivingSpeed.learn` → `WalkingShot.waits` → `BurstController.setWalking` |
-| **Slow while shooting** | By itself, while GP1 right trigger is held with the shooter on | The left stick drives slowly until the 4th pollen is out, slower still on a weak battery. | `WalkingShot.share` → `DriveAssist.drive` |
+| **Slow while shooting** | By itself, while a burst is wanted (GP1 right trigger, or left trigger with the shooter on) | The left stick drives slowly until the 4th pollen is out, slower still on a weak battery. | `WalkingShot.share` → `DriveAssist.drive` |
 | **Battery care** | By itself | A sharp change of direction takes no more current than the battery gives. | `Drivetrain.reversalCap` → `Drivetrain.batteryAmps` → `Robot.getKnownAmps` |
 
 ### Know where it is
@@ -32,33 +34,36 @@ To click through it: open [`tools/codemap/code-map.html`](tools/codemap/code-map
 |---|---|---|---|
 | **Pods and gyro** | By itself, after 33541 Odometry Setup | Two pods and the Pinpoint's gyro. A thread reads them, so the loop never waits. | `PinpointReader.readOnce` → `Localizer.update` → `PodDirections.update` → `PodCount.update` |
 | **A pod that slips** | By itself | The pods are weighed against what the motors should have done. | `Localizer.update` → `PositionBlend.update` → `PositionBlend.predict` |
-| **Wall fix** | Push against a wall for 0.3 s. Or stand flat and hold GP1 left stick down | The field's walls set the position right. | `Localizer.useWalls` → `FieldWalls.update` → `Localizer.sayAtWall` |
+| **Wall fix** | Push against a wall for 0.3 s. Or stand flat and hold GP2 LT and left stick down | The field's walls set the position right. | `Localizer.useWalls` → `FieldWalls.update` → `Localizer.sayAtWall` |
 | **Camera** | Needs "limelight" in the robot configuration | The tags under the hive say where the robot stands, also at the start. When it is not sure, it is not used. | `Localizer.useCamera` → `HiveTags.solve` → `FieldFix.picture` → `FieldFix.first` → `Localizer.isCameraSure` |
 | **Camera rest** | By itself, between programs | The camera gets hot and its mount is PLA, so it rests while nothing runs. | `CameraRest.onOpModePostStop` → `CameraRest.rest` → `CameraRest.wake` |
-| **From auto to TeleOp** | By itself, within a minute. GP1 B before START: forget it | TeleOp goes on from where Auto ended. | `Localizer.keepForTeleOp` → `CarriedPose.save` → `CarriedPose.take` → `Localizer.getCarried` |
+| **From auto to TeleOp** | By itself, within a minute. GP2 LT + B before START: forget it | TeleOp goes on from where Auto ended. | `Localizer.keepForTeleOp` → `CarriedPose.save` → `CarriedPose.take` → `Localizer.getCarried` |
 
 ### Shoot
 
 | Function | How to use it | What it does | Goes through |
 |---|---|---|---|
-| **Flywheel** | GP1 A or Y: on. B: off. Dpad up / down: faster / slower | A motor model gives the power, the control loop corrects it, and the battery voltage counts. | `Shooter.setTargetRpm` → `Shooter.update` → `FlywheelModel.applyGains` → `PIDFController.calculate` |
-| **Burst of 4 pollen** | Hold GP1 right trigger with the shooter on | Each pollen has its own speed. The supply stops when a pollen touches the wheel and goes on in time for the next. | `FeedControl.update` → `BurstController.update` → `PollenDetector.update` → `BurstController.pollenAim` → `BurstController.hold` → `Supply.feed` |
-| **Speed for the place** | GP1 START alone: on / off | How fast the flywheel turns follows the distance and the angle to the hive. | `ShotLight.spot` → `BurstController.setSpot` → `BurstController.followSpot` → `DistanceSpeed.rpm` → `DistanceSpeed.tableRpm` |
+| **Flywheel** | By itself with GP1 right trigger. GP2 with LT held: A or Y: on, B: off, dpad up / down: faster / slower | A motor model gives the power, the control loop corrects it, and the battery voltage counts. | `Shooter.setTargetRpm` → `Shooter.update` → `FlywheelModel.applyGains` → `PIDFController.calculate` |
+| **Shooter on one button** | Hold GP1 right trigger | Spins up and turns to the hive at the same time, shoots the 1 to 4 balls that are in, goes off by itself. Let go earlier: it stops there. | `OneButtonShot.wants` → `WalkingShot.update` → `FeedControl.update` → `OneButtonShot.update` |
+| **Burst of 4 pollen** | GP1 right trigger; or GP2 LT + A, then hold GP1 left trigger | Each pollen has its own speed. The supply stops when a pollen touches the wheel and goes on in time for the next. | `FeedControl.update` → `BurstController.update` → `PollenDetector.update` → `BurstController.pollenAim` → `BurstController.hold` → `Supply.feed` |
+| **Speed for the place** | GP2 LT + START: on / off | How fast the flywheel turns follows the distance and the angle to the hive. | `ShotLight.spot` → `BurstController.setSpot` → `BurstController.followSpot` → `DistanceSpeed.rpm` → `DistanceSpeed.tableRpm` |
 | **Self-correcting** | By itself, in full bursts | It notices a weaker flywheel, or pollen that take more speed, and adds what is missing. | `AutoAdjust.wheel` → `AutoAdjust.pollenTook` → `AutoAdjust.left` → `AutoAdjust.real` |
-| **Learning from reports** | GP2 A / X / Y / B = in / low / high / miss, right bumper = send, share = undo | Where pollen 1 to 4 landed teaches the speed for that place, or, shot while driving, only the speed while driving. Only full bursts count. | `BallReport.update` → `BurstController.applyReport` → `ShotWindow.learn` → `DistanceSpeed.learn` → `DrivingSpeed.learn` → `BurstController.undoReport` |
+| **Learning from reports** | GP2 all 4 in: only right bumper; else A / X / Y / B = in / low / high / miss, right bumper = send; share = undo | Where pollen 1 to 4 landed teaches the speed for that place, or, shot while driving, only the speed while driving. Only full bursts count. | `BallReport.update` → `BurstController.applyReport` → `ShotWindow.learn` → `DistanceSpeed.learn` → `DrivingSpeed.learn` → `BurstController.undoReport` |
 
 ### Pollen in and out
 
 | Function | How to use it | What it does | Goes through |
 |---|---|---|---|
-| **Loading** | Hold GP1 right trigger with the shooter off | Intake and supply run, the gate keeps pollen off the flywheel. | `FeedControl.update` → `Intake.in` → `Supply.intake` → `BallGate.update` |
-| **Spitting out** | Hold GP1 left trigger | Intake and supply run backwards. | `FeedControl.update` → `Intake.out` → `Supply.reverse` |
+| **Loading** | Hold GP1 left trigger with the shooter off | Intake and supply run, the gate keeps pollen off the flywheel. | `FeedControl.update` → `Intake.in` → `Supply.intake` → `BallGate.update` |
+| **Spitting out** | Hold GP1 left bumper | Intake and supply run backwards. | `FeedControl.update` → `Intake.out` → `Supply.reverse` |
 | **Last pollen push** | By itself, in a burst | A short push of the intake brings the last pollen into the line. | `FeedControl.pushIntake` → `IntakePush.update` |
 | **Keeping pollen in** | By itself, while driving with the shooter off | The intake turns slowly inwards while the last pollen could roll out: braking, backing up, turning, driving sideways. | `FeedControl.update` → `IntakeHold.update` → `IntakeHold.rollsOut` → `BallCounter.watchKept` |
 | **Counting** | By itself | The color sensor counts pollen and nectar. Three blips at 4 balls, a long rumble for the opponent's nectar. | `BallSensor.update` → `BallSensor.read` → `BallCounter.update` → `BallCounter.closest` → `Robot.hasWrongNectar` |
 | **Battery warning** | By itself | Below 12.2 V at rest the light flashes red and orange for a second now and then, before START too. | `BatteryWatch.load` → `BatteryWatch.reading` → `BatteryWatch.isLow` → `StatusLight.setBatteryLow` → `StatusLight.withBattery` |
+| **End of the match** | By itself | Both gamepads rumble with 30 s left (two long ones) and with 10 s left (left and right in turn, quickly). Counted from START. | `MatchEnd.update` → `MatchEnd.say` → `MatchEnd.isSpeaking` → `MatchEnd.describe` |
+| **Hive tips and hit rate** | By itself | The camera sees which cell is up. Counts the tips, and works out from the balls shot between them how many go in. Nothing learns from it. | `HiveTags.getUp` → `Localizer.getHiveUp` → `HiveTips.update` → `HiveTips.rate` → `HiveTips.describe` → `HiveTips.keep` |
 | **Stuck supply** | By itself | The light turns orange when the supply gets power but does not turn. | `Supply.isStuck` → `Robot.showLight` → `StatusLight.choose` |
-| **Flower arms** | GP1 X: up / down | Two servos turn opposite ways. Down is held, up is let go. | `Flowers.toggle` → `Flowers.update` |
+| **Flower arms** | GP2 LT + X: up / down | Two servos turn opposite ways. Down is held, up is let go. | `Flowers.toggle` → `Flowers.update` |
 
 ### Show
 
@@ -126,21 +131,22 @@ flowchart LR
   g8["Checks and calibration"]
   g9["Logs and saved files"]
   g10["Shared by all"]
-  g0 -->|115| g3
-  g0 -->|89| g2
+  g0 -->|124| g3
+  g0 -->|98| g2
+  g0 -->|68| g1
   g0 -->|67| g8
-  g0 -->|59| g4
-  g0 -->|55| g1
-  g0 -->|54| g9
+  g0 -->|60| g4
+  g0 -->|56| g9
+  g0 -->|48| g5
   g0 -->|44| g6
   g5 -->|39| g2
-  g0 -->|35| g5
-  g1 -->|33| g2
+  g1 -->|34| g2
   g0 -->|28| g10
   g8 -->|26| g0
   g7 -->|23| g6
   g0 -->|22| g7
   g8 -->|18| g3
+  g3 -->|18| g9
   g10 -->|17| g4
   g10 -->|14| g5
   g3 -->|14| g4
@@ -150,7 +156,6 @@ flowchart LR
   g9 -->|9| g8
   g10 -->|7| g1
   g8 -->|5| g4
-  g3 -->|5| g9
 ```
 
 ## Every class and function
@@ -161,35 +166,35 @@ Chosen on the Driver Station.
 
 #### TeleOp33541
 
-**"33541 TeleOp"** on the Driver Station. FTC 33541 TeleOp - mecanum drive + intake / supply / shooter. [opmodes/TeleOp33541.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/TeleOp33541.java), 414 lines.
+**"33541 TeleOp"** on the Driver Station. FTC 33541 TeleOp - mecanum drive + intake / supply / shooter. [opmodes/TeleOp33541.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/TeleOp33541.java), 501 lines.
 
-Uses: [`BallGate`](#ballgate), [`BallReport`](#ballreport), [`BallSensor`](#ballsensor), [`BurstController`](#burstcontroller), [`DriveAssist`](#driveassist), [`Drivetrain`](#drivetrain), [`FeedControl`](#feedcontrol), [`FieldView`](#fieldview), [`Flowers`](#flowers), [`FlywheelModel`](#flywheelmodel), [`Intake`](#intake), [`Localizer`](#localizer), [`PollenLog`](#pollenlog), [`Robot`](#robot), [`Shooter`](#shooter), [`ShooterGainStore`](#shootergainstore), [`ShooterLog`](#shooterlog), [`ShotLight`](#shotlight), [`StatusLight`](#statuslight), [`Supply`](#supply), [`WalkingShot`](#walkingshot)  
+Uses: [`BallGate`](#ballgate), [`BallReport`](#ballreport), [`BallSensor`](#ballsensor), [`BurstController`](#burstcontroller), [`DriveAssist`](#driveassist), [`Drivetrain`](#drivetrain), [`FeedControl`](#feedcontrol), [`FieldView`](#fieldview), [`Flowers`](#flowers), [`FlywheelModel`](#flywheelmodel), [`HiveTips`](#hivetips), [`Intake`](#intake), [`Localizer`](#localizer), [`MatchEnd`](#matchend), [`OneButtonShot`](#onebuttonshot), [`Pads`](#pads), [`PollenLog`](#pollenlog), [`Robot`](#robot), [`Shooter`](#shooter), [`ShooterGainStore`](#shootergainstore), [`ShooterLog`](#shooterlog), [`ShotLight`](#shotlight), [`StatusLight`](#statuslight), [`Supply`](#supply), [`WalkingShot`](#walkingshot)  
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`ready(robot, burst, fromAuto, blueAuto)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/TeleOp33541.java#L348) | Before START. | itself |
-| [`screen(robot, burst, feed, assist, report, autoAim, walk, aim, wrongNectar, loopMs)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/TeleOp33541.java#L381) | The short screen: what the drivers need in a match. | itself |
+| [`ready(robot, burst, fromAuto, blueAuto)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/TeleOp33541.java#L428) | Before START. | itself |
+| [`screen(robot, burst, feed, assist, report, pads, autoAim, walk, aim, wrongNectar, end, hive, loopMs)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/TeleOp33541.java#L465) | The short screen: what the drivers need in a match. | itself |
 
 Also: `runOpMode`, `deadband`
 
 #### Auto33541
 
-**"33541 Auto"** on the Driver Station. The autonomous. [opmodes/Auto33541.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/Auto33541.java), 343 lines.
+**"33541 Auto"** on the Driver Station. The autonomous. [opmodes/Auto33541.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/Auto33541.java), 351 lines.
 
-Uses: [`Auto`](#auto), [`AutoStore`](#autostore), [`BallGate`](#ballgate), [`BallSensor`](#ballsensor), [`BurstController`](#burstcontroller), [`DriveAssist`](#driveassist), [`Drivetrain`](#drivetrain), [`FeedControl`](#feedcontrol), [`FieldView`](#fieldview), [`Flowers`](#flowers), [`Intake`](#intake), [`Localizer`](#localizer), [`PathEvents`](#pathevents), [`PathFollower`](#pathfollower), [`PathLog`](#pathlog), [`PathPlan`](#pathplan), [`PodDirections`](#poddirections), [`PollenLog`](#pollenlog), [`Robot`](#robot), [`Shooter`](#shooter), [`ShooterLog`](#shooterlog), [`ShotLight`](#shotlight), [`ShotZone`](#shotzone), [`StatusLight`](#statuslight), [`Supply`](#supply)  
+Uses: [`Auto`](#auto), [`AutoStore`](#autostore), [`BallGate`](#ballgate), [`BallSensor`](#ballsensor), [`BurstController`](#burstcontroller), [`DriveAssist`](#driveassist), [`Drivetrain`](#drivetrain), [`FeedControl`](#feedcontrol), [`FieldView`](#fieldview), [`Flowers`](#flowers), [`HiveTips`](#hivetips), [`Intake`](#intake), [`Localizer`](#localizer), [`PathEvents`](#pathevents), [`PathFollower`](#pathfollower), [`PathLog`](#pathlog), [`PathPlan`](#pathplan), [`PodDirections`](#poddirections), [`PollenLog`](#pollenlog), [`Robot`](#robot), [`Shooter`](#shooter), [`ShooterLog`](#shooterlog), [`ShotLight`](#shotlight), [`ShotZone`](#shotzone), [`StatusLight`](#statuslight), [`Supply`](#supply)  
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`choose(now, was)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/Auto33541.java#L124) | The buttons; true: the choice changed. | itself |
-| [`problem(robot)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/Auto33541.java#L148) | Why it can't drive, null = it can. | itself |
-| [`run(robot, auto, clock, burst)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/Auto33541.java#L209) | Drives it; returns how it went. | itself |
-| [`tell(text)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/Auto33541.java#L335) | Keeps the result on the screen until Auto ends. | itself |
+| [`choose(now, was)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/Auto33541.java#L126) | The buttons; true: the choice changed. | itself |
+| [`problem(robot)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/Auto33541.java#L150) | Why it can't drive, null = it can. | itself |
+| [`run(robot, auto, clock, burst)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/Auto33541.java#L211) | Drives it; returns how it went. | itself |
+| [`tell(text)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/Auto33541.java#L343) | Keeps the result on the screen until Auto ends. | itself |
 
 Also: `runOpMode`, `chosen`, `screen`, `warn`, `waitFor`
 
 #### ComputerDrive33541
 
-Drives the robot from a computer: the web page's Drive tab (http://192.168.43.1:8080/33541), with the keyboard or the mouse. [opmodes/ComputerDrive33541.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/ComputerDrive33541.java), 141 lines.
+Drives the robot from a computer: the web page's Drive tab (http://192.168.43.1:8080/33541), with the keyboard or the mouse. [opmodes/ComputerDrive33541.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/ComputerDrive33541.java), 142 lines.
 
 Uses: [`CalibrationStore`](#calibrationstore), [`DriveAssist`](#driveassist), [`Drivetrain`](#drivetrain), [`FieldView`](#fieldview), [`Localizer`](#localizer), [`WebDrive`](#webdrive)  
 
@@ -236,13 +241,13 @@ Also: `runOpMode`, `stick`, `faultText`
 
 #### ShooterTest33541
 
-**"33541 Shooter Test + Log"** on the Driver Station. SHOOTER TEST + LOG + CALIBRATE. [opmodes/ShooterTest33541.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/ShooterTest33541.java), 210 lines.
+**"33541 Shooter Test + Log"** on the Driver Station. SHOOTER TEST + LOG + CALIBRATE. [opmodes/ShooterTest33541.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/ShooterTest33541.java), 211 lines.
 
 Uses: [`BallReport`](#ballreport), [`BurstController`](#burstcontroller), [`FeedControl`](#feedcontrol), [`FlywheelModel`](#flywheelmodel), [`PollenLog`](#pollenlog), [`Robot`](#robot), [`Shooter`](#shooter), [`ShooterCalibrator`](#shootercalibrator), [`ShooterLog`](#shooterlog), [`ShotLight`](#shotlight), [`StatusLight`](#statuslight)  
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`finish(log)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/ShooterTest33541.java#L189) | Closes this test's log and calibrates from it: never from an older one, whatever the robot's clock says. | itself |
+| [`finish(log)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/ShooterTest33541.java#L190) | Closes this test's log and calibrates from it: never from an older one, whatever the robot's clock says. | itself |
 
 Also: `runOpMode`, `stageText`
 
@@ -289,28 +294,92 @@ Functions: `runOpMode`
 
 Sticks to wheels.
 
+#### Pads
+
+WHO DRIVES, AND WHICH BUTTONS COUNT (team, 26 Dec 2026 [control/Pads.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/Pads.java), 112 lines.
+
+Used by: [`TeleOp33541`](#teleop33541)
+
+| Function | What it does | Called from |
+|---|---|---|
+| [`update(gamepad1, gamepad2, mayExchange)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/Pads.java#L46) | Once per loop, before anything reads a button. mayExchange  false before START | TeleOp33541 |
+| [`startLetGo(k, counts)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/Pads.java#L81) | START was pressed and let go, and nothing else with it. | itself |
+| [`bothTriggers(alreadyDown)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/Pads.java#L99) | Both of the helper's triggers pressed firmly. | TeleOp33541 |
+| [`isExchangedNow()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/Pads.java#L105) | This loop the two were exchanged. | TeleOp33541 |
+| [`isExchanged()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/Pads.java#L107) | Gamepad 2 drives. | TeleOp33541 |
+| [`driverPad()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/Pads.java#L109) | The real ones, to let them rumble. | TeleOp33541 |
+
+Also: `anyButton`, `helperPad`
+
+#### MatchEnd
+
+THE END OF THE MATCH IS FELT (team, 26 Dec 2026 [control/MatchEnd.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/MatchEnd.java), 54 lines.
+
+Used by: [`TeleOp33541`](#teleop33541)
+
+| Function | What it does | Called from |
+|---|---|---|
+| [`update(t, pads)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/MatchEnd.java#L24) | Once per loop. t  seconds since START | TeleOp33541 |
+| [`isSpeaking()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/MatchEnd.java#L45) | It rumbles now: anything else would cut it short. | TeleOp33541 |
+| [`describe()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/MatchEnd.java#L48) | For the Driver Station, "" = not near the end (or practice, long after it). | TeleOp33541 |
+
+Also: `say`
+
 #### DriveAssist
 
-Swerve-style driving on the mecanum: field-centric left stick, heading hold, position hold.  - Field-centric (FIELD_CENTRIC, Pinpoint gyro, no setup needed): the left stick moves the robot on the field, "forward" = away from the driver (the way the robot faced at the start, or at gamepad 1 back). [control/DriveAssist.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriveAssist.java), 367 lines.
+Swerve-style driving on the mecanum: field-centric left stick, heading hold, position hold.  - Field-centric (FIELD_CENTRIC, Pinpoint gyro, no setup needed): the left stick moves the robot on the field, "forward" = away from the driver (the way the robot faced at the start, or at the helper's back). [control/DriveAssist.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriveAssist.java), 415 lines.
 
-Uses: [`Drivetrain`](#drivetrain), [`FieldView`](#fieldview), [`HoldSpot`](#holdspot), [`Localizer`](#localizer), [`TurnLoop`](#turnloop)  
+Uses: [`DriverHelp`](#driverhelp), [`Drivetrain`](#drivetrain), [`FieldView`](#fieldview), [`HoldSpot`](#holdspot), [`Localizer`](#localizer), [`NoseFirst`](#nosefirst), [`TurnLoop`](#turnloop)  
 Used by: [`Auto33541`](#auto33541), [`ComputerDrive33541`](#computerdrive33541), [`OdometryCalibration`](#odometrycalibration), [`TeleOp33541`](#teleop33541)
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`press(power, aim, loc, drive)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriveAssist.java#L98) | Auto loads at a wall or a flower: pushes against it with this power {forward, left} and keeps its heading; aim as in drive(). | Auto33541 |
-| [`drive(forward, strafe, turn, shooting, aim, loc, drive)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriveAssist.java#L111) | forward  driver's left stick, + = forward (away from the driver when field-centric) strafe   + = right turn     right stick, + = clockwise shooting a burst is running (position hold gentle) aim      auto aim: {turn left to do (rad, + = left), its rate (rad/s)} (ShotLight.aim), or null | Auto33541, ComputerDrive33541, TeleOp33541, itself |
-| [`straighten(f, s, snap)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriveAssist.java#L259) | The stick within `snap` (rad) of the robot's own axes drives exactly along them; further off it is stretched, so nothing jumps, and 45 deg stays 45 deg. | itself |
-| [`headingPower(err, omega, targetRate)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriveAssist.java#L271) | The Odometry Setup's steering (the holds | OdometryCalibration |
-| [`isAimed()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriveAssist.java#L279) | Auto aim is on the hive (within AIM_DONE_DEG). | Auto33541, TeleOp33541, itself |
-| [`pinGuard(dt, exr, eyr, dist, fwd, left, max, loc)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriveAssist.java#L287) | Pin guard. | itself |
-| [`publishView(loc)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriveAssist.java#L344) | Hand what the holds hold to the live field views (FieldView), in the field frame. | ComputerDrive33541, TeleOp33541 |
+| [`allowNose(may)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriveAssist.java#L104) | Nose first: nothing else needs the robot's heading now (TeleOp, every loop; false until it is said). | TeleOp33541 |
+| [`help(place, loads, armsDown)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriveAssist.java#L110) | Soft walls, leg help and wall help (DriverHelp) for the next drive() (TeleOp, every loop; off until it is said). place  {x, y, heading} on the field, null = not known: no help     loads  the driver loads | TeleOp33541 |
+| [`press(power, aim, loc, drive)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriveAssist.java#L117) | Auto loads at a wall or a flower: pushes against it with this power {forward, left} and keeps its heading; aim as in drive(). | Auto33541 |
+| [`drive(forward, strafe, turn, shooting, aim, loc, drive)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriveAssist.java#L130) | forward  driver's left stick, + = forward (away from the driver when field-centric) strafe   + = right turn     right stick, + = clockwise shooting a burst is running (position hold gentle) aim      auto aim: {turn left to do (rad, + = left), its rate (rad/s)} (ShotLight.aim), or null | Auto33541, ComputerDrive33541, TeleOp33541, itself |
+| [`straighten(f, s, snap)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriveAssist.java#L307) | The stick within `snap` (rad) of the robot's own axes drives exactly along them; further off it is stretched, so nothing jumps, and 45 deg stays 45 deg. | itself |
+| [`headingPower(err, omega, targetRate)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriveAssist.java#L319) | The Odometry Setup's steering (the holds | OdometryCalibration |
+| [`isAimed()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriveAssist.java#L327) | Auto aim is on the hive (within AIM_DONE_DEG). | Auto33541, TeleOp33541, itself |
+| [`pinGuard(dt, exr, eyr, dist, fwd, left, max, loc)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriveAssist.java#L335) | Pin guard. | itself |
+| [`publishView(loc)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriveAssist.java#L392) | Hand what the holds hold to the live field views (FieldView), in the field frame. | ComputerDrive33541, TeleOp33541 |
 
 Also: `reset`, `fightOn`, `note`, `getState`, `headingOk`, `addTelemetry`
 
+#### DriverHelp
+
+HELPS THE DRIVER, DRIVES NOTHING BY ITSELF (team, 26 Dec 2026 [control/DriverHelp.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriverHelp.java), 221 lines.
+
+Uses: [`PathPlan`](#pathplan)  
+Used by: [`DriveAssist`](#driveassist)
+
+| Function | What it does | Called from |
+|---|---|---|
+| [`gap(i)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriverHelp.java#L54) | Inches from the robot to wall i: +x, -x, +y, -y (- = through it). | itself |
+| [`turn(x, y, h, vx, vy, loading, turning)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriverHelp.java#L64) | Once per loop, before power(). vx, vy   the robot's speed on the field (in/s) loading  the driver loads      turning  the right stick turns what is left to turn (rad, + = left) to stand flat to the wall, NaN = nothing to do | DriveAssist |
+| [`power(dt, x, y, h, vx, vy, w, forward, left, volts, armsDown)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriverHelp.java#L90) | x, y, h        the robot on the field       vx, vy  its speed there (in/s)      w  its turn rate (rad/s) forward, left  the power the driver asks for (robot frame)      volts  the battery armsDown       the flower arms are down: then it wants to be at a flower {forward, left}: the same, softer | DriveAssist |
+| [`limit(i, dt, gap, nx, ny, v, p, most, volts)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriverHelp.java#L120) | Power p (field) goes into this thing, gap inches away in the direction nx, ny: at most what still lets the robot brake. | itself |
+| [`room(way, speed)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriverHelp.java#L148) | The way left (in) once the wheels do what they are told. | itself |
+| [`bend(p, vx, vy, things, armsDown)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriverHelp.java#L151) | The way p (field) would only just catch something: bent, so that it goes past. | itself |
+| [`sweep(t, more, vx, vy)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriverHelp.java#L188) | The robot goes on like this (vx, vy) without turning: does it meet this box (more inches bigger all around)? {how long until then, gap (in) in the direction it meets it, that direction x, y}, null = it goes past | itself |
+| [`describe()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriverHelp.java#L214) | For the Driver Station and the log, "" = the sticks alone. | DriveAssist |
+
+Also: `place`, `into`, `sweepGap`, `isSoft`, `isBent`
+
+#### NoseFirst
+
+Nose first: on a long drive at full stick the robot turns its nearest end, front or back, the way it drives, because a mecanum robot is fastest that way (NOSE_FIRST in RobotConstants). [control/NoseFirst.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/NoseFirst.java), 52 lines.
+
+Uses: [`Localizer`](#localizer)  
+Used by: [`DriveAssist`](#driveassist)
+
+| Function | What it does | Called from |
+|---|---|---|
+| [`update(now, forward, strafe, turning, heading, may)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/NoseFirst.java#L28) | Once per loop. forward  left stick, + = away from the driver     strafe  + = right turning  the right stick turns heading  the robot's heading from the driver's forward (rad, + = left) may      nothing else needs the robot's heading now what is left to turn (rad, + = left), NaN = nothing to do | DriveAssist |
+
 #### TurnLoop
 
-Turns the robot to a heading by controlling its turning SPEED, which the Pinpoint's gyro reports with every read (team idea, 22 Dec 2026). [control/TurnLoop.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/TurnLoop.java), 64 lines.
+Turns the robot to a heading by controlling its turning SPEED, which the Pinpoint's gyro reports with every read (team idea, 22 Dec 2026). [control/TurnLoop.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/TurnLoop.java), 69 lines.
 
 Used by: [`DriveAssist`](#driveassist), [`DriveCalibration`](#drivecalibration), [`PathFollower`](#pathfollower)
 
@@ -339,21 +408,22 @@ Also: `getLeft`, `isFieldUsed`
 
 #### WalkingShot
 
-SHOOTING WHILE DRIVING (team, 23 Dec 2026 [control/WalkingShot.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/WalkingShot.java), 72 lines.
+AIMING BY ITSELF FOR A BURST. [control/WalkingShot.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/WalkingShot.java), 91 lines.
 
 Used by: [`FeedControl`](#feedcontrol), [`TeleOp33541`](#teleop33541)
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`update(dt, burst, drives, turns, speed)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/WalkingShot.java#L31) | Once per loop, before the drive. burst   right trigger held, shooter on, and the speed follows the distance drives  the left stick is used    turns  the right stick is used    speed  the robot's (in/s) | TeleOp33541 |
-| [`share(push, volts, strength)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/WalkingShot.java#L46) | How much of the left stick counts while a burst is asked for and pollen are left: all of it up to SHOT_WALK_MAX_IPS (on a weak battery SHOT_WALK_MAX_WEAK_IPS). | TeleOp33541 |
-| [`isOn()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/WalkingShot.java#L54) | The robot turns to the hive by itself now. | FeedControl, TeleOp33541 |
-| [`waits(runs, aim, possible)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/WalkingShot.java#L62) | The next pollen must wait. | TeleOp33541 |
-| [`waitsFor()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/WalkingShot.java#L70) | What the burst waits for, "" when it doesn't. | TeleOp33541 |
+| [`update(dt, burst, drives, turns, speed)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/WalkingShot.java#L34) | The left trigger, or Auto: standing it doesn't aim. | TeleOp33541 |
+| [`share(push, volts, strength)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/WalkingShot.java#L62) | How much of the left stick counts while a burst is asked for and pollen are left: all of it up to SHOT_WALK_MAX_IPS (on a weak battery SHOT_WALK_MAX_WEAK_IPS). | TeleOp33541 |
+| [`isOn()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/WalkingShot.java#L70) | A burst while driving runs, or is wanted. | FeedControl, TeleOp33541 |
+| [`isAiming()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/WalkingShot.java#L72) | The robot turns to the hive by itself now. | TeleOp33541 |
+| [`waits(runs, aim, possible)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/WalkingShot.java#L80) | The next pollen must wait. | TeleOp33541 |
+| [`waitsFor()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/WalkingShot.java#L89) | What the burst waits for, "" when it doesn't. | TeleOp33541 |
 
 #### Drivetrain
 
-Mecanum drivetrain on LF / RF / LB / RB (robot-centric commands; field-centric and the holds are in control/DriveAssist). [subsystems/Drivetrain.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Drivetrain.java), 193 lines.
+Mecanum drivetrain on LF / RF / LB / RB (robot-centric commands; field-centric and the holds are in control/DriveAssist). [subsystems/Drivetrain.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Drivetrain.java), 221 lines.
 
 Used by: [`Auto33541`](#auto33541), [`AutoCalibrate33541`](#autocalibrate33541), [`ComputerDrive33541`](#computerdrive33541), [`DriveAssist`](#driveassist), [`FeedControl`](#feedcontrol), [`OdometrySetup33541`](#odometrysetup33541), [`Robot`](#robot), [`Supply`](#supply), [`TeleOp33541`](#teleop33541)
 
@@ -363,14 +433,16 @@ Used by: [`Auto33541`](#auto33541), [`AutoCalibrate33541`](#autocalibrate33541),
 | [`getMissing()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Drivetrain.java#L80) | Drive motors missing from the configuration, e.g. | Auto33541, ComputerDrive33541, OdometrySetup33541, TeleOp33541 |
 | [`setGroundSpeed(vxIps, vyIps, omega, batteryVolts, known)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Drivetrain.java#L86) | Ground speed of the robot (robot frame: forward / left in in/s, turn rate rad/s CCW +) and the battery voltage, once per loop before driving. known = false: no odometry. | ComputerDrive33541, Robot |
 | [`driveRobotCentric(forward, strafe, turn)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Drivetrain.java#L103) | forward  + is forward strafe   + is right turn     + is clockwise | Auto33541, AutoCalibrate33541, DriveAssist, OdometrySetup33541 |
-| [`startCap(u, since, volts)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Drivetrain.java#L131) | The power for a wheel that started `since` seconds ago (NaN: it doesn't drive): at most DRIVE_START_V, rising to all of it in DRIVE_START_S. | itself |
-| [`send()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Drivetrain.java#L138) | Every command takes ~0.7 ms of the loop: only what the wheels would notice (MOTOR_STEP). | itself |
-| [`isNews(power, sent)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Drivetrain.java#L147) | This power is worth a command | Supply, itself |
-| [`reversalCap(u, e, volts)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Drivetrain.java#L157) | Keeps a BRAKING motor's current at or below DRIVE_BRAKE_CAP_V / DRIVE_MOTOR_OHMS. e = wheel speed / free speed at 12 V (back-EMF = 12 e volts). | itself |
-| [`batteryAmps(batteryVolts)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Drivetrain.java#L169) | Battery current of the 4 drive motors (A), from the powers sent last and the ground speed: a motor at power u draws u x (u V - back-EMF) / R from the battery. 0 without odometry. | Robot |
-| [`getPowerForward()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Drivetrain.java#L177) | Power of the last command, all 4 motors together: forward and to the left (-1 to 1). | Auto33541, ComputerDrive33541, FeedControl, Robot, TeleOp33541 |
-| [`getCapped()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Drivetrain.java#L182) | Motors held by the reversal cap in the last command (0-4). | DriveAssist |
-| [`stop()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Drivetrain.java#L185) | All 4 motors to 0 (brake), no cap. | Auto33541, AutoCalibrate33541, ComputerDrive33541, OdometrySetup33541, Robot |
+| [`mix(forward, strafe, turn, idleTurn, u)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Drivetrain.java#L135) | The powers of fl, bl, fr, br, none above 1. fl and br push along one diagonal of the robot, bl and fr along the other. idleTurn = false: every wheel gets the same part of the turn, and what is too much is taken from driving and turning alike. true: a pair that is at full power leaves its part of the turn to the other pair, and only what neither has is taken away. | itself |
+| [`startCap(u, since, volts)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Drivetrain.java#L156) | The power for a wheel that started `since` seconds ago (NaN: it doesn't drive): at most DRIVE_START_V, rising to all of it in DRIVE_START_S. | itself |
+| [`send()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Drivetrain.java#L163) | Every command takes ~0.7 ms of the loop: only what the wheels would notice (MOTOR_STEP). | itself |
+| [`isNews(power, sent)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Drivetrain.java#L172) | This power is worth a command | Supply, itself |
+| [`reversalCap(u, e, volts)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Drivetrain.java#L182) | Keeps a BRAKING motor's current at or below DRIVE_BRAKE_CAP_V / DRIVE_MOTOR_OHMS. e = wheel speed / free speed at 12 V (back-EMF = 12 e volts). | itself |
+| [`batteryAmps(batteryVolts)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Drivetrain.java#L194) | Battery current of the 4 drive motors (A), from the powers sent last and the ground speed: a motor at power u draws u x (u V - back-EMF) / R from the battery. 0 without odometry. | Robot |
+| [`getPowerForward()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Drivetrain.java#L202) | Power of the last command, all 4 motors together: forward and to the left (-1 to 1). | Auto33541, ComputerDrive33541, FeedControl, Robot, TeleOp33541 |
+| [`getVolts()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Drivetrain.java#L207) | The battery (V), as the loop measured it last. | DriveAssist |
+| [`getCapped()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Drivetrain.java#L210) | Motors held by the reversal cap in the last command (0-4). | DriveAssist |
+| [`stop()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Drivetrain.java#L213) | All 4 motors to 0 (brake), no cap. | Auto33541, AutoCalibrate33541, ComputerDrive33541, OdometrySetup33541, Robot |
 
 Also: `find`, `getPowerLeft`, `getPowerTurn`
 
@@ -380,57 +452,60 @@ Where the robot is.
 
 #### Localizer
 
-Where the robot is: 2 goBILDA 4-bar pods on a goBILDA Pinpoint (I2C), corrected by an optional Limelight 3A. [subsystems/Localizer.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java), 585 lines.
+Where the robot is: 2 goBILDA 4-bar pods on a goBILDA Pinpoint (I2C), corrected by an optional Limelight 3A. [subsystems/Localizer.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java), 606 lines.
 
 Uses: [`CameraRest`](#camerarest), [`CameraStore`](#camerastore), [`CarriedPose`](#carriedpose), [`FieldFix`](#fieldfix), [`FieldStart`](#fieldstart), [`FieldView`](#fieldview), [`FieldWalls`](#fieldwalls), [`HiveTags`](#hivetags), [`OdometryStore`](#odometrystore), [`PinpointReader`](#pinpointreader), [`PodCount`](#podcount), [`PodDirections`](#poddirections), [`PositionBlend`](#positionblend)  
-Used by: [`Auto33541`](#auto33541), [`AutoCalibrate33541`](#autocalibrate33541), [`ComputerDrive33541`](#computerdrive33541), [`DriveAssist`](#driveassist), [`FeedControl`](#feedcontrol), [`OdometrySetup33541`](#odometrysetup33541), [`PitCheck33541`](#pitcheck33541), [`Robot`](#robot), [`ShotLight`](#shotlight), [`TeleOp33541`](#teleop33541)
+Used by: [`Auto33541`](#auto33541), [`AutoCalibrate33541`](#autocalibrate33541), [`ComputerDrive33541`](#computerdrive33541), [`DriveAssist`](#driveassist), [`FeedControl`](#feedcontrol), [`NoseFirst`](#nosefirst), [`OdometrySetup33541`](#odometrysetup33541), [`PitCheck33541`](#pitcheck33541), [`Robot`](#robot), [`ShotLight`](#shotlight), [`TeleOp33541`](#teleop33541)
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`ask(pp, into)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L165) | One read of the Pinpoint, in the reader's thread. | itself |
-| [`findPinpoint(hw)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L184) | The configuration's goBILDA Pinpoint, found by type (any name), or null. | AutoCalibrate33541, OdometrySetup33541, PitCheck33541, itself |
-| [`pinpointAnswers(pp)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L190) | One read: does the Pinpoint answer? | AutoCalibrate33541, OdometrySetup33541, PitCheck33541, itself |
-| [`configure(pp, fwdSign, sideSign, leftMm, aheadMm)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L204) | Pods: goBILDA 4-bar; X port = forward pod, Y port = sideways pod. | AutoCalibrate33541, OdometrySetup33541, PitCheck33541, itself |
-| [`setDrivePower(forward, left, batteryVolts)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L216) | The drive's power since the last loop (forward, left) and the battery, before update(): which way the pods should count, and how far. | ComputerDrive33541, Robot |
-| [`setArmsDown(down)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L223) | The flower arms are down in front of the robot (they reach a wall before its front does). | Robot |
-| [`sayAtWall()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L226) | The driver says: the robot stands flat against a wall now (gamepad 1, left stick held down). | TeleOp33541 |
-| [`getWallsSaid()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L228) | ... and it was used this many times. | TeleOp33541 |
-| [`setDriven(driven)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L231) | The driver's left stick moves the robot now (not a hold): only then the pods' directions are checked. | Auto33541, DriveAssist |
-| [`update()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L237) | Call once per loop, after the bulk cache has been cleared. | ComputerDrive33541, Robot, TeleOp33541 |
-| [`historyIndex(t)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L333) | Odometry pose at time t (closest stored loop), or the newest if t is older than the history. | itself |
-| [`useCamera(now)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L344) | The newest picture, if it shows a hive's tags. | itself |
-| [`setStart(start, onlyNear)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L378) | Where the robot stands at INIT (null: back on the wall, facing a hive); the hive's tags correct it. onlyNear: if they say something else altogether, they are not used (Auto). | Auto33541, ComputerDrive33541, TeleOp33541 |
-| [`setWallButton(held)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L381) | Before START, every loop: this button held 0.5 s = "it stands flat with its back on the wall, the camera is wrong". | Auto33541, TeleOp33541 |
-| [`describeMovedStart()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L392) | The camera moved the start enough to tell the driver ("" = it stands on its spot). | Auto33541, TeleOp33541 |
-| [`getFacing()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L399) | The hive the robot faces from its INIT spot at the wall, as the camera sees it: -1 red, +1 blue, 0 not known. | TeleOp33541 |
-| [`getElsewhere()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L401) | The camera sees the robot somewhere else than its start spot: {x, y, heading}, or null. | Auto33541 |
-| [`isCameraSure()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L405) | The camera confirms where the robot is now: a sure picture just now, at the same place (LL_AGREE_*). | ShotLight |
-| [`getCameraDoubt()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L412) | Why it doesn't, "" = it does. | ShotLight |
-| [`getCamera()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L427) | For the log: {x, y, heading (deg) of the robot from the last picture alone, how much too high its tags look (in), how many (below 0: seen, but not sure), 1 = on the field}. | Auto33541, TeleOp33541 |
-| [`fromStart(start)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L436) | Where the robot is on the field as counted from this INIT spot, or by the hive's tags: {x, y, heading}. | Auto33541 |
-| [`keepForTeleOp(fieldPose, blue)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L442) | Auto, every loop: keep where the robot is for the TeleOp after it. | Auto33541 |
-| [`getCarried()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L447) | Where the robot stands now because Auto ended here, or null. | TeleOp33541 |
-| [`setDriverForward(fieldHeading, start)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L453) | Field-centric forward = this direction on the field (rad), for a robot that stood there at INIT. | TeleOp33541 |
-| [`resetDriverForward()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L456) | "Forward here": field-centric forward = the way the robot faces now. | TeleOp33541 |
-| [`hasHeading()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L465) | Heading known: the Pinpoint's gyro, Pinpoint answering and READY. | ComputerDrive33541, DriveAssist, itself |
-| [`hasOdometry()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L467) | Position known | itself |
-| [`getPodPose()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L469) | Counted by the pods alone, in a frame of its own: {x, y, heading} now (in, rad). | DriveAssist |
-| [`getFieldPose()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L477) | The position on the field: {x, y, heading}, with the camera's fixes. | DriveAssist, itself |
-| [`isFieldPosePossible()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L480) | ... and it can be true: it didn't leap just now, the hive's tags don't move it now, and it is inside the field (no fix yet: within its length from the start). | DriveAssist |
-| [`canSeeForward(power)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L486) | The pods count the way this power pushes (robot frame). | DriveAssist |
-| [`hasPose()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L491) | Position AND heading known: the position hold needs this. | Auto33541, ComputerDrive33541, DriveAssist, Robot, ShotLight, TeleOp33541 |
-| [`isDirectionOk()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L493) | The counter hit may drive on the position: the pods count the way the motors drive (PodDirections). | Auto33541, ComputerDrive33541, DriveAssist, Robot |
-| [`getOdomX()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L498) | Odometry frame (smooth): x, y in inches, heading in radians (counter-clockwise +). | Auto33541, ShotLight |
-| [`getX()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L502) | Field frame (once the hive's tags were seen; until then the odometry frame). | DriveAssist, ShotLight, TeleOp33541, itself |
-| [`getDriverHeading()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L506) | Heading from the driver's "forward" (field-centric driving). | DriveAssist |
-| [`getVx()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L508) | Robot-frame speeds of the turning centre: forward and left in in/s, turn rate rad/s (CCW +). | Auto33541, ComputerDrive33541, DriveAssist, FeedControl, Robot, ShotLight |
-| [`getSpeeds()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L513) | For the log: {gyro's turn rate (rad/s), speed counted by the pods x, y, the Pinpoint's own speed x, y (in/s, its frame)}. | Auto33541, TeleOp33541 |
-| [`getFixes()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L516) | For the log: {x, y the prediction added, x, y the walls added} (in, odometry frame). | Auto33541, TeleOp33541 |
-| [`describeCamera()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L536) | What the camera sees and says, for the Driver Station. | Auto33541, TeleOp33541, itself |
-| [`publishView(state)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L564) | Hand this loop's pose to the live field views (FieldView: the web page at home, the Driver Station map). | Auto33541, ComputerDrive33541, TeleOp33541 |
-| [`toFieldHeading(odomHeading)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L570) | An odometry-frame heading in the field frame (what getHeading uses). | DriveAssist |
+| [`askAgain()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L150) | Before START, every loop, while the robot stands still: a Pinpoint that didn't answer at INIT is asked again about once a second. | Auto33541, ComputerDrive33541, TeleOp33541 |
+| [`setUpPinpoint()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L156) | Asks the Pinpoint once; if it answers, (0, 0, 0) is where the robot stands now. | itself |
+| [`ask(pp, into)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L182) | One read of the Pinpoint, in the reader's thread. | itself |
+| [`findPinpoint(hw)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L201) | The configuration's goBILDA Pinpoint, found by type (any name), or null. | AutoCalibrate33541, OdometrySetup33541, PitCheck33541, itself |
+| [`pinpointAnswers(pp)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L207) | One read: does the Pinpoint answer? | AutoCalibrate33541, OdometrySetup33541, PitCheck33541, itself |
+| [`configure(pp, fwdSign, sideSign, leftMm, aheadMm)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L221) | Pods: goBILDA 4-bar; X port = forward pod, Y port = sideways pod. | AutoCalibrate33541, OdometrySetup33541, PitCheck33541, itself |
+| [`setDrivePower(forward, left, batteryVolts)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L233) | The drive's power since the last loop (forward, left) and the battery, before update(): which way the pods should count, and how far. | ComputerDrive33541, Robot |
+| [`setArmsDown(down)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L240) | The flower arms are down in front of the robot (they reach a wall before its front does). | Robot |
+| [`sayAtWall()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L243) | The driver says: the robot stands flat against a wall now (gamepad 2, left trigger and left stick held down). | TeleOp33541 |
+| [`getWallsSaid()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L245) | ... and it was used this many times. | TeleOp33541 |
+| [`setDriven(driven)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L248) | The driver's left stick moves the robot now (not a hold): only then the pods' directions are checked. | Auto33541, DriveAssist |
+| [`update()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L254) | Call once per loop, after the bulk cache has been cleared. | ComputerDrive33541, Robot, TeleOp33541 |
+| [`historyIndex(t)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L350) | Odometry pose at time t (closest stored loop), or the newest if t is older than the history. | itself |
+| [`useCamera(now)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L361) | The newest picture, if it shows a hive's tags. | itself |
+| [`setStart(start, onlyNear)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L396) | Where the robot stands at INIT (null: back on the wall, facing a hive); the hive's tags correct it. onlyNear: if they say something else altogether, they are not used (Auto). | Auto33541, ComputerDrive33541, TeleOp33541 |
+| [`setWallButton(held)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L399) | Before START, every loop: this button held 0.5 s = "it stands flat with its back on the wall, the camera is wrong". | Auto33541, TeleOp33541 |
+| [`describeMovedStart()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L410) | The camera moved the start enough to tell the driver ("" = it stands on its spot). | Auto33541, TeleOp33541 |
+| [`getFacing()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L417) | The hive the robot faces from its INIT spot at the wall, as the camera sees it: -1 red, +1 blue, 0 not known. | TeleOp33541 |
+| [`getElsewhere()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L419) | The camera sees the robot somewhere else than its start spot: {x, y, heading}, or null. | Auto33541 |
+| [`getPictures()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L422) | Pictures with hive tags so far, and which cell of this hive is up in the newest one (HiveTags.getUp). | Auto33541, TeleOp33541 |
+| [`isCameraSure()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L426) | The camera confirms where the robot is now: a sure picture just now, at the same place (LL_AGREE_*). | ShotLight |
+| [`getCameraDoubt()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L433) | Why it doesn't, "" = it does. | ShotLight |
+| [`getCamera()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L448) | For the log: {x, y, heading (deg) of the robot from the last picture alone, how much too high its tags look (in), how many (below 0: seen, but not sure), 1 = on the field}. | Auto33541, TeleOp33541 |
+| [`fromStart(start)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L457) | Where the robot is on the field as counted from this INIT spot, or by the hive's tags: {x, y, heading}. | Auto33541 |
+| [`keepForTeleOp(fieldPose, blue)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L463) | Auto, every loop: keep where the robot is for the TeleOp after it. | Auto33541 |
+| [`getCarried()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L468) | Where the robot stands now because Auto ended here, or null. | TeleOp33541 |
+| [`setDriverForward(fieldHeading, start)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L474) | Field-centric forward = this direction on the field (rad), for a robot that stood there at INIT. | TeleOp33541 |
+| [`resetDriverForward()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L477) | "Forward here": field-centric forward = the way the robot faces now. | TeleOp33541 |
+| [`hasHeading()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L486) | Heading known: the Pinpoint's gyro, Pinpoint answering and READY. | ComputerDrive33541, DriveAssist, itself |
+| [`hasOdometry()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L488) | Position known | itself |
+| [`getPodPose()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L490) | Counted by the pods alone, in a frame of its own: {x, y, heading} now (in, rad). | DriveAssist |
+| [`getFieldPose()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L498) | The position on the field: {x, y, heading}, with the camera's fixes. | DriveAssist, itself |
+| [`isFieldPosePossible()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L501) | ... and it can be true: it didn't leap just now, the hive's tags don't move it now, and it is inside the field (no fix yet: within its length from the start). | DriveAssist, TeleOp33541 |
+| [`canSeeForward(power)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L507) | The pods count the way this power pushes (robot frame). | DriveAssist |
+| [`hasPose()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L512) | Position AND heading known: the position hold needs this. | Auto33541, ComputerDrive33541, DriveAssist, Robot, ShotLight, TeleOp33541 |
+| [`isDirectionOk()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L514) | The counter hit may drive on the position: the pods count the way the motors drive (PodDirections). | Auto33541, ComputerDrive33541, DriveAssist, Robot |
+| [`getOdomX()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L519) | Odometry frame (smooth): x, y in inches, heading in radians (counter-clockwise +). | Auto33541, ShotLight |
+| [`getX()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L523) | Field frame (once the hive's tags were seen; until then the odometry frame). | DriveAssist, ShotLight, TeleOp33541, itself |
+| [`getDriverHeading()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L527) | Heading from the driver's "forward" (field-centric driving). | DriveAssist |
+| [`getVx()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L529) | Robot-frame speeds of the turning centre: forward and left in in/s, turn rate rad/s (CCW +). | Auto33541, ComputerDrive33541, DriveAssist, FeedControl, Robot, ShotLight |
+| [`getSpeeds()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L534) | For the log: {gyro's turn rate (rad/s), speed counted by the pods x, y, the Pinpoint's own speed x, y (in/s, its frame)}. | Auto33541, TeleOp33541 |
+| [`getFixes()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L537) | For the log: {x, y the prediction added, x, y the walls added} (in, odometry frame). | Auto33541, TeleOp33541 |
+| [`describeCamera()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L557) | What the camera sees and says, for the Driver Station. | Auto33541, TeleOp33541, itself |
+| [`publishView(state)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L585) | Hand this loop's pose to the live field views (FieldView: the web page at home, the Driver Station map). | Auto33541, ComputerDrive33541, TeleOp33541 |
+| [`toFieldHeading(odomHeading)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L591) | An odometry-frame heading in the field frame (what getHeading uses). | DriveAssist |
 
-Also: `nameOf`, `useReading`, `useWalls`, `remember`, `hasCamera`, `confirms`, `cameraDoubt`, `isCarriedBlue`, `canSeeLeft`, `getPods`, `isOnField`, `isSetUp`, `getOdomY`, `getOdomHeading`, `getY`, `getHeading`, `getVy`, `getOmega`, `getSpeed`, `describe`, `addTelemetry`, `wrap`, `stop`
+Also: `nameOf`, `useReading`, `useWalls`, `remember`, `hasCamera`, `getHiveUp`, `confirms`, `cameraDoubt`, `isCarriedBlue`, `canSeeLeft`, `getPods`, `isOnField`, `isSetUp`, `getOdomY`, `getOdomHeading`, `getY`, `getHeading`, `getVy`, `getOmega`, `getSpeed`, `describe`, `addTelemetry`, `wrap`, `stop`
 
 #### PinpointReader
 
@@ -565,7 +640,7 @@ Also: `fromTheStart`, `again`, `outside`, `first`, `notUsed`, `onWall`, `turnTo`
 
 #### HiveTags
 
-The AprilTags under the hive cells, and where the robot is when it sees some of them (23 Dec 2026). [subsystems/HiveTags.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTags.java), 213 lines.
+The AprilTags under the hive cells, and where the robot is when it sees some of them (23 Dec 2026). [subsystems/HiveTags.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTags.java), 223 lines.
 
 Used by: [`FieldFix`](#fieldfix), [`Localizer`](#localizer)
 
@@ -573,20 +648,21 @@ Used by: [`FieldFix`](#fieldfix), [`Localizer`](#localizer)
 |---|---|---|
 | [`isAudience(id)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTags.java#L31) | At the audience's end of its hive (+x). | itself |
 | [`place(id, raised)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTags.java#L34) | A tag's place on the field {x, y, up} with its cell up (raised) or down. | itself |
-| [`clear()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTags.java#L53) | A new picture. | Localizer |
-| [`add(id, forward, left, up)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTags.java#L56) | A tag, from the robot's turning point on the floor (in): ahead, left, up. | Localizer |
-| [`solve()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTags.java#L65) | Which cells are up, and so where the tags are. how many can be used | Localizer |
-| [`leaveOut(heading)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTags.java#L100) | ONE TAG THAT SAYS SOMETHING ELSE THAN THE OTHERS DOESN'T COUNT (24 Dec 2026). | FieldFix |
-| [`keep(i, p)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTags.java#L139) | The tags that can be used move to the front of the lists. | itself |
-| [`fit()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTags.java#L154) | The heading that lays the tags as seen onto the tags as they are, and how well they fit then. | itself |
-| [`fitWithout(out)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTags.java#L163) | ... with one tag left out (-1: none): {heading (NaN: too few tags), how well they fit (in)}. | itself |
-| [`getFit()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTags.java#L182) | How far the tags as seen are from the pattern they have on the hive (in, about its middle). | FieldFix |
-| [`getHeading()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTags.java#L185) | The robot's heading on the field from this picture alone (rad), NaN = too few tags. | FieldFix, Localizer |
-| [`robotAt(heading, tooFar)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTags.java#L188) | Where the robot is {x, y} if it faces this way; the camera reads distances this much (in) too far. | FieldFix, Localizer |
-| [`middle()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTags.java#L199) | The middle of the tags used, on the field {x, y}. | FieldFix |
-| [`getSeen()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTags.java#L207) | ... and how many it sees at all. | FieldFix, Localizer |
-| [`getHeightOff()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTags.java#L209) | How much higher than they should be the tags look (in): the camera's pitch or height is not quite what its page says. | FieldFix, Localizer |
-| [`describe()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTags.java#L211) | Which cells it sees, and whether they are up. | Localizer |
+| [`clear()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTags.java#L54) | A new picture. | Localizer |
+| [`add(id, forward, left, up)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTags.java#L57) | A tag, from the robot's turning point on the floor (in): ahead, left, up. | Localizer |
+| [`solve()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTags.java#L66) | Which cells are up, and so where the tags are. how many can be used | Localizer |
+| [`leaveOut(heading)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTags.java#L104) | ONE TAG THAT SAYS SOMETHING ELSE THAN THE OTHERS DOESN'T COUNT (24 Dec 2026). | FieldFix |
+| [`keep(i, p)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTags.java#L143) | The tags that can be used move to the front of the lists. | itself |
+| [`fit()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTags.java#L158) | The heading that lays the tags as seen onto the tags as they are, and how well they fit then. | itself |
+| [`fitWithout(out)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTags.java#L167) | ... with one tag left out (-1: none): {heading (NaN: too few tags), how well they fit (in)}. | itself |
+| [`getFit()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTags.java#L186) | How far the tags as seen are from the pattern they have on the hive (in, about its middle). | FieldFix |
+| [`getHeading()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTags.java#L189) | The robot's heading on the field from this picture alone (rad), NaN = too few tags. | FieldFix, Localizer |
+| [`robotAt(heading, tooFar)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTags.java#L192) | Where the robot is {x, y} if it faces this way; the camera reads distances this much (in) too far. | FieldFix, Localizer |
+| [`middle()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTags.java#L203) | The middle of the tags used, on the field {x, y}. | FieldFix |
+| [`getSeen()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTags.java#L211) | ... and how many it sees at all. | FieldFix, Localizer |
+| [`getHeightOff()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTags.java#L213) | How much higher than they should be the tags look (in): the camera's pitch or height is not quite what its page says. | FieldFix, Localizer |
+| [`getUp(blue)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTags.java#L218) | Which cell of this hive is up: 1 = the one at the audience, -1 = the one away from it, 0 = this picture doesn't show it. | Localizer |
+| [`describe()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTags.java#L221) | Which cells it sees, and whether they are up. | Localizer |
 
 Also: `isHive`, `drop`, `getUsed`
 
@@ -642,21 +718,21 @@ Flywheel, burst, learning.
 
 #### FeedControl
 
-Gamepad 1 triggers -> intake + supply, then the burst controller. [opmodes/FeedControl.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/FeedControl.java), 128 lines.
+Gamepad 1 triggers -> intake + supply, then the burst controller. [opmodes/FeedControl.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/FeedControl.java), 145 lines.
 
-Uses: [`BallSensor`](#ballsensor), [`BurstController`](#burstcontroller), [`Drivetrain`](#drivetrain), [`Intake`](#intake), [`IntakeHold`](#intakehold), [`IntakePush`](#intakepush), [`Localizer`](#localizer), [`Robot`](#robot), [`Shooter`](#shooter), [`Supply`](#supply), [`WalkingShot`](#walkingshot)  
+Uses: [`BallSensor`](#ballsensor), [`BurstController`](#burstcontroller), [`Drivetrain`](#drivetrain), [`Intake`](#intake), [`IntakeHold`](#intakehold), [`IntakePush`](#intakepush), [`Localizer`](#localizer), [`OneButtonShot`](#onebuttonshot), [`Robot`](#robot), [`Shooter`](#shooter), [`Supply`](#supply), [`WalkingShot`](#walkingshot)  
 Used by: [`Auto33541`](#auto33541), [`ShooterTest33541`](#shootertest33541), [`TeleOp33541`](#teleop33541)
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`update(g, robot, burst)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/FeedControl.java#L51) | Call once per loop, after the shooter target is set. | Auto33541, ShooterTest33541, TeleOp33541 |
-| [`sinceTrigger()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/FeedControl.java#L124) | Seconds since the burst was asked for (right trigger held with the shooter on). | Auto33541, ShooterTest33541, TeleOp33541 |
+| [`update(g, robot, burst)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/FeedControl.java#L60) | Call once per loop, after the shooter target is set. | Auto33541, ShooterTest33541, TeleOp33541 |
+| [`sinceTrigger()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/FeedControl.java#L141) | Seconds since the burst was asked for (a trigger held with the shooter on). | Auto33541, ShooterTest33541, TeleOp33541 |
 
 Also: `stopBoth`, `pushIntake`
 
 #### BurstController
 
-One burst of 4 pollen, and the gamepad 2 reports that teach it. [tuning/BurstController.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java), 1381 lines.
+One burst of 4 pollen, and the gamepad 2 reports that teach it. [tuning/BurstController.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java), 1403 lines.
 
 Uses: [`AutoAdjust`](#autoadjust), [`DistanceSpeed`](#distancespeed), [`DrivingSpeed`](#drivingspeed), [`FeedMotor`](#feedmotor), [`FlywheelModel`](#flywheelmodel), [`PollenDetector`](#pollendetector), [`PollenLog`](#pollenlog), [`Shooter`](#shooter), [`ShooterGainStore`](#shootergainstore), [`ShotWindow`](#shotwindow)  
 Used by: [`Auto33541`](#auto33541), [`BallReport`](#ballreport), [`FeedControl`](#feedcontrol), [`ShooterTest33541`](#shootertest33541), [`TeleOp33541`](#teleop33541)
@@ -672,7 +748,7 @@ Used by: [`Auto33541`](#auto33541), [`BallReport`](#ballreport), [`FeedControl`]
 | [`setWalking(walking, waits)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L364) | Shooting while driving (WalkingShot), every loop before update(): it is on, and the next pollen must wait for the aim. | FeedControl |
 | [`followsDistance()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L372) | The aims follow the distance now. | Auto33541, TeleOp33541, itself |
 | [`getDistanceRpm()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L378) | Rpm added to every pollen's aim for the distance (0: at the wall, or not following it). | itself |
-| [`driverRpm(target)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L383) | Gamepad 1 dpad up / down: how much the driver moved the target from the A / Y speed (rpm). | itself |
+| [`driverRpm(target)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L383) | Gamepad 2 left trigger + dpad up / down: how much the driver moved the target from the A / Y speed (rpm). | itself |
 | [`getShortRpm()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L391) | How far pollen 1's best speed here is above what the flywheel reaches on this battery (rpm, 0: it does). | Auto33541, TeleOp33541, itself |
 | [`isBatteryLow()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L394) | Not even a burst at the wall gets its speed from this battery: charge it (the light then flashes red / orange). | Auto33541, TeleOp33541 |
 | [`shortRpm(more)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L399) | more rpm on top of the wall's speed | itself |
@@ -709,27 +785,32 @@ Used by: [`Auto33541`](#auto33541), [`BallReport`](#ballreport), [`FeedControl`]
 | [`isDisturbed()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1000) | True while a pollen is (or just was) touching the flywheel (log column "dist"). | Auto33541, ShooterTest33541, TeleOp33541 |
 | [`followSpot()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1009) | The robot drives during the burst: the pollen that haven't left yet get the speed for where it is now. | itself |
 | [`notFull()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1028) | Not all 4 pollen: nothing is adjusted from it. | itself |
-| [`applyReport(st)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1075) | A report of the last burst (IN / LOW / HIGH / MISS per pollen). | BallReport |
-| [`goBack(step)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1173) | The learners as they were before this report. | itself |
-| [`count(codes, d)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1183) | Per-pollen counter: adds (+1) or takes back (-1) one report's IN / LOW / HIGH per pollen. | itself |
-| [`undoReport()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1195) | Back to how it was before the last learned report: the window, the places, and what AutoAdjust took from that burst and the ones after it. | BallReport |
-| [`setPreset(far)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1215) | Gamepad 1 A (far = false) or Y (far = true) was pressed: plan from and learn into that window. | Auto33541, TeleOp33541 |
-| [`tagFor(target)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1220) | Window: the A / Y button pressed (setPreset); none pressed | itself |
-| [`describeWindow(target)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1228) | One-line summary of the window and its plan, for the init screen. | TeleOp33541 |
-| [`getAdjust()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1320) | What the shooter adjusted by itself (AutoAdjust). |  |
-| [`getLogBurst()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1324) | Burst number for the log while its supply is still running, else 0. | Auto33541, ShooterTest33541, TeleOp33541 |
-| [`getLastExit()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1326) | RPM right before the last pollen hit (its exit speed). | Auto33541, ShooterTest33541, TeleOp33541 |
-| [`getLastExits()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1328) | The speeds of the last finished burst, and the last four the window has learned (tests). |  |
-| [`getLastHitGapMs()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1331) | ms between the last detected pollen and the one before it (pollen 1: since the supply started). | Auto33541, ShooterTest33541, TeleOp33541 |
-| [`getAims()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1333) | The last burst's planned speed per pollen (rpm, as the robot sees it; NaN without a window). |  |
-| [`getLastWaitMs()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1335) | The last finished burst: ms the supply held each pollen (NaN: not held / pollen 1). |  |
-| [`getCurrentAim()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1337) | Planned speed for the next pollen, NaN when not planning. | Auto33541, ShooterTest33541, TeleOp33541 |
-| [`aheadOfTables()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1342) | How much higher this robot's window at the wall lies than the one of the preset tables (rpm; 0 while it knows none). | Auto33541, TeleOp33541 |
-| [`getShotStartRpm(target)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1347) | Preview A before spin-up, then remember the last first-pollen aim through shooter stops. | Auto33541, TeleOp33541 |
-| [`getNextBall()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1361) | 0-based index of the next pollen in the current burst. | Auto33541, FeedControl, ShooterTest33541, TeleOp33541 |
-| [`getGone()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1363) | Pollen of this burst that have really left: one just seen counts once it is sure (60 ms). | FeedControl |
-| [`getFalseHits()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1365) | Counts of this run that turned out to be no pollen. |  |
-| [`getEarlyStops()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1370) | Early stops (POLLEN_EARLY_STOP): pollen 1-3 stopped early, chances, avg ms before the hit, false. |  |
+| [`applyReport(st)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1077) | A report of the last burst (IN / LOW / HIGH / MISS per pollen). | BallReport |
+| [`keepAdjust()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1177) | What the shooter adjusted by itself is still there after the robot was switched off. | itself |
+| [`goBack(step)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1184) | The learners as they were before this report. | itself |
+| [`count(codes, d)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1194) | Per-pollen counter: adds (+1) or takes back (-1) one report's IN / LOW / HIGH per pollen. | itself |
+| [`undoReport()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1206) | Back to how it was before the last learned report: the window, the places, and what AutoAdjust took from that burst and the ones after it. | BallReport |
+| [`setPreset(far)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1229) | Gamepad 2 left trigger + A (far = false) or Y (far = true) was pressed: plan from and learn into that window. | Auto33541, FeedControl, TeleOp33541 |
+| [`tagFor(target)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1234) | Window: the A / Y button pressed (setPreset); none pressed | itself |
+| [`describeWindow(target)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1242) | One-line summary of the window and its plan, for the init screen. | TeleOp33541 |
+| [`getAdjust()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1334) | What the shooter adjusted by itself (AutoAdjust). |  |
+| [`getLiveCount()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1338) | Pollen that have left in the burst that still runs; 0 = none runs. | Auto33541, BallReport, FeedControl, TeleOp33541, itself |
+| [`getShot()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1340) | Pollen shot in this run, those of a running burst too. | Auto33541, TeleOp33541 |
+| [`getLastCounted()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1342) | Pollen counted in the last burst. | Auto33541, BallReport, TeleOp33541 |
+| [`getLearnedReports()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1344) | How many of this run's bursts have taught something: reported, and not undone. | BallReport |
+| [`getLogBurst()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1346) | Burst number for the log while its supply is still running, else 0. | Auto33541, ShooterTest33541, TeleOp33541 |
+| [`getLastExit()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1348) | RPM right before the last pollen hit (its exit speed). | Auto33541, ShooterTest33541, TeleOp33541 |
+| [`getLastExits()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1350) | The speeds of the last finished burst, and the last four the window has learned (tests). |  |
+| [`getLastHitGapMs()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1353) | ms between the last detected pollen and the one before it (pollen 1: since the supply started). | Auto33541, ShooterTest33541, TeleOp33541 |
+| [`getAims()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1355) | The last burst's planned speed per pollen (rpm, as the robot sees it; NaN without a window). |  |
+| [`getLastWaitMs()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1357) | The last finished burst: ms the supply held each pollen (NaN: not held / pollen 1). |  |
+| [`getCurrentAim()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1359) | Planned speed for the next pollen, NaN when not planning. | Auto33541, ShooterTest33541, TeleOp33541 |
+| [`aheadOfTables()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1364) | How much higher this robot's window at the wall lies than the one of the preset tables (rpm; 0 while it knows none). | Auto33541, TeleOp33541 |
+| [`getShotStartRpm(target)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1369) | Preview A before spin-up, then remember the last first-pollen aim through shooter stops. | Auto33541, TeleOp33541 |
+| [`getNextBall()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1383) | 0-based index of the next pollen in the current burst. | Auto33541, FeedControl, ShooterTest33541, TeleOp33541 |
+| [`getGone()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1385) | Pollen of this burst that have really left: one just seen counts once it is sure (60 ms). | FeedControl |
+| [`getFalseHits()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1387) | Counts of this run that turned out to be no pollen. |  |
+| [`getEarlyStops()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BurstController.java#L1392) | Early stops (POLLEN_EARLY_STOP): pollen 1-3 stopped early, chances, avg ms before the hit, false. |  |
 
 Also: `now`, `Learned`, `Step`, `plan`, `startRpm`, `hold`, `finishBurst`, `addTelemetry`, `getStartTrimInfo`, `getBurstsDone`, `learnedSpeeds`, `getLastAction`, `ms`, `getEarlyChances`, `getAvgEarlyMs`, `getEarlyFalse`, `nan`
 
@@ -844,86 +925,107 @@ Used by: [`FeedControl`](#feedcontrol)
 | [`reset()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/IntakePush.java#L25) | No burst: the next one starts from zero. | FeedControl |
 | [`update(now, supplyRuns, hits)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/IntakePush.java#L32) | Every loop of a burst. now: s; supplyRuns: from now on; hits: pollen shot so far. | FeedControl |
 
+#### OneButtonShot
+
+THE SHOOTER ON ONE BUTTON (team, 26 Dec 2026 [control/OneButtonShot.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/OneButtonShot.java), 76 lines.
+
+Used by: [`FeedControl`](#feedcontrol), [`TeleOp33541`](#teleop33541)
+
+| Function | What it does | Called from |
+|---|---|---|
+| [`update(now, held, shooterOn, supplyRan, out, burstsDone)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/OneButtonShot.java#L31) | Once per loop, before the feed. now        s held       the button shooterOn  the shooter is on now supplyRan  in the last loop the supply was feeding out        balls that have left in the running burst (0 = none runs) burstsDone bursts finished in this run a burst is wanted now | FeedControl |
+| [`wants(held)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/OneButtonShot.java#L64) | Held like this it asks for a burst, or will in this loop: the robot can aim from the very first moment. | TeleOp33541 |
+| [`isBusy()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/OneButtonShot.java#L67) | From the press until the shooter is off again. | FeedControl |
+| [`turnsOn()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/OneButtonShot.java#L69) | This loop: the shooter has to go on (A speed) / off. | FeedControl |
+| [`isOverByItself()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/OneButtonShot.java#L72) | This loop: it is over while the button is still held, so the driver can let go. | TeleOp33541 |
+| [`getEnded()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/OneButtonShot.java#L74) | How the last one ended, for the driver ("" = none yet). | TeleOp33541 |
+
+Also: `stop`, `turnsOff`
+
 #### AutoAdjust
 
-The shooter adjusts itself while it shoots (team, 23 Dec 2026 [tuning/AutoAdjust.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoAdjust.java), 119 lines.
+The shooter adjusts itself while it shoots (team, 23 Dec 2026 [tuning/AutoAdjust.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoAdjust.java), 211 lines.
 
-Uses: [`FlywheelModel`](#flywheelmodel)  
+Uses: [`FlywheelModel`](#flywheelmodel), [`SafeFile`](#safefile)  
 Used by: [`BurstController`](#burstcontroller), [`CalibrationStore`](#calibrationstore), [`ShooterCalibrator`](#shootercalibrator)
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`shared()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoAdjust.java#L35) | The one all OpModes share since the robot was switched on. | BurstController, CalibrationStore, ShooterCalibrator |
-| [`forget()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoAdjust.java#L41) | Everything back to normal (tests, simulator). |  |
-| [`getTakes()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoAdjust.java#L48) | What one pollen takes from the flywheel now (rpm). | BurstController |
-| [`getStrength()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoAdjust.java#L50) | The motor's push as a share of the saved model (1 = as calibrated). | BurstController, itself |
-| [`getExtra(k)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoAdjust.java#L52) | Pollen k (0-3) needs the flywheel this much further when the supply lets it go (rpm). | BurstController |
-| [`real(saved)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoAdjust.java#L55) | The flywheel as it really is: the saved model with the learned push. | BurstController |
-| [`wheel(now, free, rpm, power, volts, real)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoAdjust.java#L64) | Every loop. free = no pollen near the flywheel. power / volts = what the reading shows now (SHOT_SENSOR_LAG ago). | BurstController |
-| [`pollenTook(rpm)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoAdjust.java#L85) | One hit is over and it was one pollen: it took this much speed. | BurstController |
-| [`left(k, aim, exit)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoAdjust.java#L92) | Pollen k (0-3), let go by the supply when its speed was right, left at exit instead of aim. | BurstController |
-| [`state()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoAdjust.java#L100) | What the pollen taught so far, to go back to (the motor's strength is measured between the bursts). | BurstController |
-| [`calibrated()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoAdjust.java#L107) | The model was just calibrated: the motor pushes as it says again. | CalibrationStore, ShooterCalibrator |
-| [`describe()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoAdjust.java#L110) | One line for the Driver Station. | BurstController |
-| [`isWeak()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoAdjust.java#L117) | The flywheel is clearly weaker than calibrated: something for the team to look at. | itself |
+| [`shared()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoAdjust.java#L45) | The one all OpModes share. | BurstController, CalibrationStore, ShooterCalibrator |
+| [`forget()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoAdjust.java#L55) | Everything back to normal (tests, simulator). |  |
+| [`switchedOff()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoAdjust.java#L57) | Tests: the robot's power switch. |  |
+| [`getTakes()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoAdjust.java#L66) | What one pollen takes from the flywheel now (rpm). | BurstController |
+| [`getStrength()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoAdjust.java#L68) | The motor's push as a share of the saved model (1 = as calibrated). | BurstController, itself |
+| [`getExtra(k)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoAdjust.java#L70) | Pollen k (0-3) needs the flywheel this much further when the supply lets it go (rpm). | BurstController |
+| [`real(saved)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoAdjust.java#L73) | The flywheel as it really is: the saved model with the learned push. | BurstController |
+| [`wheel(now, free, rpm, power, volts, real)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoAdjust.java#L82) | Every loop. free = no pollen near the flywheel. power / volts = what the reading shows now (SHOT_SENSOR_LAG ago). | BurstController |
+| [`pollenTook(rpm)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoAdjust.java#L103) | One hit is over and it was one pollen: it took this much speed. | BurstController |
+| [`left(k, aim, exit)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoAdjust.java#L110) | Pollen k (0-3), let go by the supply when its speed was right, left at exit instead of aim. | BurstController |
+| [`state()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoAdjust.java#L122) | What the pollen taught so far, to go back to (the motor's strength is measured between the bursts). | BurstController |
+| [`text()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoAdjust.java#L148) | The file's text: all it knows now. | BurstController |
+| [`save(text)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoAdjust.java#L156) | Beside the drive loop (BurstController). | BurstController |
+| [`limit(text, min, max, was)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoAdjust.java#L189) | This number inside its limits; not a number: what it was. | itself |
+| [`calibrated()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoAdjust.java#L199) | The model was just calibrated: the motor pushes as it says again. | CalibrationStore, ShooterCalibrator |
+| [`describe()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoAdjust.java#L202) | One line for the Driver Station. | BurstController |
+| [`isWeak()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoAdjust.java#L209) | The flywheel is clearly weaker than calibrated: something for the team to look at. | itself |
 
-Also: `back`
+Also: `back`, `model`, `load`
 
 #### ShotWindow
 
-THE ONE LEARNER of the robot. [tuning/ShotWindow.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java), 741 lines.
+THE ONE LEARNER of the robot. [tuning/ShotWindow.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java), 734 lines.
 
+Uses: [`SafeFile`](#safefile)  
 Used by: [`BurstController`](#burstcontroller), [`DistanceSpeed`](#distancespeed), [`DrivingSpeed`](#drivingspeed)
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`Plan(speeds, lo, hi, w, tag, narrower)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L100) | speeds[k] = each pollen's planned speed (speeds[0] = the start speed). | itself |
-| [`copy()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L132) | The same reports, burst shape and fit: a new report is learned and fitted on a copy, beside the drive loop. | BurstController |
-| [`prepare(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L149) | Does the slow part now (the first lo(), hi() or plan after a report does it otherwise). | BurstController |
-| [`learn(tag, status, exits, counts)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L195) | Learns from ONE reported burst: status = IN / LOW / HIGH per pollen (Integer.MIN_VALUE = not reported), exits = detected speed of pollen 1-4 (NaN = not seen), counts = how much it says about the wall (1 = shot there). | BurstController |
-| [`changed(tag, status, exits, narrower)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L212) | Did the shot itself change before this burst (a new grip layer, tightened screws)? | BurstController |
-| [`fade(tag, share)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L228) | The reports so far were shot like today's only by this share: they count that much less from now on. | BurstController |
-| [`learnShape(exits)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L247) | Learns the burst shape from one burst's detected speeds. | itself |
-| [`known(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L270) | True when there is at least one IN for this preset. | BurstController, itself |
-| [`lo(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L277) | Lower edge (pollen 2 speed; pollen k: minus shift(k)): 50% chance of LOW (vs IN). | BurstController, itself |
-| [`hi(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L280) | Upper edge (pollen 2 speed; pollen k: minus shift(k)): 50% chance of HIGH (vs IN). | BurstController, itself |
-| [`chanceIn(tag, rpm, pos)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L288) | Chance that pollen `pos` (0-3; -1 = like pollen 2) leaving at this speed goes IN | itself |
-| [`chance(tag, status, rpm, pos, narrower)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L299) | Chance that a pollen leaving at this speed is reported LOW / IN / HIGH, with the window's edges this much farther in. | DistanceSpeed, DrivingSpeed, itself |
-| [`seen(p, stray)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L310) | What the reports see of a chance | itself |
-| [`shift(tag, k)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L314) | rpm added to pollen k's speed before it is judged against the window (pollen 2 = 0). | BurstController |
-| [`shortShare(tag, k)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L321) | Share of pollen k that falls short whatever its speed. |  |
-| [`fit(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L341) | The window from the reports: not the one that fits best (two dozen reports more or less move its edges by 100 rpm), but the average of all that could be true, each as likely as it makes the reports (Bayes). | itself |
-| [`far(shift)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L432) | Prior of a shift (in U): pollen 2, the reference, has none. | itself |
-| [`plan(tag, topRpm)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L440) | Start speed for pollen 1 with the MOST POLLEN EXPECTED IN (sum of each pollen's chance, each with its own shift), up to what the motor can reach now (topRpm, battery). | BurstController |
-| [`planPerPollen(tag, maxStart, maxRest, topRpm, tau, feedTop, feedS, narrower)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L468) | PER-POLLEN plan (RobotConstants.BURST_PER_POLLEN): every pollen gets ITS OWN speed, at most maxStart for pollen 1 and maxRest for pollen 2-4 (what the flywheel can reach in time). | BurstController |
-| [`seconds(v, topRpm, tau, feedTop, lost)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L529) | The time (s) the flywheel needs between the pollen of a burst with these speeds, as planPerPollen counts it. | itself |
-| [`path(ln, start, end, weight)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L545) | The 4 speeds with the highest  ln(chance that all 4 go in) - weight x seconds. | itself |
-| [`bestSpeed(tag, k, maxRpm)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L574) | Pollen k's best speed: the middle of the plateau of its highest chance IN, at most maxRpm. | itself |
-| [`count(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L593) | Reported pollen the window uses for this preset: the analyzed base + the team's own. |  |
-| [`newest(n)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L600) | The speeds of the last n reported pollen. | BurstController |
-| [`ownCount(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L607) | The team's own reported pollen since this build's file started (without the base). | BurstController |
-| [`fileName()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L628) | Each build's own window file: 33541_shooter_window_<RobotConstants.SHOT_WINDOW_BUILD>.txt (19 Dec build: 33541_shooter_window_dec19.txt; the old 33541_shooter_window.txt is not read). | itself |
-| [`start()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L699) | This build has no file yet: the corrected reports are its first ones. | itself |
-| [`read(t)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L707) | "4618I0*0.71": a pollen 1 that went in at 4618 rpm, and counts 0.71 (without a number: all of it). | itself |
-| [`readPlain(f)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L715) | Plain java.io read (the PC simulation has no Android time library for ReadWriteFile). | itself |
+| [`Plan(speeds, lo, hi, w, tag, narrower)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L98) | speeds[k] = each pollen's planned speed (speeds[0] = the start speed). | itself |
+| [`copy()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L134) | The same reports, burst shape and fit: a new report is learned and fitted on a copy, beside the drive loop. | BurstController |
+| [`prepare(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L151) | Does the slow part now (the first lo(), hi() or plan after a report does it otherwise). | BurstController |
+| [`learn(tag, status, exits, counts)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L197) | Learns from ONE reported burst: status = IN / LOW / HIGH per pollen (Integer.MIN_VALUE = not reported), exits = detected speed of pollen 1-4 (NaN = not seen), counts = how much it says about the wall (1 = shot there). | BurstController |
+| [`changed(tag, status, exits, narrower)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L214) | Did the shot itself change before this burst (a new grip layer, tightened screws)? | BurstController |
+| [`fade(tag, share)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L230) | The reports so far were shot like today's only by this share: they count that much less from now on. | BurstController |
+| [`learnShape(exits)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L249) | Learns the burst shape from one burst's detected speeds. | itself |
+| [`known(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L272) | True when there is at least one IN for this preset. | BurstController, itself |
+| [`lo(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L279) | Lower edge (pollen 2 speed; pollen k: minus shift(k)): 50% chance of LOW (vs IN). | BurstController, itself |
+| [`hi(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L282) | Upper edge (pollen 2 speed; pollen k: minus shift(k)): 50% chance of HIGH (vs IN). | BurstController, itself |
+| [`chanceIn(tag, rpm, pos)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L290) | Chance that pollen `pos` (0-3; -1 = like pollen 2) leaving at this speed goes IN | itself |
+| [`chance(tag, status, rpm, pos, narrower)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L301) | Chance that a pollen leaving at this speed is reported LOW / IN / HIGH, with the window's edges this much farther in. | DistanceSpeed, DrivingSpeed, itself |
+| [`seen(p, stray)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L312) | What the reports see of a chance | itself |
+| [`shift(tag, k)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L316) | rpm added to pollen k's speed before it is judged against the window (pollen 2 = 0). | BurstController |
+| [`shortShare(tag, k)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L323) | Share of pollen k that falls short whatever its speed. |  |
+| [`fit(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L343) | The window from the reports: not the one that fits best (two dozen reports more or less move its edges by 100 rpm), but the average of all that could be true, each as likely as it makes the reports (Bayes). | itself |
+| [`far(shift)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L434) | Prior of a shift (in U): pollen 2, the reference, has none. | itself |
+| [`plan(tag, topRpm)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L442) | Start speed for pollen 1 with the MOST POLLEN EXPECTED IN (sum of each pollen's chance, each with its own shift), up to what the motor can reach now (topRpm, battery). | BurstController |
+| [`planPerPollen(tag, maxStart, maxRest, topRpm, tau, feedTop, feedS, narrower)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L470) | PER-POLLEN plan (RobotConstants.BURST_PER_POLLEN): every pollen gets ITS OWN speed, at most maxStart for pollen 1 and maxRest for pollen 2-4 (what the flywheel can reach in time). | BurstController |
+| [`seconds(v, topRpm, tau, feedTop, lost)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L531) | The time (s) the flywheel needs between the pollen of a burst with these speeds, as planPerPollen counts it. | itself |
+| [`path(ln, start, end, weight)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L547) | The 4 speeds with the highest  ln(chance that all 4 go in) - weight x seconds. | itself |
+| [`bestSpeed(tag, k, maxRpm)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L576) | Pollen k's best speed: the middle of the plateau of its highest chance IN, at most maxRpm. | itself |
+| [`count(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L595) | Reported pollen the window uses for this preset: the analyzed base + the team's own. |  |
+| [`newest(n)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L602) | The speeds of the last n reported pollen. | BurstController |
+| [`ownCount(tag)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L609) | The team's own reported pollen since this build's file started (without the base). | BurstController |
+| [`fileName()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L630) | Each build's own window file: 33541_shooter_window_<RobotConstants.SHOT_WINDOW_BUILD>.txt (19 Dec build: 33541_shooter_window_dec19.txt; the old 33541_shooter_window.txt is not read). | itself |
+| [`start()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L703) | This build has no file yet, or an empty one: the corrected reports are its first ones. | itself |
+| [`read(t)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShotWindow.java#L711) | "4618I0*0.71": a pollen 1 that went in at 4618 rpm, and counts 0.71 (without a number: all of it). | itself |
 
 Also: `Obs`, `seed`, `trim`, `shiftOf`, `sig`, `at`, `clip`, `offset`, `all`, `file`, `load`, `save`
 
 #### DistanceSpeed
 
-How much faster (+) or slower (-) the flywheel must turn from a spot than with the robot's back against the wall, straight at the hive. [subsystems/DistanceSpeed.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java), 334 lines.
+How much faster (+) or slower (-) the flywheel must turn from a spot than with the robot's back against the wall, straight at the hive. [subsystems/DistanceSpeed.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java), 333 lines.
 
-Uses: [`ShotWindow`](#shotwindow)  
+Uses: [`SafeFile`](#safefile), [`ShotWindow`](#shotwindow)  
 Used by: [`BurstController`](#burstcontroller), [`DrivingSpeed`](#drivingspeed), [`ShotLight`](#shotlight)
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`like(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L75) | How much a shot from here is like one from the wall (1), where the scoring window was learned. | itself |
-| [`wallShare(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L84) | How much a report from here counts for the scoring window: 1 at the wall, 0 where it is another shot (or an unknown place). | BurstController |
-| [`canScore(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L90) | Could a burst go in from here at all? | BurstController, DrivingSpeed, ShotLight |
-| [`rpm(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L98) | Rpm to add to the wall's speeds here: how far the middle of the window that scores has moved, plus what the reports taught. | BurstController, DrivingSpeed |
-| [`added(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L104) | What the table alone adds here. | itself |
-| [`narrower(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L114) | How much farther in than at the wall each edge of that window is (rpm; less than 0: it is wider). | BurstController, DrivingSpeed, itself |
+| [`like(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L74) | How much a shot from here is like one from the wall (1), where the scoring window was learned. | itself |
+| [`wallShare(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L83) | How much a report from here counts for the scoring window: 1 at the wall, 0 where it is another shot (or an unknown place). | BurstController |
+| [`canScore(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L89) | Could a burst go in from here at all? | BurstController, DrivingSpeed, ShotLight |
+| [`rpm(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L97) | Rpm to add to the wall's speeds here: how far the middle of the window that scores has moved, plus what the reports taught. | BurstController, DrivingSpeed |
+| [`added(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L103) | What the table alone adds here. | itself |
+| [`narrower(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L114) | How much farther in than at the wall each edge of that window is (rpm). | BurstController, DrivingSpeed, itself |
 | [`learned(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L132) | The reports' part here. | itself |
 | [`learn(range, bearing, codes, exits)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L141) | One report of a burst shot from here | BurstController |
 | [`fade(range, bearing, share, changed)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L153) | The shot changed (ShotWindow.changed: this sure) before a burst from here: the older reports from around here count less, and as much of all the others as a shot from here is like one from the wall (share), where it changed for all. | BurstController |
@@ -935,46 +1037,46 @@ Used by: [`BurstController`](#burstcontroller), [`DrivingSpeed`](#drivingspeed),
 | [`unsure(range, bearing)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L228) | How far the table may be off here (rpm, one sigma): next to nothing where the scoring window was learned. | itself |
 | [`read(line)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L256) | One line of the file: a reported pollen. | itself |
 | [`text()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L272) | The file's text: every reported pollen with the speed it really left with. | itself |
-| [`start()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L298) | There is no file yet: the reports so far. | itself |
-| [`save()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L325) | Beside the drive loop: a slow write must not hold it up. | BurstController |
+| [`start()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L298) | There is no file yet, or an empty one: the reports so far. | itself |
+| [`save()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DistanceSpeed.java#L324) | Beside the drive loop: a slow write must not hold it up. | BurstController |
 
 Also: `Shot`, `near`, `tableRpm`, `inFront`, `table`, `samePlace`, `clamp`, `addedBefore`, `file`, `load`
 
 #### DrivingSpeed
 
-What the reports of bursts shot WHILE DRIVING taught (team, 25 Dec 2026 [subsystems/DrivingSpeed.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java), 212 lines.
+What the reports of bursts shot WHILE DRIVING taught (team, 25 Dec 2026 [subsystems/DrivingSpeed.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java), 216 lines.
 
-Uses: [`DistanceSpeed`](#distancespeed), [`DrivingShot`](#drivingshot), [`ShotWindow`](#shotwindow)  
+Uses: [`DistanceSpeed`](#distancespeed), [`DrivingShot`](#drivingshot), [`SafeFile`](#safefile), [`ShotWindow`](#shotwindow)  
 Used by: [`BurstController`](#burstcontroller)
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`drove(to, left)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L57) | Did it drive when this pollen left? | BurstController, itself |
-| [`drives(to, left)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L60) | How much of ALWAYS counts: nothing standing, all of it from SHOT_LEAD_FROM_IPS x 2 on. | itself |
-| [`rpm(range, to, left)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L64) | Rpm to add from this far away at this speed (DrivingShot.to, left). | BurstController, itself |
-| [`learn(spots, codes, exits)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L73) | One report: per pollen where it left {range, bearing, to, left}, how it landed, its speed (NaN: not known). | BurstController |
-| [`fade(changed)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L87) | The shot itself changed (a new grip layer; ShotWindow.changed: this sure): the older reports count less. | BurstController |
-| [`take(learner)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L103) | The drive loop takes over what the learner worked out. | BurstController |
-| [`fit(window, places)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L108) | Works both numbers out again, on top of what is right standing (window A, places). | BurstController |
-| [`likely(range, says, far, half)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L124) | The mean of both over everything they may be. | itself |
-| [`describe(range)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L155) | For the Driver Station: what it adds from here, sideways and at the hive. | BurstController |
-| [`read(line)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L164) | One line of the file: a reported pollen. | itself |
-| [`save()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L203) | Beside the drive loop: a slow write must not hold it up. | BurstController |
+| [`drove(to, left)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L63) | Did it drive when this pollen left? | BurstController, itself |
+| [`drives(to, left)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L66) | How much of ALWAYS counts: nothing standing, all of it from SHOT_LEAD_FROM_IPS x 2 on. | itself |
+| [`rpm(range, to, left)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L70) | Rpm to add from this far away at this speed (DrivingShot.to, left). | BurstController, itself |
+| [`learn(spots, codes, exits)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L79) | One report: per pollen where it left {range, bearing, to, left}, how it landed, its speed (NaN: not known). | BurstController |
+| [`fade(changed)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L93) | The shot itself changed (a new grip layer; ShotWindow.changed: this sure): the older reports count less. | BurstController |
+| [`take(learner)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L109) | The drive loop takes over what the learner worked out. | BurstController |
+| [`fit(window, places)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L114) | Works both numbers out again, on top of what is right standing (window A, places). | BurstController |
+| [`likely(range, says, far, half)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L130) | The mean of both over everything they may be. | itself |
+| [`describe(range)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L161) | For the Driver Station: what it adds from here, sideways and at the hive. | BurstController |
+| [`read(line)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L170) | One line of the file: a reported pollen. | itself |
+| [`save()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L207) | Beside the drive loop: a slow write must not hold it up. | BurstController |
 
 Also: `Shot`, `along`, `copy`, `count`, `text`, `file`, `load`
 
 #### BallReport
 
-GAMEPAD 2: report how pollen 1-4 of the last burst landed. [tuning/BallReport.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BallReport.java), 120 lines.
+GAMEPAD 2: report how pollen 1-4 of the last burst landed. [tuning/BallReport.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BallReport.java), 174 lines.
 
 Uses: [`BurstController`](#burstcontroller)  
 Used by: [`ShooterTest33541`](#shootertest33541), [`TeleOp33541`](#teleop33541)
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`update(g, burst)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BallReport.java#L54) | One loop of gamepad 2. the log stage of a report submitted this loop ("REPORT_burst3_IN/IN/LOW/---"), else null | ShooterTest33541, TeleOp33541 |
+| [`update(g, burst)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/BallReport.java#L66) | One loop of gamepad 2. the log stage of a report submitted this loop ("REPORT_burst3_IN/IN/LOW/---"), else null | ShooterTest33541, TeleOp33541 |
 
-Also: `Status`, `clear`, `mark`, `addTelemetry`
+Also: `Status`, `clear`, `nothingMarked`, `mark`, `addTelemetry`
 
 ### Pollen
 
@@ -1001,7 +1103,7 @@ Used by: [`FeedControl`](#feedcontrol)
 
 #### Supply
 
-Supply (transfer / feeder) - moves game pieces from the intake into the shooter.  intake()  loading (shooter off) [subsystems/Supply.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Supply.java), 118 lines.
+Supply (transfer / feeder) - moves game pieces from the intake into the shooter.  intake()  loading (shooter off) [subsystems/Supply.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Supply.java), 120 lines.
 
 Uses: [`Drivetrain`](#drivetrain)  
 Used by: [`Auto33541`](#auto33541), [`ColorSensorTest33541`](#colorsensortest33541), [`FeedControl`](#feedcontrol), [`Robot`](#robot), [`TeleOp33541`](#teleop33541)
@@ -1009,11 +1111,11 @@ Used by: [`Auto33541`](#auto33541), [`ColorSensorTest33541`](#colorsensortest335
 | Function | What it does | Called from |
 |---|---|---|
 | [`feed()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Supply.java#L41) | Feeds at full power (SUPPLY_FEED_POWER): never slowed, never stopped mid-burst. | FeedControl, itself |
-| [`intake(volts)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Supply.java#L46) | Loading: holds SUPPLY_INTAKE_RPM. | ColorSensorTest33541, FeedControl |
-| [`isStuck()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Supply.java#L88) | Every loop: at full power for STUCK_S and not turning (jammed, or its encoder cable is out). | Robot |
-| [`getRpm()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Supply.java#L99) | The motor's speed (rpm, + = towards the shooter). | Auto33541, TeleOp33541, itself |
+| [`intake(volts)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Supply.java#L46) | Loading: holds SUPPLY_INTAKE_RPM. | ColorSensorTest33541, FeedControl, itself |
+| [`isStuck()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Supply.java#L90) | Every loop: at full power for STUCK_S and not turning (jammed, or its encoder cable is out). | Robot |
+| [`getRpm()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Supply.java#L101) | The motor's speed (rpm, + = towards the shooter). | Auto33541, TeleOp33541, itself |
 
-Also: `reverse`, `stop`, `setPower`, `getPower`, `read`, `getStatus`
+Also: `reverse`, `stop`, `intakeAt`, `setPower`, `getPower`, `read`, `getStatus`
 
 #### BallGate
 
@@ -1190,6 +1292,28 @@ Used by: [`Robot`](#robot)
 | [`isLow()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/BatteryWatch.java#L44) | Put in a full one. | Robot |
 | [`getRest()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/BatteryWatch.java#L46) | What it gave when nothing ran, the last time (V), NaN = not seen yet. | Robot |
 
+#### HiveTips
+
+COUNTS HOW OFTEN THE HIVES TIP, AND WORKS OUT HOW MANY OF OUR BALLS GO IN (team, 26 Dec 2026 [subsystems/HiveTips.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTips.java), 193 lines.
+
+Used by: [`Auto33541`](#auto33541), [`TeleOp33541`](#teleop33541)
+
+| Function | What it does | Called from |
+|---|---|---|
+| [`goOn(afterAuto, nowNs)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTips.java#L56) | For the TeleOp right after Auto: the same count goes on. | TeleOp33541 |
+| [`keep(isBlue, nowNs)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTips.java#L68) | The run is over: for the screen before the next one, and Auto's for the TeleOp after it. | Auto33541, TeleOp33541 |
+| [`update(t, picture, redUp, blueUp, shot, lastBurst)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTips.java#L83) | Once per loop. t         s, going on picture   number of the newest picture with hive tags (Localizer.getPictures): each one counts once redUp     which cell of the red hive is up in it (HiveTags.getUp), 0 = it doesn't show it     blueUp  the same for blue shot      balls shot in this run    lastBurst  how many of them in the last burst | Auto33541, TeleOp33541 |
+| [`getUp(isBlue)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTips.java#L122) | The cell of this hive that is up, as last seen: 1 = at the audience, -1 = away from it, 0 = not seen yet. | Auto33541, TeleOp33541 |
+| [`getTips(isBlue)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTips.java#L124) | How often this hive was seen to tip. | Auto33541, TeleOp33541 |
+| [`getRate(isBlue)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTips.java#L127) | Share of our balls that go in, and how sure that is: {0 to 1, +- 0 to 1}, null = it hasn't tipped twice yet. | itself |
+| [`rate(rounds)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTips.java#L138) | The mean of every hit rate from 20 to 100 %, each weighed with how likely these rounds are with it. | itself |
+| [`enough(n, p)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTips.java#L157) | Chance that of n balls at least TIP_BALLS go in. | itself |
+| [`describe(isBlue)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTips.java#L173) | For the Driver Station. | Auto33541, TeleOp33541 |
+| [`describeBefore()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTips.java#L181) | Before START: the last run, and all since the robot was switched on. | TeleOp33541 |
+| [`forget()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/HiveTips.java#L187) | Tests. |  |
+
+Also: `look`, `of`, `rateText`
+
 ### Paths
 
 Autonomous.
@@ -1214,19 +1338,19 @@ Also: `isBlue`, `plan`, `capital`
 
 #### AutoStore
 
-The team's own autos and the one that is chosen, on the Robot Controller (FIRST/settings/33541_autos.txt): auto|name|x,y,degrees|path          one line each (control/PathPlan) choice|name|red|0                   the auto "33541 Auto" drives, for which alliance, START delay (s) Changed on the field web page and with the gamepad in "33541 Auto" before START, by nothing else. [tuning/AutoStore.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoStore.java), 148 lines.
+The team's own autos and the one that is chosen, on the Robot Controller (FIRST/settings/33541_autos.txt): auto|name|x,y,degrees|path          one line each (control/PathPlan) choice|name|red|0                   the auto "33541 Auto" drives, for which alliance, START delay (s) Changed on the field web page and with the gamepad in "33541 Auto" before START, by nothing else. [tuning/AutoStore.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoStore.java), 141 lines.
 
-Uses: [`Auto`](#auto), [`FieldStart`](#fieldstart)  
+Uses: [`Auto`](#auto), [`FieldStart`](#fieldstart), [`SafeFile`](#safefile)  
 Used by: [`Auto33541`](#auto33541), [`FieldView`](#fieldview), [`FieldViewWeb`](#fieldviewweb)
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`load(again)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoStore.java#L41) | Reads the file (once; again = also if it was read before). | Auto33541, itself |
-| [`write()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoStore.java#L72) | false = it couldn't be written. | itself |
-| [`all()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoStore.java#L91) | The team's own, then the ready-made ones. | Auto33541, FieldView |
-| [`getChosen()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoStore.java#L105) | The auto to drive, for the alliance that is chosen. | Auto33541, FieldView |
-| [`getRevision()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoStore.java#L112) | Changes with every change: the page then asks for the list again. | Auto33541, FieldView |
-| [`save(auto, old)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoStore.java#L127) | A new one, or a new version of one of the team's own; old = its name before (null: the same). | FieldViewWeb |
+| [`load(again)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoStore.java#L39) | Reads the file (once; again = also if it was read before). | Auto33541, itself |
+| [`write()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoStore.java#L70) | false = it couldn't be written. | itself |
+| [`all()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoStore.java#L84) | The team's own, then the ready-made ones. | Auto33541, FieldView |
+| [`getChosen()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoStore.java#L98) | The auto to drive, for the alliance that is chosen. | Auto33541, FieldView |
+| [`getRevision()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoStore.java#L105) | Changes with every change: the page then asks for the list again. | Auto33541, FieldView |
+| [`save(auto, old)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/AutoStore.java#L120) | A new one, or a new version of one of the team's own; old = its name before (null: the same). | FieldViewWeb |
 
 Also: `file`, `seconds`, `find`, `isBlue`, `getDelay`, `choose`, `delete`
 
@@ -1235,7 +1359,7 @@ Also: `file`, `seconds`, `find`, `isBlue`, `getDelay`, `choose`, `delete`
 The way of an auto (control/Auto), ready to be driven (team, 22 Dec 2026 [control/PathPlan.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java), 611 lines.
 
 Uses: [`ShotZone`](#shotzone)  
-Used by: [`Auto`](#auto), [`Auto33541`](#auto33541), [`FieldView`](#fieldview), [`FieldWalls`](#fieldwalls), [`PathEvents`](#pathevents), [`PathFollower`](#pathfollower)
+Used by: [`Auto`](#auto), [`Auto33541`](#auto33541), [`DriverHelp`](#driverhelp), [`FieldView`](#fieldview), [`FieldWalls`](#fieldwalls), [`PathEvents`](#pathevents), [`PathFollower`](#pathfollower)
 
 | Function | What it does | Called from |
 |---|---|---|
@@ -1252,7 +1376,7 @@ Used by: [`Auto`](#auto), [`Auto33541`](#auto33541), [`FieldView`](#fieldview), 
 | [`tips()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L261) | How often the hive tips if every pollen goes in: a cell tips at 7 balls (team | itself |
 | [`play()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L278) | What happens when, for the page: {seconds, x, y, heading, 1 = flower arms down} about every inch and at the stops. | FieldView |
 | [`parts()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L293) | ... and as parts {what: 0 drive, 1 load, 2 wait, 3 shoot; from (s); to (s)}. | FieldView |
-| [`things()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L323) | For the page's drawing. | FieldView, FieldWalls |
+| [`things()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L323) | For the page's drawing. | DriverHelp, FieldView, FieldWalls |
 | [`beside(flower, i)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L339) | The flower arms are down and touch this flower from the side: it belongs between them. | itself |
 | [`flowerInSwing(i, gap)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L350) | On their way they would reach a flower from here, or miss it by less than this (in). | itself |
 | [`keepDown()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L361) | The flower arms go up only where they have room: until then they stay down. | itself |
@@ -1620,21 +1744,22 @@ On the Control Hub.
 
 #### ShooterLog
 
-CSV log of every shooter loop (and every gamepad 2 report), for the calibration (ShooterCalibrator) and to look at bursts on a PC. [tuning/ShooterLog.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShooterLog.java), 196 lines.
+CSV log of every shooter loop (and every gamepad 2 report), for the calibration (ShooterCalibrator) and to look at bursts on a PC. [tuning/ShooterLog.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShooterLog.java), 205 lines.
 
 Uses: [`CsvLine`](#csvline)  
 Used by: [`Auto33541`](#auto33541), [`FlywheelCalibration`](#flywheelcalibration), [`ShooterCalibrate33541`](#shootercalibrate33541), [`ShooterTest33541`](#shootertest33541), [`TeleOp33541`](#teleop33541)
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`setDrive(forward, right, turn)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShooterLog.java#L63) | Drive power sent (-1 to 1; + = forward, right, clockwise) (22 Dec 2026), before log(). | Auto33541, TeleOp33541 |
-| [`setSpeeds(speeds)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShooterLog.java#L72) | Localizer.getSpeeds() (22 Dec 2026), before log(): are the Pinpoint's own speeds as good as the counted ones? | Auto33541, TeleOp33541 |
-| [`setFixes(fixes)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShooterLog.java#L77) | Localizer.getFixes() (22 Dec 2026), before log(): how much of x and y the pods didn't count (in, odometry frame). | Auto33541, TeleOp33541 |
-| [`setCamera(camera)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShooterLog.java#L82) | Localizer.getCamera() (23 Dec 2026), before log(). | Auto33541, TeleOp33541 |
-| [`setMatch(gateOpen, cell, fieldPose, light)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShooterLog.java#L90) | The gate, the hive cell it aims at, the place on the field {x, y (in), heading (rad)} (null = not known) and the light (24 Dec 2026), before log(). | Auto33541, TeleOp33541 |
-| [`setBalls(reading, balls)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShooterLog.java#L101) | BallSensor.getReading() (null = not reading: 0s) and how many balls are in the robot (22 Dec 2026), before log(). | Auto33541, TeleOp33541 |
-| [`setSupply(rpm, power, intakePower)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShooterLog.java#L107) | Supply motor speed and power (22 Dec 2026), and the intake's power (23 Dec), before log(). | Auto33541, TeleOp33541 |
-| [`latest(dir)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShooterLog.java#L180) | Newest 33541_shooter_*.csv in dir, or null. | ShooterCalibrate33541 |
+| [`setDrive(forward, right, turn)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShooterLog.java#L64) | Drive power sent (-1 to 1; + = forward, right, clockwise) (22 Dec 2026), before log(). | Auto33541, TeleOp33541 |
+| [`setSpeeds(speeds)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShooterLog.java#L73) | Localizer.getSpeeds() (22 Dec 2026), before log(): are the Pinpoint's own speeds as good as the counted ones? | Auto33541, TeleOp33541 |
+| [`setFixes(fixes)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShooterLog.java#L78) | Localizer.getFixes() (22 Dec 2026), before log(): how much of x and y the pods didn't count (in, odometry frame). | Auto33541, TeleOp33541 |
+| [`setCamera(camera)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShooterLog.java#L83) | Localizer.getCamera() (23 Dec 2026), before log(). | Auto33541, TeleOp33541 |
+| [`setMatch(gateOpen, cell, fieldPose, light)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShooterLog.java#L91) | The gate, the hive cell it aims at, the place on the field {x, y (in), heading (rad)} (null = not known) and the light (24 Dec 2026), before log(). | Auto33541, TeleOp33541 |
+| [`setHive(up, tips)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShooterLog.java#L101) | Our hive (HiveTips, 26 Dec 2026), before log(): the cell that is up and how often it tipped. | Auto33541, TeleOp33541 |
+| [`setBalls(reading, balls)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShooterLog.java#L110) | BallSensor.getReading() (null = not reading: 0s) and how many balls are in the robot (22 Dec 2026), before log(). | Auto33541, TeleOp33541 |
+| [`setSupply(rpm, power, intakePower)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShooterLog.java#L116) | Supply motor speed and power (22 Dec 2026), and the intake's power (23 Dec), before log(). | Auto33541, TeleOp33541 |
+| [`latest(dir)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShooterLog.java#L189) | Newest 33541_shooter_*.csv in dir, or null. | ShooterCalibrate33541 |
 
 Also: `setExtra`, `log`, `close`, `isOk`, `getFile`, `getLines`
 
@@ -1669,62 +1794,75 @@ Also: `clear`, `comma`, `toString`
 
 #### OdometryStore
 
-Saved odometry setup on the Robot Controller (FIRST/settings/33541_odometry.txt): which way the two pods on the goBILDA Pinpoint count and where they sit, how many counts a mm is and the gyro's scale. [tuning/OdometryStore.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/OdometryStore.java), 104 lines.
+Saved odometry setup on the Robot Controller (FIRST/settings/33541_odometry.txt): which way the two pods on the goBILDA Pinpoint count and where they sit, how many counts a mm is and the gyro's scale. [tuning/OdometryStore.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/OdometryStore.java), 100 lines.
 
+Uses: [`SafeFile`](#safefile)  
 Used by: [`AutoCalibrate33541`](#autocalibrate33541), [`CalibrationStore`](#calibrationstore), [`Localizer`](#localizer), [`OdometrySetup33541`](#odometrysetup33541), [`PitCheck33541`](#pitcheck33541)
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`load()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/OdometryStore.java#L46) | Loads the saved setup into RobotConstants. | AutoCalibrate33541, CalibrationStore, Localizer, OdometrySetup33541, PitCheck33541 |
-| [`save()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/OdometryStore.java#L86) | The pods were measured. | CalibrationStore, OdometrySetup33541 |
+| [`load()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/OdometryStore.java#L43) | Loads the saved setup into RobotConstants. | AutoCalibrate33541, CalibrationStore, Localizer, OdometrySetup33541, PitCheck33541 |
+| [`save()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/OdometryStore.java#L83) | The pods were measured. | CalibrationStore, OdometrySetup33541 |
 
 Also: `file`
 
+#### SafeFile
+
+The robot's own settings files (FIRST/settings/33541_*.txt), never half written. [tuning/SafeFile.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/SafeFile.java), 59 lines.
+
+Used by: [`AutoAdjust`](#autoadjust), [`AutoStore`](#autostore), [`CalibrationStore`](#calibrationstore), [`CameraStore`](#camerastore), [`DistanceSpeed`](#distancespeed), [`DrivingSpeed`](#drivingspeed), [`OdometryStore`](#odometrystore), [`ShooterGainStore`](#shootergainstore), [`ShotWindow`](#shotwindow)
+
+| Function | What it does | Called from |
+|---|---|---|
+| [`settings(name)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/SafeFile.java#L29) | One of the settings files. | AutoAdjust, AutoStore, CalibrationStore, CameraStore, DistanceSpeed, DrivingSpeed … |
+| [`write(file, text)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/SafeFile.java#L32) | The file is this text from now on, or, if that fails, what it was before. | AutoAdjust, AutoStore, CalibrationStore, CameraStore, DistanceSpeed, DrivingSpeed … |
+| [`read(file)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/SafeFile.java#L50) | Its text. | AutoAdjust, CalibrationStore, CameraStore, DistanceSpeed, DrivingSpeed, OdometryStore … |
+
 #### ShooterGainStore
 
-Saved shooter settings on the Robot Controller (FIRST/settings/33541_shooter_pidf.txt): flywheel model, PIDF gains, A / Y speeds, start boost, burst gap and the per-pollen trims. [tuning/ShooterGainStore.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShooterGainStore.java), 97 lines.
+Saved shooter settings on the Robot Controller (FIRST/settings/33541_shooter_pidf.txt): flywheel model, PIDF gains, A / Y speeds, start boost, burst gap and the per-pollen trims. [tuning/ShooterGainStore.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShooterGainStore.java), 91 lines.
 
+Uses: [`SafeFile`](#safefile)  
 Used by: [`BurstController`](#burstcontroller), [`CalibrationStore`](#calibrationstore), [`Shooter`](#shooter), [`ShooterCalibrate33541`](#shootercalibrate33541), [`ShooterCalibrator`](#shootercalibrator), [`TeleOp33541`](#teleop33541)
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`load()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShooterGainStore.java#L33) | Loads saved values into RobotConstants. | CalibrationStore, Shooter, ShooterCalibrate33541, TeleOp33541 |
+| [`load()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/ShooterGainStore.java#L30) | Loads saved values into RobotConstants. | CalibrationStore, Shooter, ShooterCalibrate33541, TeleOp33541 |
 
 Also: `file`, `save`
 
 #### CameraStore
 
-The camera's own error, as learned with the robot's back on the wall at INIT (FieldFix), on the Robot Controller [tuning/CameraStore.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/CameraStore.java), 73 lines.
+The camera's own error, as learned with the robot's back on the wall at INIT (FieldFix), on the Robot Controller [tuning/CameraStore.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/CameraStore.java), 69 lines.
 
-Uses: [`FieldFix`](#fieldfix)  
+Uses: [`FieldFix`](#fieldfix), [`SafeFile`](#safefile)  
 Used by: [`Localizer`](#localizer)
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`saveLearned()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/CameraStore.java#L38) | Saves what was learned since the last call, if anything was. | Localizer |
-| [`read(text)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/CameraStore.java#L53) | All three numbers, and possible ones, or none of them. | itself |
+| [`saveLearned()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/CameraStore.java#L34) | Saves what was learned since the last call, if anything was. | Localizer |
+| [`read(text)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/tuning/CameraStore.java#L49) | All three numbers, and possible ones, or none of them. | itself |
 
 Also: `file`, `load`, `text`
 
 #### CalibrationStore
 
-What "33541 [calib/CalibrationStore.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/calib/CalibrationStore.java), 222 lines.
+What "33541 [calib/CalibrationStore.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/calib/CalibrationStore.java), 207 lines.
 
-Uses: [`AutoAdjust`](#autoadjust), [`FlywheelModel`](#flywheelmodel), [`Item`](#item), [`OdometryStore`](#odometrystore), [`ShooterGainStore`](#shootergainstore)  
+Uses: [`AutoAdjust`](#autoadjust), [`FlywheelModel`](#flywheelmodel), [`Item`](#item), [`OdometryStore`](#odometrystore), [`SafeFile`](#safefile), [`ShooterGainStore`](#shootergainstore)  
 Used by: [`AutoCalibrate33541`](#autocalibrate33541), [`Calibration`](#calibration), [`ColorSensorTest33541`](#colorsensortest33541), [`ComputerDrive33541`](#computerdrive33541), [`OdometrySetup33541`](#odometrysetup33541), [`PitCheck33541`](#pitcheck33541), [`Robot`](#robot)
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`load()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/calib/CalibrationStore.java#L47) | At INIT, before any part of the robot is made: the measured numbers, else those of RobotConstants.java. | AutoCalibrate33541, ColorSensorTest33541, ComputerDrive33541, OdometrySetup33541, PitCheck33541, Robot … |
-| [`save(chosen, directionsSure)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/calib/CalibrationStore.java#L78) | Uses these numbers from now on and saves them. what happened, for the Driver Station | Calibration |
-| [`now(items)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/calib/CalibrationStore.java#L103) | What these numbers are now, one a line. | itself |
-| [`keep(items, setUp)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/calib/CalibrationStore.java#L117) | Writes the files these numbers live in. | itself |
-| [`undo()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/calib/CalibrationStore.java#L144) | The numbers the last save() changed back to before it; a second time: the calibration's again. | Calibration |
-| [`read(name)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/calib/CalibrationStore.java#L197) | "" = there is none. | itself |
-| [`write(name, text)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/calib/CalibrationStore.java#L203) | Written beside it first: a power cut in the middle leaves the old file. | itself |
-| [`describe()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/calib/CalibrationStore.java#L215) | For the Driver Station: numbers of RobotConstants.java that a calibration replaces, and those changed there since. | AutoCalibrate33541 |
+| [`load()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/calib/CalibrationStore.java#L43) | At INIT, before any part of the robot is made: the measured numbers, else those of RobotConstants.java. | AutoCalibrate33541, ColorSensorTest33541, ComputerDrive33541, OdometrySetup33541, PitCheck33541, Robot … |
+| [`save(chosen, directionsSure)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/calib/CalibrationStore.java#L74) | Uses these numbers from now on and saves them. what happened, for the Driver Station | Calibration |
+| [`now(items)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/calib/CalibrationStore.java#L99) | What these numbers are now, one a line. | itself |
+| [`keep(items, setUp)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/calib/CalibrationStore.java#L113) | Writes the files these numbers live in. | itself |
+| [`undo()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/calib/CalibrationStore.java#L140) | The numbers the last save() changed back to before it; a second time: the calibration's again. | Calibration |
+| [`read(name)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/calib/CalibrationStore.java#L193) | "" = there is none. | itself |
+| [`describe()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/calib/CalibrationStore.java#L200) | For the Driver Station: numbers of RobotConstants.java that a calibration replaces, and those changed there since. | AutoCalibrate33541 |
 
-Also: `file`, `has`, `canUndo`
+Also: `file`, `has`, `canUndo`, `write`
 
 ### Shared by all
 
@@ -1752,7 +1890,7 @@ Also: `stopAll`, `getRestVoltage`
 
 #### RobotConstants
 
-FTC 33541 - every hardware name and tuning number lives here. [RobotConstants.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/RobotConstants.java), 1028 lines.
+FTC 33541 - every hardware name and tuning number lives here. [RobotConstants.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/RobotConstants.java), 1096 lines.
 
 
 ### Old Shooter Bot

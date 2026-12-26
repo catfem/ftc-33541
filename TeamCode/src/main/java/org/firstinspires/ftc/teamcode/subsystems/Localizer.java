@@ -52,7 +52,7 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *    FTC field coordinates, centre = 0, inches). Until they were seen it IS the odometry frame.
  *    The camera is trusted for the place, also of the start; the heading is the gyro's (one picture's heading is off by up to 5 deg).
  *  - driver frame: forward = the way the robot faced at the start or at the last "forward here"
- *    (gamepad 1 back). Field-centric driving uses this one.
+ *    (gamepad 2 left trigger + back). Field-centric driving uses this one.
  *
  * Limelight (optional): it sees the AprilTags under the hive's raised cell. The Limelight's own field position is NOT used:
  * it needs a map with every tag in one place, and these move when the hive tips. HiveTags works out from their height
@@ -62,10 +62,10 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  */
 public class Localizer {
 
-    private final PinpointReader pinpoint;               // null: none, or it didn't answer at init
+    private final GoBildaPinpointDriver pp;              // null: none in the configuration
     private final String pinpointName;
-    /** Configured but nothing answered on its I2C bus at init: not touched again this run. */
-    private final String pinpointSilent;
+    private PinpointReader pinpoint = null;              // null: none, or nothing has answered on its I2C bus yet (askAgain)
+    private double askedT;
     private final Limelight3A limelight;
     private final CameraRest cameraRest;
     private final ElapsedTime clock = new ElapsedTime();
@@ -101,6 +101,7 @@ public class Localizer {
     private final FieldFix fix = new FieldFix();
     private final HiveTags tags = new HiveTags();
     private double fixT = -9, tagsT = -9;                // the last picture that counted, and the last one with tags
+    private int pictures = 0;                            // with hive tags in them
     private double wallButtonT = -1;
     private double[] camera = {Double.NaN, Double.NaN, Double.NaN, Double.NaN, 0};
     private boolean everDriven = false;
@@ -122,29 +123,9 @@ public class Localizer {
         setUp = OdometryStore.load();
         pods = new PodDirections(OdometryStore.checked);
 
-        // A configured I2C device that doesn't answer is checked ONCE here and then left alone:
-        // reading a silent device over and over hung the Control Hub (19 Dec 13:22 hub time).
-        GoBildaPinpointDriver pp = findPinpoint(hw);
-        String silent = null;
-        if (pp != null && !pinpointAnswers(pp)) {
-            silent = "'" + nameOf(hw, pp) + "' (" + pp.getConnectionInfo() + ")";
-            pp = null;
-        }
-        pinpointSilent = silent;
-        if (pp != null) {
-            try {
-                pp.update();                  // it went on counting since Auto
-                if (pp.getDeviceStatus() == GoBildaPinpointDriver.DeviceStatus.READY) carried = CarriedPose.take(new double[]{
-                        pp.getPosX(DistanceUnit.INCH), pp.getPosY(DistanceUnit.INCH), pp.getHeading(UnnormalizedAngleUnit.RADIANS)}, System.nanoTime());
-                configure(pp, ODO_FORWARD_SIGN, ODO_SIDEWAYS_SIGN, ODO_FORWARD_LEFT_MM, ODO_SIDEWAYS_AHEAD_MM);
-                pp.resetPosAndIMU();          // robot still for ~0.25 s at init: the gyro calibrates
-            } catch (RuntimeException e) {
-                pp = null;
-            }
-        }
-        GoBildaPinpointDriver found = pp;
-        pinpoint = pp != null ? new PinpointReader(into -> ask(found, into), clock::seconds) : null;
+        pp = findPinpoint(hw);
         pinpointName = pp != null ? nameOf(hw, pp) : "";
+        if (pp != null) setUpPinpoint();
 
         Limelight3A ll = hw.tryGet(Limelight3A.class, LIMELIGHT_NAME);
         if (ll != null) {
@@ -159,6 +140,42 @@ public class Localizer {
         cameraRest = ll != null ? CameraRest.of(ll) : null;
         if (ll != null) CameraStore.load();
         if (ll != null) cameraRest.wake(() -> limelight.pipelineSwitch(LIMELIGHT_PIPELINE));     // no OpMode: it rested
+    }
+
+    /**
+     * Before START, every loop, while the robot stands still: a Pinpoint that didn't answer at INIT is asked again about once a second. Never
+     * more often: reading a silent device over and over hung the Control Hub (19 Dec 13:22 hub time).
+     * @return it answered now
+     */
+    public boolean askAgain() { return pp != null && pinpoint == null && clock.seconds() - askedT >= 1 && setUpPinpoint(); }
+
+    /** So many reads (10 ms apart) for where Auto ended, if they come back empty. */
+    private static final int CARRIED_READS = 5;
+
+    /** Asks the Pinpoint once; if it answers, (0, 0, 0) is where the robot stands now. */
+    private boolean setUpPinpoint() {
+        askedT = clock.seconds();
+        if (!pinpointAnswers(pp)) return false;
+        try {
+            // It went on counting since Auto, and the reset below ends that: one read that came back empty must not lose it.
+            for (int i = 0; i < CARRIED_READS; i++) {
+                if (i > 0) Thread.sleep(10);
+                pp.update();
+                if (pp.getDeviceStatus() != GoBildaPinpointDriver.DeviceStatus.READY) continue;
+                carried = CarriedPose.take(new double[]{
+                        pp.getPosX(DistanceUnit.INCH), pp.getPosY(DistanceUnit.INCH), pp.getHeading(UnnormalizedAngleUnit.RADIANS)}, System.nanoTime());
+                break;
+            }
+            configure(pp, ODO_FORWARD_SIGN, ODO_SIDEWAYS_SIGN, ODO_FORWARD_LEFT_MM, ODO_SIDEWAYS_AHEAD_MM);
+            pp.resetPosAndIMU();          // robot still for ~0.25 s at init: the gyro calibrates
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();                 // STOP
+            return false;
+        } catch (RuntimeException e) {
+            return false;
+        }
+        pinpoint = new PinpointReader(into -> ask(pp, into), clock::seconds);
+        return true;
     }
 
     /** One read of the Pinpoint, in the reader's thread. */
@@ -222,7 +239,7 @@ public class Localizer {
     /** The flower arms are down in front of the robot (they reach a wall before its front does). */
     public void setArmsDown(boolean down) { armsDown = down; }
 
-    /** The driver says: the robot stands flat against a wall now (gamepad 1, left stick held down). */
+    /** The driver says: the robot stands flat against a wall now (gamepad 2, left trigger and left stick held down). */
     public void sayAtWall() { sayWall = true; }
     /** ... and it was used this many times. */
     public int getWallsSaid() { return wallsSaid; }
@@ -356,6 +373,7 @@ public class Localizer {
             tags.add(f.getFiducialId(), p.z, -p.x, -p.y);
         }
         tags.solve();
+        if (tags.getSeen() > 0) pictures++;
         if (tags.getSeen() == 0 || !hasOdometry()) return;
         tagsT = now;
         if (Math.hypot(vx, vy) > LL_MAX_SPEED_IPS || Math.abs(omega) > LL_MAX_TURN_RADPS) return;
@@ -400,6 +418,9 @@ public class Localizer {
     /** The camera sees the robot somewhere else than its start spot: {x, y, heading}, or null. */
     public double[] getElsewhere() { return fix.getElsewhere(); }
     public boolean hasCamera() { return limelight != null; }
+    /** Pictures with hive tags so far, and which cell of this hive is up in the newest one (HiveTags.getUp). For HiveTips. */
+    public int getPictures() { return pictures; }
+    public int getHiveUp(boolean blue) { return tags.getUp(blue); }
 
     /** The camera confirms where the robot is now: a sure picture just now, at the same place (LL_AGREE_*). */
     public boolean isCameraSure() { return limelight != null && confirms(fix, clock.seconds() - fixT); }
@@ -519,8 +540,8 @@ public class Localizer {
 
     public String describe() {
         String odo;
-        if (pinpointSilent != null)
-            odo = "NO POSITION: Pinpoint " + pinpointSilent + " does NOT ANSWER - check its plug and that the configuration has the hub and I2C bus it is plugged into";
+        if (pp != null && pinpoint == null)
+            odo = "NO POSITION: Pinpoint '" + pinpointName + "' (" + pp.getConnectionInfo() + ") does NOT ANSWER - check its plug and that the configuration has the hub and I2C bus it is plugged into";
         else if (pinpoint == null)
             odo = "NO POSITION: no goBILDA Pinpoint in the configuration (pods can't be read from an I2C port without one)";
         else if (!setUp)

@@ -1,12 +1,10 @@
 package org.firstinspires.ftc.teamcode.tuning;
 
-import com.qualcomm.robotcore.util.ReadWriteFile;
-
-import org.firstinspires.ftc.robotcore.internal.system.AppUtil;
 import org.firstinspires.ftc.teamcode.RobotConstants;
 import org.firstinspires.ftc.teamcode.subsystems.SimShotDatabase;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -118,7 +116,11 @@ public class ShotWindow {
     private double fitLo, fitHi;
     /** Per-pollen shift (rpm added to a pollen's speed before judging it), pollen 2 = 0. */
     private final double[] fitShift = new double[4];
-    private static final double SHIFT_PRIOR = 100;       // rpm: how far a shift may go on thin data
+    /**
+     * How far a shift may go on thin data (rpm). It was 100 until 25 Dec 2026: each pollen's own shift comes from a quarter of the reports, and
+     * followed chance. The real reports fit 0 to 100 alike; on pretend robots 50 gets about 1 more pollen of 100 in.
+     */
+    private static final double SHIFT_PRIOR = 50;
     /** Share of pollen k that falls short whatever its speed. */
     private final double[] fitShort = new double[4];
     private static final double[] SHORT = {0, 0.1, 0.2, 0.3, 0.4};
@@ -360,7 +362,7 @@ public class ShotWindow {
 
         int width = (int) Math.round(SimShotDatabase.WALL_WINDOW_RPM / U), widthStep = (int) Math.max(1, Math.round(0.8 * SHOT_WIDTH_SURE_RPM / U));
         int falls = (int) Math.round(SHOT_FALLS_BACK_RPM / U);
-        int shiftStep = 3, shifts = (int) (2.5 * SHIFT_PRIOR / U / shiftStep);
+        int shiftStep = 2, shifts = (int) (2.5 * SHIFT_PRIOR / U / shiftStep);
         int first = minIn - width - 3 * widthStep, last = maxIn + 3 * widthStep;
         int from = first - shifts * shiftStep, n = last + width + 3 * widthStep + shifts * shiftStep - from + 1;
         double[][][] low = new double[4][SOFT.length][n], high = new double[4][SOFT.length][n];
@@ -633,7 +635,7 @@ public class ShotWindow {
     public static File simLoadFile = null;
 
     private static File file() {
-        return AppUtil.getInstance().getSettingsFile(fileName());
+        return SafeFile.settings(fileName());
     }
 
     public void load() {
@@ -644,7 +646,7 @@ public class ShotWindow {
             List<Obs> read = new ArrayList<>();
             int offn = -1;
             boolean sawOff = false;
-            for (String line : (simLoadFile != null ? readPlain(f) : ReadWriteFile.readFile(f)).split("\n")) {
+            for (String line : SafeFile.read(f).split("\n")) {
                 String[] p = line.trim().split("\\s+");
                 try {
                     if (p.length >= 4 && p.length <= 6 && p[0].equals("obs")) {
@@ -663,14 +665,16 @@ public class ShotWindow {
                     // skip a broken line
                 }
             }
-            shapeN = offn >= 0 ? offn : sawOff ? 10 : 0;   // old file without "offn": settled
-            if (!read.isEmpty()) {
-                obs.clear();
-                obs.addAll(read);
+            if (read.isEmpty()) {                        // empty or broken (switched off while it was written, until 25 Dec 2026): as if there were none
+                start();
+                return;
             }
+            shapeN = offn >= 0 ? offn : sawOff ? 10 : 0;   // old file without "offn": settled
+            obs.clear();
+            obs.addAll(read);
             fitTag = null;
-        } catch (RuntimeException ignored) {
-            // corrupt file: the base stays, no own reports
+        } catch (IOException | RuntimeException e) {
+            start();                                     // not readable: the same
         }
     }
 
@@ -695,7 +699,7 @@ public class ShotWindow {
             + "4298I2*0.61 4301L3*0.61 4302I0*0.59 4305L1*0.59 4289I2*0.59 4307I3*0.59 4216I0*0.90 4248L1*0.90 4093I2*0.90 4107L3*0.90 ";
     static final String START_BUILD = "dec25b";
 
-    /** This build has no file yet: the corrected reports are its first ones. */
+    /** This build has no file yet, or an empty one: the corrected reports are its first ones. */
     void start() {
         if (!START_BUILD.equals(RobotConstants.SHOT_WINDOW_BUILD)) return;
         obs.clear();
@@ -711,17 +715,6 @@ public class ShotWindow {
         return new Obs("A", s == 'I' ? IN : s == 'L' ? LOW : HIGH, Double.parseDouble(t.substring(0, n - 2)), t.charAt(n - 1) - '0', Double.parseDouble(t.substring(n + 1)));
     }
 
-    /** Plain java.io read (the PC simulation has no Android time library for ReadWriteFile). */
-    private static String readPlain(File f) {
-        StringBuilder sb = new StringBuilder();
-        try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(f))) {
-            for (String line; (line = r.readLine()) != null; ) sb.append(line).append('\n');
-        } catch (java.io.IOException e) {
-            return "";
-        }
-        return sb.toString();
-    }
-
     public void save() {
         if (!ShooterGainStore.persist) return;
         try {
@@ -732,9 +725,9 @@ public class ShotWindow {
                 sb.append(String.format(Locale.US, "obs %s %s %.0f %d %.3f\n", o.tag,
                         o.status == IN ? "IN" : o.status == LOW ? "LOW" : "HIGH", o.rpm, o.pos, o.counts));
             }
-            ReadWriteFile.writeFile(file(), sb.toString());
-        } catch (RuntimeException ignored) {
-            // can't save: keep going
+            SafeFile.write(file(), sb.toString());
+        } catch (IOException | RuntimeException ignored) {
+            // can't save: keep going, the old file stays
         }
     }
 }

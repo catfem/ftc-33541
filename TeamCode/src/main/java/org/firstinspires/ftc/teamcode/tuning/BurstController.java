@@ -63,7 +63,7 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * learned). While the robot drives, the pollen still to come follow it (followSpot). No spot, the Y speed, or no window yet:
  * the wall's aims.
  *
- * GAMEPAD 1 DPAD UP / DOWN: the target's change from the A / Y speed goes onto every pollen's aim.
+ * GAMEPAD 2 LEFT TRIGGER + DPAD UP / DOWN: the target's change from the A / Y speed goes onto every pollen's aim.
  *
  * AUTO ADJUST (AutoAdjust, 23 Dec 2026): how much speed a pollen takes, how hard the flywheel's motor pushes and how much
  * longer a pollen must wait that leaves too slow are measured in every burst and used at once.
@@ -118,7 +118,7 @@ public class BurstController {
     private ShotWindow.Plan plan = null;
     private String planTag = "A";
     /**
-     * A or Y: the shooter button that picked the speed (gamepad 1 A / Y) = the scoring window the
+     * A or Y: the shooter button that picked the speed (gamepad 2 left trigger + A / Y) = the scoring window the
      * bursts plan from and the reports teach. Kept through dpad +/- changes. null = from the
      * target (Y only at exactly SHOOTER_FAR_RPM), as in Auto and the Shooter Test.
      */
@@ -188,7 +188,7 @@ public class BurstController {
     private int lastBurstHits = 0;
 
     // ---- the last finished burst (what a report is about)
-    private int bursts = 0, learnedBurst = -1, scoredBurst = -1;
+    private int bursts = 0, shot = 0, learnedBurst = -1, scoredBurst = -1, learnedReports = 0;
     private double[] lastExits = nan(), lastGapMs = nan();
     private double lastTarget = 0;
     /** How many pollen it counted. */
@@ -248,7 +248,7 @@ public class BurstController {
 
     // ---- score + status
     private int lastIn = -1, lastReported = 0, perfectStreak = 0, bestStreak = 0;
-    private String lastAction = "Spin up (A), hold right trigger: a burst";
+    private String lastAction = "Hold right trigger: a burst";
     /** IN per burst the battery costs now (full power can't reach the best start speed). */
     private double batteryCostIn = 0;
     /** Warn the driver from this much. */
@@ -379,7 +379,7 @@ public class BurstController {
         return followsDistance() ? distance.rpm(range, bearing) + driveRpm + driving.rpm(range, drivesTo, drivesLeft) : 0;
     }
 
-    /** Gamepad 1 dpad up / down: how much the driver moved the target from the A / Y speed (rpm). */
+    /** Gamepad 2 left trigger + dpad up / down: how much the driver moved the target from the A / Y speed (rpm). */
     private double driverRpm(double target) {
         return target <= 0 ? 0 : target - (tagFor(target).equals("Y") ? SHOOTER_FAR_RPM : SHOOTER_NEAR_RPM);
     }
@@ -1038,6 +1038,7 @@ public class BurstController {
             return;
         }
         bursts++;
+        shot += got;
         lastExits = exits.clone();
         lastAims = aims.clone();
         lastWaitMs = waitMs.clone();
@@ -1062,7 +1063,8 @@ public class BurstController {
         lastMoved = burstMoved;
         lastLeftAt = leftAt.clone();
         lastTag = planTag;                                   // planTag is fixed while a burst runs
-        lastAction = got + " pollen in " + getLastBurstInfo() + (got < N ? " - not all 4: nothing adjusted or learned" : " - report them on gamepad 2 (RB = submit)");
+        if (got == N) keepAdjust();
+        lastAction = got + " pollen in " + getLastBurstInfo() + (got < N ? " - not all 4: nothing adjusted or learned" : " - report them on gamepad 2 (all 4 in: only RB)");
     }
 
     // ================================================================ gamepad 2 report = learning
@@ -1120,10 +1122,12 @@ public class BurstController {
                 ? "no position, so nobody knows where that burst was shot from"
                 : String.format(Locale.US, "the position says %.0f in, %+.0f deg, and nothing goes in from there", lastRange, lastBearing);
         if (why != null) {
+            if (again) learnedReports--;
             learnedBurst = -1;
             lastAction = String.format(Locale.US, "Report %d/%d IN counted, NOT learned: %s", in, reported, why);
             return;
         }
+        if (!again) learnedReports++;
         learnedBurst = bursts;
         steps.addLast(new Step(bursts, tag, codes.clone(), lastAdjustBefore));
         if (steps.size() > STEPS_BACK) steps.pollFirst();
@@ -1169,6 +1173,13 @@ public class BurstController {
     /** From this share on (DistanceSpeed.wallShare) a burst was shot at the wall itself: only the window learns. */
     private static final double SAME_AS_WALL = 0.9;
 
+    /** What the shooter adjusted by itself is still there after the robot was switched off. */
+    private void keepAdjust() {
+        if (!AUTO_ADJUST || !ShooterGainStore.persist) return;
+        final String text = adjust.text();                   // now: the loop goes on changing it
+        inBackground(() -> AutoAdjust.save(text));
+    }
+
     /** The learners as they were before this report. */
     private void goBack(Step step) {
         teach(step.tag, () -> {
@@ -1196,6 +1207,7 @@ public class BurstController {
         Step step = steps.pollLast();
         if (step == null) {                                  // no report: what the last burst adjusted by itself
             adjust.back(lastAdjustBefore);
+            keepAdjust();
             lastAction = "No learned report to undo" + (bursts > 0 ? ": auto adjust as it was before the last burst" : "");
             return;
         }
@@ -1205,13 +1217,15 @@ public class BurstController {
         learnedBurst = -1;
         adjust.back(step.adjust);
         lastAdjustBefore = step.adjust;
+        keepAdjust();
+        learnedReports--;
         goBack(step);
         lastAction = String.format(Locale.US, "UNDONE: everything as it was before burst %d (%s)", step.burst,
                 steps.isEmpty() ? "nothing more to undo" : "again = before burst " + steps.peekLast().burst);
         tell = null;
     }
 
-    /** Gamepad 1 A (far = false) or Y (far = true) was pressed: plan from and learn into that window. */
+    /** Gamepad 2 left trigger + A (far = false) or Y (far = true) was pressed: plan from and learn into that window. */
     public void setPreset(boolean far) {
         preset = far ? "Y" : "A";
     }
@@ -1320,6 +1334,14 @@ public class BurstController {
     public AutoAdjust getAdjust() { return adjust; }
 
     public int getBurstsDone() { return bursts; }
+    /** Pollen that have left in the burst that still runs; 0 = none runs. It counts as finished only once the last hit is sure. */
+    public int getLiveCount() { return burstActive ? Math.min(hits, N) : 0; }
+    /** Pollen shot in this run, those of a running burst too. */
+    public int getShot() { return shot + getLiveCount(); }
+    /** Pollen counted in the last burst. */
+    public int getLastCounted() { return bursts > 0 ? lastCounted : 0; }
+    /** How many of this run's bursts have taught something: reported, and not undone. */
+    public int getLearnedReports() { return learnedReports; }
     /** Burst number for the log while its supply is still running, else 0. */
     public int getLogBurst() { return liveBurstNo; }
     /** RPM right before the last pollen hit (its exit speed). */

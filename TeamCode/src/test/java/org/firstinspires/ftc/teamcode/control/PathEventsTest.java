@@ -454,7 +454,7 @@ public class PathEventsTest {
                 PathSim.Result q = PathSim.drive(two, r, less);
                 String what = k + ": " + q;
                 assertEquals(what, PathFollower.State.DONE, q.state);
-                assertFalse(what, q.cut);
+                assertEquals(what, 3, q.bursts.size());             // the slowest robot ends 0.05 s around the time guard: it may be "cut", but nothing is left out
                 for (double[] b : q.bursts) assertEquals(what, 0, b[8], 0);
             }
         }

@@ -1,18 +1,26 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
+import com.qualcomm.robotcore.hardware.Gamepad;
+
 import org.firstinspires.ftc.teamcode.RobotConstants;
 import org.firstinspires.ftc.teamcode.control.FlywheelModel;
 import org.firstinspires.ftc.teamcode.tuning.BallReport;
 import org.firstinspires.ftc.teamcode.tuning.BurstController;
+import org.firstinspires.ftc.teamcode.tuning.SafeFile;
 import org.firstinspires.ftc.teamcode.tuning.ShooterGainStore;
 import org.firstinspires.ftc.teamcode.tuning.ShotWindow;
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 import java.io.File;
 import java.io.PrintWriter;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 
 import static org.firstinspires.ftc.teamcode.tuning.ShotWindow.HIGH;
 import static org.firstinspires.ftc.teamcode.tuning.ShotWindow.IN;
@@ -23,6 +31,7 @@ public class DistanceSpeedTest {
     private static final double WALL = SimShotDatabase.WALL_RANGE_IN;
     private boolean persist;
     private double now;
+    @Rule public final TemporaryFolder folder = new TemporaryFolder();
 
     @Before public void aWindowLearnedAtTheWall() throws Exception {
         persist = ShooterGainStore.persist;
@@ -67,7 +76,7 @@ public class DistanceSpeedTest {
         assertEquals(0, d.rpm(77, 86), 0);               // 23 Dec: INIT in the middle of the field, +294 rpm for 9 bursts
         assertEquals(0, d.rpm(40, 120), 0);              // behind the cell: nothing to follow
         assertEquals(0, d.narrower(WALL, 0), 3);
-        assertTrue(d.narrower(34, 0) < -30);             // straight on and close the opening looks taller
+        for (double r = 26; r < 46; r += 2) assertEquals(0, d.narrower(r, 5), 0);   // the table says wider here, the team's reports don't
         assertTrue(d.narrower(26, 60) > 60);             // from the side its roof comes down: close in that cuts the window
         assertEquals(0, d.rpm(Double.NaN, 0), 0);
     }
@@ -309,6 +318,222 @@ public class DistanceSpeedTest {
         }
     }
 
+    /** One loop with the right bumper down and one with it up again. */
+    private static String rightBumper(BallReport r, Gamepad g, BurstController b) {
+        g.right_bumper = true;
+        String said = r.update(g, b);
+        g.right_bumper = false;
+        r.update(g, b);
+        return said;
+    }
+
+    /** Team, 25 Dec 2026: "make it consistent learning". The most common report is one press, and it never replaces another one. */
+    @Test public void theRightBumperAloneSaysAllFourIn() {
+        now = 100;
+        BurstController b = new BurstController();
+        b.setPreset(false);
+        BallReport r = new BallReport();
+        Gamepad g = new Gamepad();
+        r.update(g, b);
+        assertNull("no burst yet", rightBumper(r, g, b));
+
+        shoot(b, WALL, 0, false);
+        r.update(g, b);
+        String before = learned(b);
+        assertEquals("REPORT_burst1_IN/IN/IN/IN", rightBumper(r, g, b));
+        String after = learned(b);
+        assertNotEquals(before, after);
+        assertEquals(1, b.getLearnedReports());
+        assertNull("pressed twice", rightBumper(r, g, b));
+        assertEquals(after, learned(b));
+
+        shoot(b, WALL, 0, false);                            // pollen 1 too low, marked one by one
+        r.update(g, b);
+        for (int k = 0; k < 4; k++) {
+            g.x = k == 0;
+            g.a = k > 0;
+            r.update(g, b);
+            g.x = g.a = false;
+            r.update(g, b);
+        }
+        assertEquals("REPORT_burst2_LOW/IN/IN/IN", rightBumper(r, g, b));
+        after = learned(b);
+        assertNull("a second press doesn't make it 4 in", rightBumper(r, g, b));
+        assertEquals(after, learned(b));
+        assertEquals(2, b.getLearnedReports());
+        b.undoReport();
+        assertEquals(1, b.getLearnedReports());
+
+        loaded = 3;
+        shoot(b, WALL, 0, false);
+        r.update(g, b);
+        before = learned(b);
+        assertEquals("only 3 came: written down, not learned", "REPORT_burst3_IN/IN/IN/---", rightBumper(r, g, b));
+        assertEquals(before, learned(b));
+        assertEquals(1, b.getLearnedReports());
+    }
+
+    /** Pressed while the robot still counts (~0.7 s after the last pollen left): that report is for this burst, not for the one before. */
+    @Test public void anEarlyReportIsKeptForItsBurst() {
+        now = 100;
+        BurstController b = new BurstController();
+        b.setPreset(false);
+        BallReport r = new BallReport();
+        Gamepad g = new Gamepad();
+        List<String> said = new ArrayList<>();
+        int[] at = {0};                                      // loops since the 4th left
+        Runnable listen = () -> {
+            String s = r.update(g, b);
+            if (s != null) said.add(s);
+        };
+        shoot(b, WALL, 0, false);                            // no report for this one
+        listen.run();
+
+        eachLoop = () -> {                                   // only RB
+            if (b.getLiveCount() == 4) at[0]++;
+            g.right_bumper = at[0] == 2;
+            listen.run();
+        };
+        shoot(b, WALL, 0, false);
+        assertTrue("pressed before the burst was over", at[0] > 2);
+        assertEquals(Collections.singletonList("REPORT_burst2_IN/IN/IN/IN"), said);
+        assertEquals(1, b.getLearnedReports());
+
+        said.clear();
+        at[0] = 0;
+        eachLoop = () -> {                                   // low, in, in, in, RB: one press every second loop
+            if (b.getLiveCount() == 4 || at[0] > 0) at[0]++;
+            g.x = at[0] == 2;
+            g.a = at[0] == 4 || at[0] == 6 || at[0] == 8;
+            g.right_bumper = at[0] == 10;
+            listen.run();
+        };
+        shoot(b, WALL, 0, false);
+        while (at[0] < 12) eachLoop.run();
+        assertEquals(Collections.singletonList("REPORT_burst3_LOW/IN/IN/IN"), said);
+        assertEquals(2, b.getLearnedReports());
+
+        said.clear();
+        at[0] = 0;
+        String before = learned(b);
+        eachLoop = () -> {                                   // RB, and taken back at once: nothing of the burst before is undone
+            if (b.getLiveCount() == 4) at[0]++;
+            g.right_bumper = at[0] == 2;
+            g.share = at[0] == 4;
+            listen.run();
+        };
+        shoot(b, WALL, 0, false);
+        eachLoop = null;
+        assertTrue(said.isEmpty());
+        assertEquals(before, learned(b));
+        assertEquals(2, b.getLearnedReports());
+    }
+
+    /** The same with 1 to 3 pollen: RB and the marks are for the burst that is still being counted, not for the 4 before it that nobody reported. */
+    @Test public void anEarlyReportOfAShortBurstIsKeptToo() {
+        for (int pollen = 1; pollen < 4; pollen++) {
+            for (int marks = 0; marks <= pollen; marks += pollen) {
+                now = 100;
+                BurstController b = new BurstController();
+                b.setPreset(false);
+                BallReport r = new BallReport();
+                Gamepad g = new Gamepad();
+                List<String> said = new ArrayList<>();
+                loaded = 4;
+                shoot(b, WALL, 0, false);                    // two of them too low, but no report
+                r.update(g, b);
+                String before = learned(b);
+
+                loaded = pollen;
+                int[] at = {0};                              // loops since the last one left
+                int last = marks;
+                eachLoop = () -> {
+                    if (b.getLiveCount() == loaded) at[0]++;
+                    int press = at[0] % 2 == 0 ? at[0] / 2 - 2 : -1;
+                    g.x = press >= 0 && press < last;
+                    g.right_bumper = press == last;
+                    String s = r.update(g, b);
+                    if (s != null) said.add(s);
+                };
+                shoot(b, WALL, 0, false);
+                eachLoop = null;
+                String each = marks == 0 ? "IN" : "LOW";
+                assertEquals(Collections.singletonList("REPORT_burst2_" + each + (pollen > 1 ? "/" + each : "/---") + (pollen > 2 ? "/" + each : "/---") + "/---"), said);
+                assertEquals("not a full burst: nothing learned, for the one before neither", before, learned(b));
+                assertEquals(0, b.getLearnedReports());
+                assertEquals("REPORT_burst2_LOW/IN/IN/IN", corrected(r, g, b));
+            }
+        }
+    }
+
+    /** Marks made before the next burst stay with the burst before, also when RB comes during the next one. */
+    @Test public void marksForTheBurstBeforeStayWithIt() {
+        now = 100;
+        BurstController b = new BurstController();
+        b.setPreset(false);
+        BallReport r = new BallReport();
+        Gamepad g = new Gamepad();
+        List<String> said = new ArrayList<>();
+        shoot(b, WALL, 0, false);
+        r.update(g, b);
+        mark(r, g, b, 1);
+        int[] at = {0};
+        eachLoop = () -> {
+            if (b.getLiveCount() == 2) at[0]++;
+            g.right_bumper = at[0] == 2;
+            String s = r.update(g, b);
+            if (s != null) said.add(s);
+        };
+        shoot(b, WALL, 0, false);
+        eachLoop = null;
+        assertEquals(Collections.singletonList("REPORT_burst1_LOW/IN/IN/IN"), said);
+        assertEquals(1, b.getLearnedReports());
+    }
+
+    /** One press each: this many too low, the rest in. */
+    private static void mark(BallReport r, Gamepad g, BurstController b, int low) {
+        for (int k = 0; k < 4; k++) {
+            g.x = k < low;
+            g.a = k >= low;
+            r.update(g, b);
+            g.x = g.a = false;
+            r.update(g, b);
+        }
+    }
+
+    private static String corrected(BallReport r, Gamepad g, BurstController b) {
+        mark(r, g, b, 1);
+        return rightBumper(r, g, b);
+    }
+
+    /** Every full burst saves what the shooter measured, and taking it back saves that too. */
+    @Test public void aFullBurstSavesWhatTheShooterMeasured() throws Exception {
+        File file = new File(folder.getRoot(), "33541_shooter_adjust.txt");
+        SafeFile.folder = folder.getRoot();
+        ShooterGainStore.persist = true;
+        try {
+            now = 100;
+            takes = 420;
+            BurstController b = new BurstController();
+            b.setPreset(false);
+            loaded = 3;
+            shoot(b, WALL, 0, false);
+            assertFalse("not full", file.exists());
+            loaded = 4;
+            shoot(b, WALL, 0, false);
+            String first = SafeFile.read(file);
+            assertTrue(first, first.contains("pollen4="));
+            shoot(b, WALL, 0, false);
+            String second = SafeFile.read(file);
+            assertNotEquals(first, second);
+            b.undoReport();                                  // no report: what the last burst adjusted
+            assertNotEquals(second, SafeFile.read(file));
+        } finally {
+            SafeFile.folder = null;
+            ShooterGainStore.persist = false;
+        }
+    }
+
     /** Gamepad 2 SHARE: one learned report back with every press, with what AutoAdjust took since. */
     @Test public void undoGoesBackStepByStep() {
         BallReport.Status[] low = new BallReport.Status[4];
@@ -494,6 +719,8 @@ public class DistanceSpeedTest {
     /** This many pollen are in the robot; it drives this fast (in/s) away from the hive while it shoots. */
     private int loaded = 4;
     private double drives = 0, takes = 330;
+    /** Runs after every loop of shoot(). */
+    private Runnable eachLoop = null;
 
     private void shoot(BurstController b, double range, double bearing, boolean far) {
         double t0 = now, r = range;
@@ -525,6 +752,7 @@ public class DistanceSpeedTest {
             recent[3] = rpm;
             double p = b.update(now, true, target, Arrays.stream(recent).average().orElse(rpm), power, volts, model, feeding, held);
             power = Double.isNaN(p) ? 0.9 : p;
+            if (eachLoop != null) eachLoop.run();
         }
         assertEquals("the burst finished: " + b.getLastAction() + ", pollen out " + out + ", rpm " + rpm + ", feeding " + feeding, done + 1, b.getBurstsDone());
     }

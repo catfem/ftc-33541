@@ -132,6 +132,7 @@ public final class PathSim {
         ShooterGainStore.persist = !on;
         ShotWindow.simLoadFile = null;
         BurstController.simClock = null;
+        org.firstinspires.ftc.teamcode.tuning.AutoAdjust.forget();           // what another test's shooter had learned moved these times
         if (!on) return;
         if (System.getProperty("window") != null) {                          // -Dwindow=the robot's own reports
             ShotWindow.simLoadFile = new File(System.getProperty("window"));
@@ -444,7 +445,7 @@ public final class PathSim {
     }
 
     /** The field's walls against the robot's 4 corners: {push x, push y (N), turning (Nm), the fastest a corner runs into one (m/s)}. */
-    private static double[] walls(double[] b, double front) {
+    static double[] walls(double[] b, double front) {
         double c = Math.cos(b[2]), s = Math.sin(b[2]), half = FIELD_SIZE_IN / 2 * IN;
         double[] out = new double[4];
         for (int k = 0; k < 4; k++) {

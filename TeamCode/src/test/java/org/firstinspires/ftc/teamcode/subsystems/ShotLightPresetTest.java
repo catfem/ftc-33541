@@ -67,6 +67,14 @@ public class ShotLightPresetTest {
         light.toggleAlliance();                              // blue: the other way round
         light.followRobot(-20);
         assertFalse(cellIsFar());
+        light.nextCell();
+        light.setBlueAlliance(true);                         // it is already: the driver's pick stays
+        light.followRobot(-20);
+        assertTrue(cellIsFar());
+        light.nextCell();
+        light.setBlueAlliance(false);                        // the camera sees only after START that ours is the red hive
+        light.followRobot(-20);
+        assertTrue(cellIsFar());
     }
 
     private boolean cellIsFar() { return light.isFarSide(); }

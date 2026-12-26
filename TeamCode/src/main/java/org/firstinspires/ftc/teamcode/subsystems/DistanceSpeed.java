@@ -1,12 +1,11 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
-import com.qualcomm.robotcore.util.ReadWriteFile;
-
-import org.firstinspires.ftc.robotcore.internal.system.AppUtil;
+import org.firstinspires.ftc.teamcode.tuning.SafeFile;
 import org.firstinspires.ftc.teamcode.tuning.ShooterGainStore;
 import org.firstinspires.ftc.teamcode.tuning.ShotWindow;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -108,12 +107,13 @@ public class DistanceSpeed {
     }
 
     /**
-     * How much farther in than at the wall each edge of that window is (rpm; less than 0: it is wider). The opening is a house
-     * with a sloped roof: from the side it looks narrower and its roof comes down.
+     * How much farther in than at the wall each edge of that window is (rpm). The opening is a house with a sloped roof: from
+     * the side it looks narrower and its roof comes down. Closer in the table says it is wider (50 to 70 rpm each edge at 30 in), but the
+     * team's 199 reported pollen of 24 and 25 Dec don't: "as wide as at the wall" foretells them better (by 3 to 4 in ln). So never less than 0.
      */
     public double narrower(double range, double bearing) {
         double f = inFront(range, bearing);
-        return f <= 0 ? 0 : f * (table(SimShotDatabase.LOWEST, range, bearing) - table(SimShotDatabase.HIGHEST, range, bearing)) / 2;
+        return f <= 0 ? 0 : Math.max(0, f * (table(SimShotDatabase.LOWEST, range, bearing) - table(SimShotDatabase.HIGHEST, range, bearing)) / 2);
     }
 
     private static double inFront(double range, double bearing) {
@@ -294,7 +294,7 @@ public class DistanceSpeed {
             + "31.4,14,0.91:4084I0,4119I1,4124I2,4115H3 44.1,18,0.91:4216I0,4219L1,4203I2,4221I3 41.3,8,0.92:4174I0,4178L1,4173I2,4169I3 "
             + "39.8,3,0.94:4147L0,4158I1,4170I2,4167I3 36.0,8,0.97:4095I0,4125I1,4124I2,4124L3 50.0,9,1.00:4242I0,4274L1,4119I2,4133L3 ";
 
-    /** There is no file yet: the reports so far. */
+    /** There is no file yet, or an empty one: the reports so far. */
     void start() {
         for (String burst : START_REPORTS.trim().split("\\s+")) {
             String[] p = burst.split("[,:]");
@@ -307,27 +307,26 @@ public class DistanceSpeed {
     }
 
     private static File file() {
-        return AppUtil.getInstance().getSettingsFile(FILE_NAME);
+        return SafeFile.settings(FILE_NAME);
     }
 
     public void load() {
         if (!ShooterGainStore.persist) return;
         try {
-            File f = file();
-            if (!f.exists()) start();
-            else for (String line : ReadWriteFile.readFile(f).split("\n")) read(line);
-        } catch (RuntimeException ignored) {
-            // corrupt file: what was read, or the table alone
+            for (String line : SafeFile.read(file()).split("\n")) read(line);
+        } catch (IOException | RuntimeException ignored) {
+            // not readable: as if there were none
         }
+        if (shots.isEmpty()) start();
     }
 
     /** Beside the drive loop: a slow write must not hold it up. */
     public void save() {
         if (!ShooterGainStore.persist) return;
         try {
-            ReadWriteFile.writeFile(file(), text());
-        } catch (RuntimeException ignored) {
-            // can't save: keep going
+            SafeFile.write(file(), text());
+        } catch (IOException | RuntimeException ignored) {
+            // can't save: keep going, the old file stays
         }
     }
 }

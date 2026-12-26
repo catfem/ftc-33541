@@ -16,7 +16,7 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * Swerve-style driving on the mecanum: field-centric left stick, heading hold, position hold.
  *
  *  - Field-centric (FIELD_CENTRIC, Pinpoint gyro, no setup needed): the left stick moves the robot on the field,
- *    "forward" = away from the driver (the way the robot faced at the start, or at gamepad 1
+ *    "forward" = away from the driver (the way the robot faced at the start, or at the helper's
  *    back). The stick's size is kept, so a full stick is full speed in any direction the
  *    mecanum can go (45 deg off the robot's axes the mecanum itself is 1/sqrt(2) as fast).
  *  - Full speed sideways (23 Dec 2026): the 4 motors share |forward| + |sideways| + |turn| <= 1, so whatever is not
@@ -28,7 +28,8 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *    (HEADING_LOCK_RATE), so it never swings back to where the stick was let go; then it keeps
  *    that heading (bumps, uneven wheels, shots and hits can't turn it). It controls the turning speed the gyro
  *    reports (TurnLoop).
- *  - Auto aim (gamepad 1 right bumper): the heading hold's target is the hive cell instead of where
+ *  - Nose first (NoseFirst, TeleOp): on a long drive at full stick the nearest end turns the way it drives, for more speed.
+ *  - Auto aim (by itself for the right trigger; gamepad 2 left trigger + right bumper): the heading hold's target is the hive cell instead of where
  *    the right stick was let go, every loop, so it also stays on it while the left stick drives
  *    (the turn rate that takes is fed forward). The right stick takes over at once.
  *  - Position hold, the "counter hit" (POSITION_HOLD, pods + gyro, needs the setup): sticks released and the robot
@@ -72,6 +73,11 @@ public class DriveAssist {
     /** Auto aim: what is left to turn (rad, NaN: not aiming). */
     private double aimError = Double.NaN;
     private double headingTarget = 0;
+    private final NoseFirst nose = new NoseFirst();
+    private boolean noseMay = false, nosing = false;
+    private final DriverHelp help = new DriverHelp();
+    private double[] helpPlace = null;           // where the robot is on the field (x, y, heading), null = no help
+    private boolean helpLoads = false, helpArms = false;
     private final TurnLoop turnLoop = new TurnLoop();
     private double holdOff = 0;                 // how far the counter hit was off its spot in the last loop (in)
     private final HoldSpot spot = new HoldSpot();
@@ -92,6 +98,19 @@ public class DriveAssist {
         posLocked = false;
         pinStage = 0;
         pinStillS = 0;
+    }
+
+    /** Nose first: nothing else needs the robot's heading now (TeleOp, every loop; false until it is said). */
+    public void allowNose(boolean may) { noseMay = may; }
+
+    /**
+     * Soft walls, leg help and wall help (DriverHelp) for the next drive() (TeleOp, every loop; off until it is said).
+     * @param place  {x, y, heading} on the field, null = not known: no help     @param loads  the driver loads
+     */
+    public void help(double[] place, boolean loads, boolean armsDown) {
+        helpPlace = place;
+        helpLoads = loads;
+        helpArms = armsDown;
     }
 
     /** Auto loads at a wall or a flower: pushes against it with this power {forward, left} and keeps its heading; aim as in drive(). */
@@ -132,6 +151,27 @@ public class DriveAssist {
             aimError = aim[0];
             targetRate = aim[1];
         }
+        double[] at = press == null && loc.hasPose() ? helpPlace : null;
+        double hc = 0, hs = 0, fieldVx = 0, fieldVy = 0, toWall = Double.NaN;
+        if (at != null) {
+            hc = Math.cos(at[2]);
+            hs = Math.sin(at[2]);
+            fieldVx = loc.getVx() * hc - loc.getVy() * hs;
+            fieldVy = loc.getVx() * hs + loc.getVy() * hc;
+            toWall = help.turn(at[0], at[1], at[2], fieldVx, fieldVy, helpLoads && moving && aim == null && HEADING_HOLD && headingOk, turning);
+        }
+        double toNose = nose.update(clockS, forward, strafe, turning, loc.getDriverHeading(),
+                noseMay && !(at != null && help.isBent()) && aim == null && FIELD_CENTRIC && HEADING_HOLD && headingOk);
+        boolean flat = Double.isNaN(toNose) && !Double.isNaN(toWall);
+        if (flat) toNose = toWall;
+        if (!Double.isNaN(toNose)) {
+            headingLocked = true;
+            headingTarget = loc.getOdomHeading() + toNose;
+        } else if (nosing && aim == null && Math.abs(Localizer.wrap(headingTarget - loc.getOdomHeading())) > Math.toRadians(NOSE_DONE_DEG + 2)) {
+            headingLocked = false;                        // the left stick let go in mid-turn: stop here, don't finish it
+            turnIdle.reset();
+        }
+        nosing = !Double.isNaN(toNose) && !(flat && Math.abs(toWall) <= Math.toRadians(NOSE_DONE_DEG));
         if (turning || !(HEADING_HOLD || aim != null) || !headingOk) {
             headingLocked = false;
             turnLoop.reset();
@@ -152,7 +192,7 @@ public class DriveAssist {
                 // no growing push while the counter hit pushes: pressing on a robot, it would turn against it (pin guard)
                 // ... and it rests only when it is not driven and back on its spot
                 boolean onSpot = press == null && (!posLocked || holdOff <= PIN_MIN_IN);
-                turnOut = -turnLoop.power(err, loc.getOmega(), targetRate, onSpot, onSpot && !moving, dt);   // + = clockwise
+                turnOut = -turnLoop.power(err, loc.getOmega(), targetRate, onSpot, onSpot && !moving, nosing ? NOSE_RATE : TURN_MAX, dt);   // + = clockwise
             } else {
                 turnLoop.reset();
             }
@@ -193,10 +233,16 @@ public class DriveAssist {
             s = forward * sn + strafe * c;
         }
         boolean aiming = !Double.isNaN(aimError) && !isAimed();
-        if (moving && !turning && headingLocked && !aiming) {
+        if (moving && !turning && headingLocked && !aiming && !nosing) {
             double[] way = straighten(f, s, Math.toRadians(DRIVE_STRAIGHT_DEG));
             f = way[0];
             s = way[1];
+        }
+
+        if (at != null) {                             // softer next to walls, past the hive's legs
+            double[] p = help.power(dt, at[0], at[1], at[2], fieldVx, fieldVy, loc.getOmega(), f, -s, drive.getVolts(), helpArms);
+            f = p[0];
+            s = -p[1];
         }
 
         // ---------------- position hold (counter hit)
@@ -246,9 +292,11 @@ public class DriveAssist {
             s = -press[1];
             state = "pushing to load";
         }
+        if (nosing && !flat) state += " | nose first";
+        if (at != null && !posLocked && !help.describe().isEmpty()) state += " | " + help.describe();
         if (!Double.isNaN(aimError)) state += isAimed() ? " | AIMED" : " | turning to aim";
         if (clockS < pinNoteUntilS) state += " | " + pinNote;
-        drive.driveRobotCentric(f, s, turnOut);
+        drive.driveRobotCentric(f, s, turnOut, DRIVE_IDLE_TURN && moving && aim == null);     // aiming is tuned without it
     }
 
     /**

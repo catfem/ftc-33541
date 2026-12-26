@@ -1,16 +1,13 @@
 package org.firstinspires.ftc.teamcode.calib;
 
-import org.firstinspires.ftc.robotcore.internal.system.AppUtil;
 import org.firstinspires.ftc.teamcode.control.FlywheelModel;
 import org.firstinspires.ftc.teamcode.tuning.AutoAdjust;
 import org.firstinspires.ftc.teamcode.tuning.OdometryStore;
+import org.firstinspires.ftc.teamcode.tuning.SafeFile;
 import org.firstinspires.ftc.teamcode.tuning.ShooterGainStore;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.nio.charset.Charset;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -31,7 +28,6 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
 public final class CalibrationStore {
 
     private static final String OWN = "33541_calibration.txt", BEFORE = "33541_before_calibration.txt";
-    private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final String CODE = "code";                           // the number of RobotConstants.java, whatever it is by then
 
     /** Only the PC tests set it: their own folder. */
@@ -41,7 +37,7 @@ public final class CalibrationStore {
 
     private CalibrationStore() { }
 
-    private static File file(String name) { return folder != null ? new File(folder, name) : AppUtil.getInstance().getSettingsFile(name); }
+    private static File file(String name) { return folder != null ? new File(folder, name) : SafeFile.settings(name); }
 
     /** At INIT, before any part of the robot is made: the measured numbers, else those of RobotConstants.java. */
     public static void load() {
@@ -195,21 +191,10 @@ public final class CalibrationStore {
 
     /** "" = there is none. */
     private static String read(String name) throws IOException {
-        File f = file(name);
-        return f.exists() ? new String(Files.readAllBytes(f.toPath()), UTF8) : "";
+        return SafeFile.read(file(name));
     }
 
-    /** Written beside it first: a power cut in the middle leaves the old file. */
-    private static void write(String name, String text) throws IOException {
-        File f = file(name), fresh = new File(f.getPath() + ".new");
-        try (FileOutputStream out = new FileOutputStream(fresh)) {
-            out.write(text.getBytes(UTF8));
-            out.getFD().sync();
-        }
-        if (!fresh.renameTo(f)) {                                        // (Windows doesn't rename onto a file that is there)
-            if (!f.delete() || !fresh.renameTo(f)) throw new IOException("can't write " + name);
-        }
-    }
+    private static void write(String name, String text) throws IOException { SafeFile.write(file(name), text); }
 
     /** For the Driver Station: numbers of RobotConstants.java that a calibration replaces, and those changed there since. */
     public static String describe() {

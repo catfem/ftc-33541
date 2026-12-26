@@ -170,6 +170,26 @@ public class FieldFixTest {
         assertEquals(12.75, s.pose()[1], 2);
     }
 
+    /** START before the camera saw anything: the robot drove off, and the first look at the hive still says which one was in front of it at INIT. */
+    @Test
+    public void theAllianceIsFoundAfterStartToo() {
+        for (int seed = 0; seed < 20; seed++) for (int side = -1; side <= 1; side += 2) {                 // -1 blue, on the far side
+            FieldFix.forgetLearned();
+            CameraSim s = new CameraSim(seed);
+            s.x *= side;
+            s.y *= side;
+            s.h = side > 0 ? Math.PI : 0;
+            s.camera = false;
+            s.drive(40 * side, -50 * side, Math.PI / 2, 60, 0);
+            assertEquals(0, s.fix.getFacing());
+            s.camera = true;
+            s.drive(50 * side, -20 * side, Math.atan2((CELL_Y + 20) * side, (CELL_X - 50) * side), 60, 0.5);
+            assertEquals("seed " + seed, -side, s.fix.getFacing());
+            assertEquals(s.x, s.pose()[0], 3);
+            assertEquals(s.y, s.pose()[1], 3);
+        }
+    }
+
     /** The robot is put down this far off the wall and crooked; its camera was set by the wall before. */
     private static CameraSim putDown(long seed, double off, double deg) {
         FieldFix.forgetLearned();

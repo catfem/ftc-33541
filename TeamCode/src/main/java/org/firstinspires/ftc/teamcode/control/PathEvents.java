@@ -5,14 +5,14 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
 /**
  * What the intake, the supply and the shooter do along a path (team, 22 Dec 2026: "integrate shooter and supply event to auto").
  *
- *  - Intake on the way to a point: intake and supply load, like gamepad 1's right trigger with the shooter off, until
+ *  - Intake on the way to a point: intake and supply load, like gamepad 1's left trigger with the shooter off, until
  *    PATH_INTAKE_MORE_S after that point (after the wait there, if it waits).
  *    The color sensor (25 Dec 2026): 4 balls in = it doesn't wait there any longer. Fewer = the intake runs on while it drives, until the
  *    flywheel must start: of 3 loaded only 2 came out, 3 times of 3 on 24 Dec, the last one was still at the intake.
  *    Loading at a wall or a flower the robot pushes against it (PATH_PRESS_POWER, isPressing). No new ball for PATH_BUMP_AFTER_S (a flower:
  *    PATH_BUMP_FLOWER_AFTER_S): it lets go for a moment and pushes again, as the drivers do (isLettingGo).
  *    With balls in it stops loading in time to shoot them too (PathPlan.toShoot): a late start or a slow robot loads less, but nothing is loaded in vain.
- *  - Arms down on the way to a point: the flower arms, like gamepad 1's X. They need FLOWER_DOWN_S; where the plan stops for them before a
+ *  - Arms down on the way to a point: the flower arms, like TeleOp's X. They need FLOWER_DOWN_S; where the plan stops for them before a
  *    flower, it drives in once they had that time. Up again when it drives on from that point and they have room (PathPlan).
  *  - Wait at a point: it stands there that long, before the burst if it shoots there.
  *  - Shoot at a point: the flywheel starts PATH_SPINUP_S before the robot gets there (not while it loads: the shooter opens the

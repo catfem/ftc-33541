@@ -16,7 +16,7 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *    can be moved by hand (or by their own weight). FLOWER_HOLD_UP = true: they hold there too.
  *  - DOWN (FLOWER_1_DOWN / FLOWER_2_DOWN): they hold.
  *
- * Nothing moves at INIT. At START both go up: Robot.update() calls update() every loop. Gamepad 1 X switches up / down.
+ * Nothing moves at INIT. At START both go up: Robot.update() calls update() every loop. Gamepad 2 left trigger + X switches up / down.
  *
  * Optional: a servo that is missing from the configuration is left out, the rest of the robot still works.
  */
@@ -86,7 +86,7 @@ public class Flowers {
     /** Driver Station line. */
     public String getStatus() {
         String missing = (one == null ? " " + FLOWER_1 : "") + (two == null ? " " + FLOWER_2 : "");
-        return String.format(Locale.US, "%s %.2f / %.2f%s (GP1 X)%s", down ? "DOWN" : "UP", down ? FLOWER_1_DOWN : FLOWER_UP,
+        return String.format(Locale.US, "%s %.2f / %.2f%s (GP2 LT + X)%s", down ? "DOWN" : "UP", down ? FLOWER_1_DOWN : FLOWER_UP,
                 down ? FLOWER_2_DOWN : FLOWER_UP, released ? ", released" : "",
                 missing.isEmpty() ? "" : " | MISSING in the configuration:" + missing);
     }

@@ -34,6 +34,11 @@ public class TurnLoop {
      * @return turn power, + = left
      */
     public double power(double err, double omega, double targetRate, boolean mayPush, boolean mayRest, double dt) {
+        return power(err, omega, targetRate, mayPush, mayRest, TURN_MAX, dt);
+    }
+
+    /** ... turning at most this fast (rad/s). */
+    public double power(double err, double omega, double targetRate, boolean mayPush, boolean mayRest, double most, double dt) {
         double freeTurn = DRIVE_FREE_RPM * 2 * Math.PI / 60 * DRIVE_WHEEL_RADIUS_MM / DRIVE_TURN_ARM_MM;   // rad/s at full power
         double size = Math.abs(err);
         if (!mayRest || size > Math.toRadians(TURN_WAKE_DEG) || Math.abs(omega) > TURN_WAKE_RATE || Math.abs(targetRate) > TURN_REST_RATE)
@@ -46,7 +51,7 @@ public class TurnLoop {
         }
         boolean there = size < HEADING_DEADBAND_RAD;
         double want = there ? 0 : Math.signum(err)
-                * Math.min(TURN_MAX, Math.min(TURN_PER_RAD * size, Math.sqrt(2 * TURN_BRAKE * size)));
+                * Math.min(most, Math.min(TURN_PER_RAD * size, Math.sqrt(2 * TURN_BRAKE * size)));
         double tooSlow = want + targetRate - omega;
         double power = (want + targetRate) / freeTurn + TURN_KP * tooSlow + HEADING_KS * Math.signum(want);
         if (there || !mayPush || push * tooSlow < 0 && Math.abs(omega) > 0.15) {

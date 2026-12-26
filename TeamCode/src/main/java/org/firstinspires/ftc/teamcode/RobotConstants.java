@@ -37,7 +37,7 @@ public class RobotConstants {
     public static double BALLIN_RELEASE_S = 0.6;
     // Flower servos: a mirrored pair, flower2 moves the other way (subsystems/Flowers).
     public static final String FLOWER_1 = "flower1", FLOWER_2 = "flower2";
-    /** Up (both, at START), and where gamepad 1 X moves them: both the same since the servo was fixed (team, 24 Dec). */
+    /** Up (both, at START), and where gamepad 2 left trigger + X moves them: both the same since the servo was fixed (team, 24 Dec). */
     public static double FLOWER_UP = 0.0, FLOWER_1_DOWN = 0.66, FLOWER_2_DOWN = 0.66;
     /** Up they are not held (team, 22 Dec): this long (s) to get there, then no power until X. */
     public static boolean FLOWER_HOLD_UP = false;
@@ -91,7 +91,7 @@ public class RobotConstants {
     public static boolean REVERSE_RIGHT_DRIVE = false;
 
     // ---------------------------------------------------------------- drive
-    /** Drive speed while gamepad 1 left bumper is held (slow mode, for lining up a shot). */
+    /** Computer Drive only: drive speed while gamepad 1's left bumper is held. (TeleOp's left bumper is reverse since 26 Dec 2026.) */
     public static double DRIVE_SLOW_SCALE = 0.35;
     /** Stick values smaller than this count as 0 (worn sticks don't creep the robot). */
     public static double STICK_DEADBAND   = 0.05;
@@ -216,7 +216,7 @@ public class RobotConstants {
     /**
      * One INIT at the wall reads up to 1 in too far or too near, so it counts only by this share, both ways, and all of them together move the
      * distance at most this much (in) from the measured one. Until 25 Dec a reading further away counted fully and a nearer one by a tenth: the
-     * number only grew (3.5 in), and the robot thought it stood 3 in nearer to the hive than it did. The driver's word (GP1 left stick) counts fully.
+     * number only grew (3.5 in), and the robot thought it stood 3 in nearer to the hive than it did. The driver's word (GP2 left trigger + left stick down) counts fully.
      */
     public static double LL_LEARN_SHARE = 0.2, LL_LEARN_IN = 1.5;
     /** The camera has the robot this much (in) off the wall or more: then it doesn't stand at the wall, and nothing is learned from it. */
@@ -274,11 +274,11 @@ public class RobotConstants {
      * SPEED BY DISTANCE (22 Dec 2026, team: "the robot should be able to shoot at any distance"): with a
      * position and a selected cell, every pollen's aim follows the distance and angle to it
      * (subsystems/DistanceSpeed). 0 change with the back against the wall, where the scoring window
-     * was learned. Gamepad 1 START toggles it; the Y speed never follows.
+     * was learned. Gamepad 2 left trigger + START toggles it; the Y speed never follows.
      */
     public static boolean SHOT_SPEED_BY_DISTANCE = true;
     /**
-     * AUTO AIM (22 Dec 2026, gamepad 1 right bumper): the heading hold turns the robot to the hive cell
+     * AUTO AIM (22 Dec 2026; by itself for the right trigger, else gamepad 2 left trigger + right bumper): the heading hold turns the robot to the hive cell
      * picked on gamepad 2 and keeps it there. How far the shooter's exit is RIGHT of the shot tables'
      * point (the robot aims that much further left): 0, the CAD has it on the middle line of the wheels.
      * If every aimed shot lands to one side: 1 in here = about 1 degree.
@@ -298,7 +298,12 @@ public class RobotConstants {
      */
     public static double SHOT_WALK_DEG = 6, SHOT_WALK_IN = 0.5, SHOT_WALK_WAIT_S = 0.6, SHOT_WALK_ON_DEG = 9, SHOT_WALK_OVER_RPM = 40;
     /**
-     * While the right trigger is held with the shooter on and pollen are left, the left stick drives at most this fast (in/s; 0 = no
+     * The one button (right trigger) turns the robot to the hive while the flywheel spins up. Standing, the supply starts once it is within this
+     * angle (deg), and this long after the press at the latest (s): a wrong position, or something in the way, must not stop the burst.
+     */
+    public static double SHOT_AIM_DEG = 4, SHOT_AIM_WAIT_S = 1.2;
+    /**
+     * While a burst is wanted and pollen are left, the left stick drives at most this fast (in/s; 0 = no
      * limit): MAX from BURST_STRONG_V up, WEAK up to BURST_WEAK_V (battery at rest). Team, 25 Dec 2026: "restrict the moving speed
      * while opening shooter". In those logs the robot drove 28-65 in/s in the bursts and the right speed changed faster than the
      * flywheel can follow. Simulated, trigger and stick together, all 4 in / burst: 13.2 V no limit 73 % 1.32 s, 26 in/s 88 % 1.09 s,
@@ -375,6 +380,44 @@ public class RobotConstants {
      * Tuned with drivesim2d.py strafe: 4 % further in 1.2 s, 5 % in 2 s.
      */
     public static double DRIVE_STRAIGHT_DEG = 8, DRIVE_YAW_FF = 0.07;
+    /**
+     * Nose first (control/NoseFirst, TeleOp, 26 Dec 2026): a mecanum robot is fastest along its own nose (43 real logs: 72 in/s forward or
+     * back, 55 at 45 deg). The left stick at NOSE_STICK or more for NOSE_AFTER_S turns the nearest end, front or back, the way it drives,
+     * with at most NOSE_RATE rad/s, when that is NOSE_FROM_DEG to NOSE_TO_DEG away; NOSE_DONE_DEG = there. Nearly sideways is left alone.
+     * NOSE_FIRST: on at INIT; gamepad 2 left trigger + left bumper switches it.
+     * Simulated (drivesim2d.py nose, a robot as fast as ours), 18-60 deg off: 96 in 1.98 -> 1.84 s, 48 in 1.15 -> 1.14, shorter ones the same.
+     * NOSE_AFTER_S: half of our real full-stick drives at an angle end within 11 in. Turning at once would win more on the
+     * long ones, but turn the robot ~30 deg on every short hop for nothing.
+     */
+    public static boolean NOSE_FIRST = true;
+    public static double NOSE_STICK = 0.9, NOSE_AFTER_S = 0.45, NOSE_FROM_DEG = 12, NOSE_TO_DEG = 65, NOSE_DONE_DEG = 3, NOSE_RATE = 2;
+    /**
+     * Help for the driver next to things (control/DriverHelp, TeleOp, 26 Dec 2026). It never drives by itself.
+     * DRIVER_HELP: on at INIT; gamepad 2 left trigger + left bumper held 0.5 s switches it.
+     * HELP_WALLS, soft walls: into a wall, the hives' frame or a flower only so fast that braking with HELP_BRAKE_IPS2 (in/s2) leaves HELP_TOUCH_IPS (in/s) when it
+     * touches. It begins HELP_EARLY_IN early (3 of 4 real bangs came at most 2 in before the position said so) and counts HELP_DELAY_S ahead (loop, Pinpoint,
+     * motors). HELP_GAIN: power per in/s too fast. HELP_THROUGH_IN: so much further than the wall lets it = the position is wrong, no help there.
+     */
+    public static boolean DRIVER_HELP = true, HELP_WALLS = true, HELP_LEGS = true, HELP_SQUARE = true;
+    public static double HELP_TOUCH_IPS = 15, HELP_BRAKE_IPS2 = 140, HELP_EARLY_IN = 2, HELP_DELAY_S = 0.05, HELP_GAIN = 0.03, HELP_THROUGH_IN = 5;
+    /**
+     * HELP_LEGS, leg help: from HELP_LEG_STICK on, what the robot would catch within HELP_LEG_S (and HELP_LEG_AHEAD_IN more) by at most HELP_LEG_IN (the end of
+     * the hives' frame: always) or HELP_FLOWER_IN (a flower: straight at it is meant) bends its way by at most HELP_LEG_DEG, to go past with
+     * HELP_LEG_CLEAR_IN of room. It begins only once the way must bend by HELP_LEG_FROM_DEG: until then the driver may still steer clear (in the logs
+     * they mostly do). HELP_LEG_ROLL_S: so long it rolls on sideways after that.
+     */
+    public static double HELP_LEG_IN = 11, HELP_FLOWER_IN = 5, HELP_LEG_ROLL_S = 0.2, HELP_LEG_AHEAD_IN = 5, HELP_LEG_S = 0.35, HELP_LEG_FROM_DEG = 25, HELP_LEG_DEG = 35, HELP_LEG_CLEAR_IN = 1.5, HELP_LEG_STICK = 0.5;
+    /**
+     * HELP_SQUARE, wall help: loading, HELP_SQUARE_IN from a wall or there in HELP_SQUARE_S, at most HELP_SQUARE_DEG off = it turns flat to it.
+     * After the right stick only when that left it within HELP_HAND_DEG.
+     */
+    public static double HELP_SQUARE_IN = 10, HELP_SQUARE_S = 0.25, HELP_SQUARE_DEG = 30, HELP_HAND_DEG = 12;
+    /**
+     * While the left stick drives, the wheels with power left do the turning (Drivetrain.mix). At 45 deg to the nose two wheels do
+     * all the driving and two almost nothing, so a turn needn't take power from the drive. Not while aiming: at full stick it went
+     * further past the hive (simulated: 14.8 instead of 7.8 deg at worst). false: all 4 share it alike, as before.
+     */
+    public static boolean DRIVE_IDLE_TURN = true;
     /**
      * Right stick released while the robot still turns: brake the turn first (turn power per
      * rad/s), and lock the heading only once it turns slower than HEADING_LOCK_RATE (rad/s), or
@@ -524,7 +567,7 @@ public class RobotConstants {
     /** At full power and not turning for this long (s): the light says it is stuck. */
     public static double SUPPLY_STUCK_S = 0.4;
     /**
-     * INTAKING (right trigger, shooter OFF) the supply runs slower, at this speed, held by a PID (22 Dec
+     * INTAKING (left trigger, shooter OFF) the supply runs slower, at this speed, held by a PID (22 Dec
      * 2026, team request). A pollen that brakes it gets more power, up to full. Shooting never uses this:
      * a burst feeds at SUPPLY_FEED_POWER as before. 0 = off (full power while intaking too).
      * Half of the motor's 1620 rpm. Lower = the wheels grip slower, but loading takes longer.
@@ -538,6 +581,12 @@ public class RobotConstants {
      * old; D made it worse, so it is 0.
      */
     public static double SUPPLY_KP = 0.0007, SUPPLY_KI = 0.002, SUPPLY_KD = 0;
+    /**
+     * The PID runs this often (s), not every loop: its speed is the only thing read from the Expansion Hub, and that waits in the same
+     * queue as every motor command. Simulated (26 Dec 2026): it holds its speed the same from 13 to 50 ms, and a loop while loading is
+     * estimated at ~20 instead of 24 ms driving, 7 instead of 13 standing (logs of 25-26 Dec: 25 and 13).
+     */
+    public static double SUPPLY_PERIOD_S = 0.03;
 
     // ---------------------------------------------------------------- shooter
     /** Encoder ticks per output revolution. goBILDA 6000rpm (1:1) = 28. */
@@ -545,18 +594,24 @@ public class RobotConstants {
     /** Flywheel:motor speed ratio. CAD: 10T sprocket -> 10T sprocket = 1.0. */
     public static double SHOOTER_GEAR_RATIO = 1.0;
 
-    /** Shooting speeds: gamepad 1 A and Y (saved; the A speed is what the team shoots with). */
+    /** Shooting speeds: gamepad 2 left trigger + A and Y (saved; the A speed is what the team shoots with). */
     public static double SHOOTER_NEAR_RPM = 5000;
     public static double SHOOTER_FAR_RPM  = 4200;
     public static double SHOOTER_MAX_RPM  = 6000;
     public static double SHOOTER_RPM_STEP = 50;
 
     /**
-     * Right trigger pressed with the shooter on: wait this long (s), then the supply feeds.
+     * A burst asked for: wait this long (s), then the supply feeds.
      * Only with MODEL_CONTROL off: otherwise the burst waits until the flywheel holds pollen 1's
      * start speed instead.
      */
     public static double BURST_SPINUP_DELAY = 0.5;
+    /**
+     * The shooter on one button (OneButtonShot): the supply ran this long (s) without another ball = the robot is empty. 1518 real balls of
+     * 24 and 25 Dec: the next one came within 0.41 s of it (99 %), two took longer than 0.7 s. SHOT_NOTHING_S: no ball at all yet (the
+     * first took 1.4 s twice), or the 4th's count is not sure yet.
+     */
+    public static double SHOT_EMPTY_S = 0.7, SHOT_NOTHING_S = 1.5;
 
     /** Shooter is "ready" when within this many RPM of the target (status / rumble only). */
     public static double SHOOTER_TOLERANCE_RPM = 75;
@@ -815,6 +870,12 @@ public class RobotConstants {
      */
     public static double ADJUST_EARLY_RPM = 40, ADJUST_EARLY_MAX = 80;
     /**
+     * Calm steps: after a pollen has left KNOWN times the steps above count only CALM as much, unless it leaves too slow twice or SAME_SIDE times
+     * on the same side of its aim (AutoAdjust, "CONSISTENT"; CALM = 1: as before). Simulated, 900 bursts each in four situations: the waits
+     * wander 40 % less (6.4 instead of 10.6 rpm), as many go in, the burst takes as long.
+     */
+    public static double ADJUST_CALM = 0.33, ADJUST_KNOWN = 8, ADJUST_SAME_SIDE = 5;
+    /**
      * STOP AHEAD (23 Dec 2026, team: "optimize the algorithm of shooter to get 4/4 every time"). A hit is seen ~60 ms after the
      * touch, and pollen 3 needs only ~72 ms of supply behind pollen 2: a supply that stops when it sees the hit is often too
      * late, and the next pollen slips in at a slow flywheel (11-14 % of pollen 3 and 4 LOW in the simulator, the main cause of
@@ -970,6 +1031,13 @@ public class RobotConstants {
     /** The supply's timing from the last bursts: at least so many with all 4, and changed only if it is off by more than this (s). */
     public static int CAL_BURSTS = 12;
     public static double CAL_TRAVEL_OFF_S = 0.015;
+
+    // ---------------------------------------------------------------- the end of the match
+    /**
+     * TeleOp is MATCH_TELEOP_S long (Competition Manual, 10.4). Both gamepads rumble twice before its end (control/MatchEnd): END_LAST_ROUND_S
+     * before it (a round, from one burst to the next, took 25.6 s on average in the runs of 26 Dec, and then it has to park) and END_PARK_S before it.
+     */
+    public static double MATCH_TELEOP_S = 120, END_LAST_ROUND_S = 30, END_PARK_S = 10;
 
     // ---------------------------------------------------------------- autonomous
     /** A burst in Auto ends at the latest this long (s) after the supply started (fewer preloaded, or some not counted). */

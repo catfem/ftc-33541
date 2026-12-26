@@ -13,6 +13,7 @@ import org.firstinspires.ftc.teamcode.control.DriveAssist;
 import org.firstinspires.ftc.teamcode.control.PathEvents;
 import org.firstinspires.ftc.teamcode.control.PathFollower;
 import org.firstinspires.ftc.teamcode.control.PathPlan;
+import org.firstinspires.ftc.teamcode.subsystems.HiveTips;
 import org.firstinspires.ftc.teamcode.subsystems.Localizer;
 import org.firstinspires.ftc.teamcode.subsystems.ShotZone;
 import org.firstinspires.ftc.teamcode.tuning.AutoStore;
@@ -73,6 +74,7 @@ public class Auto33541 extends LinearOpMode {
         telemetry.setDisplayFormat(Telemetry.DisplayFormat.MONOSPACE);
         ElapsedTime sinceTold = new ElapsedTime();
         robot.light.breatheUntilStart(this, () -> {
+            robot.localizer.askAgain();                                    // (also with START pressed: it stands until the gyro is ready)
             robot.look();
             robot.gate.update(false, false);
             robot.localizer.setStart(chosen().start, true);
@@ -218,6 +220,7 @@ public class Auto33541 extends LinearOpMode {
         PollenLog pollenLog = plan.bursts() > 0 ? new PollenLog(AppUtil.ROBOT_DATA_DIR) : null;
         burst.setPollenLog(pollenLog);
         ElapsedTime sinceTold = new ElapsedTime();
+        HiveTips tips = new HiveTips();
         double last = clock.seconds(), blindS = 0;
         int stop = -1;                                                     // the stop the next numbers are for
         double[] planned = {Double.NaN, Double.NaN};
@@ -285,6 +288,8 @@ public class Auto33541 extends LinearOpMode {
             robot.shotLight.update(loc, burst.getShotStartRpm(robot.shooter.getTargetRpm()), burst.followsDistance(), burst.getShortRpm(), burst.isBatteryLow());
             robot.showLight(feed.feeding || robot.shooter.isReady() || burst.isStartReady());
 
+            tips.update(t, loc.getPictures(), loc.getHiveUp(false), loc.getHiveUp(true), burst.getShot(), burst.getLiveCount() > 0 ? burst.getLiveCount() : burst.getLastCounted());
+
             // ------------------------------------------------ logs, page, Driver Station
             int balls = robot.balls.size();
             if (shooterLog != null) {
@@ -295,6 +300,7 @@ public class Auto33541 extends LinearOpMode {
                 shooterLog.setFixes(loc.getFixes());
                 shooterLog.setCamera(loc.getCamera());
                 shooterLog.setMatch(robot.gate.isOpen(), robot.shotLight.getCell(), loc.hasPose() ? pose : null, robot.light.getSign().name());
+                shooterLog.setHive(tips.getUp(plan.blue), tips.getTips(plan.blue));
                 shooterLog.setBalls(robot.balls.isReading() ? robot.balls.getReading() : null, balls);
                 shooterLog.log(t, "AUTO", robot.shooter.getPower(), robot.getVoltage(), robot.shooter.getCurrentRpm(),
                         robot.shooter.isEnabled() ? robot.shooter.getTargetRpm() : 0, feed.feeding, burst.getLogBurst(), burst.getNextBall(), burst.getLastExit(),
@@ -316,12 +322,14 @@ public class Auto33541 extends LinearOpMode {
             telemetry.addData("On the field", "x %.1f  y %.1f in  %.0f deg", pose[0], pose[1], Math.toDegrees(Localizer.wrap(pose[2])));
             if (plan.bursts() > 0) telemetry.addData("Shooter", feed.spinWait ? burst.spinUpStatus(feed.sinceTrigger()) : robot.shooter.getStatus());
             telemetry.addData("Balls", robot.balls.getStatus());
+            telemetry.addData("Hive", tips.describe(plan.blue));
             telemetry.addData("Light", robot.light.describe());
             telemetry.addData("Battery", "%.2f V", robot.getVoltage());
             telemetry.update();
         }
         double t = clock.seconds();
         robot.stopAll();
+        tips.keep(plan.blue, System.nanoTime());                           // TeleOp goes on counting
         log.close();
         if (shooterLog != null) shooterLog.close();
         if (pollenLog != null) pollenLog.close();

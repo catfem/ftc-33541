@@ -4,7 +4,10 @@
 // besides that +-45 rpm and +-2 deg by chance. In = through the opening's house shape.
 const fs = require('fs'), path = require('path'), m = require('./shot_presets.cjs');
 const IN = .0254, G = 9.81, RHO = 1.204, R = 1.4 * IN, A = Math.PI * R * R, M = .0245, D = Math.PI / 180, C30 = Math.cos(30 * D);
-const shots = m.fitShots(), CX = m.CELL_X, LX = m.LIP_X;
+// LAUNCHES=file: the fit (15 s) is kept there for the next run
+const kept = process.env.LAUNCHES, shots = kept && fs.existsSync(kept) ? JSON.parse(fs.readFileSync(kept)) : m.fitShots().map(({ share, angle, spin, cd, lo, hi }) => ({ share, angle, spin, cd, lo, hi }));
+if (kept && !fs.existsSync(kept)) fs.writeFileSync(kept, JSON.stringify(shots));
+const CX = m.CELL_X, LX = m.LIP_X;
 let seed = 1; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, g = () => Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd());
 function flies(s, rpm, x, y, dir, vx, vy, dt = .004) {
   const v = rpm * s.share * 2 * Math.PI / 60 * .025 / 2, cx = Math.cos(dir), cy = Math.sin(dir), surf = s.spin * v;

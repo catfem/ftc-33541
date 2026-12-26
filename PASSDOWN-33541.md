@@ -1,21 +1,142 @@
-# FTC 33541 passdown, 25 Dec 2026
+# FTC 33541 passdown, 26 Dec 2026
 
 What is on the robot, what is new and waiting, what to try first, what is open. Full detail:
 [README-33541.md](README-33541.md) (controls, every tuning result, the simulators) and
 [SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md) (the shooter's physics). The passdown of 21-22 Dec, with
 the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541.md`.
 
-## New, waiting to be installed: more tries at the flower in Auto
+## Version Final 1 (26 Dec 2026): what the robot has now
+
+**The code on the robot, on this PC and in the pull request "Version Final 1" is the same.** Installed 26 Dec 14:46 (`c1389a9`, md5 `fb7a0fb8`, the same file as on the PC). 412 tests, 0 failed. **This version hasn't been driven yet;** most of its parts were, in the builds of 26 Dec.
+
+- **Gamepad 1 only drives:** sticks, RT = shoot (aims by itself, 1 to 4 balls), LT = load, LB = reverse. Everything else: gamepad 2. START on gamepad 2 exchanges the two.
+- **Help for the driver:** soft walls, past the hive's legs, flat to a wall while loading, nose first. Off / on: gamepad 2, LT held + LB held 0.5 s (nose first: short press).
+- **For the match:** a rumble with 30 s and with 10 s left, the hive's tips and the hit rate on the Driver Station.
+- **What the robot learned can't get lost,** and an empty Pinpoint read at INIT no longer loses where Auto ended.
+- **Try first:** Auto, then INIT TeleOp within a minute: place and alliance must be right before START. Then the drives in the next part. Then one Auto and one TeleOp on BLUE, which never ran on the real robot.
+
+**The team decided (26 Dec), so don't "fix" these:** a turn by hand at a wall while loading doesn't stay, and the helps stay on with a doubtful position (both are features). Full stick at a wall pushes at ~63 % (ignore it).
+
+**Not in it:** the builds of 26 Dec 12:01 to 14:28 (strict wall with a cushion, stronger leg help, no nose first). The team went back to 11:02. They are kept in the branch `backup/20261226-1428-strict-wall`, on this PC only.
+
+**Still on the hub, not pulled, not looked at,** all of 26 Dec: 11:33-11:48 (`2b3ad6f`, this version without the last fix), 13:26-13:47 (`826babf`), 13:54-14:19 (`0df859b`), 14:29-14:37 (`fde6a04`).
+
+## On the robot 26 Dec 11:25 to 13:25, and again since 14:46: soft walls, past the hive's legs, flat to the wall (26 Dec, 11:02)
+
+- **Asked for by the team,** as help for the driver, not self-driving. **Installed 26 Dec 11:25** (`2b3ad6f`, md5 `d4384ce5`, the same file as on the PC). In the same build as the three parts below. README "Soft walls, past the hive's legs, flat to the wall". 411 tests, not tried on the robot.
+- **What the driver notices:** full stick into a wall = it brakes just before and touches softly, then pushes. A corner that would catch the hive's leg slides past. While loading at a wall the robot turns flat to it by itself.
+- **The right stick always wins.** Below half stick nothing is bent. Off / on: gamepad 2, LT held + LB held 0.5 s (both gamepads rumble).
+- **Only when the robot knows where it is** (camera or Auto before). Otherwise it drives as before.
+- **Try first, without balls:** half stick at a free wall, then full stick. Then slowly past a hive leg with a corner over it by ~2 in, then faster. Then load at a wall standing ~20 deg off.
+- **Look for:** braking where no wall is (the position is off), pushing aside when you didn't want it, a turn that swings. Say which one, and pull the log: column `drive`.
+
+## On the robot since 26 Dec 11:25: a rumble near the end, the hive's tips counted (26 Dec, 10:32)
+
+- **In the same build as the two parts below.** README "A rumble near the end, the hive's tips counted". 400 tests, not tried on the robot.
+- **Both gamepads rumble with 30 s left** (two long ones: the last round) **and with 10 s left** (quick, left-right: shoot and park). Counted from START, so press START when the match starts.
+- **Driver Station line "Hive":** which cell is up, the tips, and how many of our balls go in, with its +-. The last run's result is on the screen before START.
+- **It is an estimate, for our own practice.** The other robot's balls make it read too high. Nothing learns from it.
+- **Try first:** TeleOp for 2 minutes with 3 or more tips. Count the tips and the balls that go in yourself, and compare.
+- **A robot that drives itself to the shooting place is NOT wanted.** "Smart driving" means help for the driver's own driving: the part above.
+
+## On the robot since 26 Dec 11:25: three bugs from the code review fixed (26 Dec, 09:58)
+
+- **In the same build as "gamepad 1 only drives" below.** README "Three bugs from the code review fixed". 392 tests, not tried on the robot.
+- **START right after INIT is fine again:** the camera code gets the start spot, and TeleOp finds out by itself that ours is the blue hive. INIT early is still better.
+- **A Pinpoint that is silent at INIT is asked again once a second until START.** TeleOp shows "NO POSITION" after START? STOP, INIT again.
+- **Gamepad 2: a right bumper pressed while a burst runs is for that burst,** also with 1 to 3 pollen. So report a burst before the next one shoots.
+- **Try first:** INIT and START at once in front of our hive, drive, shoot: does the light go green soon? Then the same in front of the BLUE hive: does the robot aim at the blue hive without a click?
+
+## What the runs of 26 Dec 01:31 to 08:29 show (written 26 Dec, 09:31)
+
+- **33 logs pulled at 08:50** and deleted on the hub: 5 Autos, 9 TeleOps, the last three with the build of 08:06. README "What the runs of 01:31 to 08:29 show, and what could be better next".
+- **No report on gamepad 2 in any of them.** The tips of the hive say that about 2 of 3 balls go in (58-69 %, an estimate).
+- **With the build before 26 Dec 11:25, always: INIT, wait for "OK position (by the camera)", then START.** Pressed within 2 s, the start spot never reaches the camera code, and the first burst can be aimed from a place up to 6 in off (36 of 386 bursts since 24 Dec).
+- **Three bugs found in the code review, fixed since (part above):** that one; a Pinpoint that is silent at INIT is never asked again (26 Dec 02:13: Auto shot 4 and stood still); an early right bumper on gamepad 2 after a burst of 1-3 balls reports the burst before.
+- **Blue was never run on the real robot.** 103 of 103 runs were red. Do one Auto and one TeleOp on blue before the race.
+- **Where the time goes:** 25.6 s per cycle, 63 % finding balls, 29 % bringing them back, 8 % shooting. A shorter burst wins little now. 1 s less per cycle or 3 % more hits: ~1.5 points per match each (estimate).
+
+## On the robot since 26 Dec 11:25: gamepad 1 only drives, gamepad 2 can take over (26 Dec, 08:40)
+
+- **Asked for by the team.** README "Gamepad 1 only drives, and gamepad 2 can take over".
+- **Gamepad 1:** sticks, RT shoot, LT load, LB reverse. Nothing else.
+- **START alone on gamepad 2:** it drives, gamepad 1 reports. START there again, or on gamepad 1: back. Every INIT begins with gamepad 1.
+- **Everything else is on gamepad 2 with its LT held,** same buttons as before: LT + X = flowers, LT + A = shooter on, LT + B = off, LT + share = "forward here". Nose first: LT + LB.
+- **Tell both drivers before the next match: the flowers are on gamepad 2 now, and it must be connected (START + B).**
+- **386 tests, not tried on the robot.** Try first: robot on blocks, exchange and back while holding LT, RT and the sticks. Nothing may run by itself.
+- **The buttons in the older parts below are the ones of their time.**
+
+## On the robot 26 Dec 08:06 to 11:25, and still in the new build: the right trigger aims, faster loading loops
+
+- **Installed 26 Dec 08:06** (`8728409`, md5 `45f4ce27`, the same file as on the PC). **Ran 08:08, 08:15 and 08:29** (10 min, no reports). The two parts below are in it too. The md5 changes with every build, because the SDK puts the build time in.
+- **Asked for by the team:** "pretrain the walking shot model, make auto aim passive with RT, optimize the loop", "optimize the walking-shot speed". README "The right trigger aims too".
+- **What the driver notices:** RT turns the robot to the hive while it spins up, standing too. The right stick takes it back. The right bumper is only needed to aim without shooting.
+- **Walking-shot speed:** 16 in/s is already the best (simulated); nothing changed. The spin-up is what takes long. **Not built in, needs the team's yes:** a flywheel that keeps turning at 3000 rpm would save ~0.36 s per burst and cost battery.
+- **Pretrained:** the learner for shots while driving believes a few reports less. Its start is still 0: only reports show what the real robot does differently.
+- **Measured:** loops 16 instead of 25 ms while loading and driving. RT turned the robot from up to 83 deg off to 3 deg or less in all 14 bursts that fed. The 4th ball is out ~2.0 s after the press, as before.
+- **Still to try:** RT with the back on the wall. If it swings or turns the wrong way: right stick, or let go.
+
+## In the same build: nose first (26 Dec, 07:25)
+
+- **Asked for by the team:** "any way to make chassis faster", then "yes, on by default". README "Nose first".
+- **What the driver notices:** after ~0.5 s at full stick on a diagonal the robot turns its front or back the way it drives. The right stick stops it. **Off / on: START + dpad left on gamepad 1; in the build of 08:40 LT + LB on gamepad 2.**
+- **Also new:** turning by hand while driving on a diagonal costs less speed and turns faster (the idle wheels do it).
+- **Measured:** where it turned, 59 instead of 57 in/s after 1 s. Little, as simulated (~0.14 s on 96 in, nothing under 48 in).
+- **Try it first:** free space, no balls, full stick at 45 deg for 1-2 s. Does it turn the short way and stop without swinging? Then full stick at 45 deg with the right stick. Too annoying? `NOSE_FIRST` = false.
+
+## New buttons on gamepad 1: on the robot since 26 Dec 01:14 (first `018716d`)
+
+- **Asked for by the team:** "Change the button RT to LT, and reverse to LB. RT to one-buttoned shooter, and allow to shot 1-4 ball." README "The shooter on one button".
+- **RT (hold):** spins up, shoots the 1 to 4 balls that are in, goes off by itself. **LT (hold):** load. **LB (hold):** reverse. Slow drive is gone from TeleOp.
+- **Try it first:** wheels free, hold LT and LB, look that both turn the right way. Then RT with 1, 2, 3 and 4 balls. Does it stop too early with a ball still inside? Then `SHOT_EMPTY_S` (0.7) up.
+- **Tell every driver before the next match.** The old RT habit (load) now spins the shooter up and shoots. 26 Dec: 16 of 78 times it went on for a moment with nothing in.
+
+## The hit rates in this project are too low, and nobody knows by how much (25 Dec, 21:20)
+
+- **The team:** "some time the 4/4 is not recorded on gp2. a lot of time." Only 51 of 467 bursts have a complete report. README "Battery, and why the hit rates here are too low".
+- **So "4 of 4 in 1 of 4 bursts" is the lowest it can be.** Were good bursts reported a fifth as often, it is 6 of 10. The best speed is the same either way.
+- **25 Dec 23:23 to 00:37: 23 bursts, no report.** The one-press report was on the robot, but no press arrived: not pressed, or no gamepad 2 connected (START + B). README "The runs of 23:23 to 00:37".
+- **What is needed most: one run in which EVERY burst gets its report,** 20 or more. All 4 in = only RB, with the new build. Without it nobody can say how far 95 % is.
+- **Fixed, on the robot since 25 Dec 22:35:** a press right after the last pollen is kept for that burst. The one-press report built this afternoon would have given it to the burst before.
+- **Battery:** full = a burst in 0.66 s, nearly empty = 1.38 s. No clear difference in the hits.
+
+## The scatter (25 Dec, 18:15; read the part above first)
+
+- **Asked for by the team:** "math algorithms to perfect the robot". README "What the math says about the misses".
+- **199 reported pollen:** equal shots land as if their speed differed by 98 rpm, on a target of +-117. A perfect aim would get about 75 % per pollen, 4 of 4 in 3 of 10 bursts. The robot's aims now get about 70 %. **More code can win at most about 5 of 100 pollen; half the scatter would win 20.**
+- **Nothing the robot measures explains the scatter.** Next step is not code: slow-motion video of 10 equal shots (angle, speed, slipping?).
+- **Don't trust the older "95 %" numbers:** that simulator scattered 60 rpm. Use `-Dsigma=98 -Dlo=4180 -Dhi=4414`.
+- **Changed, on the robot since 25 Dec 22:35:** closer in the target counts as wide as at the wall, and the 4 aims of a burst stay closer together. About 1 pollen of 100 more, simulated.
+
+## On the robot since 25 Dec 22:35: consistent learning
+
+- **Asked for by the team:** "make it consistent learning". README "Consistent learning".
+- **Gamepad 2: all 4 in = only the right bumper,** one press. 53 of 496 bursts had a report until now. The screen says "Learned from 3 of 11 bursts". Report the misses too, or it never hears that it shoots too low.
+- **What the shooter corrects by itself is saved** after every full burst and is there again after the power switch.
+- **Its waits don't run after chance any more:** a third of the step, the full step when it is wrong again and again.
+- **Simulated only, 359 tests.** Try first: shoot, press RB, look at "Learned from"; switch the robot off and on, and "AUTO ADJUST" should show the same numbers as before.
+
+## On the robot since 25 Dec 22:35: what the robot learned can't get lost
+
+- **Found in the code review of 25 Dec.** README "What the robot learns, and when".
+- **Learned files:** switched off while it saved, or with a full storage, the robot could be left with an empty file, and then it had no scoring window. Now the old file stays until the new one is complete, and an empty one counts as none.
+- **Auto Calibrate:** after its first SAVE every OpMode would have stopped at INIT with an error (a Java call the hub's Android 7 doesn't have). Fixed. **Don't press SAVE in Auto Calibrate before this build is on the robot.**
+- **`pull-logs.ps1` copies the settings too** (`robot-logs\settings\<time>\`), only when something is new. On the hub it only reads them.
+- **355 tests.** The script ran on the real hub 25 Dec 16:21 (47 settings files, 48 logs). The app was not on the robot yet. No motor does anything different.
+
+## On the robot since 25 Dec 22:35: more tries at the flower in Auto
 
 - **Asked for by the team:** "change the flower part". README "The flower in Auto: shorter pushes".
 - **Why:** at 13:20 and 13:30 the flower gave 1 and 2 pollen in 4 s, always right after a new push began.
 - **Now:** it pushes 0.3 s and lets go 0.25 s (0.5 and 0.25 before). "2 tips + park" stays there up to 8 s (4 before), with 4 in it leaves at once. It stops loading in time to shoot what is in.
 - **Simulated only, 350 tests:** 3-4 pollen from the flower instead of 1-3, parked after 23-27 s, 28.7 s at the longest. The flower of the simulator comes from only 10 real pushes.
+- **The runs of 15:29 and 15:31 fit it:** still with the old build the flower gave 4 and 4, each right after a new push, one every 1.9 pushes. README "What the runs of 15:23 to 16:19 show".
 - **Try it first:** "2 tips + park" with a full battery. Count what comes out of the flower. Do the arms take the many short pushes? If they bend or rattle: less `PATH_PRESS_FLOWER_POWER` (0.4). Is it parked before 30 s?
 
 ## On the robot since 25 Dec 13:12: the light says when the battery is nearly empty
 
 - **Installed 25 Dec 13:12** (`3f7184f`, md5 `b6c7ac91`, the same file as on the PC). Ran 13:20-13:36: two "2 tips + park", two TeleOps, no reports. README "What the runs of 13:20 and 13:30 show".
+- **And 15:23-16:19:** 10 Autos, 3 longer TeleOps, no reports. **"2 tips + park" shot 11 and 10 pollen in 21 s, "Tip + garden + park" 6-7 in 13 s:** use the first. 39 TeleOp bursts, 4 came out in 37. README "What the runs of 15:23 to 16:19 show".
 - **Open: Auto never got 4 in the garden** (14 tries, 3 at most), also touching both walls. Likely the side plate meets the corner pollen. The flower gave 1 and 2 in 4 s, always right after letting go and pushing again. So 3 and 5 of the 7 pollen for the second tip; ~8 s of the 30 were left.
   At the flower: changed, see above. The garden: open, have a look at the side plate.
 - **Before Auto: INIT, then wait for "OK position (by the camera)", then START.** START came 0.5 s after INIT; at 13:20 the camera only answered at 10.3 s, at 13:30 the robot stood 4.5 in beside its spot.
@@ -24,7 +145,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 - **Check the Pinpoint's plug and cable at both ends.** On 25 Dec 12:50 it went silent in the middle of a burst and never came back; on 22 Dec its cable failed now and then. The hub's own log says its data line was stuck ("arb=true", every try until STOP; once before, 25 Dec 05:23): a loose or pinched cable, or the Pinpoint hung and needs its power off and on. It still fails for a moment now and then (3 times 13:20-13:36, back by itself). Without it: no position, no auto aim, no speed by distance (light yellow, blinking).
 - **Next reports with a full battery:** one burst from 39 in, HIGH four times, made the robot aim 40-60 rpm lower from 32 to 40 in; the next three had 5 LOW. 3-4 reported bursts from there tell which is right.
 
-- **Check the cable between the two hubs, and Expansion Hub 2's power plug.** It stopped answering for ~0.25 s 5 times in two days (hub log: 24 Dec 13:19, 21:53, 25 Dec 05:30, 06:59, 12:31) and came back by itself. The whole loop stands still for that time. Not seen 13:20-13:36.
+- **Check the cable between the two hubs, and Expansion Hub 2's power plug.** It stopped answering for ~0.25 s 6 times in two days (hub log: 24 Dec 13:19, 21:53, 25 Dec 05:30, 06:59, 12:31, 16:11) and came back by itself. The whole loop stands still for that time. Not seen 13:20-13:36.
 
 ## Also in it since 25 Dec 13:12: Auto gets the corner pollen, and tries again
 
@@ -118,9 +239,9 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 - **Simulator settings that match the 24 Dec logs:** `-Dloop=0.007 -Dmnoise=28 -Dline=0.072,0.082,0.072,0.064 -Dg19s=0.015`.
 - **Still weak:** below 12.4 V at rest, and pollen 4 above all. That is the motor's top speed: charge, or less drag (does the flywheel rub?).
 
-## In one minute
+## The builds of 24 and 25 Dec in one minute
 
-- **On the robot now:** commit `c7c31fc` (branch `team33541-auto-calibration`), installed 25 Dec 09:13 (hub and laptop file identical, md5 1bac8801), ran one TeleOp 09:14 and one Auto 09:16. Not pushed. The learned files stayed as they were. Before it: `4c4bcd8` (07:47, md5 41eab271): one Auto 07:56, one TeleOp 08:00-08:02. All these logs were pulled, read and deleted on the hub (25 Dec 09:25). Before it: `64da183`, installed 25 Dec 06:56 (hub and laptop file identical, md5 9b014a5d), two TeleOp runs 06:58-07:24, logs pulled and deleted on the hub. Pushed with `07dcbe7`. The learned files stayed as they were. Before it: `22970db` (04:58, md5 359e6321), ran 25 Dec 05:17-05:30. Before it: `8da4dca` (24 Dec 18:44, md5 1a59ce12), `89e6866` (18:16, never run), `d8c2ccc` (15:48), which was `8720289` (15:04) with both flower arms down at 0.66; `4eaafb4` (15:44, one TeleOp run) had them at 0.63.
+- **What is on the robot now: see the top.** On 25 Dec: commit `c7c31fc` (branch `team33541-auto-calibration`), installed 25 Dec 09:13 (hub and laptop file identical, md5 1bac8801), ran one TeleOp 09:14 and one Auto 09:16. The learned files stayed as they were. Before it: `4c4bcd8` (07:47, md5 41eab271): one Auto 07:56, one TeleOp 08:00-08:02. All these logs were pulled, read and deleted on the hub (25 Dec 09:25). Before it: `64da183`, installed 25 Dec 06:56 (hub and laptop file identical, md5 9b014a5d), two TeleOp runs 06:58-07:24, logs pulled and deleted on the hub. Pushed with `07dcbe7`. The learned files stayed as they were. Before it: `22970db` (04:58, md5 359e6321), ran 25 Dec 05:17-05:30. Before it: `8da4dca` (24 Dec 18:44, md5 1a59ce12), `89e6866` (18:16, never run), `d8c2ccc` (15:48), which was `8720289` (15:04) with both flower arms down at 0.66; `4eaafb4` (15:44, one TeleOp run) had them at 0.63.
 - **`limelight` is in the robot configuration since 24 Dec 15:22, and the camera works.** Logs of 24 Dec 14:00-15:49 pulled and read (README "The first real runs with it"):
   - **The battery was never charged:** 13.46 V at 14:09, 11.3 V at 15:49, 7.8 V under load. That is why the shots were slow. Charge it before judging the new shooter.
   - Two runs started with a **wrong INIT spot** (15:08, 15:48). With the camera: stand still for 2-3 s in front of the hive after START, it puts the robot right.
@@ -199,7 +320,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 - **In the same build: the code review's 14 fixes, and no mark mode any more.** What you notice:
   - The shooting area is always the calculated one. Gamepad 2 START does nothing now, left stick click = the other cell.
   - Assigning a gamepad (START + A / B) no longer starts the shooter or marks a pollen.
-  - B in a burst also stops the feed, until the right trigger is let go.
+  - B in a burst also stops the feed, until the trigger is let go.
   - Gamepad 1 dpad up / down now really changes the shots (before only the number on the screen).
   - The flywheel stays at pollen 4's speed while the trigger is held (before it ran up to 5000).
   - Reports from the side at the wall's distance are learned; reports without a known place, or shot with the wall's speed from elsewhere, are not
@@ -267,7 +388,7 @@ Since 23 Dec it shows the **proposed new shooter** ("New shooter in the 3D model
    since 22 Dec 12:46** (logs until 23 Dec 20:10, straight driving: 66-73 in/s at full stick forward, 60-73 backward; found only on 24 Dec, this page said "broken" until then).
    Nobody told us what was changed, so look at its spring and screws once. **But the last setup we have a copy of (22 Dec 11:57) was measured while it was blind:** forward pod
    1.3 mm left of the middle, before that 28 mm, CAD 26 mm. If nobody ran it since, the position is up to ~2 in off after turning.
-3. **Install the new build** and try it in this order:
+3. **Try the version on the robot** in this order:
    1. TeleOp, no balls: does it drive as always? Read the loop time on the Driver Station (12-18 ms expected).
    2. **33541: RGB Test:** are the colors the right ones?
    3. One burst of 4 at the wall: "Last burst" shows 4 speeds. Then 5-10 bursts, reported on gamepad 2.
@@ -283,7 +404,7 @@ Since 23 Dec it shows the **proposed new shooter** ("New shooter in the 3D model
 6. **Battery and wiring:** 0.166 ohm, a good one has ~0.08. Plugs, fuse, main switch, an older battery. That is ~0.4 V more
    when driving and ~0.6 V more when shooting, worth more than any code.
 
-**Before every match:** 33541: Pit Check (once it is installed), and flower arms UP at the start. With the arms down the robot is 20.8 in long, the start limit is 18 (R102).
+**Before every match:** 33541: Pit Check, and flower arms UP at the start. With the arms down the robot is 20.8 in long, the start limit is 18 (R102).
 
 ## The robot
 
@@ -294,15 +415,14 @@ Since 23 Dec it shows the **proposed new shooter** ("New shooter in the 3D model
 | Ball gate | servo `ballin` | closed `BALLIN_BRAKE` 0 at init and with the shooter off (-0.03 was tried and taken back 22 Dec); open `BALLIN_OPEN` 0.23 with the shooter on (team, 23 Dec; 0.2, 0.23, 0.25 on 22 Dec; flipped 22 Dec evening; before: 0.2 closed / 0 open). No power once it is open; closed it holds (23 Dec, `BALLIN_HOLD`) |
 | Odometry | `pinpoint` (goBILDA Pinpoint, Control Hub I2C bus 1) | 2 pods; the heading is the Pinpoint's own gyro (the navX code was removed 20 Dec) |
 | Light | servo `rgb` (goBILDA RGB Indicator Light) | one color per state (README "The RGB light"); missing = just no light |
-| Flowers | servos `flower1` `flower2` | mirrored: opposite ways. Up (0) at START and then not held; gamepad 1 X = down 0.66 for both (`FLOWER_1_DOWN`, `FLOWER_2_DOWN`; the same since the servo was fixed, 24 Dec), held, and back up. Model control on/off moved from X to gamepad 2 both triggers |
+| Flowers | servos `flower1` `flower2` | mirrored: opposite ways. Up (0) at START and then not held; gamepad 2 LT + X = down 0.66 for both (`FLOWER_1_DOWN`, `FLOWER_2_DOWN`; the same since the servo was fixed, 24 Dec), held, and back up. Model control on/off moved from X to gamepad 2 both triggers |
 | Color sensor | `color` (REV Color Sensor V3, Control Hub I2C 0) | at the intake: counts the balls in and out, one that stays there = full, 4 of 4 (23 Dec); in TeleOp it only watches. `subsystems/BallSensor`, `BallCounter` |
 
 - There's no `imu` in the config, and the code doesn't need one. The Control Hub's built-in
   BHI260AP answers on I2C bus 0, but nothing uses it.
 - Limelight 3A, mounted 23 Dec (upside down, lens up and forward over the intake), its page set and checked. The code finds the robot's place
-  on the field with the tags under the hive's raised cell (README "Limelight: the hive's tags"). To do: plug it into the Control Hub's
-  blue USB port (USB 3.0), add it as `limelight` in the robot configuration, then try it. Not driven with yet. On 23 Dec at 22:07 it dropped out
-  1 s after the hub's USB-C port became active: maybe the two ports don't run together, so try it with the laptop unplugged.
+  on the field with the tags under the hive's raised cell (README "Limelight: the hive's tags"). It is `limelight` in the robot configuration
+  since 24 Dec 15:22, on the Control Hub's blue USB port, and it works.
 - Battery plus wiring: 0.166 Ω, measured from the logs (a healthy one is ~0.08).
 
 ## OpModes
@@ -320,11 +440,11 @@ Since 23 Dec it shows the **proposed new shooter** ("New shooter in the 3D model
 | **33541: RGB Test** / **33541: Color Sensor Test** / **Motor Test** | One part at a time |
 | ~~33541: Shooter Bot~~ | Hidden since 23 Dec (`@Disabled`). At START it sends `ballin` to the far end of its travel; today's gate arm only has room from 0 to ~0.2-0.25. TeleOp does everything it did. **The team decides if it is deleted** (with `BotShooter`, `BallServos`, `Feeder`; Hardware Check needs `BotShooter`) |
 
-Controls: README "Controls (TeleOp)". Gamepad 1 drives and shoots, gamepad 2 reports bursts and picks the target.
+Controls: README "Controls (TeleOp)". Gamepad 1 drives and shoots, gamepad 2 reports bursts, picks the target and has everything else (LT held). START on gamepad 2 exchanges the two.
 
 ## Shooter: what we know
 
-- **Settings:** A 5000 / Y 4200 rpm; per-pollen burst; scoring window `dec25` (the installed build: `dec19b`); trims 0. A follows the distance to the hive cell (gamepad 1 START = off).
+- **Settings:** A 5000 / Y 4200 rpm; per-pollen burst; scoring window `dec25b`; trims 0. A follows the distance to the hive cell (gamepad 2 LT + START = off).
 - **Real robot, 19 Dec: 2.94 of 4 in per burst.** Then the shooter's screws were tightened (only 2 had been tight) and random landings
   stopped. The new burst has only been simulated.
 - **Fastest gains now, no code:** a full battery (12.6 instead of 11.8 V: 0.5 s per burst; on 23 Dec afternoon it was at 11.5-12.2 V), and a few reported bursts with
@@ -391,13 +511,13 @@ noted); the order of the rows still holds:
 
 ## Drive: how it works now
 
-- **Field-centric** on the Pinpoint's gyro. Gamepad 1 back = "forward here", dpad left = field-centric on / off.
+- **Field-centric** on the Pinpoint's gyro. Gamepad 2 with LT held: back = "forward here", dpad left = field-centric on / off.
 - **Heading hold:** right stick let go: it brakes the turn, then holds the heading (`control/TurnLoop`: it controls the turning speed the gyro reports).
   Swinging fast: lower `TURN_PER_RAD` (8.5 -> 7); `TURN_KP` is at 0.10 already (0.18 until 23 Dec).
 - **Counter hit** (dpad right on / off): only standing with the sticks let go; it goes back to its spot, measured with the pods' own
   counts. **Driving is the driver's:** any stick turns it off.
 - **Pin guard (G421):** pressing on a robot that doesn't move, it lets go in time. Simulated: never longer than 3 s, no false let-go in 216 runs.
-- **Position:** pods + prediction from the motors where a pod is off the floor + walls. Gamepad 1 left stick held down 0.5 s = "standing flat against a wall now".
+- **Position:** pods + prediction from the motors where a pod is off the floor + walls. Gamepad 2 LT and left stick held down 0.5 s = "standing flat against a wall now".
 - **Caps:** a reversing wheel stays under its stall current, a starting one gets 8 V for 0.1 s. Neither costs distance.
 
 ## Open items
@@ -407,7 +527,6 @@ noted); the order of the rows still holds:
 - **The Pinpoint's I2C cable failed now and then on 22 Dec**, and Expansion Hub 2 stopped answering once (11:18): check the cable between the hubs.
 - **Color sensor:** 4 of 4 pollen counted right, one at a time. Still to try: 4 in one go and FULL (purple about 0.5 s after the 4th stops), nectar, spitting out. It only watches; ask the team before it moves anything (idea: stop the intake at 4).
 - **Flowers sink when up?** Then `FLOWER_HOLD_UP = true`.
-- **Push the branch and open a PR** when the team asks.
 - **Not approved, do not build:** the web page off by default, the gate at START, a time limit on the counter hit.
 
 ## Team rules for the code
@@ -440,16 +559,16 @@ noted); the order of the rows still holds:
   - `33541_pollen_<time>.csv` has one row per pollen.
   - The hub has no clock battery, so file times can be off.
   - **Copy them here and free the hub:** `.\pull-logs.ps1` (to `robot-logs\<day>\`; deletes on the hub only what was copied and
-    checked; `-CopyOnly` deletes nothing). Tested with a pretend hub only.
+    checked; `-CopyOnly` deletes nothing). It also copies the settings to `robot-logs\settings\<time>\` when something in them is new.
 - **Replay a match:** open `tools/replay/replay33541.html` in a browser, then the day's folder in `robot-logs`.
 - **Read the logs:** `tools/burst_log.py`. Watch live: `tools/live_watch.py`.
 - **Settings on the hub** (`/sdcard/FIRST/settings/`):
   - `33541_shooter_pidf.txt`: model, gains, speeds, trims
-  - `33541_shooter_window_dec25b.txt`: gamepad 2 reports from the wall (the installed build still writes `..._dec25.txt`)
-  - `33541_shot_places_dec25b.txt`: gamepad 2 reports from everywhere else (the installed build: `33541_shot_places.txt`)
+  - `33541_shooter_window_dec25b.txt`: gamepad 2 reports from the wall
+  - `33541_shot_places_dec25b.txt`: gamepad 2 reports from everywhere else
   - `33541_shot_driving.txt`: gamepad 2 reports of bursts shot while driving (new: there after the first such report)
   - `33541_odometry.txt`: the setup (must say `setup=pinpoint3`)
-  - `33541_camera_dec25.txt`: the camera's own error, learned at the wall (the installed build: `33541_camera.txt`)
+  - `33541_camera_dec25.txt`: the camera's own error, learned at the wall
   - `33541_autos.txt`: your own autos from the web page, and which one is chosen
 - **Sims:**
   - Autos: `TeamCode/src/test/.../control/PathSim` (README "Simulated driving")

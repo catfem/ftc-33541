@@ -100,15 +100,14 @@ public class Drivetrain {
      * @param strafe   + is right
      * @param turn     + is clockwise
      */
-    public void driveRobotCentric(double forward, double strafe, double turn) {
+    public void driveRobotCentric(double forward, double strafe, double turn) { driveRobotCentric(forward, strafe, turn, false); }
+
+    /** ... idleTurn: the wheels that have power left do the turning (mix). */
+    public void driveRobotCentric(double forward, double strafe, double turn, boolean idleTurn) {
         if (!isAvailable()) return;
         // driving sideways turns our robot (most likely LB pushes less than the others): counter it (DRIVE_YAW_FF)
         turn -= DRIVE_YAW_FF * strafe / Math.max(1, Math.abs(forward) + Math.abs(strafe) + Math.abs(turn));
-        double denom = Math.max(Math.abs(forward) + Math.abs(strafe) + Math.abs(turn), 1.0);
-        u[0] = (forward + strafe + turn) / denom;
-        u[1] = (forward - strafe + turn) / denom;
-        u[2] = (forward - strafe - turn) / denom;
-        u[3] = (forward + strafe - turn) / denom;
+        mix(forward, strafe, turn, idleTurn, u);
         capped = 0;
         if (DRIVE_REVERSAL_CAP && groundKnown) {
             for (int k = 0; k < 4; k++) {
@@ -125,6 +124,32 @@ public class Drivetrain {
             before[k] = u[k];
         }
         send();
+    }
+
+    /**
+     * The powers of fl, bl, fr, br, none above 1. fl and br push along one diagonal of the robot, bl and fr along the other.
+     * idleTurn = false: every wheel gets the same part of the turn, and what is too much is taken from driving and turning alike.
+     * true: a pair that is at full power leaves its part of the turn to the other pair, and only what neither has is taken away.
+     * The robot is still told to go the same way, with as much power or more; straight ahead or sideways both are the same.
+     */
+    public static void mix(double forward, double strafe, double turn, boolean idleTurn, double[] u) {
+        double a = forward + strafe, b = forward - strafe, t = Math.abs(turn), most = Math.max(Math.abs(a), Math.abs(b));
+        double k = 1 / Math.max(1, idleTurn ? Math.max(most, (Math.abs(a) + Math.abs(b)) / 2 + t) : most + t);
+        a *= k;
+        b *= k;
+        t *= k;
+        double turnA = t, turnB = t;
+        if (idleTurn) {
+            double roomA = 1 - Math.abs(a), roomB = 1 - Math.abs(b);
+            if (turnA > roomA) { turnA = roomA; turnB = 2 * t - roomA; }
+            else if (turnB > roomB) { turnB = roomB; turnA = 2 * t - roomB; }
+        }
+        turnA = Math.copySign(turnA, turn);
+        turnB = Math.copySign(turnB, turn);
+        u[0] = a + turnA;
+        u[1] = b + turnB;
+        u[2] = b - turnB;
+        u[3] = a - turnA;
     }
 
     /** The power for a wheel that started `since` seconds ago (NaN: it doesn't drive): at most DRIVE_START_V, rising to all of it in DRIVE_START_S. */
@@ -177,6 +202,9 @@ public class Drivetrain {
     public double getPowerForward() { return (u[0] + u[1] + u[2] + u[3]) / 4; }
     public double getPowerLeft()    { return (u[1] + u[2] - u[0] - u[3]) / 4; }
     public double getPowerTurn()    { return (u[0] + u[1] - u[2] - u[3]) / 4; }   // + = clockwise
+
+    /** The battery (V), as the loop measured it last. */
+    public double getVolts() { return volts; }
 
     /** Motors held by the reversal cap in the last command (0-4). */
     public int getCapped() { return capped; }

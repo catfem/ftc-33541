@@ -17,7 +17,9 @@ Use `gradlew.bat` on Windows and `./gradlew` elsewhere.
 - Clean: `gradlew.bat clean`
 - Lint: `gradlew.bat :TeamCode:lintDebug`
 
-The project has no unit or instrumented tests (no `src/test` or `src/androidTest`). OpModes are verified by running them on the robot from the Driver Station app.
+- Unit tests: `gradlew.bat :TeamCode:testDebugUnitTest` (JUnit 4, in `TeamCode/src/test`). They run the robot's own code on simulated hardware and robots.
+
+There are no instrumented tests (`src/androidTest`). In the end OpModes are verified by running them on the robot from the Driver Station app.
 
 ## Architecture
 

@@ -48,9 +48,10 @@ public class HiveTags {
     private int seen = 0, used = 0;
     private double heading = Double.NaN, heightOff = 0, fit = 0;
     private String state = "";
+    private int redUp = 0, blueUp = 0;
 
     /** A new picture. */
-    public void clear() { seen = used = 0; }
+    public void clear() { seen = used = redUp = blueUp = 0; }
 
     /** A tag, from the robot's turning point on the floor (in): ahead, left, up. Anything but a hive's tag is left out. */
     public void add(int id, double forward, double left, double up) {
@@ -79,6 +80,9 @@ public class HiveTags {
             s.append(s.length() == 0 ? "" : ", ").append(first < 38 ? "red " : "blue ").append(isAudience(first) ? "audience cell " : "far cell ")
                     .append(ok ? raised ? "UP" : "down" : "tipping?");
             if (!ok) continue;
+            int cellUp = raised == isAudience(first) ? 1 : -1;
+            if (first < 38) redUp += cellUp;
+            else blueUp += cellUp;
             for (int i = 0; i < seen; i++) if (ids[i] >= first && ids[i] < first + 4) {
                 double[] p = place(ids[i], raised);
                 keep(i, p);
@@ -207,6 +211,12 @@ public class HiveTags {
     public int getSeen() { return seen; }
     /** How much higher than they should be the tags look (in): the camera's pitch or height is not quite what its page says. */
     public double getHeightOff() { return heightOff; }
+    /**
+     * Which cell of this hive is up: 1 = the one at the audience, -1 = the one away from it, 0 = this picture doesn't show it. A hive is stiff:
+     * one cell seen down means that the other one is up.
+     */
+    public int getUp(boolean blue) { return Math.max(-1, Math.min(1, blue ? blueUp : redUp)); }
+
     /** Which cells it sees, and whether they are up. */
     public String describe() { return state; }
 }
