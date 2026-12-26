@@ -5,16 +5,16 @@ What is on the robot, what is new and waiting, what to try first, what is open. 
 [SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md) (the shooter's physics). The passdown of 21-22 Dec, with
 the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541.md`.
 
-## Waiting to be installed: soft walls, past the hive's legs, flat to the wall (26 Dec, 11:02)
+## On the robot since 26 Dec 11:25: soft walls, past the hive's legs, flat to the wall (26 Dec, 11:02)
 
-- **Asked for by the team,** as help for the driver, not self-driving. In the same build as the three parts below. README "Soft walls, past the hive's legs, flat to the wall". 411 tests, not tried on the robot.
+- **Asked for by the team,** as help for the driver, not self-driving. **Installed 26 Dec 11:25** (`2b3ad6f`, md5 `d4384ce5`, the same file as on the PC). In the same build as the three parts below. README "Soft walls, past the hive's legs, flat to the wall". 411 tests, not tried on the robot.
 - **What the driver notices:** full stick into a wall = it brakes just before and touches softly, then pushes. A corner that would catch the hive's leg slides past. While loading at a wall the robot turns flat to it by itself.
 - **The right stick always wins.** Below half stick nothing is bent. Off / on: gamepad 2, LT held + LB held 0.5 s (both gamepads rumble).
 - **Only when the robot knows where it is** (camera or Auto before). Otherwise it drives as before.
 - **Try first, without balls:** half stick at a free wall, then full stick. Then slowly past a hive leg with a corner over it by ~2 in, then faster. Then load at a wall standing ~20 deg off.
 - **Look for:** braking where no wall is (the position is off), pushing aside when you didn't want it, a turn that swings. Say which one, and pull the log: column `drive`.
 
-## Waiting to be installed: a rumble near the end, the hive's tips counted (26 Dec, 10:32)
+## On the robot since 26 Dec 11:25: a rumble near the end, the hive's tips counted (26 Dec, 10:32)
 
 - **In the same build as the two parts below.** README "A rumble near the end, the hive's tips counted". 400 tests, not tried on the robot.
 - **Both gamepads rumble with 30 s left** (two long ones: the last round) **and with 10 s left** (quick, left-right: shoot and park). Counted from START, so press START when the match starts.
@@ -23,7 +23,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 - **Try first:** TeleOp for 2 minutes with 3 or more tips. Count the tips and the balls that go in yourself, and compare.
 - **A robot that drives itself to the shooting place is NOT wanted.** "Smart driving" means help for the driver's own driving: the part above.
 
-## Waiting to be installed: three bugs from the code review fixed (26 Dec, 09:58)
+## On the robot since 26 Dec 11:25: three bugs from the code review fixed (26 Dec, 09:58)
 
 - **In the same build as "gamepad 1 only drives" below.** README "Three bugs from the code review fixed". 392 tests, not tried on the robot.
 - **START right after INIT is fine again:** the camera code gets the start spot, and TeleOp finds out by itself that ours is the blue hive. INIT early is still better.
@@ -35,12 +35,12 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 
 - **33 logs pulled at 08:50** and deleted on the hub: 5 Autos, 9 TeleOps, the last three with the build of 08:06. README "What the runs of 01:31 to 08:29 show, and what could be better next".
 - **No report on gamepad 2 in any of them.** The tips of the hive say that about 2 of 3 balls go in (58-69 %, an estimate).
-- **Until the build above is installed, always: INIT, wait for "OK position (by the camera)", then START.** Pressed within 2 s, the start spot never reaches the camera code, and the first burst can be aimed from a place up to 6 in off (36 of 386 bursts since 24 Dec).
+- **With the build before 26 Dec 11:25, always: INIT, wait for "OK position (by the camera)", then START.** Pressed within 2 s, the start spot never reaches the camera code, and the first burst can be aimed from a place up to 6 in off (36 of 386 bursts since 24 Dec).
 - **Three bugs found in the code review, fixed since (part above):** that one; a Pinpoint that is silent at INIT is never asked again (26 Dec 02:13: Auto shot 4 and stood still); an early right bumper on gamepad 2 after a burst of 1-3 balls reports the burst before.
 - **Blue was never run on the real robot.** 103 of 103 runs were red. Do one Auto and one TeleOp on blue before the race.
 - **Where the time goes:** 25.6 s per cycle, 63 % finding balls, 29 % bringing them back, 8 % shooting. A shorter burst wins little now. 1 s less per cycle or 3 % more hits: ~1.5 points per match each (estimate).
 
-## Waiting to be installed: gamepad 1 only drives, gamepad 2 can take over (26 Dec, 08:40)
+## On the robot since 26 Dec 11:25: gamepad 1 only drives, gamepad 2 can take over (26 Dec, 08:40)
 
 - **Asked for by the team.** README "Gamepad 1 only drives, and gamepad 2 can take over".
 - **Gamepad 1:** sticks, RT shoot, LT load, LB reverse. Nothing else.
@@ -50,7 +50,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 - **386 tests, not tried on the robot.** Try first: robot on blocks, exchange and back while holding LT, RT and the sticks. Nothing may run by itself.
 - **The buttons in the older parts below are the ones of their time.**
 
-## On the robot since 26 Dec 08:06: the right trigger aims, faster loading loops
+## On the robot 26 Dec 08:06 to 11:25, and still in the new build: the right trigger aims, faster loading loops
 
 - **Installed 26 Dec 08:06** (`8728409`, md5 `45f4ce27`, the same file as on the PC). **Ran 08:08, 08:15 and 08:29** (10 min, no reports). The two parts below are in it too. The md5 changes with every build, because the SDK puts the build time in.
 - **Asked for by the team:** "pretrain the walking shot model, make auto aim passive with RT, optimize the loop", "optimize the walking-shot speed". README "The right trigger aims too".

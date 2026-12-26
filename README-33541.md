@@ -833,7 +833,7 @@ With speed by distance off, the light compares the A speed with the tables by th
 
 ### Soft walls, past the hive's legs, flat to the wall (26 Dec 2026, 11:02)
 
-Asked for by the team: "wall help, and hive leg help. Create a system which has a soft limit on walls, so it doesn't bang on it, but still keeps the control and flexibility for the driver." **411 tests (11 new), not tried on the robot, not installed yet.**
+Asked for by the team: "wall help, and hive leg help. Create a system which has a soft limit on walls, so it doesn't bang on it, but still keeps the control and flexibility for the driver." **411 tests (11 new), not tried on the robot; installed 26 Dec, 11:25.**
 
 `control/DriverHelp` changes only what the driver's sticks ask for. No stick, no movement. On at every INIT; gamepad 2 with LT held: hold LB for 0.5 s = off / on.
 
@@ -874,7 +874,7 @@ Asked for by the team: "wall help, and hive leg help. Create a system which has 
 
 ### A rumble near the end, the hive's tips counted (26 Dec 2026, 10:32)
 
-Asked for by the team: "implement rumble near the end of the match. count the hive tips and show the hit rate." **400 tests (8 new), not tried on the robot, not installed yet.**
+Asked for by the team: "implement rumble near the end of the match. count the hive tips and show the hit rate." **400 tests (8 new), not tried on the robot; installed 26 Dec, 11:25.**
 
 **The end of the match is felt** (`control/MatchEnd`), on both gamepads, once each. The Driver Station says it too.
 
@@ -901,7 +901,7 @@ Asked for by the team: "implement rumble near the end of the match. count the hi
 
 ### Three bugs from the code review fixed: quick START, silent Pinpoint, early report (26 Dec 2026, 09:58)
 
-Number 4, 5 and 7 of the next part. **392 tests (6 new), not tried on the robot, not installed yet.**
+Number 4, 5 and 7 of the next part. **392 tests (6 new), not tried on the robot; installed 26 Dec, 11:25.**
 
 | Bug | Now |
 |---|---|
