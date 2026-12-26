@@ -831,6 +831,12 @@ and up to 0.2 s shorter; if it is about 150 rpm lower, as the new reports hint, 
 
 With speed by distance off, the light compares the A speed with the tables by the robot's own window (`ShotLight.setAhead`).
 
+### TeleOp keeps the place where Auto ended (26 Dec 2026, 14:44)
+
+**One empty read of the Pinpoint at INIT lost where Auto ended,** and with it the alliance. Now it is read up to 5 times, 10 ms apart, before the reset. 412 tests (1 new), not tried on the robot; this version is not installed yet.
+
+**Meant to be so, no faults** (the team, 26 Dec): a turn by hand at a wall while loading doesn't stay for good, and the driver helps stay on when the position is doubtful. Also left as it is: full stick against a wall pushes with ~63 %.
+
 ### Soft walls, past the hive's legs, flat to the wall (26 Dec 2026, 11:02)
 
 Asked for by the team: "wall help, and hive leg help. Create a system which has a soft limit on walls, so it doesn't bang on it, but still keeps the control and flexibility for the driver." **411 tests (11 new), not tried on the robot; installed 26 Dec, 11:25.**

@@ -32,6 +32,8 @@ public class LocalizerTest {
 
     private volatile boolean answers = true;
     private volatile int asked = 0, resets = 0;
+    /** So many reads of the position come back empty. */
+    private volatile int empty = 0;
     /** What it counted since Auto (mm, rad). */
     private volatile float x = 30 * 25.4f, y = 5 * 25.4f, heading = (float) (Math.PI / 2);
 
@@ -42,7 +44,7 @@ public class LocalizerTest {
                 boolean version = (Integer) a[0] == VERSION;
                 if (version) asked++;
                 ByteBuffer b = ByteBuffer.allocate((Integer) a[1]).order(ByteOrder.LITTLE_ENDIAN);
-                if (!answers) return b.array();
+                if (!answers || !version && empty-- > 0) return b.array();
                 if (version) b.putInt(2);
                 else b.putInt(1).putInt(700).putInt(0).putInt(0).putFloat(x).putFloat(y).putFloat(heading);          // ready
                 return b.array();
@@ -120,6 +122,30 @@ public class LocalizerTest {
         assertEquals(before, asked);
         assertEquals("set up once", 1, resets);
         loc.stop();
+    }
+
+    /** Review, 26 Dec: one empty read at INIT, then the reset, and where Auto ended was lost. */
+    @Test public void anEmptyReadAtInitDoesNotLoseWhereAutoEnded() {
+        for (int k = 0; k <= 4; k++) {
+            x = 30 * 25.4f;
+            y = 5 * 25.4f;
+            heading = (float) (Math.PI / 2);
+            empty = k;
+            CarriedPose.save(new double[]{10, -50, Math.PI}, new double[]{30, 5, Math.PI / 2}, true, System.nanoTime());
+            Localizer loc = init();
+            assertNotNull(k + " empty reads", loc.getCarried());
+            assertEquals(10, loc.getCarried().x, 0.01);
+            assertEquals(-50, loc.getCarried().y, 0.01);
+            assertEquals("and it is reset once", k + 1, resets);
+            loc.stop();
+        }
+        empty = 1000;
+        long start = System.nanoTime();
+        Localizer loc = init();
+        assertNull(loc.getCarried());
+        assertTrue("it doesn't wait for ever", System.nanoTime() - start < 1e9);
+        loc.stop();
+        empty = 0;
     }
 
     @Test public void onlyASilentOneIsAskedAgain() throws Exception {

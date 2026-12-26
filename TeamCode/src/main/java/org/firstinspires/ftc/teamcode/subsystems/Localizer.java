@@ -149,16 +149,28 @@ public class Localizer {
      */
     public boolean askAgain() { return pp != null && pinpoint == null && clock.seconds() - askedT >= 1 && setUpPinpoint(); }
 
+    /** So many reads (10 ms apart) for where Auto ended, if they come back empty. */
+    private static final int CARRIED_READS = 5;
+
     /** Asks the Pinpoint once; if it answers, (0, 0, 0) is where the robot stands now. */
     private boolean setUpPinpoint() {
         askedT = clock.seconds();
         if (!pinpointAnswers(pp)) return false;
         try {
-            pp.update();                  // it went on counting since Auto
-            if (pp.getDeviceStatus() == GoBildaPinpointDriver.DeviceStatus.READY) carried = CarriedPose.take(new double[]{
-                    pp.getPosX(DistanceUnit.INCH), pp.getPosY(DistanceUnit.INCH), pp.getHeading(UnnormalizedAngleUnit.RADIANS)}, System.nanoTime());
+            // It went on counting since Auto, and the reset below ends that: one read that came back empty must not lose it.
+            for (int i = 0; i < CARRIED_READS; i++) {
+                if (i > 0) Thread.sleep(10);
+                pp.update();
+                if (pp.getDeviceStatus() != GoBildaPinpointDriver.DeviceStatus.READY) continue;
+                carried = CarriedPose.take(new double[]{
+                        pp.getPosX(DistanceUnit.INCH), pp.getPosY(DistanceUnit.INCH), pp.getHeading(UnnormalizedAngleUnit.RADIANS)}, System.nanoTime());
+                break;
+            }
             configure(pp, ODO_FORWARD_SIGN, ODO_SIDEWAYS_SIGN, ODO_FORWARD_LEFT_MM, ODO_SIDEWAYS_AHEAD_MM);
             pp.resetPosAndIMU();          // robot still for ~0.25 s at init: the gyro calibrates
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();                 // STOP
+            return false;
         } catch (RuntimeException e) {
             return false;
         }
