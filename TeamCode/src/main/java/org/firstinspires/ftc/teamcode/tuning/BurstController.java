@@ -63,7 +63,7 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * learned). While the robot drives, the pollen still to come follow it (followSpot). No spot, the Y speed, or no window yet:
  * the wall's aims.
  *
- * GAMEPAD 1 DPAD UP / DOWN: the target's change from the A / Y speed goes onto every pollen's aim.
+ * GAMEPAD 2 LEFT TRIGGER + DPAD UP / DOWN: the target's change from the A / Y speed goes onto every pollen's aim.
  *
  * AUTO ADJUST (AutoAdjust, 23 Dec 2026): how much speed a pollen takes, how hard the flywheel's motor pushes and how much
  * longer a pollen must wait that leaves too slow are measured in every burst and used at once.
@@ -118,7 +118,7 @@ public class BurstController {
     private ShotWindow.Plan plan = null;
     private String planTag = "A";
     /**
-     * A or Y: the shooter button that picked the speed (gamepad 1 A / Y) = the scoring window the
+     * A or Y: the shooter button that picked the speed (gamepad 2 left trigger + A / Y) = the scoring window the
      * bursts plan from and the reports teach. Kept through dpad +/- changes. null = from the
      * target (Y only at exactly SHOOTER_FAR_RPM), as in Auto and the Shooter Test.
      */
@@ -379,7 +379,7 @@ public class BurstController {
         return followsDistance() ? distance.rpm(range, bearing) + driveRpm + driving.rpm(range, drivesTo, drivesLeft) : 0;
     }
 
-    /** Gamepad 1 dpad up / down: how much the driver moved the target from the A / Y speed (rpm). */
+    /** Gamepad 2 left trigger + dpad up / down: how much the driver moved the target from the A / Y speed (rpm). */
     private double driverRpm(double target) {
         return target <= 0 ? 0 : target - (tagFor(target).equals("Y") ? SHOOTER_FAR_RPM : SHOOTER_NEAR_RPM);
     }
@@ -1224,7 +1224,7 @@ public class BurstController {
         tell = null;
     }
 
-    /** Gamepad 1 A (far = false) or Y (far = true) was pressed: plan from and learn into that window. */
+    /** Gamepad 2 left trigger + A (far = false) or Y (far = true) was pressed: plan from and learn into that window. */
     public void setPreset(boolean far) {
         preset = far ? "Y" : "A";
     }

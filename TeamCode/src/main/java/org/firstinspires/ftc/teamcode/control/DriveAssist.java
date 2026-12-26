@@ -16,7 +16,7 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * Swerve-style driving on the mecanum: field-centric left stick, heading hold, position hold.
  *
  *  - Field-centric (FIELD_CENTRIC, Pinpoint gyro, no setup needed): the left stick moves the robot on the field,
- *    "forward" = away from the driver (the way the robot faced at the start, or at gamepad 1
+ *    "forward" = away from the driver (the way the robot faced at the start, or at the helper's
  *    back). The stick's size is kept, so a full stick is full speed in any direction the
  *    mecanum can go (45 deg off the robot's axes the mecanum itself is 1/sqrt(2) as fast).
  *  - Full speed sideways (23 Dec 2026): the 4 motors share |forward| + |sideways| + |turn| <= 1, so whatever is not
@@ -29,7 +29,7 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *    that heading (bumps, uneven wheels, shots and hits can't turn it). It controls the turning speed the gyro
  *    reports (TurnLoop).
  *  - Nose first (NoseFirst, TeleOp): on a long drive at full stick the nearest end turns the way it drives, for more speed.
- *  - Auto aim (gamepad 1 right bumper): the heading hold's target is the hive cell instead of where
+ *  - Auto aim (by itself for the right trigger; gamepad 2 left trigger + right bumper): the heading hold's target is the hive cell instead of where
  *    the right stick was let go, every loop, so it also stays on it while the left stick drives
  *    (the turn rate that takes is fed forward). The right stick takes over at once.
  *  - Position hold, the "counter hit" (POSITION_HOLD, pods + gyro, needs the setup): sticks released and the robot

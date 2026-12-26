@@ -37,7 +37,7 @@ public class RobotConstants {
     public static double BALLIN_RELEASE_S = 0.6;
     // Flower servos: a mirrored pair, flower2 moves the other way (subsystems/Flowers).
     public static final String FLOWER_1 = "flower1", FLOWER_2 = "flower2";
-    /** Up (both, at START), and where gamepad 1 X moves them: both the same since the servo was fixed (team, 24 Dec). */
+    /** Up (both, at START), and where gamepad 2 left trigger + X moves them: both the same since the servo was fixed (team, 24 Dec). */
     public static double FLOWER_UP = 0.0, FLOWER_1_DOWN = 0.66, FLOWER_2_DOWN = 0.66;
     /** Up they are not held (team, 22 Dec): this long (s) to get there, then no power until X. */
     public static boolean FLOWER_HOLD_UP = false;
@@ -216,7 +216,7 @@ public class RobotConstants {
     /**
      * One INIT at the wall reads up to 1 in too far or too near, so it counts only by this share, both ways, and all of them together move the
      * distance at most this much (in) from the measured one. Until 25 Dec a reading further away counted fully and a nearer one by a tenth: the
-     * number only grew (3.5 in), and the robot thought it stood 3 in nearer to the hive than it did. The driver's word (GP1 left stick) counts fully.
+     * number only grew (3.5 in), and the robot thought it stood 3 in nearer to the hive than it did. The driver's word (GP2 left trigger + left stick down) counts fully.
      */
     public static double LL_LEARN_SHARE = 0.2, LL_LEARN_IN = 1.5;
     /** The camera has the robot this much (in) off the wall or more: then it doesn't stand at the wall, and nothing is learned from it. */
@@ -274,11 +274,11 @@ public class RobotConstants {
      * SPEED BY DISTANCE (22 Dec 2026, team: "the robot should be able to shoot at any distance"): with a
      * position and a selected cell, every pollen's aim follows the distance and angle to it
      * (subsystems/DistanceSpeed). 0 change with the back against the wall, where the scoring window
-     * was learned. Gamepad 1 START toggles it; the Y speed never follows.
+     * was learned. Gamepad 2 left trigger + START toggles it; the Y speed never follows.
      */
     public static boolean SHOT_SPEED_BY_DISTANCE = true;
     /**
-     * AUTO AIM (22 Dec 2026, gamepad 1 right bumper): the heading hold turns the robot to the hive cell
+     * AUTO AIM (22 Dec 2026; by itself for the right trigger, else gamepad 2 left trigger + right bumper): the heading hold turns the robot to the hive cell
      * picked on gamepad 2 and keeps it there. How far the shooter's exit is RIGHT of the shot tables'
      * point (the robot aims that much further left): 0, the CAD has it on the middle line of the wheels.
      * If every aimed shot lands to one side: 1 in here = about 1 degree.
@@ -384,7 +384,7 @@ public class RobotConstants {
      * Nose first (control/NoseFirst, TeleOp, 26 Dec 2026): a mecanum robot is fastest along its own nose (43 real logs: 72 in/s forward or
      * back, 55 at 45 deg). The left stick at NOSE_STICK or more for NOSE_AFTER_S turns the nearest end, front or back, the way it drives,
      * with at most NOSE_RATE rad/s, when that is NOSE_FROM_DEG to NOSE_TO_DEG away; NOSE_DONE_DEG = there. Nearly sideways is left alone.
-     * NOSE_FIRST: on at INIT; gamepad 1 START + dpad left switches it.
+     * NOSE_FIRST: on at INIT; gamepad 2 left trigger + left bumper switches it.
      * Simulated (drivesim2d.py nose, a robot as fast as ours), 18-60 deg off: 96 in 1.98 -> 1.84 s, 48 in 1.15 -> 1.14, shorter ones the same.
      * NOSE_AFTER_S: half of our real full-stick drives at an angle end within 11 in. Turning at once would win more on the
      * long ones, but turn the robot ~30 deg on every short hop for nothing.
@@ -573,7 +573,7 @@ public class RobotConstants {
     /** Flywheel:motor speed ratio. CAD: 10T sprocket -> 10T sprocket = 1.0. */
     public static double SHOOTER_GEAR_RATIO = 1.0;
 
-    /** Shooting speeds: gamepad 1 A and Y (saved; the A speed is what the team shoots with). */
+    /** Shooting speeds: gamepad 2 left trigger + A and Y (saved; the A speed is what the team shoots with). */
     public static double SHOOTER_NEAR_RPM = 5000;
     public static double SHOOTER_FAR_RPM  = 4200;
     public static double SHOOTER_MAX_RPM  = 6000;

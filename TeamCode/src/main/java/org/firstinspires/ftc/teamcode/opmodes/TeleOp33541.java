@@ -9,6 +9,7 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.robotcore.internal.system.AppUtil;
 import org.firstinspires.ftc.teamcode.Robot;
 import org.firstinspires.ftc.teamcode.control.DriveAssist;
+import org.firstinspires.ftc.teamcode.control.Pads;
 import org.firstinspires.ftc.teamcode.control.WalkingShot;
 import org.firstinspires.ftc.teamcode.tuning.BallReport;
 import org.firstinspires.ftc.teamcode.tuning.BurstController;
@@ -26,59 +27,33 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
 /**
  * FTC 33541 TeleOp - mecanum drive + intake / supply / shooter.
  *
- * GAMEPAD 1
+ * GAMEPAD 1 drives, and has only this (team, 26 Dec 2026):
  *   left stick        move. FIELD-CENTRIC (Pinpoint gyro, no setup needed): up = away from the
- *                     driver, whichever way the robot faces ("forward" = how it faced at START / at back)
+ *                     driver, whichever way the robot faces ("forward" = how it faced at START)
  *   right stick X     turn; released, the robot holds its heading (Pinpoint gyro)
- *   back (share)      "forward here": field-centric forward = the way the robot faces now
- *   dpad left         field-centric ON / OFF (OFF = robot-centric, as before)
- *   START + dpad left nose first ON / OFF (ON at INIT): after ~0.5 s at full stick the robot turns its nearest end, front or back, the
- *                     way it drives: faster on a long way (control/NoseFirst). Only with field-centric; not while loading, reversing,
- *                     aiming, with the shooter on or the flowers down. The right stick stops it until the left stick is let go.
- *   dpad right        counter hit ON / OFF: sticks released and stopped, the robot locks its
- *                     spot and heading; hit from any side (front, back, sides, corners) it
- *                     drives and turns back (needs the pods: run "33541 Odometry Setup" once).
- *                     Gentle while a burst shoots. Driving is the driver's: no hold then.
- *                     Pin guard (rule G421): pressing on a robot that stays in the way, it lets
- *                     go within ~1 s (a new spot); pushed or pinned by others, it fights on.
- *   left stick held   down for 0.5 s, robot standing flat against a wall: the position is set to that wall (rumble).
- *     down            A short click does nothing (it happens by accident). Small errors are fixed
- *                     without it, by pushing on a wall for 0.3 s (see subsystems/FieldWalls).
  *   right trigger     hold: THE SHOOTER ON ONE BUTTON: it spins up and turns to the hive at the same time, shoots the 1 to 4 balls that are
- *                     in and goes off by itself (a rumble: let go). Let go earlier: it stops there. With A pressed before, it needn't spin
+ *                     in and goes off by itself (a rumble: let go). Let go earlier: it stops there. With the shooter on before, it needn't spin
  *                     up first (~0.9 s). Standing, the first pollen waits until the robot is aimed (SHOT_AIM_DEG), SHOT_AIM_WAIT_S at most.
  *                     The right stick takes the turning back until the trigger is let go.
- *   A                 shooter ON - A speed (SHOOTER_NEAR_RPM), to have it at speed before the right trigger
- *   Y                 shooter ON - Y speed (SHOOTER_FAR_RPM)
- *   B                 shooter OFF
- *   dpad up / down    all 4 pollen this much faster / slower (+/- step; A or Y again: back to 0)
  *   left trigger      hold: shooter OFF -> intake + supply forward (loading; the supply at SUPPLY_INTAKE_RPM)
- *                     shooter ON (A / Y) -> a burst, the shooter stays on after it: the supply starts once the flywheel holds pollen 1's
- *                     aim; per-pollen control (BURST_PER_POLLEN) then holds each next pollen until
+ *                     shooter ON (gamepad 2) -> a burst, the shooter stays on after it: the supply starts once the flywheel holds pollen
+ *                     1's aim; per-pollen control (BURST_PER_POLLEN) then holds each next pollen until
  *                     the flywheel is at ITS aim (see BurstController), until released.
- *                     B in a burst stops the feed too; loading starts with the next press.
+ *                     Shooter off in a burst stops the feed too; loading starts with the next press.
  *                     Standing, this one doesn't turn the robot.
  *                     WHILE THE LEFT STICK DRIVES (either trigger; speed by distance on, position known): the robot turns to the hive by
  *                     itself, aims beside it for the drift, and each pollen waits until it is aimed. The left stick drives
  *                     slowly (SHOT_WALK_MAX_IPS) until the 4th pollen is out or the trigger is let go; the right stick takes
  *                     the turning back until the trigger is let go (control/WalkingShot)
  *   left bumper       hold: intake + supply reverse (spit out / unjam)
- *   right bumper      auto aim ON / OFF, only to aim without shooting (the right trigger aims by itself): the robot turns to the hive cell of the half it is in and stays on
- *                     it, also while the left stick drives (trigger held: it aims ahead, the pollen drifts along with it).
- *                     The right stick turns it off.
- *   START (alone)     speed by distance ON / OFF. ON: the A speed follows how far (and at what angle)
- *                     the robot is from the cell of the half it is in; with the back against the
- *                     wall it is the tuned speed. OFF, no position, or Y: it doesn't.
- *   right stick click the Driver Station screen: short / with all details
- *   X                 flowers (flower1 and flower2, opposite ways) UP (at START, not held) / DOWN (held)
  *
- * Color sensor "color" at the intake: counts the balls going in and out (Driver Station line "Balls"). Gamepad 1
- * blips 3 times at 4 balls, the most a robot may hold, and rumbles long for the opponent's nectar (the alliance is
- * the one of gamepad 2's right stick click). It doesn't stop or reverse anything.
+ * WHO DRIVES (control/Pads): START on GAMEPAD 2, pressed alone and let go: gamepad 2 drives with the buttons above and gamepad 1 gets gamepad
+ * 2's. START there again, or START on gamepad 1: back. Both rumble. At INIT and at every START of the program gamepad 1 drives.
  *
  * GAMEPAD 2 - after each burst (it rumbles), report how pollen 1-4 landed (see BallReport):
  *   ALL 4 IN = only the right bumper; otherwise A / X / Y / B = IN / LOW / HIGH / MISS for each, then right bumper = submit,
  *   share / back = UNDO: all that was learned and adjusted back to before the last reported burst, again = one further back,
+ *   left bumper = clear the marks,
  *   dpad left / right = pollen, dpad up / down = that pollen's trim (per-pollen control).
  *   The hive cell to shoot at follows the robot: the one that opens to the half of the field it is in.
  *   Left stick click = the other cell, until the robot drives over the middle.
@@ -87,6 +62,36 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *   This is the ONLY thing the robot learns from: a burst shot at the wall teaches the scoring
  *   window, one shot from anywhere else teaches the speed for that place. Only full bursts: with fewer than 4 pollen
  *   counted or reported nothing is learned or adjusted.
+ *
+ * GAMEPAD 2 WITH ITS LEFT TRIGGER HELD: what was on gamepad 1's other buttons, on the same buttons:
+ *   X                 flowers (flower1 and flower2, opposite ways) UP (at START, not held) / DOWN (held)
+ *   A / Y             shooter ON - A speed (SHOOTER_NEAR_RPM), to have it at speed before the right trigger / Y speed (SHOOTER_FAR_RPM)
+ *   B                 shooter OFF. Before START: forget where Auto ended
+ *   dpad up / down    all 4 pollen this much faster / slower (+/- step; A or Y again: back to 0)
+ *   right bumper      auto aim ON / OFF, only to aim without shooting (the right trigger aims by itself): the robot turns to the hive cell of
+ *                     the half it is in and stays on it, also while the left stick drives (trigger held: it aims ahead, the pollen
+ *                     drifts along with it). The driver's right stick turns it off.
+ *   share / back      "forward here": field-centric forward = the way the robot faces now
+ *   dpad left         field-centric ON / OFF (OFF = robot-centric, as before)
+ *   left bumper       nose first ON / OFF (ON at INIT): after ~0.5 s at full stick the robot turns its nearest end, front or back, the
+ *                     way it drives: faster on a long way (control/NoseFirst). Only with field-centric; not while loading, reversing,
+ *                     aiming, with the shooter on or the flowers down. The right stick stops it until the left stick is let go.
+ *   dpad right        counter hit ON / OFF: sticks released and stopped, the robot locks its
+ *                     spot and heading; hit from any side (front, back, sides, corners) it
+ *                     drives and turns back (needs the pods: run "33541 Odometry Setup" once).
+ *                     Gentle while a burst shoots. Driving is the driver's: no hold then.
+ *                     Pin guard (rule G421): pressing on a robot that stays in the way, it lets
+ *                     go within ~1 s (a new spot); pushed or pinned by others, it fights on.
+ *   left stick held   down for 0.5 s, robot standing flat against a wall: the position is set to that wall (rumble). Before START too.
+ *     down            Small errors are fixed without it, by pushing on a wall for 0.3 s (see subsystems/FieldWalls).
+ *   START             speed by distance ON / OFF. ON: the A speed follows how far (and at what angle)
+ *                     the robot is from the cell of the half it is in; with the back against the
+ *                     wall it is the tuned speed. OFF, no position, or Y: it doesn't.
+ *   right stick click the Driver Station screen: short / with all details
+ *
+ * Color sensor "color" at the intake: counts the balls going in and out (Driver Station line "Balls"). The driver's gamepad
+ * blips 3 times at 4 balls, the most a robot may hold, and rumbles long for the opponent's nectar (the alliance is
+ * the one of gamepad 2's right stick click). It doesn't stop or reverse anything.
  *
  * Light ("rgb", goBILDA RGB Indicator Light, subsystems/StatusLight), the most important first: RED FLASHING = spit a ball out
  * (the opponent's nectar), ORANGE = the supply is stuck, WHITE (short) = a ball counted in, PURPLE = 4 of 4 balls
@@ -99,7 +104,7 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *
  * After "33541 Auto" (within a minute, the robot not carried away) it knows where the robot stands: position, shot light, auto aim
  * and speed by distance work without a new INIT spot, the alliance is Auto's, and field-centric "forward" is away from that
- * alliance's drivers. Gamepad 1 B before START: forget that, start as always.
+ * alliance's drivers. Gamepad 2 left trigger + B before START: forget that, start as always.
  *
  * Live position: the Driver Station map at the bottom of the telemetry (allowed at events), and
  * at HOME / PRACTICE ONLY the web page http://192.168.43.1:8080/33541 (laptop or phone on the
@@ -110,6 +115,8 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  */
 @TeleOp(name = "33541 TeleOp", group = "33541")
 public class TeleOp33541 extends LinearOpMode {
+
+    private static final String EXCHANGED = "** GAMEPAD 2 DRIVES, gamepad 1 has its buttons. START: back **";
 
     /** How much of the left stick counts (WalkingShot.share): less than 1 while a burst has pollen left. */
     private double share = 1;
@@ -129,8 +136,7 @@ public class TeleOp33541 extends LinearOpMode {
         WalkingShot walk = new WalkingShot();
         boolean noseFirst = NOSE_FIRST;
         BallReport ballReport = new BallReport();
-        Gamepad prev = new Gamepad();
-        boolean startAlone = false;
+        Pads pads = new Pads();                                    // gamepad 1 drives, every time
         boolean wasReady = false;
         int wallsSaid = 0;
         double wallButtonT = 0;
@@ -152,9 +158,10 @@ public class TeleOp33541 extends LinearOpMode {
         robot.light.breatheUntilStart(this, () -> {               // waits for START
             robot.look();
             robot.gate.update(false, false);
-            if (gamepad1.b && !gamepad1.start) fromAuto[0] = null;
+            pads.update(gamepad1, gamepad2, false);
+            if (pads.extra.b && !pads.extra.start) fromAuto[0] = null;
             robot.localizer.setStart(fromAuto[0] != null ? fromAuto[0] : FieldView.getStart(), false);
-            robot.localizer.setWallButton(gamepad1.left_stick_button);
+            robot.localizer.setWallButton(pads.extra.left_stick_button);
             int facing = robot.localizer.getFacing();                    // the camera sees which hive is in front of the INIT spot: ours
             if (facing != 0 && fromAuto[0] == null) robot.shotLight.setBlueAlliance(facing > 0);
             if (sinceTold.seconds() < 0.25) return;
@@ -181,12 +188,20 @@ public class TeleOp33541 extends LinearOpMode {
         while (opModeIsActive()) {
             robot.update();
 
+            // ------------------------------------------------ who drives: the sticks, triggers and left bumper of "driver"; "extra": the other's, left trigger held
+            pads.update(gamepad1, gamepad2, true);
+            Gamepad driver = pads.driver, extra = pads.extra, extraWas = pads.extraWas;
+            if (pads.isExchangedNow()) {
+                pads.driverPad().rumble(500);
+                pads.helperPad().rumbleBlips(2);
+            }
+
             // ------------------------------------------------ drive
-            if (gamepad1.back && !prev.back) {
+            if ((extra.back || extra.share) && !(extraWas.back || extraWas.share)) {
                 robot.localizer.resetDriverForward();
                 assist.reset();
             }
-            if (!gamepad1.left_stick_button) {
+            if (!extra.left_stick_button) {
                 wallButtonT = runClock.seconds();
                 wallSaid = false;
             } else if (!wallSaid && runClock.seconds() - wallButtonT >= 0.5) {
@@ -195,31 +210,29 @@ public class TeleOp33541 extends LinearOpMode {
             }
             if (robot.localizer.getWallsSaid() != wallsSaid) {           // used: the driver feels it
                 wallsSaid = robot.localizer.getWallsSaid();
-                gamepad1.rumble(150);
+                pads.driverPad().rumble(150);
             }
-            if (gamepad1.dpad_left && !prev.dpad_left) {
-                if (gamepad1.start) noseFirst = !noseFirst;
-                else FIELD_CENTRIC = !FIELD_CENTRIC;
-            }
-            if (gamepad1.dpad_right && !prev.dpad_right) POSITION_HOLD = !POSITION_HOLD;
+            if (extra.dpad_left && !extraWas.dpad_left) FIELD_CENTRIC = !FIELD_CENTRIC;
+            if (extra.left_bumper && !extraWas.left_bumper) noseFirst = !noseFirst;
+            if (extra.dpad_right && !extraWas.dpad_right) POSITION_HOLD = !POSITION_HOLD;
             // Auto aim: by itself for a burst (the right trigger: always, the left one: while driving); the right stick takes the turn back.
-            // Right bumper: also without one, on / off.
+            // The helper's left trigger + right bumper: also without one, on / off.
             robot.shotLight.followRobot(robot.localizer);
-            double turn = deadband(gamepad1.right_stick_x);
-            if (gamepad1.right_bumper && !prev.right_bumper) autoAim = !autoAim;
+            double turn = deadband(driver.right_stick_x);
+            if (extra.right_bumper && !extraWas.right_bumper) autoAim = !autoAim;
             if (turn != 0) autoAim = false;
-            double forward = deadband(-gamepad1.left_stick_y), sideways = deadband(gamepad1.left_stick_x);
+            double forward = deadband(-driver.left_stick_y), sideways = deadband(driver.left_stick_x);
             share = 1;
             if (feed.shooting && !(feed.feeding && burst.getNextBall() >= BALLS_PER_BURST)) {      // pollen left: slowly
                 share = WalkingShot.share(Math.hypot(forward, sideways), robot.getVoltage(), burst.strength());
                 forward *= share;
                 sideways *= share;
             }
-            walk.update(walkClock.seconds(), feed.shooting && burst.followsDistance(), feed.oneButton.wants(gamepad1.right_trigger > 0.2), forward != 0 || sideways != 0, turn != 0, robot.localizer.getSpeed());
+            walk.update(walkClock.seconds(), feed.shooting && burst.followsDistance(), feed.oneButton.wants(driver.right_trigger > 0.2), forward != 0 || sideways != 0, turn != 0, robot.localizer.getSpeed());
             walkClock.reset();
             double[] aim = autoAim || walk.isAiming() ? robot.shotLight.aim(robot.localizer, feed.shooting) : null;
             assist.allowNose(noseFirst && !feed.shooting && !robot.shooter.isEnabled() && !robot.flowers.isDown()
-                    && gamepad1.left_trigger <= 0.2 && gamepad1.right_trigger <= 0.2 && !gamepad1.left_bumper);
+                    && driver.left_trigger <= 0.2 && driver.right_trigger <= 0.2 && !driver.left_bumper);
             assist.drive(
                     forward,
                     sideways,
@@ -230,48 +243,46 @@ public class TeleOp33541 extends LinearOpMode {
             // ------------------------------------------------ shooter
             // A / Y also pick the scoring window, which stays through dpad +/- (PR #1 review)
             // not with START held: START + A / B is how the Driver Station assigns gamepads
-            if (gamepad1.a && !prev.a && !gamepad1.start) { robot.shooter.setTargetRpm(SHOOTER_NEAR_RPM); burst.setPreset(false); }
-            if (gamepad1.y && !prev.y) { robot.shooter.setTargetRpm(SHOOTER_FAR_RPM); burst.setPreset(true); }
-            if (gamepad1.b && !prev.b && !gamepad1.start) robot.shooter.stop();
-            if (gamepad1.dpad_up && !prev.dpad_up && robot.shooter.isEnabled())
+            if (extra.a && !extraWas.a && !extra.start) { robot.shooter.setTargetRpm(SHOOTER_NEAR_RPM); burst.setPreset(false); }
+            if (extra.y && !extraWas.y) { robot.shooter.setTargetRpm(SHOOTER_FAR_RPM); burst.setPreset(true); }
+            if (extra.b && !extraWas.b && !extra.start) robot.shooter.stop();
+            if (extra.dpad_up && !extraWas.dpad_up && robot.shooter.isEnabled())
                 robot.shooter.adjustTargetRpm(SHOOTER_RPM_STEP);
-            if (gamepad1.dpad_down && !prev.dpad_down && robot.shooter.isEnabled())
+            if (extra.dpad_down && !extraWas.dpad_down && robot.shooter.isEnabled())
                 robot.shooter.adjustTargetRpm(-SHOOTER_RPM_STEP);
-            boolean modelButton = Math.min(gamepad2.left_trigger, gamepad2.right_trigger) > (modelButtonDown ? 0.2 : 0.7);
+            boolean modelButton = pads.bothTriggers(modelButtonDown);
             if (modelButton && !modelButtonDown) {
                 MODEL_CONTROL = !MODEL_CONTROL;
                 if (!MODEL_CONTROL) ShooterGainStore.load();   // back to the saved fixed gains
             }
             modelButtonDown = modelButton;
 
-            // On letting go, and only alone (START + A / B again).
-            if (gamepad1.start) startAlone = (startAlone || !prev.start) && !gamepad1.a && !gamepad1.b && !gamepad1.dpad_left;
-            else if (prev.start && startAlone) SHOT_SPEED_BY_DISTANCE = !SHOT_SPEED_BY_DISTANCE;
+            if (extra.start && !extraWas.start) SHOT_SPEED_BY_DISTANCE = !SHOT_SPEED_BY_DISTANCE;
             double[] standing = robot.shotLight.spot(robot.localizer);
             burst.setSpot(standing);
 
             // ------------------------------------------------ intake + supply + burst, report
-            feed.update(gamepad1, robot, burst, walk, walk.waits(feed.feeding, aim, robot.shotLight.canGoIn(robot.localizer)));
-            String report = ballReport.update(gamepad2, burst);
+            feed.update(driver, robot, burst, walk, walk.waits(feed.feeding, aim, robot.shotLight.canGoIn(robot.localizer)));
+            String report = ballReport.update(pads.report, pads.helperPad(), burst);
 
-            if (feed.oneButton.isOverByItself()) gamepad1.rumble(400);   // everything is out: let go
+            if (feed.oneButton.isOverByItself()) pads.driverPad().rumble(400);   // everything is out: let go
 
             // ------------------------------------------------ balls the color sensor counted in
             int balls = robot.balls.size();
             boolean wrongNectar = robot.hasWrongNectar();
-            if (wrongNectar && !wrongBefore) gamepad1.rumble(700);
-            else if (balls >= MAX_BALLS && ballsBefore < MAX_BALLS) gamepad1.rumbleBlips(3);
+            if (wrongNectar && !wrongBefore) pads.driverPad().rumble(700);
+            else if (balls >= MAX_BALLS && ballsBefore < MAX_BALLS) pads.driverPad().rumbleBlips(3);
             ballsBefore = balls;
             wrongBefore = wrongNectar;
 
             // ------------------------------------------------ flowers
-            if (gamepad1.x && !prev.x) robot.flowers.toggle();
+            if (extra.x && !extraWas.x) robot.flowers.toggle();
 
             // ------------------------------------------------ shot light
-            if (gamepad2.left_stick_button && !cellButtonDown) robot.shotLight.nextCell();
-            cellButtonDown = gamepad2.left_stick_button;
-            if (gamepad2.right_stick_button && !allianceButtonDown) robot.shotLight.toggleAlliance();
-            allianceButtonDown = gamepad2.right_stick_button;
+            if (pads.report.left_stick_button && !cellButtonDown) robot.shotLight.nextCell();
+            cellButtonDown = pads.report.left_stick_button;
+            if (pads.report.right_stick_button && !allianceButtonDown) robot.shotLight.toggleAlliance();
+            allianceButtonDown = pads.report.right_stick_button;
             robot.shotLight.setAhead(burst.aheadOfTables());
             robot.shotLight.update(robot.localizer, burst.getShotStartRpm(robot.shooter.getTargetRpm()),
                     burst.followsDistance(), burst.getShortRpm(), burst.isBatteryLow());
@@ -298,10 +309,9 @@ public class TeleOp33541 extends LinearOpMode {
                     burst.getCurrentAim(), burst.isDisturbed(), burst.getLastHitGapMs(), feed.supply);
 
             // Rumble once when the flywheel reaches speed.
-            if (ready && !wasReady) gamepad1.rumble(200);
+            if (ready && !wasReady) pads.driverPad().rumble(200);
             wasReady = ready;
-            if (gamepad1.right_stick_button && !prev.right_stick_button) details = !details;
-            prev.copy(gamepad1);
+            if (extra.right_stick_button && !extraWas.right_stick_button) details = !details;
 
             // ------------------------------------------------ telemetry
             loopMs += 0.05 * (loopTimer.milliseconds() - loopMs);
@@ -310,14 +320,15 @@ public class TeleOp33541 extends LinearOpMode {
             sinceTold.reset();
             robot.shotLight.publishView(robot.shooter.isEnabled());
             if (!details) {
-                screen(robot, burst, feed, assist, ballReport, autoAim, walk, aim, wrongNectar, loopMs);
+                screen(robot, burst, feed, assist, ballReport, pads, autoAim, walk, aim, wrongNectar, loopMs);
                 continue;
             }
+            if (pads.isExchanged()) telemetry.addLine(EXCHANGED);
             if (!MODEL_CONTROL) telemetry.addLine("!! MODEL CONTROL OFF (gamepad 2 both triggers): plain PIDF, no start-speed plan !!");
             telemetry.addData("Drive", robot.drive.isAvailable()
-                    ? (share < 1 ? "SLOW until the balls are out" : "full speed") + " | nose first " + (noseFirst ? "ON" : "OFF") + " (GP1 START + dpad left)"
+                    ? (share < 1 ? "SLOW until the balls are out" : "full speed") + " | nose first " + (noseFirst ? "ON" : "OFF") + " (GP2 LT + LB)"
                     : "OFF - " + robot.drive.getMissing() + " not in the configuration");
-            telemetry.addData("Auto aim", !autoAim && !walk.isAiming() ? "by itself while RT is held (right bumper: always)" : aim == null
+            telemetry.addData("Auto aim", !autoAim && !walk.isAiming() ? "by itself while RT is held (GP2 LT + RB: always)" : aim == null
                     ? "CAN'T AIM: no position (check Pinpoint and Odometry Setup)"
                     : String.format(Locale.US, "%s | %+.1f deg left to turn", assist.isAimed() ? "AIMED" : "turning", Math.toDegrees(aim[0])));
             assist.addTelemetry(telemetry, robot.localizer, robot.drive);
@@ -364,7 +375,7 @@ public class TeleOp33541 extends LinearOpMode {
         telemetry.addLine("33541 TELEOP");
         if (fromAuto != null) {
             telemetry.addLine(String.format(Locale.US, "Goes on where Auto ended: x %.0f, y %.0f, facing %d deg, %s", fromAuto.x, fromAuto.y, fromAuto.degrees, blueAuto ? "BLUE" : "RED"));
-            telemetry.addLine("  Stick up = away from the " + (blueAuto ? "blue" : "red") + " drivers. Not right? GP1 B");
+            telemetry.addLine("  Stick up = away from the " + (blueAuto ? "blue" : "red") + " drivers. Not right? GP2 LT + B");
         } else {
             FieldStart start = FieldView.getStart();
             telemetry.addLine(start != null ? "INIT spot from the web page: x " + Math.round(start.x) + ", y " + Math.round(start.y) + ", facing " + start.degrees + " deg"
@@ -372,13 +383,16 @@ public class TeleOp33541 extends LinearOpMode {
             telemetry.addLine("  Stick up = the way the robot faces at START");
         }
         telemetry.addLine();
+        telemetry.addLine("GP1 drives: sticks, RT shoots, LT loads, LB reverses");
+        telemetry.addLine(gamepad2.getGamepadId() == Gamepad.ID_UNASSOCIATED ? "!! NO GAMEPAD 2 (START + B on it): no flowers, no reports"
+                : "GP2 START: it drives, again: back | GP2 LT + X: flowers");
         if (!robot.drive.isAvailable()) telemetry.addLine("!! NO DRIVING: " + robot.drive.getMissing() + " not in the robot configuration");
         telemetry.addLine((robot.localizer.hasPose() ? "OK  " : "!! ") + robot.localizer.describe());
         if (robot.localizer.hasCamera()) {
             telemetry.addLine((robot.localizer.isOnField() ? "OK  " : "    ") + "Camera: " + robot.localizer.describeCamera());
             if (robot.localizer.isOnField()) telemetry.addLine(String.format(Locale.US, "    It stands at x %.0f, y %.0f, %.0f deg%s", robot.localizer.getX(), robot.localizer.getY(),
                     Math.toDegrees(robot.localizer.getHeading()), robot.localizer.getFacing() == 0 ? "" : ": " + (robot.shotLight.isBlueAlliance() ? "BLUE" : "RED") + " alliance (GP2 right stick: the other)"));
-            if (!robot.localizer.describeMovedStart().isEmpty()) telemetry.addLine("    " + robot.localizer.describeMovedStart() + ". Flat on the wall and right there? Hold GP1 left stick down");
+            if (!robot.localizer.describeMovedStart().isEmpty()) telemetry.addLine("    " + robot.localizer.describeMovedStart() + ". Flat on the wall and right there? GP2: hold LT and the left stick down");
         }
         telemetry.addLine(String.format(Locale.US, "%s battery %.1f V", robot.getVoltage() < AUTO_BATTERY_V ? "!!" : "OK ", robot.getVoltage()));
         telemetry.addLine("    " + robot.balls.getStatus());
@@ -393,8 +407,9 @@ public class TeleOp33541 extends LinearOpMode {
     }
 
     /** The short screen: what the drivers need in a match. */
-    private void screen(Robot robot, BurstController burst, FeedControl feed, DriveAssist assist, BallReport report, boolean autoAim, WalkingShot walk, double[] aim,
+    private void screen(Robot robot, BurstController burst, FeedControl feed, DriveAssist assist, BallReport report, Pads pads, boolean autoAim, WalkingShot walk, double[] aim,
                         boolean wrongNectar, double loopMs) {
+        if (pads.isExchanged()) telemetry.addLine(EXCHANGED);
         if (!MODEL_CONTROL) telemetry.addLine("!! MODEL CONTROL OFF (GP2 both triggers)");
         if (!robot.drive.isAvailable()) telemetry.addLine("!! NO DRIVING: " + robot.drive.getMissing() + " not in the configuration");
         if (!robot.localizer.hasPose()) telemetry.addLine("!! NO POSITION: check the Pinpoint and the Odometry Setup");
@@ -418,7 +433,7 @@ public class TeleOp33541 extends LinearOpMode {
         report.addTelemetry(telemetry);
         String map = FieldView.mapText(FIELD_MAP_TRAIL_S);
         if (map != null) telemetry.addLine(map);
-        telemetry.addLine("(GP1 right stick click: all details)");
+        telemetry.addLine("(GP2 LT + right stick click: all details)");
         telemetry.update();
     }
 

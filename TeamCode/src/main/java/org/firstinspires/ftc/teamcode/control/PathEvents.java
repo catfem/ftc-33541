@@ -12,7 +12,7 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *    Loading at a wall or a flower the robot pushes against it (PATH_PRESS_POWER, isPressing). No new ball for PATH_BUMP_AFTER_S (a flower:
  *    PATH_BUMP_FLOWER_AFTER_S): it lets go for a moment and pushes again, as the drivers do (isLettingGo).
  *    With balls in it stops loading in time to shoot them too (PathPlan.toShoot): a late start or a slow robot loads less, but nothing is loaded in vain.
- *  - Arms down on the way to a point: the flower arms, like gamepad 1's X. They need FLOWER_DOWN_S; where the plan stops for them before a
+ *  - Arms down on the way to a point: the flower arms, like TeleOp's X. They need FLOWER_DOWN_S; where the plan stops for them before a
  *    flower, it drives in once they had that time. Up again when it drives on from that point and they have room (PathPlan).
  *  - Wait at a point: it stands there that long, before the burst if it shoots there.
  *  - Shoot at a point: the flywheel starts PATH_SPINUP_S before the robot gets there (not while it loads: the shooter opens the

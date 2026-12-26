@@ -5,6 +5,16 @@ What is on the robot, what is new and waiting, what to try first, what is open. 
 [SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md) (the shooter's physics). The passdown of 21-22 Dec, with
 the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541.md`.
 
+## Waiting to be installed: gamepad 1 only drives, gamepad 2 can take over (26 Dec, 08:40)
+
+- **Asked for by the team.** README "Gamepad 1 only drives, and gamepad 2 can take over".
+- **Gamepad 1:** sticks, RT shoot, LT load, LB reverse. Nothing else.
+- **START alone on gamepad 2:** it drives, gamepad 1 reports. START there again, or on gamepad 1: back. Every INIT begins with gamepad 1.
+- **Everything else is on gamepad 2 with its LT held,** same buttons as before: LT + X = flowers, LT + A = shooter on, LT + B = off, LT + share = "forward here". Nose first: LT + LB.
+- **Tell both drivers before the next match: the flowers are on gamepad 2 now, and it must be connected (START + B).**
+- **386 tests, not tried on the robot.** Try first: robot on blocks, exchange and back while holding LT, RT and the sticks. Nothing may run by itself.
+- **The buttons in the older parts below are the ones of their time.**
+
 ## On the robot since 26 Dec 08:06: the right trigger aims, faster loading loops
 
 - **Installed 26 Dec 08:06** (`8728409`, md5 `45f4ce27`, the same file as on the PC). Not tried yet. The two parts below are in it too. The md5 changes with every build, because the SDK puts the build time in.
@@ -20,7 +30,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 ## In the same build: nose first (26 Dec, 07:25)
 
 - **Asked for by the team:** "any way to make chassis faster", then "yes, on by default". README "Nose first".
-- **What the driver notices:** after ~0.5 s at full stick on a diagonal the robot turns its front or back the way it drives. The right stick stops it. **START + dpad left on gamepad 1 = off / on.**
+- **What the driver notices:** after ~0.5 s at full stick on a diagonal the robot turns its front or back the way it drives. The right stick stops it. **Off / on: START + dpad left on gamepad 1; in the build of 08:40 LT + LB on gamepad 2.**
 - **Also new:** turning by hand while driving on a diagonal costs less speed and turns faster (the idle wheels do it).
 - **Simulated only, 373 tests.** Wins ~0.14 s on 96 in, nothing under 48 in.
 - **Try it first:** free space, no balls, full stick at 45 deg for 1-2 s. Does it turn the short way and stop without swinging? Then full stick at 45 deg with the right stick. Too annoying? `NOSE_FIRST` = false.
@@ -356,7 +366,7 @@ Since 23 Dec it shows the **proposed new shooter** ("New shooter in the 3D model
 | Ball gate | servo `ballin` | closed `BALLIN_BRAKE` 0 at init and with the shooter off (-0.03 was tried and taken back 22 Dec); open `BALLIN_OPEN` 0.23 with the shooter on (team, 23 Dec; 0.2, 0.23, 0.25 on 22 Dec; flipped 22 Dec evening; before: 0.2 closed / 0 open). No power once it is open; closed it holds (23 Dec, `BALLIN_HOLD`) |
 | Odometry | `pinpoint` (goBILDA Pinpoint, Control Hub I2C bus 1) | 2 pods; the heading is the Pinpoint's own gyro (the navX code was removed 20 Dec) |
 | Light | servo `rgb` (goBILDA RGB Indicator Light) | one color per state (README "The RGB light"); missing = just no light |
-| Flowers | servos `flower1` `flower2` | mirrored: opposite ways. Up (0) at START and then not held; gamepad 1 X = down 0.66 for both (`FLOWER_1_DOWN`, `FLOWER_2_DOWN`; the same since the servo was fixed, 24 Dec), held, and back up. Model control on/off moved from X to gamepad 2 both triggers |
+| Flowers | servos `flower1` `flower2` | mirrored: opposite ways. Up (0) at START and then not held; gamepad 2 LT + X = down 0.66 for both (`FLOWER_1_DOWN`, `FLOWER_2_DOWN`; the same since the servo was fixed, 24 Dec), held, and back up. Model control on/off moved from X to gamepad 2 both triggers |
 | Color sensor | `color` (REV Color Sensor V3, Control Hub I2C 0) | at the intake: counts the balls in and out, one that stays there = full, 4 of 4 (23 Dec); in TeleOp it only watches. `subsystems/BallSensor`, `BallCounter` |
 
 - There's no `imu` in the config, and the code doesn't need one. The Control Hub's built-in
@@ -382,11 +392,11 @@ Since 23 Dec it shows the **proposed new shooter** ("New shooter in the 3D model
 | **33541: RGB Test** / **33541: Color Sensor Test** / **Motor Test** | One part at a time |
 | ~~33541: Shooter Bot~~ | Hidden since 23 Dec (`@Disabled`). At START it sends `ballin` to the far end of its travel; today's gate arm only has room from 0 to ~0.2-0.25. TeleOp does everything it did. **The team decides if it is deleted** (with `BotShooter`, `BallServos`, `Feeder`; Hardware Check needs `BotShooter`) |
 
-Controls: README "Controls (TeleOp)". Gamepad 1 drives and shoots, gamepad 2 reports bursts and picks the target.
+Controls: README "Controls (TeleOp)". Gamepad 1 drives and shoots, gamepad 2 reports bursts, picks the target and has everything else (LT held). START on gamepad 2 exchanges the two.
 
 ## Shooter: what we know
 
-- **Settings:** A 5000 / Y 4200 rpm; per-pollen burst; scoring window `dec25` (the installed build: `dec19b`); trims 0. A follows the distance to the hive cell (gamepad 1 START = off).
+- **Settings:** A 5000 / Y 4200 rpm; per-pollen burst; scoring window `dec25` (the installed build: `dec19b`); trims 0. A follows the distance to the hive cell (gamepad 2 LT + START = off).
 - **Real robot, 19 Dec: 2.94 of 4 in per burst.** Then the shooter's screws were tightened (only 2 had been tight) and random landings
   stopped. The new burst has only been simulated.
 - **Fastest gains now, no code:** a full battery (12.6 instead of 11.8 V: 0.5 s per burst; on 23 Dec afternoon it was at 11.5-12.2 V), and a few reported bursts with
@@ -453,13 +463,13 @@ noted); the order of the rows still holds:
 
 ## Drive: how it works now
 
-- **Field-centric** on the Pinpoint's gyro. Gamepad 1 back = "forward here", dpad left = field-centric on / off.
+- **Field-centric** on the Pinpoint's gyro. Gamepad 2 with LT held: back = "forward here", dpad left = field-centric on / off.
 - **Heading hold:** right stick let go: it brakes the turn, then holds the heading (`control/TurnLoop`: it controls the turning speed the gyro reports).
   Swinging fast: lower `TURN_PER_RAD` (8.5 -> 7); `TURN_KP` is at 0.10 already (0.18 until 23 Dec).
 - **Counter hit** (dpad right on / off): only standing with the sticks let go; it goes back to its spot, measured with the pods' own
   counts. **Driving is the driver's:** any stick turns it off.
 - **Pin guard (G421):** pressing on a robot that doesn't move, it lets go in time. Simulated: never longer than 3 s, no false let-go in 216 runs.
-- **Position:** pods + prediction from the motors where a pod is off the floor + walls. Gamepad 1 left stick held down 0.5 s = "standing flat against a wall now".
+- **Position:** pods + prediction from the motors where a pod is off the floor + walls. Gamepad 2 LT and left stick held down 0.5 s = "standing flat against a wall now".
 - **Caps:** a reversing wheel stays under its stall current, a starting one gets 8 V for 0.1 s. Neither costs distance.
 
 ## Open items

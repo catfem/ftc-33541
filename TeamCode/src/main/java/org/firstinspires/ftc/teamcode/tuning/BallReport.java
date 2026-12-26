@@ -63,7 +63,10 @@ public class BallReport {
      * One loop of gamepad 2.
      * @return the log stage of a report submitted this loop ("REPORT_burst3_IN/IN/LOW/---"), else null
      */
-    public String update(Gamepad g, BurstController burst) {
+    public String update(Gamepad g, BurstController burst) { return update(g, g, burst); }
+
+    /** The same with the buttons from one and the rumbling on another (control/Pads: the buttons are a picture of the gamepad). */
+    public String update(Gamepad g, Gamepad rumbles, BurstController burst) {
         String submitted = null;
         boolean submit = false;
         if (learning && !burst.isLearning()) {               // what it learned, once it is done (beside the drive loop)
@@ -75,7 +78,7 @@ public class BallReport {
             submit = waiting;
             if (!early) clear();                             // marks for the burst before, never sent
             early = waiting = false;
-            g.rumble(300);
+            rumbles.rumble(300);
         }
         int live = burst.getLiveCount();
         if (early && live == 0) clear();                     // the shooter went off: that burst doesn't count
@@ -120,7 +123,7 @@ public class BallReport {
             burst.applyReport(balls.clone());
             lastAction = burst.getLastAction();
             learning = burst.isLearning();
-            g.rumbleBlips(2);
+            rumbles.rumbleBlips(2);
             clear();
         }
         if (g.left_bumper && !prev.left_bumper) {
@@ -135,7 +138,7 @@ public class BallReport {
                 burst.undoReport();
                 lastAction = burst.getLastAction();
             }
-            g.rumbleBlips(2);
+            rumbles.rumbleBlips(2);
         }
         bursts = burst.getBurstsDone();
         learnedReports = burst.getLearnedReports();

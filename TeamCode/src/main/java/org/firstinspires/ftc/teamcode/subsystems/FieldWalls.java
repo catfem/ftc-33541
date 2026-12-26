@@ -15,7 +15,7 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *    touches the wall. Used when the position is about there anyway (2 in + what the pods may be off by now, at most
  *    WALL_REACH_IN); a robot or a pollen in between is further away or changes little. Not where a flower may be in
  *    between: it stands 4 in into the field, right beside the far shooting place.
- *  - The driver says so (gamepad 1, left stick held down 0.5 s, robot standing): the same without that limit.
+ *  - The driver says so (gamepad 2, left trigger and left stick held down 0.5 s, robot standing): the same without that limit.
  *  - FROM WALL TO WALL (23 Dec 2026): in all 12 long logs of 22-23 Dec the pods counted 144-149 in from one wall to the
  *    other, not 141, so every crossing ended 4-6 in beyond the wall. Which of the two is right only a tape can say; the
  *    walls and the hive are where the position needs them either way. So the crossings of this run say how much too far the

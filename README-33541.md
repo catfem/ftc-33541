@@ -27,28 +27,37 @@ far past its range (`BallServos`).
 
 ## Controls (TeleOp)
 
-**Gamepad 1:**
+**Since 26 Dec, 08:40: gamepad 1 only drives, everything else is on gamepad 2, and the two can be exchanged** ([why and how](#gamepad-1-only-drives-and-gamepad-2-can-take-over-26-dec-2026-0840)).
+
+**Gamepad 1, the driver's:**
 
 | Button | Action |
 |---|---|
 | Left stick | Move. **Field-centric** (Pinpoint gyro, works without the setup): up = away from the driver, whichever way the robot faces |
 | Right stick (left-right) | Turn. Let go: the robot holds its heading |
-| back (share) | "Forward here": field-centric forward = the way the robot faces now |
-| Left stick held down 0.5 s | Standing flat against a wall: sets the position to that wall (rumble), see [position](#drive-position-and-battery-20-dec-2026) |
-| Left stick held down 0.5 s at INIT | Its back stands flat on the wall and the camera has it somewhere else (camera moved): sets the camera by the wall. Also in Auto |
-| dpad left | Field-centric on / off (off = robot-centric, as before) |
-| START + dpad left | Nose first on / off (on at every INIT): after ~0.5 s at full stick the nearest end turns the way it drives, see [below](#nose-first-faster-on-a-long-way-26-dec-2026-0725) |
-| dpad right | Counter hit on / off: standing still, hit from any side, the robot drives and turns back to its spot (driving is the driver's) |
 | **Right trigger (hold)** | **The shooter on one button:** spins up **and turns to the hive at the same time**, shoots the 1 to 4 balls that are in, goes off by itself (rumble: let go). Let go earlier: it stops there. The right stick takes the turning back. See [below](#the-right-trigger-aims-too-the-walking-shot-pretrained-faster-loops-26-dec-2026-0805) |
+| Left trigger | Shooter off: load (intake + supply). Shooter on (A / Y): a burst (below), and the shooter stays on. Hold it until all 4 pollen are out. Turning the shooter on while loading starts a fresh spin-up wait: the supply never feeds before the flywheel is ready. **While the left stick drives, the robot turns to the hive by itself and each pollen waits until it is aimed** ([Shooting while driving](#shooting-while-driving-23-dec-night)). In a burst the intake gives the last pollen a short push ("Intake push") |
+| Left bumper (hold) | Reverse (unjam, spit out) |
+
+**START on gamepad 2** (pressed alone and let go): gamepad 2 drives with the buttons above, and gamepad 1 gets gamepad 2's. START there again, or START on gamepad 1: back. At INIT gamepad 1 always drives.
+
+**Gamepad 2 with its left trigger held:** what was on gamepad 1's other buttons, on the same buttons. (Without the left trigger: [the reports](#gamepad-2-reports).)
+
+| Left trigger held + | Action |
+|---|---|
+| **X** | Flowers (`flower1`, `flower2`, opposite ways) up / down. Down: 0.66 for both (`FLOWER_1_DOWN`, `FLOWER_2_DOWN`; the same since the servo was fixed, 24 Dec), held. Up: 0, driven there and released after 1 s (`FLOWER_HOLD_UP` = true: held). Both go up at START, nothing moves at INIT |
 | A / Y | Shooter on at the A / Y speed, to have it at speed before the right trigger. Also picks the scoring window (A or Y) the bursts plan from and the reports teach |
 | B | Shooter off. In a burst the feed stops too, until the trigger is let go |
 | dpad up / down | All 4 pollen 50 rpm faster / slower, on top of the planned speeds (the A / Y window stays; A or Y again = back to 0) |
-| Left trigger | Shooter off: load (intake + supply). Shooter on (A / Y): a burst (below), and the shooter stays on. Hold it until all 4 pollen are out. Turning the shooter on while loading starts a fresh spin-up wait: the supply never feeds before the flywheel is ready. **While the left stick drives, the robot turns to the hive by itself and each pollen waits until it is aimed** ([Shooting while driving](#shooting-while-driving-23-dec-night)). In a burst the intake gives the last pollen a short push ("Intake push") |
-| Left bumper (hold) | Reverse (unjam, spit out) |
-| X | Flowers (`flower1`, `flower2`, opposite ways) up / down. Down: 0.66 for both (`FLOWER_1_DOWN`, `FLOWER_2_DOWN`; the same since the servo was fixed, 24 Dec), held. Up: 0, driven there and released after 1 s (`FLOWER_HOLD_UP` = true: held). Both go up at START, nothing moves at INIT |
+| Right bumper | Auto aim on/off, only to aim without shooting (the right trigger aims by itself): turns the robot to the hive cell selected on gamepad 2 and stays on it, see [Auto aim](#auto-aim-22-dec-2026) |
+| back (share) | "Forward here": field-centric forward = the way the robot faces now |
+| dpad left | Field-centric on / off (off = robot-centric, as before) |
+| Left bumper | Nose first on / off (on at every INIT): after ~0.5 s at full stick the nearest end turns the way it drives, see [below](#nose-first-faster-on-a-long-way-26-dec-2026-0725) |
+| dpad right | Counter hit on / off: standing still, hit from any side, the robot drives and turns back to its spot (driving is the driver's) |
+| Left stick held down 0.5 s | Standing flat against a wall: sets the position to that wall (rumble), see [position](#drive-position-and-battery-20-dec-2026) |
+| Left stick held down 0.5 s at INIT | Its back stands flat on the wall and the camera has it somewhere else (camera moved): sets the camera by the wall. In Auto it is gamepad 1's left stick, without the trigger |
+| START | Speed by distance on/off (on at every INIT): the A speed follows how far the robot is from the hive, see [Shot light](#shot-light-21-dec-2026) |
 | Right stick click | Driver Station screen: short / with all details |
-| Right bumper (tap) | Auto aim on/off, only to aim without shooting (the right trigger aims by itself): turns the robot to the hive cell selected on gamepad 2 and stays on it, see [Auto aim](#auto-aim-22-dec-2026) |
-| START (tap, alone) | Speed by distance on/off (on at every INIT): the A speed follows how far the robot is from the hive, see [Shot light](#shot-light-21-dec-2026) |
 
 **Drive motors:** `LF`, `RF`, `LB`, `RB` (mecanum, brake when the sticks are let go).
 They must all be in the robot configuration. If one is missing, TeleOp still starts, shows
@@ -86,7 +95,7 @@ power, up to full. **Shooting is unchanged: a burst feeds at full power.**
   4th ball came into view. The three real logs are unit tests now (`TeamCode/src/test/resources/color`).
 - **FULL (23 Dec): a ball that stays at the sensor while the intake pulls means 4 of 4,** whatever was counted (balls put in by hand too). With
   the gate at the end of the supply the balls line up from there, and the 4th one ends at the sensor. The Driver Station shows "4 of 4 FULL",
-  the light turns purple and gamepad 1 blips 3 times.
+  the light turns purple and the driver's gamepad blips 3 times.
   - Staying = the reading hardly changes for 0.4 s, or the ball is there for 1.5 s however it wobbles (`COLOR_STEADY`, `COLOR_FULL_S`, `COLOR_FULL_ANY_S`).
     In the real log of 22 Dec the 4th stands within 5 %, while a slow one going by (1.15 s) changes all the time.
   - **A jam looks the same:** if the supply jams with 2 balls and the 3rd stops at the sensor, it also says FULL, and purple hides the orange "stuck".
@@ -121,7 +130,7 @@ power, up to full. **Shooting is unchanged: a burst feeds at full power.**
   distance must be more than `COLOR_BALL_IN` (3 in). The shooter log has `color_near`, `color_red`, `color_green`, `color_blue`, `balls`, and `intake` (its power, last column).
 - If the supply's encoder cable is out, it reads 0 rpm and runs at full power, as before.
 
-**Gamepad 2 (after each burst it rumbles):**
+<a id="gamepad-2-reports"></a>**Gamepad 2 (after each burst it rumbles):**
 
 | Button | Action |
 |---|---|
@@ -135,8 +144,8 @@ power, up to full. **Shooting is unchanged: a burst feeds at full power.**
 | Left stick click | The other hive cell. Normally not needed: the cell follows the robot (the one that opens to the half it is in); the click counts until it drives over the middle |
 | Right stick click | The hive: red / blue |
 
-START does nothing here by itself: START + A / B is how the Driver Station assigns a gamepad, so A and B are ignored while it is held
-(also on gamepad 1, and in the Shooter Test).
+START alone exchanges the two gamepads. START + A / B is how the Driver Station assigns a gamepad, so A and B are ignored while it is held
+(also in the Shooter Test), and that never exchanges them.
 
 ## The 19 Dec 2026 build ("Car.step")
 
@@ -818,6 +827,23 @@ cases, within 0.2 %), and it predicts the team's 13 newest real bursts as well a
 and up to 0.2 s shorter; if it is about 150 rpm lower, as the new reports hint, 26 -> 48 % and 5 -> 26 % before any new report. Then only reports move it further. 318 tests.
 
 With speed by distance off, the light compares the A speed with the tables by the robot's own window (`ShotLight.setAhead`).
+
+### Gamepad 1 only drives, and gamepad 2 can take over (26 Dec 2026, 08:40)
+
+The team: "Change the gp1 button, only keep LT LB RT and driving. Gp2 can take over exchange with Gp1 by pressing a button which is not used now. And they can be switched back too. But when
+inited the gp1 is always gp1."
+
+- **Gamepad 1:** both sticks, right trigger (shoot), left trigger (load), left bumper (reverse). Every other button on it does nothing.
+- **Exchange: START on gamepad 2,** pressed alone, when it is let go. The new driver's gamepad rumbles long, the other one twice, and the Driver Station says "GAMEPAD 2 DRIVES". START on gamepad 2 again gives
+  it back, START on gamepad 1 takes it back, also when gamepad 2's cable fell out. While gamepad 1 drives, its START does nothing.
+- **Every INIT begins with gamepad 1.** Before START nothing can be exchanged. START + A / B (which gamepad is it?) exchanges nothing.
+- **What is still held at the exchange** (triggers, left bumper, buttons) counts only after it was let go once: no burst and no reversing by accident. A burst that runs stops there. The new driver's sticks work at once.
+- **Nothing was thrown away.** The other buttons of gamepad 1 are on gamepad 2 with its left trigger held: left trigger + X = flowers, + A = shooter on before a shot, and so on (table under [Controls](#controls-teleop)). Only nose first moved: left trigger + left bumper.
+- **So the flowers need gamepad 2.** Without one the Driver Station says so before START.
+- **Also fixed: presses could get lost.** The SDK writes new gamepad values at any moment, also in the middle of a loop. A press on gamepad 1 that came after the loop had looked at that button, but before it kept "how it was", never did
+  anything (found by reading the SDK's source, not measured). Now each loop takes one picture of both gamepads (`control/Pads`).
+- Only TeleOp. Auto, the setup and test programs keep their buttons.
+- 386 tests (7 new). **Not tried on the robot.**
 
 ### The right trigger aims too, the walking shot pretrained, faster loops (26 Dec 2026, 08:05)
 
@@ -1698,7 +1724,7 @@ exceptionally off". Two corrections are added to what the pods count. Not tried 
   - A position beyond a wall is moved back onto it. If the robot drives on "through" it, there is no field here (or it didn't start with its back on
     the wall): the walls are off for that run, and the line "Walls" says so.
     That takes 24 in of corrections, up to 60 in after a long drive (in the replayed logs a limit of 36 in switched off the walls of a real field).
-  - **Gamepad 1 left stick held down 0.5 s, standing flat against a wall:** "I'm at the wall", for big errors. It rumbles when used.
+  - **Gamepad 2 left trigger and left stick held down 0.5 s, standing flat against a wall:** "I'm at the wall", for big errors. It rumbles when used.
   - **Measure with a tape:** the field wall to wall (`FIELD_SIZE_IN` 141) and the robot from its turning point to its front, left and right
     (`ROBOT_*_IN`). Until then those three sides may be 2 in wrong (`ROBOT_SIZE_UNSURE_IN`), and an error smaller than that is left alone. Then set it to 0.
 - The heading is never changed, the counter hit still measures with the pods' own count, and nothing is saved.
@@ -1832,7 +1858,7 @@ the pin guard are unchanged. Re-checked with the new gains:
 Without any setup there is no position and no counter hit; with an old or rough one the counter hit waits until
 the pods and the motors agree. So a pod that counts the wrong way can never push the robot off. Field-centric and the heading hold work without it (20 Dec): they
 need only the Pinpoint's gyro, which zeroes itself at INIT (keep the robot still then).
-Field-centric "forward" is the way the robot faces when START is pressed (or at gamepad 1 back).
+Field-centric "forward" is the way the robot faces when START is pressed (or at gamepad 2 left trigger + back).
 
 **Backwards-heading guard (only without the setup).** The setup checks which way the gyro
 counts, so a set-up robot doesn't use the guard at all. Without it, nobody has checked that the
@@ -1880,7 +1906,7 @@ light, maps and Auto all use it. Simulated and checked against 187 real pictures
   (`LL_HEADING_FIRST`, `LL_HEADING_GAIN`). Until 24 Dec the robot's heading followed that wandering within 2 s.
 - **The camera's own error** is learned at INIT with the back flat on the wall and kept in `33541_camera_dec25.txt`. It starts at the measured 1.0 in, each INIT at the wall moves it by a fifth of what
   is left, at most 1.5 in in all ([why](#auto-shots-the-cameras-right-distance-25-dec-2026-1000)). Further off the wall it changes nothing: the robot isn't at the wall then.
-  **Camera taken off, turned, or its page's numbers changed?** INIT flat on the wall, then **hold gamepad 1's left stick down 0.5 s** (TeleOp or Auto, before START): it is set by the wall again.
+  **Camera taken off, turned, or its page's numbers changed?** INIT flat on the wall, then hold the **left stick down 0.5 s** before START (Auto: gamepad 1; TeleOp: gamepad 2 with its left trigger held): it is set by the wall again.
 - **While driving** each sure picture (~48 a second, below 30 in/s and 1 rad/s) takes 10 % of the difference (`LL_GAIN`). More than 8 in off is believed after 25 pictures in a row.
 - **Auto** starts from where the camera sees the robot, up to 12 in and 15 deg from the auto's spot (`LL_AUTO_IN`, `LL_AUTO_DEG`), and drives to its path from there. Further off: wrong spot or
   wrong alliance, the screen says so and the camera isn't used. On the way sure pictures count as in TeleOp (before: nothing over 8 in); more than 18 in off the path it stops, as before.
@@ -2091,8 +2117,8 @@ at full power ~75 % of the driving time). What costs speed is the direction: at 
 
 - **What it does:** 0.45 s at full stick, 12-65 deg off its nose or its back: the nearest end turns the way the stick says, at 2 rad/s. The robot drives where the stick says all the time.
 - **When not:** right stick (it stops until the left stick is let go), LT / RT / LB held, shooter on, auto aim, flowers down, field-centric off, nearly sideways. Let the left stick go and it stops turning there.
-- **Off / on: gamepad 1 START + dpad left.** On again at every INIT (`NOSE_FIRST`).
-- **The robot arrives facing another way.** That is the price. Auto aim (right bumper) or the right stick turns it back.
+- **Off / on: gamepad 2 left trigger + left bumper.** On again at every INIT (`NOSE_FIRST`).
+- **The robot arrives facing another way.** That is the price. Auto aim (the right trigger by itself) or the right stick turns it back.
 
 **The idle wheels turn** (`DRIVE_IDLE_TURN`, `Drivetrain.mix`): at 45 deg two wheels do all the driving and two almost nothing. Until now a turn took power from all four. Now the two idle ones do it, so
 **turning by hand on a diagonal costs less speed too, and turns faster.** Straight ahead, sideways, standing still, auto aim and Auto are as before (at full stick auto aim went further past the hive with it: 14.8 instead of 7.8 deg at worst).
@@ -2300,7 +2326,7 @@ They are drawn for red; blue gets them turned by half a turn, like the field.
 
 **TeleOp goes on from there.** The Pinpoint keeps counting between the two, so TeleOp knows where the robot stands: the shot light, auto aim and
 speed by distance work at once, the alliance is right, and stick up = away from our drivers. The screen says so before START;
-**gamepad 1 B** forgets it. It only counts within a minute after Auto and if the robot was moved less than 12 in.
+**gamepad 2 left trigger + B** forgets it. It only counts within a minute after Auto and if the robot was moved less than 12 in.
 
 **What happens by itself** (`control/PathEvents`, `control/PathFollower`):
 
@@ -2483,7 +2509,7 @@ the first available reference and shows its name on the Driver Station.
 3. **Sim INIT.** With neither reference, INIT in line with your alliance hive, the robot's back
    against the perimeter wall on the initially raised cell's side, front facing the hive.
 
-In 33541 TeleOp, A or Y on gamepad 1 starts the shooter and updates the guidance speed.
+In 33541 TeleOp, gamepad 2 left trigger + A or Y starts the shooter and updates the guidance speed.
 Click the **gamepad 2 left stick** to change the cell. Select
 the side that is currently up after each hive tip. “Start-side” denotes the initially raised
 cell. The preset alliance starts red each run. Click the **gamepad 2 right stick** for blue.
@@ -2517,7 +2543,7 @@ team tuned (0 change). Everywhere else each of the 4 pollen gets the same change
 - **The light** is green (without the camera's yes: yellow) wherever the right speed gets 2 of 4 or more in, and the Driver Station shows that
   speed. It turns red if the battery can't give it, and says how many rpm are missing.
 - **It needs** a position (Odometry Setup), the right cell on gamepad 2, and the A speed. With Y,
-  no position, or gamepad 1 START off, the burst is the wall's burst, as before.
+  no position, or speed by distance off (gamepad 2 left trigger + START), the burst is the wall's burst, as before.
 - **The speed follows the robot, also in a burst** (since 23 Dec night): pollen not yet shot get the speed for where the robot is by then. Standing still is
   still the most accurate, see [Shots from the side](#shots-from-the-side-away-from-the-wall-and-while-driving-23-dec-night).
 - **Far and close bursts take longer.** A faster flywheel needs longer to recover: about 0.75 s from
@@ -2582,9 +2608,9 @@ Too close costs far more than too far: under 30 in the pollen are still climbing
 
 ## Auto aim (22 Dec 2026)
 
-**Since 26 Dec the right trigger aims by itself,** see [above](#the-right-trigger-aims-too-the-walking-shot-pretrained-faster-loops-26-dec-2026-0805). The right bumper is only for aiming without shooting.
+**Since 26 Dec the right trigger aims by itself,** see [above](#the-right-trigger-aims-too-the-walking-shot-pretrained-faster-loops-26-dec-2026-0805). **Gamepad 2 left trigger + right bumper** is only for aiming without shooting.
 
-Tap **gamepad 1 right bumper** and the robot turns to the hive cell selected on gamepad 2 (left stick
+Press it and the robot turns to the hive cell selected on gamepad 2 (left stick
 click = cell, right stick click = alliance). It stays on the cell while the left stick drives. Any
 right-stick input gives the turn back to the driver and switches auto aim off, and so does a second tap.
 The Driver Station shows "AIMED" within 2.5° (`AIM_DONE_DEG`), or how far it still has to turn.

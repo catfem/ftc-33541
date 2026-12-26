@@ -52,7 +52,7 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *    FTC field coordinates, centre = 0, inches). Until they were seen it IS the odometry frame.
  *    The camera is trusted for the place, also of the start; the heading is the gyro's (one picture's heading is off by up to 5 deg).
  *  - driver frame: forward = the way the robot faced at the start or at the last "forward here"
- *    (gamepad 1 back). Field-centric driving uses this one.
+ *    (gamepad 2 left trigger + back). Field-centric driving uses this one.
  *
  * Limelight (optional): it sees the AprilTags under the hive's raised cell. The Limelight's own field position is NOT used:
  * it needs a map with every tag in one place, and these move when the hive tips. HiveTags works out from their height
@@ -222,7 +222,7 @@ public class Localizer {
     /** The flower arms are down in front of the robot (they reach a wall before its front does). */
     public void setArmsDown(boolean down) { armsDown = down; }
 
-    /** The driver says: the robot stands flat against a wall now (gamepad 1, left stick held down). */
+    /** The driver says: the robot stands flat against a wall now (gamepad 2, left trigger and left stick held down). */
     public void sayAtWall() { sayWall = true; }
     /** ... and it was used this many times. */
     public int getWallsSaid() { return wallsSaid; }
