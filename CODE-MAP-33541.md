@@ -1,6 +1,6 @@
 # Code map: FTC 33541
 
-What the robot can do (48 things), and how the code behind it is connected: 98 classes, 1264 functions, 2389 calls.
+What the robot can do (49 things), and how the code behind it is connected: 99 classes, 1279 functions, 2410 calls.
 The calls are read from the compiled code, the descriptions from the comments in it. **Don't edit this file:** `python tools/codemap/codemap.py` writes it.
 
 To click through it: open [`tools/codemap/code-map.html`](tools/codemap/code-map.html) in a browser (works without internet).
@@ -19,6 +19,7 @@ To click through it: open [`tools/codemap/code-map.html`](tools/codemap/code-map
 | **Who drives** | GP2 START alone: it drives, again: back. GP1 START: takes it back | The two gamepads change their jobs. Every INIT begins with gamepad 1. | `Pads.update` → `Pads.driverPad` |
 | **Field-centric driving** | GP1 left stick moves, right stick turns. GP2 with LT held: dpad left: on / off, back: forward is here | Up on the stick is away from the driver, whichever way the robot faces. | `DriveAssist.drive` → `Localizer.getDriverHeading` → `Drivetrain.driveRobotCentric` → `Drivetrain.send` |
 | **Nose first** | By itself: 0.5 s at full stick. GP2 LT + LB: on / off | On a long way the robot turns its nearest end, front or back, the way it drives: that is its fastest way. | `NoseFirst.update` → `TurnLoop.power` → `DriveAssist.drive` → `Drivetrain.mix` |
+| **Soft walls and leg help** | By itself, with a sure place on the field. GP2 LT + LB held 0.5 s: on / off | Brakes just before a wall and touches softly, slides past the end of the hive frame or a flower, and turns flat to the wall while loading. Only what the sticks ask for is changed. | `DriveAssist.help` → `DriverHelp.turn` → `DriverHelp.power` → `DriveAssist.drive` |
 | **Heading hold** | By itself, with the right stick released | The robot keeps the heading it had. It steers its turning speed, so it does not wobble. | `DriveAssist.drive` → `Localizer.getOmega` → `TurnLoop.power` |
 | **Counter hit** | By itself, with both sticks released. GP2 LT + dpad right: on / off | Pushed away while it stands, it drives back to its spot. | `DriveAssist.drive` → `HoldSpot.update` → `PodCount.getX` → `HoldSpot.power` → `Drivetrain.driveRobotCentric` |
 | **Pin guard** | By itself | It lets go within about 1 s when it would press on a robot that stays there (rule G421). Pushed by others, it holds on. | `DriveAssist.drive` → `DriveAssist.pinGuard` → `DriveAssist.fightOn` |
@@ -131,8 +132,8 @@ flowchart LR
   g9["Logs and saved files"]
   g10["Shared by all"]
   g0 -->|124| g3
-  g0 -->|96| g2
-  g0 -->|67| g1
+  g0 -->|98| g2
+  g0 -->|68| g1
   g0 -->|67| g8
   g0 -->|60| g4
   g0 -->|56| g9
@@ -165,14 +166,14 @@ Chosen on the Driver Station.
 
 #### TeleOp33541
 
-**"33541 TeleOp"** on the Driver Station. FTC 33541 TeleOp - mecanum drive + intake / supply / shooter. [opmodes/TeleOp33541.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/TeleOp33541.java), 481 lines.
+**"33541 TeleOp"** on the Driver Station. FTC 33541 TeleOp - mecanum drive + intake / supply / shooter. [opmodes/TeleOp33541.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/TeleOp33541.java), 501 lines.
 
 Uses: [`BallGate`](#ballgate), [`BallReport`](#ballreport), [`BallSensor`](#ballsensor), [`BurstController`](#burstcontroller), [`DriveAssist`](#driveassist), [`Drivetrain`](#drivetrain), [`FeedControl`](#feedcontrol), [`FieldView`](#fieldview), [`Flowers`](#flowers), [`FlywheelModel`](#flywheelmodel), [`HiveTips`](#hivetips), [`Intake`](#intake), [`Localizer`](#localizer), [`MatchEnd`](#matchend), [`OneButtonShot`](#onebuttonshot), [`Pads`](#pads), [`PollenLog`](#pollenlog), [`Robot`](#robot), [`Shooter`](#shooter), [`ShooterGainStore`](#shootergainstore), [`ShooterLog`](#shooterlog), [`ShotLight`](#shotlight), [`StatusLight`](#statuslight), [`Supply`](#supply), [`WalkingShot`](#walkingshot)  
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`ready(robot, burst, fromAuto, blueAuto)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/TeleOp33541.java#L408) | Before START. | itself |
-| [`screen(robot, burst, feed, assist, report, pads, autoAim, walk, aim, wrongNectar, end, hive, loopMs)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/TeleOp33541.java#L445) | The short screen: what the drivers need in a match. | itself |
+| [`ready(robot, burst, fromAuto, blueAuto)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/TeleOp33541.java#L428) | Before START. | itself |
+| [`screen(robot, burst, feed, assist, report, pads, autoAim, walk, aim, wrongNectar, end, hive, loopMs)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/TeleOp33541.java#L465) | The short screen: what the drivers need in a match. | itself |
 
 Also: `runOpMode`, `deadband`
 
@@ -326,23 +327,44 @@ Also: `say`
 
 #### DriveAssist
 
-Swerve-style driving on the mecanum: field-centric left stick, heading hold, position hold.  - Field-centric (FIELD_CENTRIC, Pinpoint gyro, no setup needed): the left stick moves the robot on the field, "forward" = away from the driver (the way the robot faced at the start, or at the helper's back). [control/DriveAssist.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriveAssist.java), 384 lines.
+Swerve-style driving on the mecanum: field-centric left stick, heading hold, position hold.  - Field-centric (FIELD_CENTRIC, Pinpoint gyro, no setup needed): the left stick moves the robot on the field, "forward" = away from the driver (the way the robot faced at the start, or at the helper's back). [control/DriveAssist.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriveAssist.java), 415 lines.
 
-Uses: [`Drivetrain`](#drivetrain), [`FieldView`](#fieldview), [`HoldSpot`](#holdspot), [`Localizer`](#localizer), [`NoseFirst`](#nosefirst), [`TurnLoop`](#turnloop)  
+Uses: [`DriverHelp`](#driverhelp), [`Drivetrain`](#drivetrain), [`FieldView`](#fieldview), [`HoldSpot`](#holdspot), [`Localizer`](#localizer), [`NoseFirst`](#nosefirst), [`TurnLoop`](#turnloop)  
 Used by: [`Auto33541`](#auto33541), [`ComputerDrive33541`](#computerdrive33541), [`OdometryCalibration`](#odometrycalibration), [`TeleOp33541`](#teleop33541)
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`allowNose(may)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriveAssist.java#L101) | Nose first: nothing else needs the robot's heading now (TeleOp, every loop; false until it is said). | TeleOp33541 |
-| [`press(power, aim, loc, drive)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriveAssist.java#L104) | Auto loads at a wall or a flower: pushes against it with this power {forward, left} and keeps its heading; aim as in drive(). | Auto33541 |
-| [`drive(forward, strafe, turn, shooting, aim, loc, drive)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriveAssist.java#L117) | forward  driver's left stick, + = forward (away from the driver when field-centric) strafe   + = right turn     right stick, + = clockwise shooting a burst is running (position hold gentle) aim      auto aim: {turn left to do (rad, + = left), its rate (rad/s)} (ShotLight.aim), or null | Auto33541, ComputerDrive33541, TeleOp33541, itself |
-| [`straighten(f, s, snap)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriveAssist.java#L276) | The stick within `snap` (rad) of the robot's own axes drives exactly along them; further off it is stretched, so nothing jumps, and 45 deg stays 45 deg. | itself |
-| [`headingPower(err, omega, targetRate)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriveAssist.java#L288) | The Odometry Setup's steering (the holds | OdometryCalibration |
-| [`isAimed()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriveAssist.java#L296) | Auto aim is on the hive (within AIM_DONE_DEG). | Auto33541, TeleOp33541, itself |
-| [`pinGuard(dt, exr, eyr, dist, fwd, left, max, loc)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriveAssist.java#L304) | Pin guard. | itself |
-| [`publishView(loc)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriveAssist.java#L361) | Hand what the holds hold to the live field views (FieldView), in the field frame. | ComputerDrive33541, TeleOp33541 |
+| [`allowNose(may)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriveAssist.java#L104) | Nose first: nothing else needs the robot's heading now (TeleOp, every loop; false until it is said). | TeleOp33541 |
+| [`help(place, loads, armsDown)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriveAssist.java#L110) | Soft walls, leg help and wall help (DriverHelp) for the next drive() (TeleOp, every loop; off until it is said). place  {x, y, heading} on the field, null = not known: no help     loads  the driver loads | TeleOp33541 |
+| [`press(power, aim, loc, drive)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriveAssist.java#L117) | Auto loads at a wall or a flower: pushes against it with this power {forward, left} and keeps its heading; aim as in drive(). | Auto33541 |
+| [`drive(forward, strafe, turn, shooting, aim, loc, drive)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriveAssist.java#L130) | forward  driver's left stick, + = forward (away from the driver when field-centric) strafe   + = right turn     right stick, + = clockwise shooting a burst is running (position hold gentle) aim      auto aim: {turn left to do (rad, + = left), its rate (rad/s)} (ShotLight.aim), or null | Auto33541, ComputerDrive33541, TeleOp33541, itself |
+| [`straighten(f, s, snap)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriveAssist.java#L307) | The stick within `snap` (rad) of the robot's own axes drives exactly along them; further off it is stretched, so nothing jumps, and 45 deg stays 45 deg. | itself |
+| [`headingPower(err, omega, targetRate)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriveAssist.java#L319) | The Odometry Setup's steering (the holds | OdometryCalibration |
+| [`isAimed()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriveAssist.java#L327) | Auto aim is on the hive (within AIM_DONE_DEG). | Auto33541, TeleOp33541, itself |
+| [`pinGuard(dt, exr, eyr, dist, fwd, left, max, loc)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriveAssist.java#L335) | Pin guard. | itself |
+| [`publishView(loc)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriveAssist.java#L392) | Hand what the holds hold to the live field views (FieldView), in the field frame. | ComputerDrive33541, TeleOp33541 |
 
 Also: `reset`, `fightOn`, `note`, `getState`, `headingOk`, `addTelemetry`
+
+#### DriverHelp
+
+HELPS THE DRIVER, DRIVES NOTHING BY ITSELF (team, 26 Dec 2026 [control/DriverHelp.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriverHelp.java), 221 lines.
+
+Uses: [`PathPlan`](#pathplan)  
+Used by: [`DriveAssist`](#driveassist)
+
+| Function | What it does | Called from |
+|---|---|---|
+| [`gap(i)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriverHelp.java#L54) | Inches from the robot to wall i: +x, -x, +y, -y (- = through it). | itself |
+| [`turn(x, y, h, vx, vy, loading, turning)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriverHelp.java#L64) | Once per loop, before power(). vx, vy   the robot's speed on the field (in/s) loading  the driver loads      turning  the right stick turns what is left to turn (rad, + = left) to stand flat to the wall, NaN = nothing to do | DriveAssist |
+| [`power(dt, x, y, h, vx, vy, w, forward, left, volts, armsDown)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriverHelp.java#L90) | x, y, h        the robot on the field       vx, vy  its speed there (in/s)      w  its turn rate (rad/s) forward, left  the power the driver asks for (robot frame)      volts  the battery armsDown       the flower arms are down: then it wants to be at a flower {forward, left}: the same, softer | DriveAssist |
+| [`limit(i, dt, gap, nx, ny, v, p, most, volts)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriverHelp.java#L120) | Power p (field) goes into this thing, gap inches away in the direction nx, ny: at most what still lets the robot brake. | itself |
+| [`room(way, speed)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriverHelp.java#L148) | The way left (in) once the wheels do what they are told. | itself |
+| [`bend(p, vx, vy, things, armsDown)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriverHelp.java#L151) | The way p (field) would only just catch something: bent, so that it goes past. | itself |
+| [`sweep(t, more, vx, vy)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriverHelp.java#L188) | The robot goes on like this (vx, vy) without turning: does it meet this box (more inches bigger all around)? {how long until then, gap (in) in the direction it meets it, that direction x, y}, null = it goes past | itself |
+| [`describe()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/DriverHelp.java#L214) | For the Driver Station and the log, "" = the sticks alone. | DriveAssist |
+
+Also: `place`, `into`, `sweepGap`, `isSoft`, `isBent`
 
 #### NoseFirst
 
@@ -401,7 +423,7 @@ Used by: [`FeedControl`](#feedcontrol), [`TeleOp33541`](#teleop33541)
 
 #### Drivetrain
 
-Mecanum drivetrain on LF / RF / LB / RB (robot-centric commands; field-centric and the holds are in control/DriveAssist). [subsystems/Drivetrain.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Drivetrain.java), 218 lines.
+Mecanum drivetrain on LF / RF / LB / RB (robot-centric commands; field-centric and the holds are in control/DriveAssist). [subsystems/Drivetrain.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Drivetrain.java), 221 lines.
 
 Used by: [`Auto33541`](#auto33541), [`AutoCalibrate33541`](#autocalibrate33541), [`ComputerDrive33541`](#computerdrive33541), [`DriveAssist`](#driveassist), [`FeedControl`](#feedcontrol), [`OdometrySetup33541`](#odometrysetup33541), [`Robot`](#robot), [`Supply`](#supply), [`TeleOp33541`](#teleop33541)
 
@@ -418,8 +440,9 @@ Used by: [`Auto33541`](#auto33541), [`AutoCalibrate33541`](#autocalibrate33541),
 | [`reversalCap(u, e, volts)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Drivetrain.java#L182) | Keeps a BRAKING motor's current at or below DRIVE_BRAKE_CAP_V / DRIVE_MOTOR_OHMS. e = wheel speed / free speed at 12 V (back-EMF = 12 e volts). | itself |
 | [`batteryAmps(batteryVolts)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Drivetrain.java#L194) | Battery current of the 4 drive motors (A), from the powers sent last and the ground speed: a motor at power u draws u x (u V - back-EMF) / R from the battery. 0 without odometry. | Robot |
 | [`getPowerForward()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Drivetrain.java#L202) | Power of the last command, all 4 motors together: forward and to the left (-1 to 1). | Auto33541, ComputerDrive33541, FeedControl, Robot, TeleOp33541 |
-| [`getCapped()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Drivetrain.java#L207) | Motors held by the reversal cap in the last command (0-4). | DriveAssist |
-| [`stop()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Drivetrain.java#L210) | All 4 motors to 0 (brake), no cap. | Auto33541, AutoCalibrate33541, ComputerDrive33541, OdometrySetup33541, Robot |
+| [`getVolts()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Drivetrain.java#L207) | The battery (V), as the loop measured it last. | DriveAssist |
+| [`getCapped()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Drivetrain.java#L210) | Motors held by the reversal cap in the last command (0-4). | DriveAssist |
+| [`stop()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Drivetrain.java#L213) | All 4 motors to 0 (brake), no cap. | Auto33541, AutoCalibrate33541, ComputerDrive33541, OdometrySetup33541, Robot |
 
 Also: `find`, `getPowerLeft`, `getPowerTurn`
 
@@ -468,7 +491,7 @@ Used by: [`Auto33541`](#auto33541), [`AutoCalibrate33541`](#autocalibrate33541),
 | [`hasOdometry()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L476) | Position known | itself |
 | [`getPodPose()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L478) | Counted by the pods alone, in a frame of its own: {x, y, heading} now (in, rad). | DriveAssist |
 | [`getFieldPose()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L486) | The position on the field: {x, y, heading}, with the camera's fixes. | DriveAssist, itself |
-| [`isFieldPosePossible()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L489) | ... and it can be true: it didn't leap just now, the hive's tags don't move it now, and it is inside the field (no fix yet: within its length from the start). | DriveAssist |
+| [`isFieldPosePossible()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L489) | ... and it can be true: it didn't leap just now, the hive's tags don't move it now, and it is inside the field (no fix yet: within its length from the start). | DriveAssist, TeleOp33541 |
 | [`canSeeForward(power)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L495) | The pods count the way this power pushes (robot frame). | DriveAssist |
 | [`hasPose()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L500) | Position AND heading known: the position hold needs this. | Auto33541, ComputerDrive33541, DriveAssist, Robot, ShotLight, TeleOp33541 |
 | [`isDirectionOk()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L502) | The counter hit may drive on the position: the pods count the way the motors drive (PodDirections). | Auto33541, ComputerDrive33541, DriveAssist, Robot |
@@ -1336,7 +1359,7 @@ Also: `file`, `seconds`, `find`, `isBlue`, `getDelay`, `choose`, `delete`
 The way of an auto (control/Auto), ready to be driven (team, 22 Dec 2026 [control/PathPlan.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java), 611 lines.
 
 Uses: [`ShotZone`](#shotzone)  
-Used by: [`Auto`](#auto), [`Auto33541`](#auto33541), [`FieldView`](#fieldview), [`FieldWalls`](#fieldwalls), [`PathEvents`](#pathevents), [`PathFollower`](#pathfollower)
+Used by: [`Auto`](#auto), [`Auto33541`](#auto33541), [`DriverHelp`](#driverhelp), [`FieldView`](#fieldview), [`FieldWalls`](#fieldwalls), [`PathEvents`](#pathevents), [`PathFollower`](#pathfollower)
 
 | Function | What it does | Called from |
 |---|---|---|
@@ -1353,7 +1376,7 @@ Used by: [`Auto`](#auto), [`Auto33541`](#auto33541), [`FieldView`](#fieldview), 
 | [`tips()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L261) | How often the hive tips if every pollen goes in: a cell tips at 7 balls (team | itself |
 | [`play()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L278) | What happens when, for the page: {seconds, x, y, heading, 1 = flower arms down} about every inch and at the stops. | FieldView |
 | [`parts()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L293) | ... and as parts {what: 0 drive, 1 load, 2 wait, 3 shoot; from (s); to (s)}. | FieldView |
-| [`things()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L323) | For the page's drawing. | FieldView, FieldWalls |
+| [`things()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L323) | For the page's drawing. | DriverHelp, FieldView, FieldWalls |
 | [`beside(flower, i)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L339) | The flower arms are down and touch this flower from the side: it belongs between them. | itself |
 | [`flowerInSwing(i, gap)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L350) | On their way they would reach a flower from here, or miss it by less than this (in). | itself |
 | [`keepDown()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/PathPlan.java#L361) | The flower arms go up only where they have room: until then they stay down. | itself |
@@ -1867,7 +1890,7 @@ Also: `stopAll`, `getRestVoltage`
 
 #### RobotConstants
 
-FTC 33541 - every hardware name and tuning number lives here. [RobotConstants.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/RobotConstants.java), 1075 lines.
+FTC 33541 - every hardware name and tuning number lives here. [RobotConstants.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/RobotConstants.java), 1096 lines.
 
 
 ### Old Shooter Bot

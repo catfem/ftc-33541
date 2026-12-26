@@ -75,6 +75,9 @@ public class DriveAssist {
     private double headingTarget = 0;
     private final NoseFirst nose = new NoseFirst();
     private boolean noseMay = false, nosing = false;
+    private final DriverHelp help = new DriverHelp();
+    private double[] helpPlace = null;           // where the robot is on the field (x, y, heading), null = no help
+    private boolean helpLoads = false, helpArms = false;
     private final TurnLoop turnLoop = new TurnLoop();
     private double holdOff = 0;                 // how far the counter hit was off its spot in the last loop (in)
     private final HoldSpot spot = new HoldSpot();
@@ -99,6 +102,16 @@ public class DriveAssist {
 
     /** Nose first: nothing else needs the robot's heading now (TeleOp, every loop; false until it is said). */
     public void allowNose(boolean may) { noseMay = may; }
+
+    /**
+     * Soft walls, leg help and wall help (DriverHelp) for the next drive() (TeleOp, every loop; off until it is said).
+     * @param place  {x, y, heading} on the field, null = not known: no help     @param loads  the driver loads
+     */
+    public void help(double[] place, boolean loads, boolean armsDown) {
+        helpPlace = place;
+        helpLoads = loads;
+        helpArms = armsDown;
+    }
 
     /** Auto loads at a wall or a flower: pushes against it with this power {forward, left} and keeps its heading; aim as in drive(). */
     public void press(double[] power, double[] aim, Localizer loc, Drivetrain drive) {
@@ -138,8 +151,19 @@ public class DriveAssist {
             aimError = aim[0];
             targetRate = aim[1];
         }
+        double[] at = press == null && loc.hasPose() ? helpPlace : null;
+        double hc = 0, hs = 0, fieldVx = 0, fieldVy = 0, toWall = Double.NaN;
+        if (at != null) {
+            hc = Math.cos(at[2]);
+            hs = Math.sin(at[2]);
+            fieldVx = loc.getVx() * hc - loc.getVy() * hs;
+            fieldVy = loc.getVx() * hs + loc.getVy() * hc;
+            toWall = help.turn(at[0], at[1], at[2], fieldVx, fieldVy, helpLoads && moving && aim == null && HEADING_HOLD && headingOk, turning);
+        }
         double toNose = nose.update(clockS, forward, strafe, turning, loc.getDriverHeading(),
-                noseMay && aim == null && FIELD_CENTRIC && HEADING_HOLD && headingOk);
+                noseMay && !(at != null && help.isBent()) && aim == null && FIELD_CENTRIC && HEADING_HOLD && headingOk);
+        boolean flat = Double.isNaN(toNose) && !Double.isNaN(toWall);
+        if (flat) toNose = toWall;
         if (!Double.isNaN(toNose)) {
             headingLocked = true;
             headingTarget = loc.getOdomHeading() + toNose;
@@ -147,7 +171,7 @@ public class DriveAssist {
             headingLocked = false;                        // the left stick let go in mid-turn: stop here, don't finish it
             turnIdle.reset();
         }
-        nosing = !Double.isNaN(toNose);
+        nosing = !Double.isNaN(toNose) && !(flat && Math.abs(toWall) <= Math.toRadians(NOSE_DONE_DEG));
         if (turning || !(HEADING_HOLD || aim != null) || !headingOk) {
             headingLocked = false;
             turnLoop.reset();
@@ -215,6 +239,12 @@ public class DriveAssist {
             s = way[1];
         }
 
+        if (at != null) {                             // softer next to walls, past the hive's legs
+            double[] p = help.power(dt, at[0], at[1], at[2], fieldVx, fieldVy, loc.getOmega(), f, -s, drive.getVolts(), helpArms);
+            f = p[0];
+            s = -p[1];
+        }
+
         // ---------------- position hold (counter hit)
         if (moving || turning || press != null || !POSITION_HOLD || !loc.hasPose() || !loc.isDirectionOk() || headingBackwards) {
             posLocked = false;
@@ -262,7 +292,8 @@ public class DriveAssist {
             s = -press[1];
             state = "pushing to load";
         }
-        if (nosing) state += " | nose first";
+        if (nosing && !flat) state += " | nose first";
+        if (at != null && !posLocked && !help.describe().isEmpty()) state += " | " + help.describe();
         if (!Double.isNaN(aimError)) state += isAimed() ? " | AIMED" : " | turning to aim";
         if (clockS < pinNoteUntilS) state += " | " + pinNote;
         drive.driveRobotCentric(f, s, turnOut, DRIVE_IDLE_TURN && moving && aim == null);     // aiming is tuned without it

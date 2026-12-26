@@ -55,6 +55,7 @@ far past its range (`BallServos`).
 | back (share) | "Forward here": field-centric forward = the way the robot faces now |
 | dpad left | Field-centric on / off (off = robot-centric, as before) |
 | Left bumper | Nose first on / off (on at every INIT): after ~0.5 s at full stick the nearest end turns the way it drives, see [below](#nose-first-faster-on-a-long-way-26-dec-2026-0725) |
+| Left bumper held 0.5 s (rumble) | Driver help next to walls and hive legs on / off (on at every INIT): soft into walls, past the legs, flat to the wall while loading, see [below](#soft-walls-past-the-hives-legs-flat-to-the-wall-26-dec-2026-1102) |
 | dpad right | Counter hit on / off: standing still, hit from any side, the robot drives and turns back to its spot (driving is the driver's) |
 | Left stick held down 0.5 s | Standing flat against a wall: sets the position to that wall (rumble), see [position](#drive-position-and-battery-20-dec-2026) |
 | Left stick held down 0.5 s at INIT | Its back stands flat on the wall and the camera has it somewhere else (camera moved): sets the camera by the wall. In Auto it is gamepad 1's left stick, without the trigger |
@@ -829,6 +830,47 @@ cases, within 0.2 %), and it predicts the team's 13 newest real bursts as well a
 and up to 0.2 s shorter; if it is about 150 rpm lower, as the new reports hint, 26 -> 48 % and 5 -> 26 % before any new report. Then only reports move it further. 318 tests.
 
 With speed by distance off, the light compares the A speed with the tables by the robot's own window (`ShotLight.setAhead`).
+
+### Soft walls, past the hive's legs, flat to the wall (26 Dec 2026, 11:02)
+
+Asked for by the team: "wall help, and hive leg help. Create a system which has a soft limit on walls, so it doesn't bang on it, but still keeps the control and flexibility for the driver." **411 tests (11 new), not tried on the robot, not installed yet.**
+
+`control/DriverHelp` changes only what the driver's sticks ask for. No stick, no movement. On at every INIT; gamepad 2 with LT held: hold LB for 0.5 s = off / on.
+
+| Help | When | What it does |
+|---|---|---|
+| **Soft walls** | into a wall, the hives' frame or a flower | brakes just before, touches at ~15 in/s, then pushes as hard as the stick says |
+| **Leg help** | half stick or more, and a corner would catch the end of the hive's frame (up to 11 in) or a flower (up to 5 in) | bends the way by at most 35 deg, so the robot slides past |
+| **Wall help** | while loading (LT), within ~10 in of a wall and at most 30 deg off | turns the robot flat to it |
+
+**What the real logs say** (24 to 26 Dec, 103 logs, 188 min):
+
+- 1203 times at a wall, at 27 in/s in the middle; 263 times faster than 40. 257 times at the hives' frame, 241 times at a flower.
+- While loading with the front at a wall: 1.29 balls/s up to 5 deg off flat, 1.10 at 5-10 deg, 0.86 at 20-30 deg. This is a link, not a proof.
+
+**Simulated, on 6 robots like ours (nothing measured on the real one yet):**
+
+| | Without | With |
+|---|---|---|
+| Full stick at a wall, from 17 in and more | 32-58 in/s | 13-18 in/s |
+| It touches the wall | | 0.03-0.2 s later |
+| The wall is 2 in nearer than the robot thinks | 30 in/s | 18 in/s |
+| 420 drives close past the end of the hive's frame: hit it (over 5 in/s) | 367 | 31 |
+| The same drives: average time until past it | 2.1 s | 1.6 s |
+| Loading, 10-30 deg off: off flat when it touches | up to 30 deg | ~1 deg |
+
+**The driver keeps the control:**
+
+- **The price is 0.03-0.2 s per full-speed touch.** Away from walls, along a wall, away from it and under the hives the robot drives exactly as before.
+- **The right stick has the last word.** Turned by hand, the robot stays as the driver put it, until the next loading.
+- **Below half stick nothing is bent.** Straight at a flower is meant: only softer. With the flower arms down, flowers don't count at all.
+- **It waits as long as it can.** The logs show that the driver mostly steers clear of a leg by themselves, so it starts only when it gets tight. Played over the logs it would act 3.3 % of the time; in 1 of 4 cases the driver would have got past alone.
+- **Only with a sure place on the field:** the camera, or Auto before. Otherwise the help is off. The Driver Station line shows "soft walls ON / wait for a sure position / OFF" (long screen), and "Drive" says when it helps.
+- **The robot thinks it is somewhere else?** It is held back once for ~0.6 s, notices that no wall is there, and drives on.
+
+**What it can't do:** other robots aren't in it. A leg that a corner overlaps by 9 in or more with the robot turned ~30 deg can still catch (softer). Position errors of 4 in and more leave a bang of ~30 in/s.
+
+**Numbers** (`RobotConstants`): `HELP_TOUCH_IPS` = 15 (softer = smaller, later), `HELP_LEG_S` = 0.35 (earlier = bigger), `HELP_WALLS`, `HELP_LEGS`, `HELP_SQUARE` switch each part. The log's column `drive` says "soft wall", "past the leg", "flat to the wall".
 
 ### A rumble near the end, the hive's tips counted (26 Dec 2026, 10:32)
 

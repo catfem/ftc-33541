@@ -78,6 +78,10 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *   left bumper       nose first ON / OFF (ON at INIT): after ~0.5 s at full stick the robot turns its nearest end, front or back, the
  *                     way it drives: faster on a long way (control/NoseFirst). Only with field-centric; not while loading, reversing,
  *                     aiming, with the shooter on or the flowers down. The right stick stops it until the left stick is let go.
+ *   left bumper held  for 0.5 s (rumble): the DRIVER'S HELP next to things ON / OFF (ON at INIT; control/DriverHelp). It only changes what the
+ *                     sticks ask for: SOFT into walls, the hives' frame and flowers (it still touches and pushes), PAST the end of the frame or a
+ *                     flower it would catch with a corner, and while loading FLAT to a wall it is nearly flat to. The right stick has the last word.
+ *                     Needs a sure place on the field (the camera, or Auto before). Not with the stick below half: that goes where it says.
  *   dpad right        counter hit ON / OFF: sticks released and stopped, the robot locks its
  *                     spot and heading; hit from any side (front, back, sides, corners) it
  *                     drives and turns back (needs the pods: run "33541 Odometry Setup" once).
@@ -145,6 +149,8 @@ public class TeleOp33541 extends LinearOpMode {
         DriveAssist assist = new DriveAssist();
         WalkingShot walk = new WalkingShot();
         boolean noseFirst = NOSE_FIRST;
+        boolean driverHelp = DRIVER_HELP, helpButtonUsed = true;
+        double helpButtonT = 0;
         BallReport ballReport = new BallReport();
         Pads pads = new Pads();                                    // gamepad 1 drives, every time
         boolean wasReady = false;
@@ -232,7 +238,18 @@ public class TeleOp33541 extends LinearOpMode {
                 driverFeels.rumble(150);
             }
             if (extra.dpad_left && !extraWas.dpad_left) FIELD_CENTRIC = !FIELD_CENTRIC;
-            if (extra.left_bumper && !extraWas.left_bumper) noseFirst = !noseFirst;
+            if (extra.left_bumper && !extraWas.left_bumper) {
+                helpButtonT = runClock.seconds();
+                helpButtonUsed = false;
+            } else if (!helpButtonUsed && extra.left_bumper && runClock.seconds() - helpButtonT >= 0.5) {      // held: the help next to walls and legs
+                helpButtonUsed = true;
+                driverHelp = !driverHelp;
+                driverFeels.rumble(150);
+                helperFeels.rumble(150);
+            } else if (!helpButtonUsed && !extra.left_bumper) {                                               // let go before that: nose first
+                helpButtonUsed = true;
+                noseFirst = !noseFirst;
+            }
             if (extra.dpad_right && !extraWas.dpad_right) POSITION_HOLD = !POSITION_HOLD;
             // Auto aim: by itself for a burst (the right trigger: always, the left one: while driving); the right stick takes the turn back.
             // The helper's left trigger + right bumper: also without one, on / off.
@@ -252,6 +269,9 @@ public class TeleOp33541 extends LinearOpMode {
             double[] aim = autoAim || walk.isAiming() ? robot.shotLight.aim(robot.localizer, feed.shooting) : null;
             assist.allowNose(noseFirst && !feed.shooting && !robot.shooter.isEnabled() && !robot.flowers.isDown()
                     && driver.left_trigger <= 0.2 && driver.right_trigger <= 0.2 && !driver.left_bumper);
+            // soft walls, past the hive's legs, flat to the wall while loading: only with a sure place on the field
+            boolean placed = driverHelp && (robot.localizer.isOnField() || fromAuto[0] != null) && robot.localizer.isFieldPosePossible();
+            assist.help(placed ? robot.shotLight.getFieldPose(robot.localizer) : null, driver.left_trigger > 0.2 && !robot.shooter.isEnabled(), robot.flowers.isDown());
             assist.drive(
                     forward,
                     sideways,
@@ -358,7 +378,7 @@ public class TeleOp33541 extends LinearOpMode {
             if (pads.isExchanged()) telemetry.addLine(EXCHANGED);
             if (!MODEL_CONTROL) telemetry.addLine("!! MODEL CONTROL OFF (gamepad 2 both triggers): plain PIDF, no start-speed plan !!");
             telemetry.addData("Drive", robot.drive.isAvailable()
-                    ? (share < 1 ? "SLOW until the balls are out" : "full speed") + " | nose first " + (noseFirst ? "ON" : "OFF") + " (GP2 LT + LB)"
+                    ? (share < 1 ? "SLOW until the balls are out" : "full speed") + " | nose first " + (noseFirst ? "ON" : "OFF") + " (GP2 LT + LB) | soft walls " + (driverHelp ? placed ? "ON" : "wait for a sure position" : "OFF") + " (held)"
                     : "OFF - " + robot.drive.getMissing() + " not in the configuration");
             telemetry.addData("Auto aim", !autoAim && !walk.isAiming() ? "by itself while RT is held (GP2 LT + RB: always)" : aim == null
                     ? "CAN'T AIM: no position (check Pinpoint and Odometry Setup)"

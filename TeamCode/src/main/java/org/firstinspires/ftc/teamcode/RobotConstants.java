@@ -392,6 +392,27 @@ public class RobotConstants {
     public static boolean NOSE_FIRST = true;
     public static double NOSE_STICK = 0.9, NOSE_AFTER_S = 0.45, NOSE_FROM_DEG = 12, NOSE_TO_DEG = 65, NOSE_DONE_DEG = 3, NOSE_RATE = 2;
     /**
+     * Help for the driver next to things (control/DriverHelp, TeleOp, 26 Dec 2026). It never drives by itself.
+     * DRIVER_HELP: on at INIT; gamepad 2 left trigger + left bumper held 0.5 s switches it.
+     * HELP_WALLS, soft walls: into a wall, the hives' frame or a flower only so fast that braking with HELP_BRAKE_IPS2 (in/s2) leaves HELP_TOUCH_IPS (in/s) when it
+     * touches. It begins HELP_EARLY_IN early (3 of 4 real bangs came at most 2 in before the position said so) and counts HELP_DELAY_S ahead (loop, Pinpoint,
+     * motors). HELP_GAIN: power per in/s too fast. HELP_THROUGH_IN: so much further than the wall lets it = the position is wrong, no help there.
+     */
+    public static boolean DRIVER_HELP = true, HELP_WALLS = true, HELP_LEGS = true, HELP_SQUARE = true;
+    public static double HELP_TOUCH_IPS = 15, HELP_BRAKE_IPS2 = 140, HELP_EARLY_IN = 2, HELP_DELAY_S = 0.05, HELP_GAIN = 0.03, HELP_THROUGH_IN = 5;
+    /**
+     * HELP_LEGS, leg help: from HELP_LEG_STICK on, what the robot would catch within HELP_LEG_S (and HELP_LEG_AHEAD_IN more) by at most HELP_LEG_IN (the end of
+     * the hives' frame: always) or HELP_FLOWER_IN (a flower: straight at it is meant) bends its way by at most HELP_LEG_DEG, to go past with
+     * HELP_LEG_CLEAR_IN of room. It begins only once the way must bend by HELP_LEG_FROM_DEG: until then the driver may still steer clear (in the logs
+     * they mostly do). HELP_LEG_ROLL_S: so long it rolls on sideways after that.
+     */
+    public static double HELP_LEG_IN = 11, HELP_FLOWER_IN = 5, HELP_LEG_ROLL_S = 0.2, HELP_LEG_AHEAD_IN = 5, HELP_LEG_S = 0.35, HELP_LEG_FROM_DEG = 25, HELP_LEG_DEG = 35, HELP_LEG_CLEAR_IN = 1.5, HELP_LEG_STICK = 0.5;
+    /**
+     * HELP_SQUARE, wall help: loading, HELP_SQUARE_IN from a wall or there in HELP_SQUARE_S, at most HELP_SQUARE_DEG off = it turns flat to it.
+     * After the right stick only when that left it within HELP_HAND_DEG.
+     */
+    public static double HELP_SQUARE_IN = 10, HELP_SQUARE_S = 0.25, HELP_SQUARE_DEG = 30, HELP_HAND_DEG = 12;
+    /**
      * While the left stick drives, the wheels with power left do the turning (Drivetrain.mix). At 45 deg to the nose two wheels do
      * all the driving and two almost nothing, so a turn needn't take power from the drive. Not while aiming: at full stick it went
      * further past the hive (simulated: 14.8 instead of 7.8 deg at worst). false: all 4 share it alike, as before.

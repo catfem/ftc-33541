@@ -203,6 +203,9 @@ public class Drivetrain {
     public double getPowerLeft()    { return (u[1] + u[2] - u[0] - u[3]) / 4; }
     public double getPowerTurn()    { return (u[0] + u[1] - u[2] - u[3]) / 4; }   // + = clockwise
 
+    /** The battery (V), as the loop measured it last. */
+    public double getVolts() { return volts; }
+
     /** Motors held by the reversal cap in the last command (0-4). */
     public int getCapped() { return capped; }
 

@@ -5,6 +5,15 @@ What is on the robot, what is new and waiting, what to try first, what is open. 
 [SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md) (the shooter's physics). The passdown of 21-22 Dec, with
 the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541.md`.
 
+## Waiting to be installed: soft walls, past the hive's legs, flat to the wall (26 Dec, 11:02)
+
+- **Asked for by the team,** as help for the driver, not self-driving. In the same build as the three parts below. README "Soft walls, past the hive's legs, flat to the wall". 411 tests, not tried on the robot.
+- **What the driver notices:** full stick into a wall = it brakes just before and touches softly, then pushes. A corner that would catch the hive's leg slides past. While loading at a wall the robot turns flat to it by itself.
+- **The right stick always wins.** Below half stick nothing is bent. Off / on: gamepad 2, LT held + LB held 0.5 s (both gamepads rumble).
+- **Only when the robot knows where it is** (camera or Auto before). Otherwise it drives as before.
+- **Try first, without balls:** half stick at a free wall, then full stick. Then slowly past a hive leg with a corner over it by ~2 in, then faster. Then load at a wall standing ~20 deg off.
+- **Look for:** braking where no wall is (the position is off), pushing aside when you didn't want it, a turn that swings. Say which one, and pull the log: column `drive`.
+
 ## Waiting to be installed: a rumble near the end, the hive's tips counted (26 Dec, 10:32)
 
 - **In the same build as the two parts below.** README "A rumble near the end, the hive's tips counted". 400 tests, not tried on the robot.
@@ -12,7 +21,7 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 - **Driver Station line "Hive":** which cell is up, the tips, and how many of our balls go in, with its +-. The last run's result is on the screen before START.
 - **It is an estimate, for our own practice.** The other robot's balls make it read too high. Nothing learns from it.
 - **Try first:** TeleOp for 2 minutes with 3 or more tips. Count the tips and the balls that go in yourself, and compare.
-- **A robot that drives itself to the shooting place is NOT wanted.** "Smart driving" means help for the driver's own driving. What exactly is still open.
+- **A robot that drives itself to the shooting place is NOT wanted.** "Smart driving" means help for the driver's own driving: the part above.
 
 ## Waiting to be installed: three bugs from the code review fixed (26 Dec, 09:58)
 
