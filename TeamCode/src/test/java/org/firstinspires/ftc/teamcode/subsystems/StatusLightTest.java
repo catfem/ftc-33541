@@ -1,7 +1,11 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
+import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+
 import org.firstinspires.ftc.teamcode.subsystems.StatusLight.Sign;
 import org.junit.Test;
+
+import java.lang.reflect.Field;
 
 import static org.firstinspires.ftc.teamcode.RobotConstants.*;
 import static org.junit.Assert.*;
@@ -58,6 +62,31 @@ public class StatusLightTest {
         assertEquals(LIGHT_ORANGE, StatusLight.position(Sign.LOW_BATTERY, LIGHT_BLINK_S * 1.5), 0);
         assertEquals("the opponent's nectar first", Sign.SPIT_OUT, StatusLight.choose(Sign.LOW_BATTERY, 4, true, false, false, false, false));
         assertEquals(Sign.STUCK, StatusLight.choose(Sign.LOW_BATTERY, 2, false, false, false, true, false));
+    }
+
+    /** START half a second after INIT comes before the robot is ready for it (34 of 41 TeleOps, 24 to 26 Dec 2026): what it has to do before START, it does once. */
+    @Test public void aQuickStartDoesTheWorkOnce() throws Exception {
+        LinearOpMode opMode = new LinearOpMode() { @Override public void runOpMode() { } };
+        Field started = LinearOpMode.class.getSuperclass().getSuperclass().getDeclaredField("isStarted");
+        started.setAccessible(true);
+        StatusLight light = new StatusLight(null);           // no light configured
+        int[] times = {0};
+        started.setBoolean(opMode, true);
+        long ns = System.nanoTime();
+        light.breatheUntilStart(opMode, () -> times[0]++);
+        assertEquals(1, times[0]);
+        assertTrue("without waiting", System.nanoTime() - ns < 15_000_000);
+
+        times[0] = 0;
+        started.setBoolean(opMode, false);
+        light.breatheUntilStart(opMode, () -> {
+            try {
+                if (++times[0] == 4) started.setBoolean(opMode, true);
+            } catch (IllegalAccessException e) {
+                throw new AssertionError(e);
+            }
+        });
+        assertEquals("again and again until START, not after it", 4, times[0]);
     }
 
     @Test public void everySignLooksDifferent() {

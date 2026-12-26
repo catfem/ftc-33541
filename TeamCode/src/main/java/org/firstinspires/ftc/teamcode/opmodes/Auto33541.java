@@ -73,6 +73,7 @@ public class Auto33541 extends LinearOpMode {
         telemetry.setDisplayFormat(Telemetry.DisplayFormat.MONOSPACE);
         ElapsedTime sinceTold = new ElapsedTime();
         robot.light.breatheUntilStart(this, () -> {
+            robot.localizer.askAgain();                                    // (also with START pressed: it stands until the gyro is ready)
             robot.look();
             robot.gate.update(false, false);
             robot.localizer.setStart(chosen().start, true);

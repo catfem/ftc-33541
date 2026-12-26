@@ -100,8 +100,8 @@ public class BallReport {
         if (g.b && !prev.b && !g.start) mark(Status.MISS, live);
 
         if (g.right_bumper && !prev.right_bumper) {
-            // All 4 have left, only the count is not sure yet: the report is about them, not about the burst before.
-            if (early || live == BALLS && nothingMarked()) {
+            // Pollen have left, only the count is not sure yet: the report is about them, not about the burst before.
+            if (early || live > 0 && nothingMarked()) {
                 early = waiting = true;
                 lastAction = "Report kept, the burst is still being counted";
             } else submit = true;
@@ -153,7 +153,7 @@ public class BallReport {
 
     private void mark(Status s, int live) {
         // The first mark while the next burst runs: about that one, unless marks for the one before were started.
-        if (live > 0 && nothingMarked() && (live == BALLS || reportedBurst == seenBurst)) early = true;
+        if (live > 0 && nothingMarked()) early = true;
         balls[selected] = s;
         if (selected < BALLS - 1) selected++;
     }

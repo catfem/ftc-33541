@@ -44,8 +44,9 @@ public class ComputerDrive33541 extends LinearOpMode {
         String wrong = !FIELD_VIEW_WEB ? "the web page is off (RobotConstants.FIELD_VIEW_WEB)"
                 : !drive.isAvailable() ? drive.getMissing() + " not in the robot configuration" : "";
         String page = "http://192.168.43.1:8080" + FieldViewWeb.PAGE;
-        while (opModeInInit()) {
+        do {                                     // once at least: START may be pressed while the robot still gets ready
             localizer.setStart(FieldView.getStart(), false);
+            if (opModeInInit()) localizer.askAgain();
             localizer.update();
             if (sinceTold.seconds() >= 0.25) {
                 sinceTold.reset();
@@ -60,7 +61,7 @@ public class ComputerDrive33541 extends LinearOpMode {
                 telemetry.update();
             }
             sleep(20);
-        }
+        } while (opModeInInit());
         if (isStopRequested() || !wrong.isEmpty()) {
             localizer.stop();
             return;

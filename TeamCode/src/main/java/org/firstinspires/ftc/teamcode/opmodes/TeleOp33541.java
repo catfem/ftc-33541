@@ -156,6 +156,10 @@ public class TeleOp33541 extends LinearOpMode {
         if (fromAuto[0] != null) robot.shotLight.setBlueAlliance(blueAuto);
         ElapsedTime sinceTold = new ElapsedTime();
         robot.light.breatheUntilStart(this, () -> {               // waits for START
+            if (opModeInInit() && robot.localizer.askAgain() && robot.localizer.getCarried() != null) {      // the Pinpoint answers only now
+                fromAuto[0] = robot.localizer.getCarried();
+                robot.shotLight.setBlueAlliance(blueAuto);
+            }
             robot.look();
             robot.gate.update(false, false);
             pads.update(gamepad1, gamepad2, false);
@@ -176,6 +180,7 @@ public class TeleOp33541 extends LinearOpMode {
         // field-centric "forward": away from the drivers (red: +y), else the way the robot faces NOW (it may have been turned since INIT)
         if (fromAuto[0] != null) robot.localizer.setDriverForward(blueAuto ? -Math.PI / 2 : Math.PI / 2, fromAuto[0]);
         else robot.localizer.resetDriverForward();
+        boolean allianceKnown = fromAuto[0] != null || robot.localizer.getFacing() != 0;
         boolean details = false;
         double loopMs = 0;
         loopTimer.reset();
@@ -281,7 +286,13 @@ public class TeleOp33541 extends LinearOpMode {
             // ------------------------------------------------ shot light
             if (pads.report.left_stick_button && !cellButtonDown) robot.shotLight.nextCell();
             cellButtonDown = pads.report.left_stick_button;
-            if (pads.report.right_stick_button && !allianceButtonDown) robot.shotLight.toggleAlliance();
+            if (pads.report.right_stick_button && !allianceButtonDown) {
+                robot.shotLight.toggleAlliance();
+                allianceKnown = true;
+            } else if (!allianceKnown && robot.localizer.getFacing() != 0) {     // START came before the camera saw which hive is ours
+                robot.shotLight.setBlueAlliance(robot.localizer.getFacing() > 0);
+                allianceKnown = true;
+            }
             allianceButtonDown = pads.report.right_stick_button;
             robot.shotLight.setAhead(burst.aheadOfTables());
             robot.shotLight.update(robot.localizer, burst.getShotStartRpm(robot.shooter.getTargetRpm()),

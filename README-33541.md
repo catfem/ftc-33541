@@ -137,7 +137,7 @@ power, up to full. **Shooting is unchanged: a burst feeds at full power.**
 | A / X / Y / B | Pollen 1→4 is IN / LOW / HIGH / MISS |
 | dpad left / right | Pick a pollen (the same one the report marks) |
 | dpad up / down | That pollen's trim ±25 rpm (`POLLEN_TRIM_RPM`, saved) |
-| Right bumper | Submit. Only a full burst teaches: 4 pollen counted and all 4 reported (MISS counts as reported) |
+| Right bumper | Submit; nothing marked = all in. Only a full burst teaches: 4 pollen counted and all 4 reported (MISS counts as reported). Pressed while a burst with a ball out still runs, it is for that one |
 | Left bumper | Clear |
 | Both triggers together | Model control on/off (on at every start; off = plain PIDF) |
 | share / back | UNDO: all that was learned and adjusted goes back to before the last reported burst. Again = one report further back (up to 20, since INIT). Nothing reported yet: takes back what the last burst adjusted by itself |
@@ -828,6 +828,23 @@ and up to 0.2 s shorter; if it is about 150 rpm lower, as the new reports hint, 
 
 With speed by distance off, the light compares the A speed with the tables by the robot's own window (`ShotLight.setAhead`).
 
+### Three bugs from the code review fixed: quick START, silent Pinpoint, early report (26 Dec 2026, 09:58)
+
+Number 4, 5 and 7 of the next part. **392 tests (6 new), not tried on the robot, not installed yet.**
+
+| Bug | Now |
+|---|---|
+| START pressed before the robot was ready (1.3-2.0 s after INIT): the start spot never reached the camera code | TeleOp, Auto and Computer Drive do their work before START at least once. The camera needs 15 pictures instead of 100 to place the robot, and in Auto it can move the start by 12 in at most, as planned |
+| The same, no Auto before: a blue TeleOp stayed on red | The first look at the hive says which alliance it is, after START too, if the robot began with its back on the wall. A click on gamepad 2's right stick wins |
+| The Pinpoint didn't answer at INIT: no position for the whole run | It is asked again once a second until START and set up when it answers. TeleOp then still goes on where Auto ended |
+| Gamepad 2: right bumper or marks while a burst of 1 to 3 pollen was still being counted went to the burst before | They are kept for the burst that runs, as with 4 |
+
+- **Once a second did no harm before:** on 25 Dec, 12:50, the silent Pinpoint was asked that often for 25 s and the hub went on. The hang of 19 Dec came from asking every ~25 ms.
+- **In TeleOp nobody asks after START.** Set up, the gyro needs 0.25 s of standing still, and the driver may be driving. So with START right after INIT and "NO POSITION" on the screen: STOP, INIT again. Auto asks once more
+  at START, because it stands until it has a position.
+- **INIT early is still better:** then the camera has placed the robot before it moves.
+- **Report a burst before the next one shoots.** A right bumper for burst 1 that only comes when burst 2 has a ball out counts for burst 2 now. Marks made before burst 2 stay with burst 1.
+
 ### What the runs of 01:31 to 08:29 show, and what could be better next (26 Dec 2026, 09:31)
 
 33 logs pulled: 5 Autos and 9 TeleOps, the last three (08:08, 08:15, 08:29) with the build of 08:05 below. **No report on gamepad 2 in any of them.**
@@ -864,20 +881,20 @@ Distance, pollen number and speed error show no clear effect.
 
 **4. The first burst is often aimed from an unchecked position.** START came 0.5-1 s after INIT, but making the robot ready takes 1.3-2.0 s. The start spot is told to the camera code only while INIT lasts, so it was never told (34 of 41
 TeleOps, 20 of 24 Autos). Without it the camera must see 100 pictures (~2 s) instead of 15 before the robot believes it. 36 of 386 bursts were shot before that, up to ~6 in and 10° wrong: about half a ball
-less per such burst (estimate). The first 15 pictures say the same place as 100 (within 0.12 in and 0.6°, 303 times). **In a match INIT comes long before START, so there it should not happen. Until it is fixed: INIT, wait for the camera, START.**
+less per such burst (estimate). The first 15 pictures say the same place as 100 (within 0.12 in and 0.6°, 303 times). **In a match INIT comes long before START, so there it should not happen. Fixed in the code (part above); until that is installed: INIT, wait for the camera, START.**
 
-**5. One Auto shot its preload and stood still (02:13:30):** the Pinpoint didn't answer at INIT, 1 of 74 runs since 25 Dec. In the next run it did.
+**5. One Auto shot its preload and stood still (02:13:30):** the Pinpoint didn't answer at INIT, 1 of 74 runs since 25 Dec. In the next run it did. (Asked again now, see the part above.)
 
 **6. Blue was never run on the real robot:** 103 of 103 runs with a hive in the log were red. The code for blue is only tested on the computer.
 
-**7. Found in the code review of 26 Dec, not fixed yet:** number 4 (`StatusLight.breatheUntilStart`), number 5 (`Localizer` asks the Pinpoint only once), and: the right bumper pressed on gamepad 2 less than 0.7 s after a burst of 1 to 3 balls
+**7. Found in the code review of 26 Dec, fixed since (part above):** number 4 (`StatusLight.breatheUntilStart`), number 5 (`Localizer` asks the Pinpoint only once), and: the right bumper pressed on gamepad 2 less than 0.7 s after a burst of 1 to 3 balls
 reports the burst BEFORE as "all 4 in", if that one had no report (`BallReport`).
 
 **8. What could be better next.** A match has ~4.7 of these cycles in TeleOp: ~12 balls in, ~1.8 tips, ~36 points (estimate). One second less per cycle or 3 % more hits are worth ~1.5 points each.
 
 | | Wins (estimate) | Needs |
 |---|---|---|
-| Fix number 7 | the first burst, no lost Auto, no wrong learning | code, small |
+| Fix number 7 | the first burst, no lost Auto, no wrong learning | done, has to be installed |
 | Run Auto and TeleOp once on blue | finds what the computer can't | practice |
 | "2 tips + park" in the matches: 10-11 balls in 21 s instead of 6-7 in 13 s | ~7 points | practice |
 | Hold a button and the robot drives itself to the nearest place to shoot from, the sticks always win | 1-2.5 s per cycle | code |
@@ -1707,7 +1724,7 @@ for devices with other addresses.
 on its configured bus. The setup's start screen read it in a tight loop, and after a burst of
 failed reads the Control Hub stopped answering, taking the Expansion Hub with it. Restarting the
 robot app cleared it. Now the Pinpoint is checked once at init (device version). If it is
-silent it is reported with its hub and bus, then left alone for the rest of the run. The setup's loops are paced, and TeleOp drops to one read a second if the Pinpoint
+silent it is reported with its hub and bus, and TeleOp and Auto ask again once a second until START (since 26 Dec; before: never again in that run). The setup's loops are paced, and TeleOp drops to one read a second if the Pinpoint
 stops answering.
 
 **Before the first use, run "33541 Odometry Setup"** (or [Auto Calibrate](#auto-calibrate-24-dec-2026), which needs a wall and measures more)**:**
@@ -1957,7 +1974,7 @@ light, maps and Auto all use it. Simulated and checked against 187 real pictures
   each tag is. It doesn't use the Limelight's own field position or map.
 - **The camera is trusted for the starting point (24 Dec, simulated only).** The pods need one, the camera doesn't. At INIT 15 pictures (0.3 s) that agree with each other say
   where the robot stands, not the INIT spot. The Driver Station says so if that is 2 in or more from the spot. Facing a hive with the back on the wall, that hive is
-  the alliance's (gamepad 2 right stick click: the other).
+  the alliance's (gamepad 2 right stick click: the other). With START right after INIT it is found out while driving (since 26 Dec).
 - **Not sure = not used.** The pods go on alone from the last sure place (or from the start spot) when: it sees only one tag; more than one tag doesn't fit the pattern on the hive
   (0.8 in; real pictures 0.18 to 0.43); they look turned by more than 12 deg against the gyro; they are 1.5 in higher or lower than they were at the wall (the hive tips, or the camera
   moved in its mount); the first pictures don't agree; or it would put the robot outside the field. The Camera line says "NOT SURE, so not used" and why. `LL_SURE_*`.
@@ -2401,6 +2418,7 @@ speed by distance work at once, the alliance is right, and stick up = away from 
 - **Time runs out:** it leaves the burst or the wait early enough to still get to its last point. All motors are off 29.8 s after START (`AUTO_STOP_S`, G403).
 - **Something is in the way:** motors off for 0.7 s, then it tries again, 5 times. More than 18 in off the path: it stops.
 - **No position** (Pinpoint silent, no Odometry Setup) or a drive motor missing: it doesn't drive, but shoots the preload if the auto starts with that.
+  A Pinpoint that is silent at INIT is asked again once a second until START (since 26 Dec).
   Position gone on the way: it stands until it is back.
 - At a point it only drives through, the color sensor doesn't stop the intake: plan for 4 balls at most (G407).
 

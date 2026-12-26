@@ -1,6 +1,6 @@
 # Code map: FTC 33541
 
-What the robot can do (46 things), and how the code behind it is connected: 96 classes, 1239 functions, 2339 calls.
+What the robot can do (46 things), and how the code behind it is connected: 96 classes, 1241 functions, 2345 calls.
 The calls are read from the compiled code, the descriptions from the comments in it. **Don't edit this file:** `python tools/codemap/codemap.py` writes it.
 
 To click through it: open [`tools/codemap/code-map.html`](tools/codemap/code-map.html) in a browser (works without internet).
@@ -129,7 +129,7 @@ flowchart LR
   g9["Logs and saved files"]
   g10["Shared by all"]
   g0 -->|118| g3
-  g0 -->|89| g2
+  g0 -->|92| g2
   g0 -->|67| g8
   g0 -->|64| g1
   g0 -->|60| g4
@@ -163,35 +163,35 @@ Chosen on the Driver Station.
 
 #### TeleOp33541
 
-**"33541 TeleOp"** on the Driver Station. FTC 33541 TeleOp - mecanum drive + intake / supply / shooter. [opmodes/TeleOp33541.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/TeleOp33541.java), 444 lines.
+**"33541 TeleOp"** on the Driver Station. FTC 33541 TeleOp - mecanum drive + intake / supply / shooter. [opmodes/TeleOp33541.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/TeleOp33541.java), 455 lines.
 
 Uses: [`BallGate`](#ballgate), [`BallReport`](#ballreport), [`BallSensor`](#ballsensor), [`BurstController`](#burstcontroller), [`DriveAssist`](#driveassist), [`Drivetrain`](#drivetrain), [`FeedControl`](#feedcontrol), [`FieldView`](#fieldview), [`Flowers`](#flowers), [`FlywheelModel`](#flywheelmodel), [`Intake`](#intake), [`Localizer`](#localizer), [`OneButtonShot`](#onebuttonshot), [`Pads`](#pads), [`PollenLog`](#pollenlog), [`Robot`](#robot), [`Shooter`](#shooter), [`ShooterGainStore`](#shootergainstore), [`ShooterLog`](#shooterlog), [`ShotLight`](#shotlight), [`StatusLight`](#statuslight), [`Supply`](#supply), [`WalkingShot`](#walkingshot)  
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`ready(robot, burst, fromAuto, blueAuto)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/TeleOp33541.java#L374) | Before START. | itself |
-| [`screen(robot, burst, feed, assist, report, pads, autoAim, walk, aim, wrongNectar, loopMs)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/TeleOp33541.java#L410) | The short screen: what the drivers need in a match. | itself |
+| [`ready(robot, burst, fromAuto, blueAuto)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/TeleOp33541.java#L385) | Before START. | itself |
+| [`screen(robot, burst, feed, assist, report, pads, autoAim, walk, aim, wrongNectar, loopMs)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/TeleOp33541.java#L421) | The short screen: what the drivers need in a match. | itself |
 
 Also: `runOpMode`, `deadband`
 
 #### Auto33541
 
-**"33541 Auto"** on the Driver Station. The autonomous. [opmodes/Auto33541.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/Auto33541.java), 343 lines.
+**"33541 Auto"** on the Driver Station. The autonomous. [opmodes/Auto33541.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/Auto33541.java), 344 lines.
 
 Uses: [`Auto`](#auto), [`AutoStore`](#autostore), [`BallGate`](#ballgate), [`BallSensor`](#ballsensor), [`BurstController`](#burstcontroller), [`DriveAssist`](#driveassist), [`Drivetrain`](#drivetrain), [`FeedControl`](#feedcontrol), [`FieldView`](#fieldview), [`Flowers`](#flowers), [`Intake`](#intake), [`Localizer`](#localizer), [`PathEvents`](#pathevents), [`PathFollower`](#pathfollower), [`PathLog`](#pathlog), [`PathPlan`](#pathplan), [`PodDirections`](#poddirections), [`PollenLog`](#pollenlog), [`Robot`](#robot), [`Shooter`](#shooter), [`ShooterLog`](#shooterlog), [`ShotLight`](#shotlight), [`ShotZone`](#shotzone), [`StatusLight`](#statuslight), [`Supply`](#supply)  
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`choose(now, was)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/Auto33541.java#L124) | The buttons; true: the choice changed. | itself |
-| [`problem(robot)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/Auto33541.java#L148) | Why it can't drive, null = it can. | itself |
-| [`run(robot, auto, clock, burst)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/Auto33541.java#L209) | Drives it; returns how it went. | itself |
-| [`tell(text)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/Auto33541.java#L335) | Keeps the result on the screen until Auto ends. | itself |
+| [`choose(now, was)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/Auto33541.java#L125) | The buttons; true: the choice changed. | itself |
+| [`problem(robot)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/Auto33541.java#L149) | Why it can't drive, null = it can. | itself |
+| [`run(robot, auto, clock, burst)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/Auto33541.java#L210) | Drives it; returns how it went. | itself |
+| [`tell(text)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/Auto33541.java#L336) | Keeps the result on the screen until Auto ends. | itself |
 
 Also: `runOpMode`, `chosen`, `screen`, `warn`, `waitFor`
 
 #### ComputerDrive33541
 
-Drives the robot from a computer: the web page's Drive tab (http://192.168.43.1:8080/33541), with the keyboard or the mouse. [opmodes/ComputerDrive33541.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/ComputerDrive33541.java), 141 lines.
+Drives the robot from a computer: the web page's Drive tab (http://192.168.43.1:8080/33541), with the keyboard or the mouse. [opmodes/ComputerDrive33541.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/ComputerDrive33541.java), 142 lines.
 
 Uses: [`CalibrationStore`](#calibrationstore), [`DriveAssist`](#driveassist), [`Drivetrain`](#drivetrain), [`FieldView`](#fieldview), [`Localizer`](#localizer), [`WebDrive`](#webdrive)  
 
@@ -413,55 +413,57 @@ Where the robot is.
 
 #### Localizer
 
-Where the robot is: 2 goBILDA 4-bar pods on a goBILDA Pinpoint (I2C), corrected by an optional Limelight 3A. [subsystems/Localizer.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java), 585 lines.
+Where the robot is: 2 goBILDA 4-bar pods on a goBILDA Pinpoint (I2C), corrected by an optional Limelight 3A. [subsystems/Localizer.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java), 589 lines.
 
 Uses: [`CameraRest`](#camerarest), [`CameraStore`](#camerastore), [`CarriedPose`](#carriedpose), [`FieldFix`](#fieldfix), [`FieldStart`](#fieldstart), [`FieldView`](#fieldview), [`FieldWalls`](#fieldwalls), [`HiveTags`](#hivetags), [`OdometryStore`](#odometrystore), [`PinpointReader`](#pinpointreader), [`PodCount`](#podcount), [`PodDirections`](#poddirections), [`PositionBlend`](#positionblend)  
 Used by: [`Auto33541`](#auto33541), [`AutoCalibrate33541`](#autocalibrate33541), [`ComputerDrive33541`](#computerdrive33541), [`DriveAssist`](#driveassist), [`FeedControl`](#feedcontrol), [`NoseFirst`](#nosefirst), [`OdometrySetup33541`](#odometrysetup33541), [`PitCheck33541`](#pitcheck33541), [`Robot`](#robot), [`ShotLight`](#shotlight), [`TeleOp33541`](#teleop33541)
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`ask(pp, into)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L165) | One read of the Pinpoint, in the reader's thread. | itself |
-| [`findPinpoint(hw)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L184) | The configuration's goBILDA Pinpoint, found by type (any name), or null. | AutoCalibrate33541, OdometrySetup33541, PitCheck33541, itself |
-| [`pinpointAnswers(pp)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L190) | One read: does the Pinpoint answer? | AutoCalibrate33541, OdometrySetup33541, PitCheck33541, itself |
-| [`configure(pp, fwdSign, sideSign, leftMm, aheadMm)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L204) | Pods: goBILDA 4-bar; X port = forward pod, Y port = sideways pod. | AutoCalibrate33541, OdometrySetup33541, PitCheck33541, itself |
-| [`setDrivePower(forward, left, batteryVolts)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L216) | The drive's power since the last loop (forward, left) and the battery, before update(): which way the pods should count, and how far. | ComputerDrive33541, Robot |
-| [`setArmsDown(down)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L223) | The flower arms are down in front of the robot (they reach a wall before its front does). | Robot |
-| [`sayAtWall()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L226) | The driver says: the robot stands flat against a wall now (gamepad 2, left trigger and left stick held down). | TeleOp33541 |
-| [`getWallsSaid()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L228) | ... and it was used this many times. | TeleOp33541 |
-| [`setDriven(driven)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L231) | The driver's left stick moves the robot now (not a hold): only then the pods' directions are checked. | Auto33541, DriveAssist |
-| [`update()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L237) | Call once per loop, after the bulk cache has been cleared. | ComputerDrive33541, Robot, TeleOp33541 |
-| [`historyIndex(t)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L333) | Odometry pose at time t (closest stored loop), or the newest if t is older than the history. | itself |
-| [`useCamera(now)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L344) | The newest picture, if it shows a hive's tags. | itself |
-| [`setStart(start, onlyNear)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L378) | Where the robot stands at INIT (null: back on the wall, facing a hive); the hive's tags correct it. onlyNear: if they say something else altogether, they are not used (Auto). | Auto33541, ComputerDrive33541, TeleOp33541 |
-| [`setWallButton(held)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L381) | Before START, every loop: this button held 0.5 s = "it stands flat with its back on the wall, the camera is wrong". | Auto33541, TeleOp33541 |
-| [`describeMovedStart()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L392) | The camera moved the start enough to tell the driver ("" = it stands on its spot). | Auto33541, TeleOp33541 |
-| [`getFacing()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L399) | The hive the robot faces from its INIT spot at the wall, as the camera sees it: -1 red, +1 blue, 0 not known. | TeleOp33541 |
-| [`getElsewhere()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L401) | The camera sees the robot somewhere else than its start spot: {x, y, heading}, or null. | Auto33541 |
-| [`isCameraSure()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L405) | The camera confirms where the robot is now: a sure picture just now, at the same place (LL_AGREE_*). | ShotLight |
-| [`getCameraDoubt()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L412) | Why it doesn't, "" = it does. | ShotLight |
-| [`getCamera()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L427) | For the log: {x, y, heading (deg) of the robot from the last picture alone, how much too high its tags look (in), how many (below 0: seen, but not sure), 1 = on the field}. | Auto33541, TeleOp33541 |
-| [`fromStart(start)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L436) | Where the robot is on the field as counted from this INIT spot, or by the hive's tags: {x, y, heading}. | Auto33541 |
-| [`keepForTeleOp(fieldPose, blue)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L442) | Auto, every loop: keep where the robot is for the TeleOp after it. | Auto33541 |
-| [`getCarried()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L447) | Where the robot stands now because Auto ended here, or null. | TeleOp33541 |
-| [`setDriverForward(fieldHeading, start)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L453) | Field-centric forward = this direction on the field (rad), for a robot that stood there at INIT. | TeleOp33541 |
-| [`resetDriverForward()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L456) | "Forward here": field-centric forward = the way the robot faces now. | TeleOp33541 |
-| [`hasHeading()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L465) | Heading known: the Pinpoint's gyro, Pinpoint answering and READY. | ComputerDrive33541, DriveAssist, itself |
-| [`hasOdometry()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L467) | Position known | itself |
-| [`getPodPose()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L469) | Counted by the pods alone, in a frame of its own: {x, y, heading} now (in, rad). | DriveAssist |
-| [`getFieldPose()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L477) | The position on the field: {x, y, heading}, with the camera's fixes. | DriveAssist, itself |
-| [`isFieldPosePossible()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L480) | ... and it can be true: it didn't leap just now, the hive's tags don't move it now, and it is inside the field (no fix yet: within its length from the start). | DriveAssist |
-| [`canSeeForward(power)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L486) | The pods count the way this power pushes (robot frame). | DriveAssist |
-| [`hasPose()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L491) | Position AND heading known: the position hold needs this. | Auto33541, ComputerDrive33541, DriveAssist, Robot, ShotLight, TeleOp33541 |
-| [`isDirectionOk()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L493) | The counter hit may drive on the position: the pods count the way the motors drive (PodDirections). | Auto33541, ComputerDrive33541, DriveAssist, Robot |
-| [`getOdomX()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L498) | Odometry frame (smooth): x, y in inches, heading in radians (counter-clockwise +). | Auto33541, ShotLight |
-| [`getX()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L502) | Field frame (once the hive's tags were seen; until then the odometry frame). | DriveAssist, ShotLight, TeleOp33541, itself |
-| [`getDriverHeading()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L506) | Heading from the driver's "forward" (field-centric driving). | DriveAssist |
-| [`getVx()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L508) | Robot-frame speeds of the turning centre: forward and left in in/s, turn rate rad/s (CCW +). | Auto33541, ComputerDrive33541, DriveAssist, FeedControl, Robot, ShotLight |
-| [`getSpeeds()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L513) | For the log: {gyro's turn rate (rad/s), speed counted by the pods x, y, the Pinpoint's own speed x, y (in/s, its frame)}. | Auto33541, TeleOp33541 |
-| [`getFixes()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L516) | For the log: {x, y the prediction added, x, y the walls added} (in, odometry frame). | Auto33541, TeleOp33541 |
-| [`describeCamera()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L536) | What the camera sees and says, for the Driver Station. | Auto33541, TeleOp33541, itself |
-| [`publishView(state)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L564) | Hand this loop's pose to the live field views (FieldView: the web page at home, the Driver Station map). | Auto33541, ComputerDrive33541, TeleOp33541 |
-| [`toFieldHeading(odomHeading)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L570) | An odometry-frame heading in the field frame (what getHeading uses). | DriveAssist |
+| [`askAgain()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L149) | Before START, every loop, while the robot stands still: a Pinpoint that didn't answer at INIT is asked again about once a second. | Auto33541, ComputerDrive33541, TeleOp33541 |
+| [`setUpPinpoint()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L152) | Asks the Pinpoint once; if it answers, (0, 0, 0) is where the robot stands now. | itself |
+| [`ask(pp, into)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L169) | One read of the Pinpoint, in the reader's thread. | itself |
+| [`findPinpoint(hw)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L188) | The configuration's goBILDA Pinpoint, found by type (any name), or null. | AutoCalibrate33541, OdometrySetup33541, PitCheck33541, itself |
+| [`pinpointAnswers(pp)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L194) | One read: does the Pinpoint answer? | AutoCalibrate33541, OdometrySetup33541, PitCheck33541, itself |
+| [`configure(pp, fwdSign, sideSign, leftMm, aheadMm)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L208) | Pods: goBILDA 4-bar; X port = forward pod, Y port = sideways pod. | AutoCalibrate33541, OdometrySetup33541, PitCheck33541, itself |
+| [`setDrivePower(forward, left, batteryVolts)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L220) | The drive's power since the last loop (forward, left) and the battery, before update(): which way the pods should count, and how far. | ComputerDrive33541, Robot |
+| [`setArmsDown(down)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L227) | The flower arms are down in front of the robot (they reach a wall before its front does). | Robot |
+| [`sayAtWall()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L230) | The driver says: the robot stands flat against a wall now (gamepad 2, left trigger and left stick held down). | TeleOp33541 |
+| [`getWallsSaid()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L232) | ... and it was used this many times. | TeleOp33541 |
+| [`setDriven(driven)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L235) | The driver's left stick moves the robot now (not a hold): only then the pods' directions are checked. | Auto33541, DriveAssist |
+| [`update()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L241) | Call once per loop, after the bulk cache has been cleared. | ComputerDrive33541, Robot, TeleOp33541 |
+| [`historyIndex(t)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L337) | Odometry pose at time t (closest stored loop), or the newest if t is older than the history. | itself |
+| [`useCamera(now)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L348) | The newest picture, if it shows a hive's tags. | itself |
+| [`setStart(start, onlyNear)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L382) | Where the robot stands at INIT (null: back on the wall, facing a hive); the hive's tags correct it. onlyNear: if they say something else altogether, they are not used (Auto). | Auto33541, ComputerDrive33541, TeleOp33541 |
+| [`setWallButton(held)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L385) | Before START, every loop: this button held 0.5 s = "it stands flat with its back on the wall, the camera is wrong". | Auto33541, TeleOp33541 |
+| [`describeMovedStart()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L396) | The camera moved the start enough to tell the driver ("" = it stands on its spot). | Auto33541, TeleOp33541 |
+| [`getFacing()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L403) | The hive the robot faces from its INIT spot at the wall, as the camera sees it: -1 red, +1 blue, 0 not known. | TeleOp33541 |
+| [`getElsewhere()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L405) | The camera sees the robot somewhere else than its start spot: {x, y, heading}, or null. | Auto33541 |
+| [`isCameraSure()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L409) | The camera confirms where the robot is now: a sure picture just now, at the same place (LL_AGREE_*). | ShotLight |
+| [`getCameraDoubt()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L416) | Why it doesn't, "" = it does. | ShotLight |
+| [`getCamera()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L431) | For the log: {x, y, heading (deg) of the robot from the last picture alone, how much too high its tags look (in), how many (below 0: seen, but not sure), 1 = on the field}. | Auto33541, TeleOp33541 |
+| [`fromStart(start)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L440) | Where the robot is on the field as counted from this INIT spot, or by the hive's tags: {x, y, heading}. | Auto33541 |
+| [`keepForTeleOp(fieldPose, blue)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L446) | Auto, every loop: keep where the robot is for the TeleOp after it. | Auto33541 |
+| [`getCarried()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L451) | Where the robot stands now because Auto ended here, or null. | TeleOp33541 |
+| [`setDriverForward(fieldHeading, start)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L457) | Field-centric forward = this direction on the field (rad), for a robot that stood there at INIT. | TeleOp33541 |
+| [`resetDriverForward()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L460) | "Forward here": field-centric forward = the way the robot faces now. | TeleOp33541 |
+| [`hasHeading()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L469) | Heading known: the Pinpoint's gyro, Pinpoint answering and READY. | ComputerDrive33541, DriveAssist, itself |
+| [`hasOdometry()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L471) | Position known | itself |
+| [`getPodPose()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L473) | Counted by the pods alone, in a frame of its own: {x, y, heading} now (in, rad). | DriveAssist |
+| [`getFieldPose()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L481) | The position on the field: {x, y, heading}, with the camera's fixes. | DriveAssist, itself |
+| [`isFieldPosePossible()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L484) | ... and it can be true: it didn't leap just now, the hive's tags don't move it now, and it is inside the field (no fix yet: within its length from the start). | DriveAssist |
+| [`canSeeForward(power)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L490) | The pods count the way this power pushes (robot frame). | DriveAssist |
+| [`hasPose()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L495) | Position AND heading known: the position hold needs this. | Auto33541, ComputerDrive33541, DriveAssist, Robot, ShotLight, TeleOp33541 |
+| [`isDirectionOk()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L497) | The counter hit may drive on the position: the pods count the way the motors drive (PodDirections). | Auto33541, ComputerDrive33541, DriveAssist, Robot |
+| [`getOdomX()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L502) | Odometry frame (smooth): x, y in inches, heading in radians (counter-clockwise +). | Auto33541, ShotLight |
+| [`getX()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L506) | Field frame (once the hive's tags were seen; until then the odometry frame). | DriveAssist, ShotLight, TeleOp33541, itself |
+| [`getDriverHeading()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L510) | Heading from the driver's "forward" (field-centric driving). | DriveAssist |
+| [`getVx()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L512) | Robot-frame speeds of the turning centre: forward and left in in/s, turn rate rad/s (CCW +). | Auto33541, ComputerDrive33541, DriveAssist, FeedControl, Robot, ShotLight |
+| [`getSpeeds()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L517) | For the log: {gyro's turn rate (rad/s), speed counted by the pods x, y, the Pinpoint's own speed x, y (in/s, its frame)}. | Auto33541, TeleOp33541 |
+| [`getFixes()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L520) | For the log: {x, y the prediction added, x, y the walls added} (in, odometry frame). | Auto33541, TeleOp33541 |
+| [`describeCamera()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L540) | What the camera sees and says, for the Driver Station. | Auto33541, TeleOp33541, itself |
+| [`publishView(state)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L568) | Hand this loop's pose to the live field views (FieldView: the web page at home, the Driver Station map). | Auto33541, ComputerDrive33541, TeleOp33541 |
+| [`toFieldHeading(odomHeading)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Localizer.java#L574) | An odometry-frame heading in the field frame (what getHeading uses). | DriveAssist |
 
 Also: `nameOf`, `useReading`, `useWalls`, `remember`, `hasCamera`, `confirms`, `cameraDoubt`, `isCarriedBlue`, `canSeeLeft`, `getPods`, `isOnField`, `isSetUp`, `getOdomY`, `getOdomHeading`, `getY`, `getHeading`, `getVy`, `getOmega`, `getSpeed`, `describe`, `addTelemetry`, `wrap`, `stop`
 

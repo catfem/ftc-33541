@@ -62,10 +62,10 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  */
 public class Localizer {
 
-    private final PinpointReader pinpoint;               // null: none, or it didn't answer at init
+    private final GoBildaPinpointDriver pp;              // null: none in the configuration
     private final String pinpointName;
-    /** Configured but nothing answered on its I2C bus at init: not touched again this run. */
-    private final String pinpointSilent;
+    private PinpointReader pinpoint = null;              // null: none, or nothing has answered on its I2C bus yet (askAgain)
+    private double askedT;
     private final Limelight3A limelight;
     private final CameraRest cameraRest;
     private final ElapsedTime clock = new ElapsedTime();
@@ -122,29 +122,9 @@ public class Localizer {
         setUp = OdometryStore.load();
         pods = new PodDirections(OdometryStore.checked);
 
-        // A configured I2C device that doesn't answer is checked ONCE here and then left alone:
-        // reading a silent device over and over hung the Control Hub (19 Dec 13:22 hub time).
-        GoBildaPinpointDriver pp = findPinpoint(hw);
-        String silent = null;
-        if (pp != null && !pinpointAnswers(pp)) {
-            silent = "'" + nameOf(hw, pp) + "' (" + pp.getConnectionInfo() + ")";
-            pp = null;
-        }
-        pinpointSilent = silent;
-        if (pp != null) {
-            try {
-                pp.update();                  // it went on counting since Auto
-                if (pp.getDeviceStatus() == GoBildaPinpointDriver.DeviceStatus.READY) carried = CarriedPose.take(new double[]{
-                        pp.getPosX(DistanceUnit.INCH), pp.getPosY(DistanceUnit.INCH), pp.getHeading(UnnormalizedAngleUnit.RADIANS)}, System.nanoTime());
-                configure(pp, ODO_FORWARD_SIGN, ODO_SIDEWAYS_SIGN, ODO_FORWARD_LEFT_MM, ODO_SIDEWAYS_AHEAD_MM);
-                pp.resetPosAndIMU();          // robot still for ~0.25 s at init: the gyro calibrates
-            } catch (RuntimeException e) {
-                pp = null;
-            }
-        }
-        GoBildaPinpointDriver found = pp;
-        pinpoint = pp != null ? new PinpointReader(into -> ask(found, into), clock::seconds) : null;
+        pp = findPinpoint(hw);
         pinpointName = pp != null ? nameOf(hw, pp) : "";
+        if (pp != null) setUpPinpoint();
 
         Limelight3A ll = hw.tryGet(Limelight3A.class, LIMELIGHT_NAME);
         if (ll != null) {
@@ -159,6 +139,30 @@ public class Localizer {
         cameraRest = ll != null ? CameraRest.of(ll) : null;
         if (ll != null) CameraStore.load();
         if (ll != null) cameraRest.wake(() -> limelight.pipelineSwitch(LIMELIGHT_PIPELINE));     // no OpMode: it rested
+    }
+
+    /**
+     * Before START, every loop, while the robot stands still: a Pinpoint that didn't answer at INIT is asked again about once a second. Never
+     * more often: reading a silent device over and over hung the Control Hub (19 Dec 13:22 hub time).
+     * @return it answered now
+     */
+    public boolean askAgain() { return pp != null && pinpoint == null && clock.seconds() - askedT >= 1 && setUpPinpoint(); }
+
+    /** Asks the Pinpoint once; if it answers, (0, 0, 0) is where the robot stands now. */
+    private boolean setUpPinpoint() {
+        askedT = clock.seconds();
+        if (!pinpointAnswers(pp)) return false;
+        try {
+            pp.update();                  // it went on counting since Auto
+            if (pp.getDeviceStatus() == GoBildaPinpointDriver.DeviceStatus.READY) carried = CarriedPose.take(new double[]{
+                    pp.getPosX(DistanceUnit.INCH), pp.getPosY(DistanceUnit.INCH), pp.getHeading(UnnormalizedAngleUnit.RADIANS)}, System.nanoTime());
+            configure(pp, ODO_FORWARD_SIGN, ODO_SIDEWAYS_SIGN, ODO_FORWARD_LEFT_MM, ODO_SIDEWAYS_AHEAD_MM);
+            pp.resetPosAndIMU();          // robot still for ~0.25 s at init: the gyro calibrates
+        } catch (RuntimeException e) {
+            return false;
+        }
+        pinpoint = new PinpointReader(into -> ask(pp, into), clock::seconds);
+        return true;
     }
 
     /** One read of the Pinpoint, in the reader's thread. */
@@ -519,8 +523,8 @@ public class Localizer {
 
     public String describe() {
         String odo;
-        if (pinpointSilent != null)
-            odo = "NO POSITION: Pinpoint " + pinpointSilent + " does NOT ANSWER - check its plug and that the configuration has the hub and I2C bus it is plugged into";
+        if (pp != null && pinpoint == null)
+            odo = "NO POSITION: Pinpoint '" + pinpointName + "' (" + pp.getConnectionInfo() + ") does NOT ANSWER - check its plug and that the configuration has the hub and I2C bus it is plugged into";
         else if (pinpoint == null)
             odo = "NO POSITION: no goBILDA Pinpoint in the configuration (pods can't be read from an I2C port without one)";
         else if (!setUp)

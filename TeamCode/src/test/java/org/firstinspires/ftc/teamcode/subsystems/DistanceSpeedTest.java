@@ -429,6 +429,83 @@ public class DistanceSpeedTest {
         assertEquals(2, b.getLearnedReports());
     }
 
+    /** The same with 1 to 3 pollen: RB and the marks are for the burst that is still being counted, not for the 4 before it that nobody reported. */
+    @Test public void anEarlyReportOfAShortBurstIsKeptToo() {
+        for (int pollen = 1; pollen < 4; pollen++) {
+            for (int marks = 0; marks <= pollen; marks += pollen) {
+                now = 100;
+                BurstController b = new BurstController();
+                b.setPreset(false);
+                BallReport r = new BallReport();
+                Gamepad g = new Gamepad();
+                List<String> said = new ArrayList<>();
+                loaded = 4;
+                shoot(b, WALL, 0, false);                    // two of them too low, but no report
+                r.update(g, b);
+                String before = learned(b);
+
+                loaded = pollen;
+                int[] at = {0};                              // loops since the last one left
+                int last = marks;
+                eachLoop = () -> {
+                    if (b.getLiveCount() == loaded) at[0]++;
+                    int press = at[0] % 2 == 0 ? at[0] / 2 - 2 : -1;
+                    g.x = press >= 0 && press < last;
+                    g.right_bumper = press == last;
+                    String s = r.update(g, b);
+                    if (s != null) said.add(s);
+                };
+                shoot(b, WALL, 0, false);
+                eachLoop = null;
+                String each = marks == 0 ? "IN" : "LOW";
+                assertEquals(Collections.singletonList("REPORT_burst2_" + each + (pollen > 1 ? "/" + each : "/---") + (pollen > 2 ? "/" + each : "/---") + "/---"), said);
+                assertEquals("not a full burst: nothing learned, for the one before neither", before, learned(b));
+                assertEquals(0, b.getLearnedReports());
+                assertEquals("REPORT_burst2_LOW/IN/IN/IN", corrected(r, g, b));
+            }
+        }
+    }
+
+    /** Marks made before the next burst stay with the burst before, also when RB comes during the next one. */
+    @Test public void marksForTheBurstBeforeStayWithIt() {
+        now = 100;
+        BurstController b = new BurstController();
+        b.setPreset(false);
+        BallReport r = new BallReport();
+        Gamepad g = new Gamepad();
+        List<String> said = new ArrayList<>();
+        shoot(b, WALL, 0, false);
+        r.update(g, b);
+        mark(r, g, b, 1);
+        int[] at = {0};
+        eachLoop = () -> {
+            if (b.getLiveCount() == 2) at[0]++;
+            g.right_bumper = at[0] == 2;
+            String s = r.update(g, b);
+            if (s != null) said.add(s);
+        };
+        shoot(b, WALL, 0, false);
+        eachLoop = null;
+        assertEquals(Collections.singletonList("REPORT_burst1_LOW/IN/IN/IN"), said);
+        assertEquals(1, b.getLearnedReports());
+    }
+
+    /** One press each: this many too low, the rest in. */
+    private static void mark(BallReport r, Gamepad g, BurstController b, int low) {
+        for (int k = 0; k < 4; k++) {
+            g.x = k < low;
+            g.a = k >= low;
+            r.update(g, b);
+            g.x = g.a = false;
+            r.update(g, b);
+        }
+    }
+
+    private static String corrected(BallReport r, Gamepad g, BurstController b) {
+        mark(r, g, b, 1);
+        return rightBumper(r, g, b);
+    }
+
     /** Every full burst saves what the shooter measured, and taking it back saves that too. */
     @Test public void aFullBurstSavesWhatTheShooterMeasured() throws Exception {
         File file = new File(folder.getRoot(), "33541_shooter_adjust.txt");

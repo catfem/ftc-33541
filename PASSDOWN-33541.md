@@ -5,12 +5,20 @@ What is on the robot, what is new and waiting, what to try first, what is open. 
 [SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md) (the shooter's physics). The passdown of 21-22 Dec, with
 the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541.md`.
 
+## Waiting to be installed: three bugs from the code review fixed (26 Dec, 09:58)
+
+- **In the same build as "gamepad 1 only drives" below.** README "Three bugs from the code review fixed". 392 tests, not tried on the robot.
+- **START right after INIT is fine again:** the camera code gets the start spot, and TeleOp finds out by itself that ours is the blue hive. INIT early is still better.
+- **A Pinpoint that is silent at INIT is asked again once a second until START.** TeleOp shows "NO POSITION" after START? STOP, INIT again.
+- **Gamepad 2: a right bumper pressed while a burst runs is for that burst,** also with 1 to 3 pollen. So report a burst before the next one shoots.
+- **Try first:** INIT and START at once in front of our hive, drive, shoot: does the light go green soon? Then the same in front of the BLUE hive: does the robot aim at the blue hive without a click?
+
 ## What the runs of 26 Dec 01:31 to 08:29 show (written 26 Dec, 09:31)
 
 - **33 logs pulled at 08:50** and deleted on the hub: 5 Autos, 9 TeleOps, the last three with the build of 08:06. README "What the runs of 01:31 to 08:29 show, and what could be better next".
 - **No report on gamepad 2 in any of them.** The tips of the hive say that about 2 of 3 balls go in (58-69 %, an estimate).
-- **Until it is fixed, always: INIT, wait for "OK position (by the camera)", then START.** Pressed within 2 s, the start spot never reaches the camera code, and the first burst can be aimed from a place up to 6 in off (36 of 386 bursts since 24 Dec).
-- **Three bugs found in the code review, not fixed yet:** that one; a Pinpoint that is silent at INIT is never asked again (26 Dec 02:13: Auto shot 4 and stood still); an early right bumper on gamepad 2 after a burst of 1-3 balls reports the burst before.
+- **Until the build above is installed, always: INIT, wait for "OK position (by the camera)", then START.** Pressed within 2 s, the start spot never reaches the camera code, and the first burst can be aimed from a place up to 6 in off (36 of 386 bursts since 24 Dec).
+- **Three bugs found in the code review, fixed since (part above):** that one; a Pinpoint that is silent at INIT is never asked again (26 Dec 02:13: Auto shot 4 and stood still); an early right bumper on gamepad 2 after a burst of 1-3 balls reports the burst before.
 - **Blue was never run on the real robot.** 103 of 103 runs were red. Do one Auto and one TeleOp on blue before the race.
 - **Where the time goes:** 25.6 s per cycle, 63 % finding balls, 29 % bringing them back, 8 % shooting. A shorter burst wins little now. 1 s less per cycle or 3 % more hits: ~1.5 points per match each (estimate).
 

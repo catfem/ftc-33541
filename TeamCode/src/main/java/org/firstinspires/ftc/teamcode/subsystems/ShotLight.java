@@ -49,7 +49,7 @@ public class ShotLight {
     private static final double OVER_MIDDLE_IN = 6;
 
     public void toggleAlliance() { blueAlliance = !blueAlliance; half = 0; }
-    public void setBlueAlliance(boolean blue) { blueAlliance = blue; }
+    public void setBlueAlliance(boolean blue) { if (blue != blueAlliance) toggleAlliance(); }
     public boolean isBlueAlliance() { return blueAlliance; }
 
     /** Auto: this hive cell, whatever gamepad 2 picked before (far: ShotZone.isFarCell). */

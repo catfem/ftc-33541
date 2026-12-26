@@ -117,16 +117,16 @@ public class StatusLight {
      */
     public void breatheUntilStart(LinearOpMode opMode) { breatheUntilStart(opMode, () -> { }); }
 
-    /** @param eachTime also done about 50 times a second while it waits */
+    /** @param eachTime also done about 50 times a second while it waits, and once if START was pressed while the robot still got ready */
     public void breatheUntilStart(LinearOpMode opMode, Runnable eachTime) {
         long start = System.nanoTime();
-        while (opMode.opModeInInit()) {
+        do {
             double now = System.nanoTime() * 1e-9;
             if (batteryLow && batteryTurn(now)) set(position(Sign.LOW_BATTERY, now));
             else if (SHOT_LIGHT_ON && LIGHT_BREATH_S > 0) set(breath(now - start * 1e-9));
             eachTime.run();
-            opMode.sleep(20);
-        }
+            if (opMode.opModeInInit()) opMode.sleep(20);
+        } while (opMode.opModeInInit());
         set(LIGHT_YELLOW);
     }
 
