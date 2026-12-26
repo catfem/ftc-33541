@@ -1,5 +1,7 @@
 # FTC 33541 robot code
 
+**Version Final 1, 26 Dec 2026.** What is new in it and what to try first: [PASSDOWN-33541.md](PASSDOWN-33541.md).
+
 Mecanum drive, intake, supply and flywheel shooter, for the 19 Dec 2026 build. Built on FTC SDK 12.0 (`master`).
 Motors in the Driver Station configuration: `intake`, `supply`, `shooter`, and the drive `LF`, `RF`, `LB`, `RB`.
 Servo `ballin`: the ball gate. It closes to 0 (`BALLIN_BRAKE`) at init and stays there while the shooter

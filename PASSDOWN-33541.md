@@ -5,16 +5,23 @@ What is on the robot, what is new and waiting, what to try first, what is open. 
 [SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md) (the shooter's physics). The passdown of 21-22 Dec, with
 the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541.md`.
 
-## On the robot since 26 Dec 14:46: back to the version of 11:02, and Auto's place kept (26 Dec, 14:44)
+## Version Final 1 (26 Dec 2026): what the robot has now
 
-- **The team took the project back to the version of 26 Dec 11:02:** the first soft walls, leg help and wall help, with nose first.
-- **Installed 26 Dec 14:46** (`c1389a9`, md5 `fb7a0fb8`, the same file as on the PC). The app started, no run yet. It replaced the app of 14:28 (`fde6a04`: strict wall with a cushion, stronger leg help, no nose first, no turning flat to a wall).
-- **Nothing is lost:** the newer version is the branch `backup/20261226-1428-strict-wall`, on this PC only. Its passdown explains every step.
-- **One of the four review fixes of 13:22 is back in (14:44):** an empty Pinpoint read at INIT no longer loses where Auto ended. 412 tests, not tried on the robot. **Try:** Auto, then TeleOp within a minute: the light must know the place and the alliance at INIT.
-- **The other three stay out, the team wants it so:** a turn by hand at a wall doesn't stay, the helps stay on with a doubtful position (both are features), full stick at a wall pushes at ~63 % (ignore it). Don't "fix" them.
-- **Not pulled, not looked at,** still on the hub, all of 26 Dec: 11:33-11:48 (`2b3ad6f`), 13:26-13:47 (`826babf`), 13:54-14:19 (`0df859b`), 14:29-14:37 (`fde6a04`). They show how the versions really drove.
+**The code on the robot, on this PC and in the pull request "Version Final 1" is the same.** Installed 26 Dec 14:46 (`c1389a9`, md5 `fb7a0fb8`, the same file as on the PC). 412 tests, 0 failed. **This version hasn't been driven yet;** most of its parts were, in the builds of 26 Dec.
 
-## On the robot 26 Dec 11:25 to 13:25: soft walls, past the hive's legs, flat to the wall (26 Dec, 11:02)
+- **Gamepad 1 only drives:** sticks, RT = shoot (aims by itself, 1 to 4 balls), LT = load, LB = reverse. Everything else: gamepad 2. START on gamepad 2 exchanges the two.
+- **Help for the driver:** soft walls, past the hive's legs, flat to a wall while loading, nose first. Off / on: gamepad 2, LT held + LB held 0.5 s (nose first: short press).
+- **For the match:** a rumble with 30 s and with 10 s left, the hive's tips and the hit rate on the Driver Station.
+- **What the robot learned can't get lost,** and an empty Pinpoint read at INIT no longer loses where Auto ended.
+- **Try first:** Auto, then INIT TeleOp within a minute: place and alliance must be right before START. Then the drives in the next part. Then one Auto and one TeleOp on BLUE, which never ran on the real robot.
+
+**The team decided (26 Dec), so don't "fix" these:** a turn by hand at a wall while loading doesn't stay, and the helps stay on with a doubtful position (both are features). Full stick at a wall pushes at ~63 % (ignore it).
+
+**Not in it:** the builds of 26 Dec 12:01 to 14:28 (strict wall with a cushion, stronger leg help, no nose first). The team went back to 11:02. They are kept in the branch `backup/20261226-1428-strict-wall`, on this PC only.
+
+**Still on the hub, not pulled, not looked at,** all of 26 Dec: 11:33-11:48 (`2b3ad6f`, this version without the last fix), 13:26-13:47 (`826babf`), 13:54-14:19 (`0df859b`), 14:29-14:37 (`fde6a04`).
+
+## On the robot 26 Dec 11:25 to 13:25, and again since 14:46: soft walls, past the hive's legs, flat to the wall (26 Dec, 11:02)
 
 - **Asked for by the team,** as help for the driver, not self-driving. **Installed 26 Dec 11:25** (`2b3ad6f`, md5 `d4384ce5`, the same file as on the PC). In the same build as the three parts below. README "Soft walls, past the hive's legs, flat to the wall". 411 tests, not tried on the robot.
 - **What the driver notices:** full stick into a wall = it brakes just before and touches softly, then pushes. A corner that would catch the hive's leg slides past. While loading at a wall the robot turns flat to it by itself.
@@ -232,9 +239,9 @@ the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541
 - **Simulator settings that match the 24 Dec logs:** `-Dloop=0.007 -Dmnoise=28 -Dline=0.072,0.082,0.072,0.064 -Dg19s=0.015`.
 - **Still weak:** below 12.4 V at rest, and pollen 4 above all. That is the motor's top speed: charge, or less drag (does the flywheel rub?).
 
-## In one minute
+## The builds of 24 and 25 Dec in one minute
 
-- **On the robot now:** `8728409` (26 Dec 08:06, see the top). On 25 Dec: commit `c7c31fc` (branch `team33541-auto-calibration`), installed 25 Dec 09:13 (hub and laptop file identical, md5 1bac8801), ran one TeleOp 09:14 and one Auto 09:16. Not pushed. The learned files stayed as they were. Before it: `4c4bcd8` (07:47, md5 41eab271): one Auto 07:56, one TeleOp 08:00-08:02. All these logs were pulled, read and deleted on the hub (25 Dec 09:25). Before it: `64da183`, installed 25 Dec 06:56 (hub and laptop file identical, md5 9b014a5d), two TeleOp runs 06:58-07:24, logs pulled and deleted on the hub. Pushed with `07dcbe7`. The learned files stayed as they were. Before it: `22970db` (04:58, md5 359e6321), ran 25 Dec 05:17-05:30. Before it: `8da4dca` (24 Dec 18:44, md5 1a59ce12), `89e6866` (18:16, never run), `d8c2ccc` (15:48), which was `8720289` (15:04) with both flower arms down at 0.66; `4eaafb4` (15:44, one TeleOp run) had them at 0.63.
+- **What is on the robot now: see the top.** On 25 Dec: commit `c7c31fc` (branch `team33541-auto-calibration`), installed 25 Dec 09:13 (hub and laptop file identical, md5 1bac8801), ran one TeleOp 09:14 and one Auto 09:16. The learned files stayed as they were. Before it: `4c4bcd8` (07:47, md5 41eab271): one Auto 07:56, one TeleOp 08:00-08:02. All these logs were pulled, read and deleted on the hub (25 Dec 09:25). Before it: `64da183`, installed 25 Dec 06:56 (hub and laptop file identical, md5 9b014a5d), two TeleOp runs 06:58-07:24, logs pulled and deleted on the hub. Pushed with `07dcbe7`. The learned files stayed as they were. Before it: `22970db` (04:58, md5 359e6321), ran 25 Dec 05:17-05:30. Before it: `8da4dca` (24 Dec 18:44, md5 1a59ce12), `89e6866` (18:16, never run), `d8c2ccc` (15:48), which was `8720289` (15:04) with both flower arms down at 0.66; `4eaafb4` (15:44, one TeleOp run) had them at 0.63.
 - **`limelight` is in the robot configuration since 24 Dec 15:22, and the camera works.** Logs of 24 Dec 14:00-15:49 pulled and read (README "The first real runs with it"):
   - **The battery was never charged:** 13.46 V at 14:09, 11.3 V at 15:49, 7.8 V under load. That is why the shots were slow. Charge it before judging the new shooter.
   - Two runs started with a **wrong INIT spot** (15:08, 15:48). With the camera: stand still for 2-3 s in front of the hive after START, it puts the robot right.
@@ -381,7 +388,7 @@ Since 23 Dec it shows the **proposed new shooter** ("New shooter in the 3D model
    since 22 Dec 12:46** (logs until 23 Dec 20:10, straight driving: 66-73 in/s at full stick forward, 60-73 backward; found only on 24 Dec, this page said "broken" until then).
    Nobody told us what was changed, so look at its spring and screws once. **But the last setup we have a copy of (22 Dec 11:57) was measured while it was blind:** forward pod
    1.3 mm left of the middle, before that 28 mm, CAD 26 mm. If nobody ran it since, the position is up to ~2 in off after turning.
-3. **Install the new build** and try it in this order:
+3. **Try the version on the robot** in this order:
    1. TeleOp, no balls: does it drive as always? Read the loop time on the Driver Station (12-18 ms expected).
    2. **33541: RGB Test:** are the colors the right ones?
    3. One burst of 4 at the wall: "Last burst" shows 4 speeds. Then 5-10 bursts, reported on gamepad 2.
@@ -397,7 +404,7 @@ Since 23 Dec it shows the **proposed new shooter** ("New shooter in the 3D model
 6. **Battery and wiring:** 0.166 ohm, a good one has ~0.08. Plugs, fuse, main switch, an older battery. That is ~0.4 V more
    when driving and ~0.6 V more when shooting, worth more than any code.
 
-**Before every match:** 33541: Pit Check (once it is installed), and flower arms UP at the start. With the arms down the robot is 20.8 in long, the start limit is 18 (R102).
+**Before every match:** 33541: Pit Check, and flower arms UP at the start. With the arms down the robot is 20.8 in long, the start limit is 18 (R102).
 
 ## The robot
 
@@ -414,9 +421,8 @@ Since 23 Dec it shows the **proposed new shooter** ("New shooter in the 3D model
 - There's no `imu` in the config, and the code doesn't need one. The Control Hub's built-in
   BHI260AP answers on I2C bus 0, but nothing uses it.
 - Limelight 3A, mounted 23 Dec (upside down, lens up and forward over the intake), its page set and checked. The code finds the robot's place
-  on the field with the tags under the hive's raised cell (README "Limelight: the hive's tags"). To do: plug it into the Control Hub's
-  blue USB port (USB 3.0), add it as `limelight` in the robot configuration, then try it. Not driven with yet. On 23 Dec at 22:07 it dropped out
-  1 s after the hub's USB-C port became active: maybe the two ports don't run together, so try it with the laptop unplugged.
+  on the field with the tags under the hive's raised cell (README "Limelight: the hive's tags"). It is `limelight` in the robot configuration
+  since 24 Dec 15:22, on the Control Hub's blue USB port, and it works.
 - Battery plus wiring: 0.166 Ω, measured from the logs (a healthy one is ~0.08).
 
 ## OpModes
@@ -438,7 +444,7 @@ Controls: README "Controls (TeleOp)". Gamepad 1 drives and shoots, gamepad 2 rep
 
 ## Shooter: what we know
 
-- **Settings:** A 5000 / Y 4200 rpm; per-pollen burst; scoring window `dec25` (the installed build: `dec19b`); trims 0. A follows the distance to the hive cell (gamepad 2 LT + START = off).
+- **Settings:** A 5000 / Y 4200 rpm; per-pollen burst; scoring window `dec25b`; trims 0. A follows the distance to the hive cell (gamepad 2 LT + START = off).
 - **Real robot, 19 Dec: 2.94 of 4 in per burst.** Then the shooter's screws were tightened (only 2 had been tight) and random landings
   stopped. The new burst has only been simulated.
 - **Fastest gains now, no code:** a full battery (12.6 instead of 11.8 V: 0.5 s per burst; on 23 Dec afternoon it was at 11.5-12.2 V), and a few reported bursts with
@@ -521,7 +527,6 @@ noted); the order of the rows still holds:
 - **The Pinpoint's I2C cable failed now and then on 22 Dec**, and Expansion Hub 2 stopped answering once (11:18): check the cable between the hubs.
 - **Color sensor:** 4 of 4 pollen counted right, one at a time. Still to try: 4 in one go and FULL (purple about 0.5 s after the 4th stops), nectar, spitting out. It only watches; ask the team before it moves anything (idea: stop the intake at 4).
 - **Flowers sink when up?** Then `FLOWER_HOLD_UP = true`.
-- **Push the branch and open a PR** when the team asks.
 - **Not approved, do not build:** the web page off by default, the gate at START, a time limit on the counter hit.
 
 ## Team rules for the code
@@ -559,11 +564,11 @@ noted); the order of the rows still holds:
 - **Read the logs:** `tools/burst_log.py`. Watch live: `tools/live_watch.py`.
 - **Settings on the hub** (`/sdcard/FIRST/settings/`):
   - `33541_shooter_pidf.txt`: model, gains, speeds, trims
-  - `33541_shooter_window_dec25b.txt`: gamepad 2 reports from the wall (the installed build still writes `..._dec25.txt`)
-  - `33541_shot_places_dec25b.txt`: gamepad 2 reports from everywhere else (the installed build: `33541_shot_places.txt`)
+  - `33541_shooter_window_dec25b.txt`: gamepad 2 reports from the wall
+  - `33541_shot_places_dec25b.txt`: gamepad 2 reports from everywhere else
   - `33541_shot_driving.txt`: gamepad 2 reports of bursts shot while driving (new: there after the first such report)
   - `33541_odometry.txt`: the setup (must say `setup=pinpoint3`)
-  - `33541_camera_dec25.txt`: the camera's own error, learned at the wall (the installed build: `33541_camera.txt`)
+  - `33541_camera_dec25.txt`: the camera's own error, learned at the wall
   - `33541_autos.txt`: your own autos from the web page, and which one is chosen
 - **Sims:**
   - Autos: `TeamCode/src/test/.../control/PathSim` (README "Simulated driving")
