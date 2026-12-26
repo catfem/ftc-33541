@@ -1,6 +1,6 @@
 # Code map: FTC 33541
 
-What the robot can do (45 things), and how the code behind it is connected: 95 classes, 1228 functions, 2326 calls.
+What the robot can do (45 things), and how the code behind it is connected: 95 classes, 1231 functions, 2330 calls.
 The calls are read from the compiled code, the descriptions from the comments in it. **Don't edit this file:** `python tools/codemap/codemap.py` writes it.
 
 To click through it: open [`tools/codemap/code-map.html`](tools/codemap/code-map.html) in a browser (works without internet).
@@ -21,7 +21,7 @@ To click through it: open [`tools/codemap/code-map.html`](tools/codemap/code-map
 | **Heading hold** | By itself, with the right stick released | The robot keeps the heading it had. It steers its turning speed, so it does not wobble. | `DriveAssist.drive` → `Localizer.getOmega` → `TurnLoop.power` |
 | **Counter hit** | By itself, with both sticks released. GP1 dpad right: on / off | Pushed away while it stands, it drives back to its spot. | `DriveAssist.drive` → `HoldSpot.update` → `PodCount.getX` → `HoldSpot.power` → `Drivetrain.driveRobotCentric` |
 | **Pin guard** | By itself | It lets go within about 1 s when it would press on a robot that stays there (rule G421). Pushed by others, it holds on. | `DriveAssist.drive` → `DriveAssist.pinGuard` → `DriveAssist.fightOn` |
-| **Auto aim** | GP1 right bumper: on / off. The right stick takes over | It turns to the hive cell of its half and stays on it while the left stick drives. It aims ahead only while the trigger is held. | `ShotLight.followRobot` → `ShotLight.aim` → `ShotLight.presetAim` → `DriveAssist.drive` → `TurnLoop.power` |
+| **Auto aim** | By itself while GP1 right trigger is held. Right bumper: on / off without shooting. The right stick takes over | It turns to the hive cell of its half while the flywheel spins up, and stays on it while the left stick drives. It aims ahead only while the trigger is held. | `WalkingShot.isAiming` → `ShotLight.followRobot` → `ShotLight.aim` → `ShotLight.presetAim` → `DriveAssist.drive` → `TurnLoop.power` |
 | **Shooting while driving** | Hold GP1 right trigger while driving | It aims beside the hive for the drift, and each pollen waits until the aim is good. Reports of these bursts teach only the speed while driving. | `WalkingShot.update` → `ShotLight.driving` → `DrivingShot.DrivingShot` → `DrivingSpeed.rpm` → `DrivingSpeed.learn` → `WalkingShot.waits` → `BurstController.setWalking` |
 | **Slow while shooting** | By itself, while a burst is wanted (GP1 right trigger, or left trigger with the shooter on) | The left stick drives slowly until the 4th pollen is out, slower still on a weak battery. | `WalkingShot.share` → `DriveAssist.drive` |
 | **Battery care** | By itself | A sharp change of direction takes no more current than the battery gives. | `Drivetrain.reversalCap` → `Drivetrain.batteryAmps` → `Robot.getKnownAmps` |
@@ -42,7 +42,7 @@ To click through it: open [`tools/codemap/code-map.html`](tools/codemap/code-map
 | Function | How to use it | What it does | Goes through |
 |---|---|---|---|
 | **Flywheel** | GP1 A or Y: on. B: off. Dpad up / down: faster / slower | A motor model gives the power, the control loop corrects it, and the battery voltage counts. | `Shooter.setTargetRpm` → `Shooter.update` → `FlywheelModel.applyGains` → `PIDFController.calculate` |
-| **Shooter on one button** | Hold GP1 right trigger | Spins up, shoots the 1 to 4 balls that are in, goes off by itself. Let go earlier: it stops there. | `FeedControl.update` → `OneButtonShot.update` |
+| **Shooter on one button** | Hold GP1 right trigger | Spins up and turns to the hive at the same time, shoots the 1 to 4 balls that are in, goes off by itself. Let go earlier: it stops there. | `OneButtonShot.wants` → `WalkingShot.update` → `FeedControl.update` → `OneButtonShot.update` |
 | **Burst of 4 pollen** | GP1 right trigger; or A, then hold left trigger | Each pollen has its own speed. The supply stops when a pollen touches the wheel and goes on in time for the next. | `FeedControl.update` → `BurstController.update` → `PollenDetector.update` → `BurstController.pollenAim` → `BurstController.hold` → `Supply.feed` |
 | **Speed for the place** | GP1 START alone: on / off | How fast the flywheel turns follows the distance and the angle to the hive. | `ShotLight.spot` → `BurstController.setSpot` → `BurstController.followSpot` → `DistanceSpeed.rpm` → `DistanceSpeed.tableRpm` |
 | **Self-correcting** | By itself, in full bursts | It notices a weaker flywheel, or pollen that take more speed, and adds what is missing. | `AutoAdjust.wheel` → `AutoAdjust.pollenTook` → `AutoAdjust.left` → `AutoAdjust.real` |
@@ -127,11 +127,11 @@ flowchart LR
   g8["Checks and calibration"]
   g9["Logs and saved files"]
   g10["Shared by all"]
-  g0 -->|117| g3
+  g0 -->|118| g3
   g0 -->|89| g2
   g0 -->|67| g8
   g0 -->|60| g4
-  g0 -->|56| g1
+  g0 -->|57| g1
   g0 -->|54| g9
   g0 -->|44| g6
   g5 -->|39| g2
@@ -162,14 +162,14 @@ Chosen on the Driver Station.
 
 #### TeleOp33541
 
-**"33541 TeleOp"** on the Driver Station. FTC 33541 TeleOp - mecanum drive + intake / supply / shooter. [opmodes/TeleOp33541.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/TeleOp33541.java), 425 lines.
+**"33541 TeleOp"** on the Driver Station. FTC 33541 TeleOp - mecanum drive + intake / supply / shooter. [opmodes/TeleOp33541.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/TeleOp33541.java), 429 lines.
 
 Uses: [`BallGate`](#ballgate), [`BallReport`](#ballreport), [`BallSensor`](#ballsensor), [`BurstController`](#burstcontroller), [`DriveAssist`](#driveassist), [`Drivetrain`](#drivetrain), [`FeedControl`](#feedcontrol), [`FieldView`](#fieldview), [`Flowers`](#flowers), [`FlywheelModel`](#flywheelmodel), [`Intake`](#intake), [`Localizer`](#localizer), [`OneButtonShot`](#onebuttonshot), [`PollenLog`](#pollenlog), [`Robot`](#robot), [`Shooter`](#shooter), [`ShooterGainStore`](#shootergainstore), [`ShooterLog`](#shooterlog), [`ShotLight`](#shotlight), [`StatusLight`](#statuslight), [`Supply`](#supply), [`WalkingShot`](#walkingshot)  
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`ready(robot, burst, fromAuto, blueAuto)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/TeleOp33541.java#L359) | Before START. | itself |
-| [`screen(robot, burst, feed, assist, report, autoAim, walk, aim, wrongNectar, loopMs)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/TeleOp33541.java#L392) | The short screen: what the drivers need in a match. | itself |
+| [`ready(robot, burst, fromAuto, blueAuto)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/TeleOp33541.java#L363) | Before START. | itself |
+| [`screen(robot, burst, feed, assist, report, autoAim, walk, aim, wrongNectar, loopMs)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/TeleOp33541.java#L396) | The short screen: what the drivers need in a match. | itself |
 
 Also: `runOpMode`, `deadband`
 
@@ -352,17 +352,18 @@ Also: `getLeft`, `isFieldUsed`
 
 #### WalkingShot
 
-SHOOTING WHILE DRIVING (team, 23 Dec 2026 [control/WalkingShot.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/WalkingShot.java), 72 lines.
+AIMING BY ITSELF FOR A BURST. [control/WalkingShot.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/WalkingShot.java), 91 lines.
 
 Used by: [`FeedControl`](#feedcontrol), [`TeleOp33541`](#teleop33541)
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`update(dt, burst, drives, turns, speed)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/WalkingShot.java#L31) | Once per loop, before the drive. burst   a burst is wanted, and the speed follows the distance drives  the left stick is used    turns  the right stick is used    speed  the robot's (in/s) | TeleOp33541 |
-| [`share(push, volts, strength)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/WalkingShot.java#L46) | How much of the left stick counts while a burst is asked for and pollen are left: all of it up to SHOT_WALK_MAX_IPS (on a weak battery SHOT_WALK_MAX_WEAK_IPS). | TeleOp33541 |
-| [`isOn()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/WalkingShot.java#L54) | The robot turns to the hive by itself now. | FeedControl, TeleOp33541 |
-| [`waits(runs, aim, possible)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/WalkingShot.java#L62) | The next pollen must wait. | TeleOp33541 |
-| [`waitsFor()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/WalkingShot.java#L70) | What the burst waits for, "" when it doesn't. | TeleOp33541 |
+| [`update(dt, burst, drives, turns, speed)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/WalkingShot.java#L34) | The left trigger, or Auto: standing it doesn't aim. | TeleOp33541 |
+| [`share(push, volts, strength)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/WalkingShot.java#L62) | How much of the left stick counts while a burst is asked for and pollen are left: all of it up to SHOT_WALK_MAX_IPS (on a weak battery SHOT_WALK_MAX_WEAK_IPS). | TeleOp33541 |
+| [`isOn()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/WalkingShot.java#L70) | A burst while driving runs, or is wanted. | FeedControl, TeleOp33541 |
+| [`isAiming()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/WalkingShot.java#L72) | The robot turns to the hive by itself now. | TeleOp33541 |
+| [`waits(runs, aim, possible)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/WalkingShot.java#L80) | The next pollen must wait. | TeleOp33541 |
+| [`waitsFor()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/WalkingShot.java#L89) | What the burst waits for, "" when it doesn't. | TeleOp33541 |
 
 #### Drivetrain
 
@@ -864,17 +865,18 @@ Used by: [`FeedControl`](#feedcontrol)
 
 #### OneButtonShot
 
-THE SHOOTER ON ONE BUTTON (team, 26 Dec 2026 [control/OneButtonShot.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/OneButtonShot.java), 73 lines.
+THE SHOOTER ON ONE BUTTON (team, 26 Dec 2026 [control/OneButtonShot.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/OneButtonShot.java), 76 lines.
 
 Used by: [`FeedControl`](#feedcontrol), [`TeleOp33541`](#teleop33541)
 
 | Function | What it does | Called from |
 |---|---|---|
 | [`update(now, held, shooterOn, supplyRan, out, burstsDone)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/OneButtonShot.java#L31) | Once per loop, before the feed. now        s held       the button shooterOn  the shooter is on now supplyRan  in the last loop the supply was feeding out        balls that have left in the running burst (0 = none runs) burstsDone bursts finished in this run a burst is wanted now | FeedControl |
-| [`isBusy()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/OneButtonShot.java#L64) | From the press until the shooter is off again. | FeedControl |
-| [`turnsOn()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/OneButtonShot.java#L66) | This loop: the shooter has to go on (A speed) / off. | FeedControl |
-| [`isOverByItself()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/OneButtonShot.java#L69) | This loop: it is over while the button is still held, so the driver can let go. | TeleOp33541 |
-| [`getEnded()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/OneButtonShot.java#L71) | How the last one ended, for the driver ("" = none yet). | TeleOp33541 |
+| [`wants(held)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/OneButtonShot.java#L64) | Held like this it asks for a burst, or will in this loop: the robot can aim from the very first moment. | TeleOp33541 |
+| [`isBusy()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/OneButtonShot.java#L67) | From the press until the shooter is off again. | FeedControl |
+| [`turnsOn()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/OneButtonShot.java#L69) | This loop: the shooter has to go on (A speed) / off. | FeedControl |
+| [`isOverByItself()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/OneButtonShot.java#L72) | This loop: it is over while the button is still held, so the driver can let go. | TeleOp33541 |
+| [`getEnded()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/OneButtonShot.java#L74) | How the last one ended, for the driver ("" = none yet). | TeleOp33541 |
 
 Also: `stop`, `turnsOff`
 
@@ -980,24 +982,24 @@ Also: `Shot`, `near`, `tableRpm`, `inFront`, `table`, `samePlace`, `clamp`, `add
 
 #### DrivingSpeed
 
-What the reports of bursts shot WHILE DRIVING taught (team, 25 Dec 2026 [subsystems/DrivingSpeed.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java), 209 lines.
+What the reports of bursts shot WHILE DRIVING taught (team, 25 Dec 2026 [subsystems/DrivingSpeed.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java), 216 lines.
 
 Uses: [`DistanceSpeed`](#distancespeed), [`DrivingShot`](#drivingshot), [`SafeFile`](#safefile), [`ShotWindow`](#shotwindow)  
 Used by: [`BurstController`](#burstcontroller)
 
 | Function | What it does | Called from |
 |---|---|---|
-| [`drove(to, left)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L56) | Did it drive when this pollen left? | BurstController, itself |
-| [`drives(to, left)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L59) | How much of ALWAYS counts: nothing standing, all of it from SHOT_LEAD_FROM_IPS x 2 on. | itself |
-| [`rpm(range, to, left)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L63) | Rpm to add from this far away at this speed (DrivingShot.to, left). | BurstController, itself |
-| [`learn(spots, codes, exits)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L72) | One report: per pollen where it left {range, bearing, to, left}, how it landed, its speed (NaN: not known). | BurstController |
-| [`fade(changed)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L86) | The shot itself changed (a new grip layer; ShotWindow.changed: this sure): the older reports count less. | BurstController |
-| [`take(learner)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L102) | The drive loop takes over what the learner worked out. | BurstController |
-| [`fit(window, places)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L107) | Works both numbers out again, on top of what is right standing (window A, places). | BurstController |
-| [`likely(range, says, far, half)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L123) | The mean of both over everything they may be. | itself |
-| [`describe(range)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L154) | For the Driver Station: what it adds from here, sideways and at the hive. | BurstController |
-| [`read(line)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L163) | One line of the file: a reported pollen. | itself |
-| [`save()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L200) | Beside the drive loop: a slow write must not hold it up. | BurstController |
+| [`drove(to, left)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L63) | Did it drive when this pollen left? | BurstController, itself |
+| [`drives(to, left)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L66) | How much of ALWAYS counts: nothing standing, all of it from SHOT_LEAD_FROM_IPS x 2 on. | itself |
+| [`rpm(range, to, left)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L70) | Rpm to add from this far away at this speed (DrivingShot.to, left). | BurstController, itself |
+| [`learn(spots, codes, exits)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L79) | One report: per pollen where it left {range, bearing, to, left}, how it landed, its speed (NaN: not known). | BurstController |
+| [`fade(changed)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L93) | The shot itself changed (a new grip layer; ShotWindow.changed: this sure): the older reports count less. | BurstController |
+| [`take(learner)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L109) | The drive loop takes over what the learner worked out. | BurstController |
+| [`fit(window, places)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L114) | Works both numbers out again, on top of what is right standing (window A, places). | BurstController |
+| [`likely(range, says, far, half)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L130) | The mean of both over everything they may be. | itself |
+| [`describe(range)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L161) | For the Driver Station: what it adds from here, sideways and at the hive. | BurstController |
+| [`read(line)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L170) | One line of the file: a reported pollen. | itself |
+| [`save()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/DrivingSpeed.java#L207) | Beside the drive loop: a slow write must not hold it up. | BurstController |
 
 Also: `Shot`, `along`, `copy`, `count`, `text`, `file`, `load`
 
@@ -1039,7 +1041,7 @@ Used by: [`FeedControl`](#feedcontrol)
 
 #### Supply
 
-Supply (transfer / feeder) - moves game pieces from the intake into the shooter.  intake()  loading (shooter off) [subsystems/Supply.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Supply.java), 118 lines.
+Supply (transfer / feeder) - moves game pieces from the intake into the shooter.  intake()  loading (shooter off) [subsystems/Supply.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Supply.java), 120 lines.
 
 Uses: [`Drivetrain`](#drivetrain)  
 Used by: [`Auto33541`](#auto33541), [`ColorSensorTest33541`](#colorsensortest33541), [`FeedControl`](#feedcontrol), [`Robot`](#robot), [`TeleOp33541`](#teleop33541)
@@ -1047,11 +1049,11 @@ Used by: [`Auto33541`](#auto33541), [`ColorSensorTest33541`](#colorsensortest335
 | Function | What it does | Called from |
 |---|---|---|
 | [`feed()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Supply.java#L41) | Feeds at full power (SUPPLY_FEED_POWER): never slowed, never stopped mid-burst. | FeedControl, itself |
-| [`intake(volts)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Supply.java#L46) | Loading: holds SUPPLY_INTAKE_RPM. | ColorSensorTest33541, FeedControl |
-| [`isStuck()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Supply.java#L88) | Every loop: at full power for STUCK_S and not turning (jammed, or its encoder cable is out). | Robot |
-| [`getRpm()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Supply.java#L99) | The motor's speed (rpm, + = towards the shooter). | Auto33541, TeleOp33541, itself |
+| [`intake(volts)`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Supply.java#L46) | Loading: holds SUPPLY_INTAKE_RPM. | ColorSensorTest33541, FeedControl, itself |
+| [`isStuck()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Supply.java#L90) | Every loop: at full power for STUCK_S and not turning (jammed, or its encoder cable is out). | Robot |
+| [`getRpm()`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/Supply.java#L101) | The motor's speed (rpm, + = towards the shooter). | Auto33541, TeleOp33541, itself |
 
-Also: `reverse`, `stop`, `setPower`, `getPower`, `read`, `getStatus`
+Also: `reverse`, `stop`, `intakeAt`, `setPower`, `getPower`, `read`, `getStatus`
 
 #### BallGate
 
@@ -1803,7 +1805,7 @@ Also: `stopAll`, `getRestVoltage`
 
 #### RobotConstants
 
-FTC 33541 - every hardware name and tuning number lives here. [RobotConstants.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/RobotConstants.java), 1057 lines.
+FTC 33541 - every hardware name and tuning number lives here. [RobotConstants.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/RobotConstants.java), 1068 lines.
 
 
 ### Old Shooter Bot

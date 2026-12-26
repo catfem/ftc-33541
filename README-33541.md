@@ -39,7 +39,7 @@ far past its range (`BallServos`).
 | dpad left | Field-centric on / off (off = robot-centric, as before) |
 | START + dpad left | Nose first on / off (on at every INIT): after ~0.5 s at full stick the nearest end turns the way it drives, see [below](#nose-first-faster-on-a-long-way-26-dec-2026-0725) |
 | dpad right | Counter hit on / off: standing still, hit from any side, the robot drives and turns back to its spot (driving is the driver's) |
-| **Right trigger (hold)** | **The shooter on one button:** spins up, shoots the 1 to 4 balls that are in, goes off by itself (rumble: let go). Let go earlier: it stops there. See [below](#the-shooter-on-one-button-and-new-buttons-26-dec-2026-0045) |
+| **Right trigger (hold)** | **The shooter on one button:** spins up **and turns to the hive at the same time**, shoots the 1 to 4 balls that are in, goes off by itself (rumble: let go). Let go earlier: it stops there. The right stick takes the turning back. See [below](#the-right-trigger-aims-too-the-walking-shot-pretrained-faster-loops-26-dec-2026-0805) |
 | A / Y | Shooter on at the A / Y speed, to have it at speed before the right trigger. Also picks the scoring window (A or Y) the bursts plan from and the reports teach |
 | B | Shooter off. In a burst the feed stops too, until the trigger is let go |
 | dpad up / down | All 4 pollen 50 rpm faster / slower, on top of the planned speeds (the A / Y window stays; A or Y again = back to 0) |
@@ -47,7 +47,7 @@ far past its range (`BallServos`).
 | Left bumper (hold) | Reverse (unjam, spit out) |
 | X | Flowers (`flower1`, `flower2`, opposite ways) up / down. Down: 0.66 for both (`FLOWER_1_DOWN`, `FLOWER_2_DOWN`; the same since the servo was fixed, 24 Dec), held. Up: 0, driven there and released after 1 s (`FLOWER_HOLD_UP` = true: held). Both go up at START, nothing moves at INIT |
 | Right stick click | Driver Station screen: short / with all details |
-| Right bumper (tap) | Auto aim on/off: turns the robot to the hive cell selected on gamepad 2 and stays on it, see [Auto aim](#auto-aim-22-dec-2026) |
+| Right bumper (tap) | Auto aim on/off, only to aim without shooting (the right trigger aims by itself): turns the robot to the hive cell selected on gamepad 2 and stays on it, see [Auto aim](#auto-aim-22-dec-2026) |
 | START (tap, alone) | Speed by distance on/off (on at every INIT): the A speed follows how far the robot is from the hive, see [Shot light](#shot-light-21-dec-2026) |
 
 **Drive motors:** `LF`, `RF`, `LB`, `RB` (mecanum, brake when the sticks are let go).
@@ -565,6 +565,7 @@ At 48 in 8 deg costs about 0.6 of the 4 pollen. The middle of the opening is wit
 Hold the right trigger while the left stick drives (speed by distance on, position known):
 
 - **The robot turns to the hive by itself** and you keep driving. The right stick takes the turning back until the trigger is let go. Auto aim need not be on.
+- Since 26 Dec the right trigger does that standing too, from the press on. The left trigger (shooter on) only while driving.
 - **It aims beside the hive on purpose:** a pollen flies 0.6-0.9 s and drifts along with the robot, at 30 in/s across about 18 in. The flywheel's speed counts
   that in too: driving away it needs more, driving at the hive from far less, from close up much more (`DrivingShot`, from 2 in/s on, all of it from 4; 6 and 12 until 25 Dec).
 - **Each pollen waits until it is aimed:** within 6° to start, 9° during the burst, and only where at least half can go in. If you turn round or stop, a pollen on its
@@ -817,6 +818,61 @@ cases, within 0.2 %), and it predicts the team's 13 newest real bursts as well a
 and up to 0.2 s shorter; if it is about 150 rpm lower, as the new reports hint, 26 -> 48 % and 5 -> 26 % before any new report. Then only reports move it further. 318 tests.
 
 With speed by distance off, the light compares the A speed with the tables by the robot's own window (`ShotLight.setAhead`).
+
+### The right trigger aims too, the walking shot pretrained, faster loops (26 Dec 2026, 08:05)
+
+The team: "Pretrain the walking shot model. and make auto aim passive, when holding RT it will enable automatically. and at the same time with shooter enabling. optimize the loop, or use
+simultaneously on loop", and "optimize the walking-shot speed. fastest and most accurate possible". **All simulated or calculated, 379 tests. Not tried on the robot.**
+
+**1. The right trigger aims.** From the press on the robot turns to the hive while the flywheel spins up, standing or driving. When the burst is over it stops turning, also with the trigger still held.
+
+- Standing, the first pollen waits until the robot is within 4° (`SHOT_AIM_DEG`), 1.2 s after the press at most (`SHOT_AIM_WAIT_S`). So a robot that can't turn (a wall, another robot) or has a wrong position shoots anyway.
+- The right stick takes the turning back until the trigger is let go. Still pushed from before the press, it turns the robot, and once it is let go the robot aims.
+- No position: no turning, as before. The left trigger (shooter on) is unchanged: it aims only while driving.
+- **Why it matters:** in 444 real bursts of 24-26 Dec the robot stood 0.8° off when the supply started (median), but 17 % were more than 2.5° off. Closer than 30 in it was 44 %.
+
+| One button, 240 bursts each, turned away by chance (2 of 3 less than 35°) | Aims by itself: no | yes |
+|---|---|---|
+| Standing: all 4 in | 10 % | **70 %** |
+| Standing: 4th pollen out after the press | 1.76 s | 1.78 s |
+| Driving: all 4 in (before, it only turned once the robot drove) | 65 % | **68 %** |
+| Driving: 4th pollen out | 1.89 s | 1.90 s |
+
+A driver who aims well by hand loses less than in the first row. The turning costs no time, because the flywheel takes longer.
+
+**2. The walking shot's speed is already the best one.** One button, battery and driver by chance, scatter 98 rpm, 480 bursts each:
+
+| Left stick drives at most | 12 in/s | **16 (now)** | 22 | 30 | 45 | no limit |
+|---|---|---|---|---|---|---|
+| All 4 in | 67 % | **66 %** | 63 % | 59 % | 50 % | 44 % |
+| 4th pollen out | 1.92 s | **1.93 s** | 1.97 s | 2.03 s | 2.17 s | 2.19 s |
+
+Driving faster is slower AND less accurate: the drive takes the battery from the flywheel. When the supply stops, how much faster it spins, how exactly it has to be aimed: all tried, all within 1 %. **Nothing changed.** What is left is
+the flywheel's spin-up (0.85 s of the 1.9) and the scatter. If the flywheel already turned at 3000 rpm at the press, the 4th pollen would be out after 1.55 instead of 1.91 s (2000 rpm: 1.71), with as many in. A
+beforehand does that today; doing it by itself would cost battery all the time, so it is not built in.
+
+**3. Pretrained** (`subsystems/DrivingSpeed`, `tools/physim/pretrain_walk.cjs`). 1000 drives by chance, each flown with 32 launches that fit the team's reports:
+
+- **There is nothing to add to the calculated speed.** The best correction gave 69.1 instead of 69.1 %: the calculation comes from the same flights. So it still starts at 0. **This can't tell what the real robot does differently:** only reports can.
+- **What it did learn is how far off the calculation can be:** 5-50 rpm always, 25-80 when driving at the hive. The learner expected 120 and 150 and believed a few unlucky reports too much. Now 80 and 130, still more than simulated, because a simulation doesn't know everything.
+
+| All 4 in after 0 / 4 / 20 reported bursts (simulated) | Before | Pretrained |
+|---|---|---|
+| The calculation is right | 79 / 76 / 72 % | 79 / 77 / 74 % |
+| It is off by about 60 and 80 rpm | 71 / 72 / 71 % | 71 / 72 / 72 % |
+| It is far off (150 and 200) | 46 / 61 / 67 % | 46 / 57 / 66 % |
+
+A small gain when it is about right, a little slower to learn when it is far off. Also in the right case learning from few reports costs something: they can't be told from bad luck.
+
+**4. Faster loops while loading.** Normal loops take 3-4 ms, bursts 4-5 ms, loading 25 (driving) and 13 (standing): the slowest part, and a quarter to a half of a run (logs of 25-26 Dec). While loading the supply's speed was read in every loop, and that is the only
+thing read from the Expansion Hub. Now every 30 ms (`SUPPLY_PERIOD_S`). It holds its speed the same (simulated from 13 to 50 ms).
+
+- Estimated with a model of the hub's queue that fits the logged loop times within 1.5 ms: **loading while driving 24 -> ~20 ms, standing 13 -> ~7 ms.** The next log shows the real number.
+- **Sending "simultaneously" doesn't help here.** Position, color sensor and camera already have their own threads. But every motor command and every reading of both hubs goes through one line, one after the other (SDK source): more threads only wait for each other.
+- The color sensor stays as fast as it was. Slower readings would save 2-3 ms more, but at 20 ms fast balls (3 m/s) get miscounted.
+- In a burst a faster loop wins nothing any more: 2.5 or 5 ms, the 4th pollen is out after 1.91 or 1.92 s.
+
+**Try first:** free space, 4 pollen, turned ~30° away from the hive, press the right trigger. It should turn and spin up together. Then with its back on the wall, then driving slowly.
 
 ### The shooter on one button, and new buttons (26 Dec 2026, 00:45)
 
@@ -1194,7 +1250,7 @@ there are few reports: one for driving at all, one for driving at the hive (the 
 - A burst counts as shot while driving when at least 2 pollen left at 3 in/s or more. **Its report changes only this learning, and a report of a standing burst never changes it.** Neither can spoil the other.
 - As before: only full bursts, all 4 reported; undo (gamepad 2 share / back) takes this back too. A burst during which the robot was pushed or the position jumped still teaches nothing ("the robot moved while it shot").
 - The pollen log has four new columns: where each pollen left (`left_range`, `left_bearing`) and how fast the robot drove (`to`, `left`).
-- **It needs several reports.** Simulated, the speed's error after 0 / 4 / 12 / 20 reported bursts when the calculation is far off: 182 / 115 / 73 / 58 rpm. When the calculation is right already, reports make it a little worse
+- **It needs several reports.** Simulated, the speed's error after 0 / 4 / 12 / 20 reported bursts when the calculation is far off: 182 / 115 / 73 / 58 rpm (before it was [pretrained](#the-right-trigger-aims-too-the-walking-shot-pretrained-faster-loops-26-dec-2026-0805)). When the calculation is right already, reports make it a little worse
   (all 4 in 26.3 -> 25.0-25.8 % in that test, whose best is 27 %): the price of learning from few pollen.
 
 **Simulated while driving** (at the speeds from the logs, the pollen spaced +-25 ms, 162 bursts each, nothing learned yet):
@@ -2133,7 +2189,7 @@ What it went into on 21-22 Dec, and what changed:
 | Cost per loop | | Now |
 |---|---|---|
 | Pinpoint read | ~10 ms, more while the color sensor is read | in its own thread (`PinpointReader`): the loop takes the newest reading and never waits. The position is carried on from when it was measured |
-| Supply speed (nothing else is read from its hub) | ~5 ms | every loop only while the intake PID needs it, every 0.1 s in a burst |
+| Supply speed (nothing else is read from its hub) | ~5 ms | every 30 ms while loading (`SUPPLY_PERIOD_S`; every loop until 26 Dec, [why](#the-right-trigger-aims-too-the-walking-shot-pretrained-faster-loops-26-dec-2026-0805)), every 0.1 s in a burst |
 | Battery | ~3-4 ms, every loop while shooting | every 50 ms while shooting (`VOLT_PERIOD_SHOOTING_S`; simulated: the same 4 of 4) |
 | Drive and supply powers | ~0.7 ms per motor | only sent when they change by 0.01 or more (`MOTOR_STEP`); stop, start, full power and reversing always |
 
@@ -2526,6 +2582,8 @@ Too close costs far more than too far: under 30 in the pollen are still climbing
 
 ## Auto aim (22 Dec 2026)
 
+**Since 26 Dec the right trigger aims by itself,** see [above](#the-right-trigger-aims-too-the-walking-shot-pretrained-faster-loops-26-dec-2026-0805). The right bumper is only for aiming without shooting.
+
 Tap **gamepad 1 right bumper** and the robot turns to the hive cell selected on gamepad 2 (left stick
 click = cell, right stick click = alliance). It stays on the cell while the left stick drives. Any
 right-stick input gives the turn back to the driver and switches auto aim off, and so does a second tap.
@@ -2537,7 +2595,7 @@ The Driver Station shows "AIMED" within 2.5° (`AIM_DONE_DEG`), or how far it st
   aimed shot lands to one side, `AIM_EXIT_RIGHT_IN` corrects it: 1 in is about 1° (+ = aim further left).
 - It is the heading hold with the hive as its target, using the same gains. The turn rate needed to
   stay on the cell while driving is added directly, so it doesn't lag behind.
-- Standing, it only aims and the burst does not wait for it: watch for "AIMED" before pulling the trigger. While driving the burst waits,
+- Standing, the right trigger's burst waits for it (1.2 s at most). With the left trigger it doesn't: watch for "AIMED" first. While driving the burst waits,
   see [Shooting while driving](#shooting-while-driving-23-dec-night).
 - While the robot drives **and the trigger is held** it aims beside the cell on purpose, against the drive: the pollen drifts along with the robot.
 - **Smoother since 24 Dec:** without the trigger it looks straight at the hive. Until then it always aimed ahead, so every move of the stick turned the robot. The driver's real stick

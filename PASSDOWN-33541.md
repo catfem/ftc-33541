@@ -1,9 +1,19 @@
-# FTC 33541 passdown, 25 Dec 2026
+# FTC 33541 passdown, 26 Dec 2026
 
 What is on the robot, what is new and waiting, what to try first, what is open. Full detail:
 [README-33541.md](README-33541.md) (controls, every tuning result, the simulators) and
 [SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md) (the shooter's physics). The passdown of 21-22 Dec, with
 the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541.md`.
+
+## Waiting to be installed: the right trigger aims, faster loading loops (26 Dec, 08:05)
+
+- **Asked for by the team:** "pretrain the walking shot model, make auto aim passive with RT, optimize the loop", "optimize the walking-shot speed". README "The right trigger aims too".
+- **What the driver notices:** RT turns the robot to the hive while it spins up, standing too. The right stick takes it back. The right bumper is only needed to aim without shooting.
+- **Walking-shot speed:** 16 in/s is already the best (simulated); nothing changed. The spin-up is what takes long. **Not built in, needs the team's yes:** a flywheel that keeps turning at 3000 rpm would save ~0.36 s per burst and cost battery.
+- **Pretrained:** the learner for shots while driving believes a few reports less. Its start is still 0: only reports show what the real robot does differently.
+- **Loading loops:** ~20 instead of 24 ms, estimated. The next log shows it.
+- **Simulated only, 379 tests.**
+- **Try it first:** free space, turned ~30 deg away, 4 pollen, RT. Then with the back on the wall. If it swings or turns the wrong way: right stick, or let go.
 
 ## Waiting to be installed: nose first (26 Dec, 07:25)
 

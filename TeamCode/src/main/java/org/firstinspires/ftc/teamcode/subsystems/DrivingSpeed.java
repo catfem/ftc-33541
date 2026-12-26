@@ -32,8 +32,15 @@ public class DrivingSpeed {
     public static final String FILE_NAME = "33541_shot_driving.txt";
     private static final double NODE_R0 = 26, NODE_STEP = 10, REACH_IN = 12;
     private static final int NODES = 5;                  // 26-66 in
-    /** How far off the calculation may be (rpm, one sigma): always, and driving at the hive at SHOT_WALK_MAX_IPS. */
-    private static final double UNSURE_ALWAYS = 120, UNSURE_ALONG = 150;
+    /**
+     * How far off the calculation may be (rpm, one sigma): always, and driving at the hive at SHOT_WALK_MAX_IPS.
+     * Trained before the first report (26 Dec 2026, tools/physim/pretrain_walk.cjs; simulated). 1000 drives by chance found nothing to add to the
+     * calculation itself (less than 0.1 % more bursts with all 4 in), so it starts at 0. But of all launches that fit the team's reports, each by itself
+     * is off by only 5-50 always and 25-80 along. It was 120 and 150: on pretend robots whose calculation is right, 20
+     * reports then cost 7 of 79 % of the bursts, now 5; if it is off by about 60 and 80, 71 % instead of 70 % go in then; far off (150, 200),
+     * it needs a few reports more (after 4: 57 instead of 61 %).
+     */
+    private static final double UNSURE_ALWAYS = 80, UNSURE_ALONG = 130;
     private static final double MOST = 400, STEP = 25;
     private static final int MAX_SHOTS = 80;             // pollen: 20 bursts
     /** A pollen left while driving from this speed on (in/s, as DrivingShot counts it). */

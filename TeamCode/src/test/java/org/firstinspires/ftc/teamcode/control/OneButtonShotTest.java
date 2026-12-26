@@ -104,6 +104,22 @@ public class OneButtonShotTest {
         assertFalse("A was pressed before", one.turnsOn());
     }
 
+    /** The robot aims from the press until the burst is over, and not again until the next press. */
+    @Test public void itWantsToAimWhileItShoots() {
+        OneButtonShot one = new OneButtonShot();
+        assertFalse(one.wants(false));
+        assertTrue("before the first update", one.wants(true));
+        one.update(0.01, true, false, false, 0, 0);
+        assertTrue(one.wants(true));
+        one.update(0.02, true, true, true, 0, 1);            // the 4th is counted
+        for (int k = 3; k < 9; k++) {
+            assertFalse("still held after the burst", one.wants(true));
+            one.update(k * 0.01, true, k < 4, false, 0, 1);
+        }
+        one.update(0.10, false, false, false, 0, 1);
+        assertTrue("pressed again", one.wants(true));
+    }
+
     /** Waiting for the flywheel with the supply stopped is not "empty". */
     @Test public void onlyTheRunningSupplyCounts() {
         OneButtonShot one = new OneButtonShot();

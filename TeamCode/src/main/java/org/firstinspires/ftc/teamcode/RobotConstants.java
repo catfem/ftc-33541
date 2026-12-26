@@ -298,6 +298,11 @@ public class RobotConstants {
      */
     public static double SHOT_WALK_DEG = 6, SHOT_WALK_IN = 0.5, SHOT_WALK_WAIT_S = 0.6, SHOT_WALK_ON_DEG = 9, SHOT_WALK_OVER_RPM = 40;
     /**
+     * The one button (right trigger) turns the robot to the hive while the flywheel spins up. Standing, the supply starts once it is within this
+     * angle (deg), and this long after the press at the latest (s): a wrong position, or something in the way, must not stop the burst.
+     */
+    public static double SHOT_AIM_DEG = 4, SHOT_AIM_WAIT_S = 1.2;
+    /**
      * While a burst is wanted and pollen are left, the left stick drives at most this fast (in/s; 0 = no
      * limit): MAX from BURST_STRONG_V up, WEAK up to BURST_WEAK_V (battery at rest). Team, 25 Dec 2026: "restrict the moving speed
      * while opening shooter". In those logs the robot drove 28-65 in/s in the bursts and the right speed changed faster than the
@@ -555,6 +560,12 @@ public class RobotConstants {
      * old; D made it worse, so it is 0.
      */
     public static double SUPPLY_KP = 0.0007, SUPPLY_KI = 0.002, SUPPLY_KD = 0;
+    /**
+     * The PID runs this often (s), not every loop: its speed is the only thing read from the Expansion Hub, and that waits in the same
+     * queue as every motor command. Simulated (26 Dec 2026): it holds its speed the same from 13 to 50 ms, and a loop while loading is
+     * estimated at ~20 instead of 24 ms driving, 7 instead of 13 standing (logs of 25-26 Dec: 25 and 13).
+     */
+    public static double SUPPLY_PERIOD_S = 0.03;
 
     // ---------------------------------------------------------------- shooter
     /** Encoder ticks per output revolution. goBILDA 6000rpm (1:1) = 28. */

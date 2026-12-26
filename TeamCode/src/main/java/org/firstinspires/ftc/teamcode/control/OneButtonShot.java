@@ -60,6 +60,9 @@ public class OneButtonShot {
         ended = why;
     }
 
+    /** Held like this it asks for a burst, or will in this loop: the robot can aim from the very first moment. */
+    public boolean wants(boolean held) { return active || held && !used && !ending && !turnsOff; }
+
     /** From the press until the shooter is off again. */
     public boolean isBusy() { return active || ending || turnsOff; }
     /** This loop: the shooter has to go on (A speed) / off. */

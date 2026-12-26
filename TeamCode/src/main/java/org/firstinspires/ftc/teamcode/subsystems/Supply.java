@@ -42,9 +42,11 @@ public class Supply {
     public void reverse() { setPower(SUPPLY_REVERSE_POWER); }
     public void stop()    { setPower(0); }
 
-    /** Loading: holds SUPPLY_INTAKE_RPM. Once per loop, with the battery voltage. */
-    public void intake(double volts) {
-        long now = System.nanoTime();
+    /** Loading: holds SUPPLY_INTAKE_RPM. Every loop, with the battery voltage; the hub is only used every SUPPLY_PERIOD_S. */
+    public void intake(double volts) { intakeAt(volts, System.nanoTime()); }
+
+    void intakeAt(double volts, long now) {
+        if (holding && now - lastNs < SUPPLY_PERIOD_S * 1e9) return;
         intake(volts, holding ? (now - lastNs) * 1e-9 : 0);
         lastNs = now;
     }
@@ -94,7 +96,7 @@ public class Supply {
 
     /**
      * The motor's speed (rpm, + = towards the shooter). Its hub is read for nothing else (~5 ms of the loop), so only the
-     * intake PID reads it every loop; in a burst every 0.1 s is enough (jam, log).
+     * intake PID reads it often (SUPPLY_PERIOD_S); in a burst every 0.1 s is enough (jam, log).
      */
     public double getRpm() { return getRpm(System.nanoTime()); }
 

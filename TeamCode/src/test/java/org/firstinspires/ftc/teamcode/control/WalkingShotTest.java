@@ -13,7 +13,10 @@ import static org.junit.Assert.assertTrue;
 public class WalkingShotTest {
 
     @Before public void window() { PathSim.window(true); }
-    @After public void noWindow() { PathSim.window(false); }
+    @After public void noWindow() {
+        PathSim.window(false);
+        WalkingSim.oneButton = WalkingSim.stands = false;
+    }
 
     private static final double[] AIMED = {Math.toRadians(1), 0}, OFF = {Math.toRadians(30), 0};
 
@@ -59,6 +62,69 @@ public class WalkingShotTest {
         walk.update(0.02, false, true, false, 20);
         walk.update(0.02, true, true, false, 20);
         assertTrue(walk.isOn());
+    }
+
+    /** The team, 26 Dec: "make auto aim passive, when holding RT it will enable automatically and at the same time with shooter enabling". */
+    @Test public void theOneButtonAimsFromThePressOnStandingToo() {
+        WalkingShot walk = new WalkingShot();
+        walk.update(0.02, false, true, false, false, 0);     // the very first loop: the burst itself comes one step later
+        assertTrue(walk.isAiming());
+        assertFalse("no burst while driving", walk.isOn());
+        assertTrue(walk.waits(false, OFF, false));
+        assertEquals("turning to the hive", walk.waitsFor());
+        assertFalse("near enough", walk.waits(false, new double[]{Math.toRadians(SHOT_AIM_DEG - 0.5), 0}, false));
+        assertFalse("no position", walk.waits(false, null, false));
+        assertFalse("a burst that runs is not stopped for it", walk.waits(true, OFF, false));
+        walk.update(0.02, false, false, false, false, 0);
+        assertFalse("let go", walk.isAiming());
+    }
+
+    /** It can't turn (a wall, a robot in the way): it shoots anyway, as before. */
+    @Test public void theOneButtonWaitsForTheTurnOnlyAMoment() {
+        WalkingShot walk = new WalkingShot();
+        double waited = 0;
+        do {
+            walk.update(0.02, true, true, false, false, 0);
+            waited += 0.02;
+        } while (walk.waits(false, OFF, true) && waited < 5);
+        assertEquals(SHOT_AIM_WAIT_S, waited, 0.03);
+        walk.update(0.02, false, false, false, false, 0);
+        walk.update(0.02, true, true, false, false, 0);
+        assertTrue("the next press waits again", walk.waits(false, OFF, true));
+    }
+
+    @Test public void theRightStickIsStrongerThanTheOneButton() {
+        WalkingShot walk = new WalkingShot();
+        walk.update(0.02, false, true, false, true, 0);      // still pushed from turning there: it turns the robot, then the robot aims
+        assertFalse(walk.isAiming());
+        assertFalse(walk.waits(false, OFF, true));
+        walk.update(0.02, true, true, false, false, 0);
+        assertTrue(walk.isAiming());
+        walk.update(0.02, true, true, false, true, 0);       // pushed anew: the driver takes it
+        assertFalse(walk.isAiming());
+        walk.update(0.02, true, true, false, false, 0);
+        assertFalse("until the trigger is let go", walk.isAiming());
+        assertFalse(walk.waits(false, OFF, true));
+        walk.update(0.02, false, false, false, false, 0);
+        walk.update(0.02, true, true, false, false, 0);
+        assertTrue(walk.isAiming());
+    }
+
+    /** The whole robot from standstill, shooter off, turned away: it turns while the flywheel spins up, so the 4th pollen is out hardly later. */
+    @Test public void theOneButtonTurnsWhileTheFlywheelSpinsUp() {
+        WalkingSim.oneButton = WalkingSim.stands = true;
+        double straight = 0, turned = 0;
+        int n = 0;
+        for (PathSim.Robot r : PathSim.ALU) for (double off : new double[]{-60, -25, 40}) {
+            WalkingSim.Result a = WalkingSim.shoot(r, WalkingSim.DRIVES[0], 1, 0, 4), b = WalkingSim.shoot(r, WalkingSim.DRIVES[0], 1, Math.toRadians(off), 4);
+            assertEquals(4, a.pollen.size());
+            assertEquals(4, b.pollen.size());
+            for (WalkingSim.Pollen p : b.pollen) assertTrue("robot " + r.seed + ", " + off + " deg off: pollen " + p.k + " " + p.turn, Math.abs(p.turn) < SHOT_AIM_DEG + 1);
+            straight += a.pollen.get(3).t;
+            turned += b.pollen.get(3).t;
+            n++;
+        }
+        assertTrue(turned / n + " s, straight " + straight / n, turned / n < straight / n + 0.1);
     }
 
     /** A wrong position must not stop the burst for good: with the stick let go it shoots after a moment. */

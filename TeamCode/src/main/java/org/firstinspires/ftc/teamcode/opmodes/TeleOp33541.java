@@ -44,8 +44,10 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *   left stick held   down for 0.5 s, robot standing flat against a wall: the position is set to that wall (rumble).
  *     down            A short click does nothing (it happens by accident). Small errors are fixed
  *                     without it, by pushing on a wall for 0.3 s (see subsystems/FieldWalls).
- *   right trigger     hold: THE SHOOTER ON ONE BUTTON: it spins up, shoots the 1 to 4 balls that are in and goes off by itself (a
- *                     rumble: let go). Let go earlier: it stops there. With A pressed before, it needn't spin up first (~0.9 s).
+ *   right trigger     hold: THE SHOOTER ON ONE BUTTON: it spins up and turns to the hive at the same time, shoots the 1 to 4 balls that are
+ *                     in and goes off by itself (a rumble: let go). Let go earlier: it stops there. With A pressed before, it needn't spin
+ *                     up first (~0.9 s). Standing, the first pollen waits until the robot is aimed (SHOT_AIM_DEG), SHOT_AIM_WAIT_S at most.
+ *                     The right stick takes the turning back until the trigger is let go.
  *   A                 shooter ON - A speed (SHOOTER_NEAR_RPM), to have it at speed before the right trigger
  *   Y                 shooter ON - Y speed (SHOOTER_FAR_RPM)
  *   B                 shooter OFF
@@ -55,12 +57,13 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  *                     aim; per-pollen control (BURST_PER_POLLEN) then holds each next pollen until
  *                     the flywheel is at ITS aim (see BurstController), until released.
  *                     B in a burst stops the feed too; loading starts with the next press.
+ *                     Standing, this one doesn't turn the robot.
  *                     WHILE THE LEFT STICK DRIVES (either trigger; speed by distance on, position known): the robot turns to the hive by
  *                     itself, aims beside it for the drift, and each pollen waits until it is aimed. The left stick drives
  *                     slowly (SHOT_WALK_MAX_IPS) until the 4th pollen is out or the trigger is let go; the right stick takes
  *                     the turning back until the trigger is let go (control/WalkingShot)
  *   left bumper       hold: intake + supply reverse (spit out / unjam)
- *   right bumper      auto aim ON / OFF: the robot turns to the hive cell of the half it is in and stays on
+ *   right bumper      auto aim ON / OFF, only to aim without shooting (the right trigger aims by itself): the robot turns to the hive cell of the half it is in and stays on
  *                     it, also while the left stick drives (trigger held: it aims ahead, the pollen drifts along with it).
  *                     The right stick turns it off.
  *   START (alone)     speed by distance ON / OFF. ON: the A speed follows how far (and at what angle)
@@ -199,7 +202,8 @@ public class TeleOp33541 extends LinearOpMode {
                 else FIELD_CENTRIC = !FIELD_CENTRIC;
             }
             if (gamepad1.dpad_right && !prev.dpad_right) POSITION_HOLD = !POSITION_HOLD;
-            // Auto aim: right bumper on / off, the right stick takes the turn back (off). The trigger pulled while driving: by itself.
+            // Auto aim: by itself for a burst (the right trigger: always, the left one: while driving); the right stick takes the turn back.
+            // Right bumper: also without one, on / off.
             robot.shotLight.followRobot(robot.localizer);
             double turn = deadband(gamepad1.right_stick_x);
             if (gamepad1.right_bumper && !prev.right_bumper) autoAim = !autoAim;
@@ -211,9 +215,9 @@ public class TeleOp33541 extends LinearOpMode {
                 forward *= share;
                 sideways *= share;
             }
-            walk.update(walkClock.seconds(), feed.shooting && burst.followsDistance(), forward != 0 || sideways != 0, turn != 0, robot.localizer.getSpeed());
+            walk.update(walkClock.seconds(), feed.shooting && burst.followsDistance(), feed.oneButton.wants(gamepad1.right_trigger > 0.2), forward != 0 || sideways != 0, turn != 0, robot.localizer.getSpeed());
             walkClock.reset();
-            double[] aim = autoAim || walk.isOn() ? robot.shotLight.aim(robot.localizer, feed.shooting) : null;
+            double[] aim = autoAim || walk.isAiming() ? robot.shotLight.aim(robot.localizer, feed.shooting) : null;
             assist.allowNose(noseFirst && !feed.shooting && !robot.shooter.isEnabled() && !robot.flowers.isDown()
                     && gamepad1.left_trigger <= 0.2 && gamepad1.right_trigger <= 0.2 && !gamepad1.left_bumper);
             assist.drive(
@@ -313,7 +317,7 @@ public class TeleOp33541 extends LinearOpMode {
             telemetry.addData("Drive", robot.drive.isAvailable()
                     ? (share < 1 ? "SLOW until the balls are out" : "full speed") + " | nose first " + (noseFirst ? "ON" : "OFF") + " (GP1 START + dpad left)"
                     : "OFF - " + robot.drive.getMissing() + " not in the configuration");
-            telemetry.addData("Auto aim", !autoAim && !walk.isOn() ? "off (GP1 right bumper; by itself for a shot while driving)" : aim == null
+            telemetry.addData("Auto aim", !autoAim && !walk.isAiming() ? "by itself while RT is held (right bumper: always)" : aim == null
                     ? "CAN'T AIM: no position (check Pinpoint and Odometry Setup)"
                     : String.format(Locale.US, "%s | %+.1f deg left to turn", assist.isAimed() ? "AIMED" : "turning", Math.toDegrees(aim[0])));
             assist.addTelemetry(telemetry, robot.localizer, robot.drive);
@@ -402,7 +406,7 @@ public class TeleOp33541 extends LinearOpMode {
         telemetry.addData("Shooter", !robot.shooter.isEnabled() ? "off (RT shoots)" + (feed.oneButton.getEnded().isEmpty() ? "" : " | last: " + feed.oneButton.getEnded()) : String.format(Locale.US, "%s | %.0f of %.0f rpm",
                 feed.spinWait ? burst.spinUpStatus(feed.sinceTrigger()) : feed.feeding ? "pollen " + Math.min(4, burst.getNextBall() + 1)
                         : wait.isEmpty() ? robot.shooter.getStatus() : wait, robot.shooter.getCurrentRpm(), robot.shooter.getTargetRpm()));
-        telemetry.addData("Aim", !autoAim && !walk.isOn() ? "by hand" : aim == null ? "CAN'T AIM: no position"
+        telemetry.addData("Aim", !autoAim && !walk.isAiming() ? "by hand (RT aims by itself)" : aim == null ? "CAN'T AIM: no position"
                 : String.format(Locale.US, "%s %+.1f deg%s", assist.isAimed() ? "AIMED" : "turning", Math.toDegrees(aim[0]),
                         walk.waitsFor().isEmpty() ? walk.isOn() ? " | shooting while driving" : "" : " | WAITS: " + walk.waitsFor()));
         if (robot.localizer.hasCamera()) telemetry.addData("Camera", robot.localizer.describeCamera());

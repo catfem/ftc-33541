@@ -16,12 +16,13 @@ public class SupplyTest {
     private double power, rpm, load, speedUp = 0.1, volts = 12;
     private boolean encoder = true;
     private final double[] recent = new double[50];
-    private int n = 0;
+    private int n = 0, reads = 0;
 
     private final Supply supply = new Supply((DcMotorEx) Proxy.newProxyInstance(DcMotorEx.class.getClassLoader(),
             new Class<?>[]{DcMotorEx.class}, (proxy, method, args) -> {
                 if (method.getName().equals("setPower")) power = (Double) args[0];
                 if (method.getName().equals("getVelocity")) {
+                    reads++;
                     double sum = 0;
                     for (double v : recent) sum += v;
                     return encoder ? Math.round(sum / 50 * RobotConstants.SUPPLY_TICKS_PER_REV / 60 / 20) * 20.0 : 0.0;
@@ -83,6 +84,26 @@ public class SupplyTest {
             String at = v + " V, " + tau + " s: " + low + "-" + high;
             assertTrue(at, low > RobotConstants.SUPPLY_INTAKE_RPM - 60 && high < RobotConstants.SUPPLY_INTAKE_RPM + 60);
         }
+    }
+
+    @Test public void theHubIsReadOnlyEverySoOftenAndItHoldsItsSpeedJustAsWell() {
+        load = 0.04;
+        long ns = 1_000_000_000L;
+        double low = 9999, high = 0;
+        supply.intakeAt(volts, ns);
+        assertTrue("runs from the first loop on", power > 0.3);
+        for (int i = 0; i < 200; i++) {                    // 3 s of 15 ms loops
+            supply.intakeAt(volts, ns += 15_000_000);
+            motor();
+            if (i < 100) { reads = 0; continue; }
+            low = Math.min(low, rpm);
+            high = Math.max(high, rpm);
+        }
+        assertTrue(low + "-" + high, low > RobotConstants.SUPPLY_INTAKE_RPM - 60 && high < RobotConstants.SUPPLY_INTAKE_RPM + 60);
+        assertTrue(reads + " reads in 1.5 s", reads > 30 && reads <= 51);
+        supply.stop();
+        supply.intakeAt(volts, ns += 15_000_000);
+        assertTrue("starts again at once", power > 0.3);
     }
 
     @Test public void aPollenThatBrakesItGetsMorePowerInsteadOfAStall() {
