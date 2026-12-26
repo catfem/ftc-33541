@@ -833,7 +833,7 @@ With speed by distance off, the light compares the A speed with the tables by th
 
 ### TeleOp keeps the place where Auto ended (26 Dec 2026, 14:44)
 
-**One empty read of the Pinpoint at INIT lost where Auto ended,** and with it the alliance. Now it is read up to 5 times, 10 ms apart, before the reset. 412 tests (1 new), not tried on the robot; this version is not installed yet.
+**One empty read of the Pinpoint at INIT lost where Auto ended,** and with it the alliance. Now it is read up to 5 times, 10 ms apart, before the reset. 412 tests (1 new), not tried on the robot; installed 26 Dec, 14:46.
 
 **Meant to be so, no faults** (the team, 26 Dec): a turn by hand at a wall while loading doesn't stay for good, and the driver helps stay on when the position is doubtful. Also left as it is: full stick against a wall pushes with ~63 %.
 

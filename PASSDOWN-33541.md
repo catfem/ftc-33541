@@ -5,14 +5,14 @@ What is on the robot, what is new and waiting, what to try first, what is open. 
 [SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md) (the shooter's physics). The passdown of 21-22 Dec, with
 the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541.md`.
 
-## READ FIRST: the robot runs a NEWER app than this project (26 Dec, 14:42)
+## On the robot since 26 Dec 14:46: back to the version of 11:02, and Auto's place kept (26 Dec, 14:44)
 
 - **The team took the project back to the version of 26 Dec 11:02:** the first soft walls, leg help and wall help, with nose first.
-- **The robot still has the app of 14:28** (`fde6a04`, md5 `d966efbc`): strict wall with a cushion, stronger leg help, four review fixes, no nose first, no turning flat to a wall. The md5 on the hub was not compared after that install. The next install from this project replaces it.
+- **Installed 26 Dec 14:46** (`c1389a9`, md5 `fb7a0fb8`, the same file as on the PC). The app started, no run yet. It replaced the app of 14:28 (`fde6a04`: strict wall with a cushion, stronger leg help, no nose first, no turning flat to a wall).
 - **Nothing is lost:** the newer version is the branch `backup/20261226-1428-strict-wall`, on this PC only. Its passdown explains every step.
 - **One of the four review fixes of 13:22 is back in (14:44):** an empty Pinpoint read at INIT no longer loses where Auto ended. 412 tests, not tried on the robot. **Try:** Auto, then TeleOp within a minute: the light must know the place and the alliance at INIT.
 - **The other three stay out, the team wants it so:** a turn by hand at a wall doesn't stay, the helps stay on with a doubtful position (both are features), full stick at a wall pushes at ~63 % (ignore it). Don't "fix" them.
-- **Not pulled, not looked at:** the logs of 26 Dec 11:33-11:48 (this version, `2b3ad6f`) and 13:26-13:47 (`826babf`) are on the hub.
+- **Not pulled, not looked at,** still on the hub, all of 26 Dec: 11:33-11:48 (`2b3ad6f`), 13:26-13:47 (`826babf`), 13:54-14:19 (`0df859b`), 14:29-14:37 (`fde6a04`). They show how the versions really drove.
 
 ## On the robot 26 Dec 11:25 to 13:25: soft walls, past the hive's legs, flat to the wall (26 Dec, 11:02)
 
