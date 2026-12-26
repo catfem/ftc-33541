@@ -5,7 +5,15 @@ What is on the robot, what is new and waiting, what to try first, what is open. 
 [SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md) (the shooter's physics). The passdown of 21-22 Dec, with
 the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541.md`.
 
-## On the robot since 26 Dec 11:25: soft walls, past the hive's legs, flat to the wall (26 Dec, 11:02)
+## READ FIRST: the robot runs a NEWER app than this project (26 Dec, 14:42)
+
+- **The team took the project back to the version of 26 Dec 11:02:** the first soft walls, leg help and wall help, with nose first. 411 tests.
+- **The robot still has the app of 14:28** (`fde6a04`, md5 `d966efbc`): strict wall with a cushion, stronger leg help, four review fixes, no nose first, no turning flat to a wall. The md5 on the hub was not compared after that install. The next install from this project replaces it.
+- **Nothing is lost:** the newer version is the branch `backup/20261226-1428-strict-wall`, on this PC only. Its passdown explains every step.
+- **Going back also undid the four review fixes of 13:22:** a turn by hand at a wall doesn't last, the helps don't check a doubtful position, full stick at a wall pushes at ~63 %, and one empty Pinpoint read at INIT can lose where Auto ended. To get them back: commit `62bffa0`.
+- **Not pulled, not looked at:** the logs of 26 Dec 11:33-11:48 (this version, `2b3ad6f`) and 13:26-13:47 (`826babf`) are on the hub.
+
+## On the robot 26 Dec 11:25 to 13:25: soft walls, past the hive's legs, flat to the wall (26 Dec, 11:02)
 
 - **Asked for by the team,** as help for the driver, not self-driving. **Installed 26 Dec 11:25** (`2b3ad6f`, md5 `d4384ce5`, the same file as on the PC). In the same build as the three parts below. README "Soft walls, past the hive's legs, flat to the wall". 411 tests, not tried on the robot.
 - **What the driver notices:** full stick into a wall = it brakes just before and touches softly, then pushes. A corner that would catch the hive's leg slides past. While loading at a wall the robot turns flat to it by itself.
