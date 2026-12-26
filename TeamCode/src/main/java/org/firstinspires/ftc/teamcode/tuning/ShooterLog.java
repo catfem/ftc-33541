@@ -36,6 +36,7 @@ import java.util.Locale;
  *   gate     1 = ballin is open, 0 = closed   cell_x, cell_y  the hive cell it aims at (in, on the field)
  *   field_x, field_y, field_deg  where the shot light takes the robot to be on the field, also without the camera (from its INIT spot)
  *   light    what the RGB light says (StatusLight.Sign)
+ *   hive_up  our hive's raised cell as last seen by the camera: 1 = at the audience, -1 = away from it, 0 = not seen yet   tips  how often it was seen to tip
  *
  * tools/replay/replay33541.html plays such a file on a computer.
  */
@@ -48,7 +49,7 @@ public class ShooterLog {
             + ",turn_rate,vx,vy,pp_vx,pp_vy,predict_x,predict_y,wall_x,wall_y"
             + ",color_near,color_red,color_green,color_blue,balls,intake"
             + ",cam_x,cam_y,cam_deg,cam_high,cam_tags,on_field"
-            + ",gate,cell_x,cell_y,field_x,field_y,field_deg,light";
+            + ",gate,cell_x,cell_y,field_x,field_y,field_deg,light,hive_up,tips";
 
     // Extra columns (20 Dec 2026), set by setExtra() before log(); NaN / "" when not set:
     // vread = last real battery reading (volts = the corrected estimate), amps = battery current
@@ -92,6 +93,14 @@ public class ShooterLog {
         xCell = cell;
         xField = fieldPose == null ? new double[]{Double.NaN, Double.NaN, Double.NaN} : fieldPose;
         xLight = light;
+    }
+
+    private int xUp = 0, xTips = 0;
+
+    /** Our hive (HiveTips, 26 Dec 2026), before log(): the cell that is up and how often it tipped. */
+    public void setHive(int up, int tips) {
+        xUp = up;
+        xTips = tips;
     }
 
     private int[] xColor = null;
@@ -147,7 +156,7 @@ public class ShooterLog {
             for (int i = 0; i < 4; i++) line.add(xFixes[i], 2);
             for (int i = 0; i < 4; i++) line.add(xColor == null ? 0 : xColor[i]);
             line.add(xBalls).add(xIntake, 2).add(xCamera[0], 2).add(xCamera[1], 2).add(xCamera[2], 1).add(xCamera[3], 2).add(xCamera[4], 0).add(xCamera[5], 0)
-                    .add(xGate).add(xCell[0], 1).add(xCell[1], 1).add(xField[0], 2).add(xField[1], 2).add(Math.toDegrees(xField[2]), 1).add(xLight);
+                    .add(xGate).add(xCell[0], 1).add(xCell[1], 1).add(xField[0], 2).add(xField[1], 2).add(Math.toDegrees(xField[2]), 1).add(xLight).add(xUp).add(xTips);
             out.write(line.toString());
             out.newLine();
             lines++;

@@ -61,6 +61,8 @@ FEATURES = [
         ('Counting', 'By itself', 'The color sensor counts pollen and nectar. Three blips at 4 balls, a long rumble for the opponent\'s nectar.',
          ['BallSensor.update', 'BallSensor.read', 'BallCounter.update', 'BallCounter.closest', 'Robot.hasWrongNectar'], TELEOP),
         ('Battery warning', 'By itself', 'Below 12.2 V at rest the light flashes red and orange for a second now and then, before START too.', ['BatteryWatch.load', 'BatteryWatch.reading', 'BatteryWatch.isLow', 'StatusLight.setBatteryLow', 'StatusLight.withBattery'], TELEOP),
+        ('End of the match', 'By itself', 'Both gamepads rumble with 30 s left (two long ones) and with 10 s left (left and right in turn, quickly). Counted from START.', ['MatchEnd.update', 'MatchEnd.say', 'MatchEnd.isSpeaking', 'MatchEnd.describe'], TELEOP),
+        ('Hive tips and hit rate', 'By itself', 'The camera sees which cell is up. Counts the tips, and works out from the balls shot between them how many go in. Nothing learns from it.', ['HiveTags.getUp', 'Localizer.getHiveUp', 'HiveTips.update', 'HiveTips.rate', 'HiveTips.describe', 'HiveTips.keep'], TELEOP),
         ('Stuck supply', 'By itself', 'The light turns orange when the supply gets power but does not turn.', ['Supply.isStuck', 'Robot.showLight', 'StatusLight.choose'], TELEOP),
         ('Flower arms', 'GP2 LT + X: up / down', 'Two servos turn opposite ways. Down is held, up is let go.', ['Flowers.toggle', 'Flowers.update'], TELEOP),
     ]),
@@ -100,11 +102,11 @@ FEATURES = [
 
 GROUPS = [
     ('Programs', 'Chosen on the Driver Station', 'TeleOp33541 Auto33541 ComputerDrive33541 PitCheck33541 AutoCalibrate33541 OdometrySetup33541 ShooterTest33541 ShooterCalibrate33541 MotorTest33541 HardwareCheck33541 ColorSensorTest33541 RgbTest33541'),
-    ('Drive and aim', 'Sticks to wheels', 'Pads DriveAssist NoseFirst TurnLoop HoldSpot WalkingShot Drivetrain'),
+    ('Drive and aim', 'Sticks to wheels', 'Pads MatchEnd DriveAssist NoseFirst TurnLoop HoldSpot WalkingShot Drivetrain'),
     ('Position', 'Where the robot is', 'Localizer PinpointReader PodDirections PodCount PositionBlend FieldWalls FieldFix HiveTags CameraRest CarriedPose FieldStart'),
     ('Shooter', 'Flywheel, burst, learning', 'FeedControl BurstController Shooter FlywheelModel PIDFController PollenDetector FeedMotor IntakePush OneButtonShot AutoAdjust ShotWindow DistanceSpeed DrivingSpeed BallReport'),
     ('Pollen', 'In, held, counted', 'Intake IntakeHold Supply BallGate BallSensor BallCounter Flowers'),
-    ('Shot area and light', 'Can it score from here?', 'ShotLight ShotZone DrivingShot SimShotDatabase StatusLight BatteryWatch'),
+    ('Shot area and light', 'Can it score from here?', 'ShotLight ShotZone DrivingShot SimShotDatabase StatusLight BatteryWatch HiveTips'),
     ('Paths', 'Autonomous', 'Auto AutoStore PathPlan PathFollower PathEvents'),
     ('Web page', 'Home only', 'FieldView FieldViewWeb WebDrive'),
     ('Checks and calibration', 'Pit Check, Auto Calibrate, setup', 'PitCheck PitStep PitSteps Calibration Part Item Finding DriveCalibration FlywheelCalibration SupplyTiming HandParts OdometryCalibration ShooterCalibrator'),

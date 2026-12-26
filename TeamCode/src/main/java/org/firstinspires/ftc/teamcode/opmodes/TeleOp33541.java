@@ -9,8 +9,10 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.robotcore.internal.system.AppUtil;
 import org.firstinspires.ftc.teamcode.Robot;
 import org.firstinspires.ftc.teamcode.control.DriveAssist;
+import org.firstinspires.ftc.teamcode.control.MatchEnd;
 import org.firstinspires.ftc.teamcode.control.Pads;
 import org.firstinspires.ftc.teamcode.control.WalkingShot;
+import org.firstinspires.ftc.teamcode.subsystems.HiveTips;
 import org.firstinspires.ftc.teamcode.tuning.BallReport;
 import org.firstinspires.ftc.teamcode.tuning.BurstController;
 import org.firstinspires.ftc.teamcode.tuning.ShooterGainStore;
@@ -93,6 +95,12 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
  * blips 3 times at 4 balls, the most a robot may hold, and rumbles long for the opponent's nectar (the alliance is
  * the one of gamepad 2's right stick click). It doesn't stop or reverse anything.
  *
+ * THE END OF THE MATCH (control/MatchEnd): both gamepads rumble END_LAST_ROUND_S before the 2 minutes are over (two long ones: the last round) and
+ * END_PARK_S before (left and right in turn, quickly: shoot and park). Counted from START.
+ *
+ * HIVE TIPS (subsystems/HiveTips): the camera's tags say which cell of our hive is up, so the robot counts the tips, and from the balls shot between
+ * them it works out how many go in. On the Driver Station (line "Hive"), before the next START, and in the log. Nothing learns from it.
+ *
  * Light ("rgb", goBILDA RGB Indicator Light, subsystems/StatusLight), the most important first: RED FLASHING = spit a ball out
  * (the opponent's nectar), ORANGE = the supply is stuck, WHITE (short) = a ball counted in, PURPLE = 4 of 4 balls
  * (PURPLE / GREEN: and a burst scores from here), BLUE = wait for the flywheel, GREEN = a burst from here can go in: the math and
@@ -116,6 +124,8 @@ import static org.firstinspires.ftc.teamcode.RobotConstants.*;
 @TeleOp(name = "33541 TeleOp", group = "33541")
 public class TeleOp33541 extends LinearOpMode {
 
+    /** Rumbles for this one are felt by nobody: the end of the match is said just now. */
+    private static final Gamepad NOBODY = new Gamepad();
     private static final String EXCHANGED = "** GAMEPAD 2 DRIVES, gamepad 1 has its buttons. START: back **";
 
     /** How much of the left stick counts (WalkingShot.share): less than 1 while a burst has pollen left. */
@@ -189,6 +199,8 @@ public class TeleOp33541 extends LinearOpMode {
         PollenLog pollenLog = new PollenLog(AppUtil.ROBOT_DATA_DIR);
         burst.setPollenLog(pollenLog);
         FieldView.begin("33541 TeleOp", fromAuto[0]);
+        MatchEnd matchEnd = new MatchEnd();
+        HiveTips tips = HiveTips.goOn(fromAuto[0] != null, System.nanoTime());
 
         while (opModeIsActive()) {
             robot.update();
@@ -196,9 +208,11 @@ public class TeleOp33541 extends LinearOpMode {
             // ------------------------------------------------ who drives: the sticks, triggers and left bumper of "driver"; "extra": the other's, left trigger held
             pads.update(gamepad1, gamepad2, true);
             Gamepad driver = pads.driver, extra = pads.extra, extraWas = pads.extraWas;
+            matchEnd.update(runClock.seconds(), gamepad1, gamepad2);
+            Gamepad driverFeels = matchEnd.isSpeaking() ? NOBODY : pads.driverPad(), helperFeels = matchEnd.isSpeaking() ? NOBODY : pads.helperPad();
             if (pads.isExchangedNow()) {
-                pads.driverPad().rumble(500);
-                pads.helperPad().rumbleBlips(2);
+                driverFeels.rumble(500);
+                helperFeels.rumbleBlips(2);
             }
 
             // ------------------------------------------------ drive
@@ -215,7 +229,7 @@ public class TeleOp33541 extends LinearOpMode {
             }
             if (robot.localizer.getWallsSaid() != wallsSaid) {           // used: the driver feels it
                 wallsSaid = robot.localizer.getWallsSaid();
-                pads.driverPad().rumble(150);
+                driverFeels.rumble(150);
             }
             if (extra.dpad_left && !extraWas.dpad_left) FIELD_CENTRIC = !FIELD_CENTRIC;
             if (extra.left_bumper && !extraWas.left_bumper) noseFirst = !noseFirst;
@@ -268,17 +282,22 @@ public class TeleOp33541 extends LinearOpMode {
 
             // ------------------------------------------------ intake + supply + burst, report
             feed.update(driver, robot, burst, walk, walk.waits(feed.feeding, aim, robot.shotLight.canGoIn(robot.localizer)));
-            String report = ballReport.update(pads.report, pads.helperPad(), burst);
+            String report = ballReport.update(pads.report, helperFeels, burst);
 
-            if (feed.oneButton.isOverByItself()) pads.driverPad().rumble(400);   // everything is out: let go
+            if (feed.oneButton.isOverByItself()) driverFeels.rumble(400);   // everything is out: let go
 
             // ------------------------------------------------ balls the color sensor counted in
             int balls = robot.balls.size();
             boolean wrongNectar = robot.hasWrongNectar();
-            if (wrongNectar && !wrongBefore) pads.driverPad().rumble(700);
-            else if (balls >= MAX_BALLS && ballsBefore < MAX_BALLS) pads.driverPad().rumbleBlips(3);
+            if (wrongNectar && !wrongBefore) driverFeels.rumble(700);
+            else if (balls >= MAX_BALLS && ballsBefore < MAX_BALLS) driverFeels.rumbleBlips(3);
             ballsBefore = balls;
             wrongBefore = wrongNectar;
+
+            // ------------------------------------------------ hive tips
+            boolean blue = robot.shotLight.isBlueAlliance();
+            tips.update(runClock.seconds(), robot.localizer.getPictures(), robot.localizer.getHiveUp(false), robot.localizer.getHiveUp(true),
+                    burst.getShot(), burst.getLiveCount() > 0 ? burst.getLiveCount() : burst.getLastCounted());
 
             // ------------------------------------------------ flowers
             if (extra.x && !extraWas.x) robot.flowers.toggle();
@@ -312,6 +331,7 @@ public class TeleOp33541 extends LinearOpMode {
             log.setFixes(robot.localizer.getFixes());
             log.setCamera(robot.localizer.getCamera());
             log.setMatch(robot.gate.isOpen(), robot.shotLight.getCell(), robot.shotLight.getFieldPose(robot.localizer), robot.light.getSign().name());
+            log.setHive(tips.getUp(blue), tips.getTips(blue));
             log.setBalls(robot.balls.isReading() ? robot.balls.getReading() : null, balls);
             log.log(runClock.seconds(), report != null ? report : "TELEOP",
                     robot.shooter.getPower(), robot.getVoltage(),
@@ -320,7 +340,7 @@ public class TeleOp33541 extends LinearOpMode {
                     burst.getCurrentAim(), burst.isDisturbed(), burst.getLastHitGapMs(), feed.supply);
 
             // Rumble once when the flywheel reaches speed.
-            if (ready && !wasReady) pads.driverPad().rumble(200);
+            if (ready && !wasReady) driverFeels.rumble(200);
             wasReady = ready;
             if (extra.right_stick_button && !extraWas.right_stick_button) details = !details;
 
@@ -331,9 +351,10 @@ public class TeleOp33541 extends LinearOpMode {
             sinceTold.reset();
             robot.shotLight.publishView(robot.shooter.isEnabled());
             if (!details) {
-                screen(robot, burst, feed, assist, ballReport, pads, autoAim, walk, aim, wrongNectar, loopMs);
+                screen(robot, burst, feed, assist, ballReport, pads, autoAim, walk, aim, wrongNectar, matchEnd.describe(), tips.describe(blue), loopMs);
                 continue;
             }
+            if (!matchEnd.describe().isEmpty()) telemetry.addLine("** " + matchEnd.describe() + " **");
             if (pads.isExchanged()) telemetry.addLine(EXCHANGED);
             if (!MODEL_CONTROL) telemetry.addLine("!! MODEL CONTROL OFF (gamepad 2 both triggers): plain PIDF, no start-speed plan !!");
             telemetry.addData("Drive", robot.drive.isAvailable()
@@ -346,6 +367,7 @@ public class TeleOp33541 extends LinearOpMode {
             robot.localizer.addTelemetry(telemetry);
             telemetry.addData("Light", robot.light.describe());
             telemetry.addData("Shot", robot.shotLight.describe());
+            telemetry.addData("Hive", tips.describe(blue));
             String waitInfo = burst.startWaitInfo(robot.shooter.isEnabled(), feed.shooting);
             telemetry.addData("Shooter", waitInfo.isEmpty() ? robot.shooter.getStatus() : waitInfo);
             telemetry.addData("  target / actual", "%.0f / %.0f rpm",
@@ -377,6 +399,7 @@ public class TeleOp33541 extends LinearOpMode {
 
         FieldView.end();
         robot.stopAll();
+        tips.keep(robot.shotLight.isBlueAlliance(), System.nanoTime());
         log.close();
         pollenLog.close();
     }
@@ -407,6 +430,7 @@ public class TeleOp33541 extends LinearOpMode {
         }
         telemetry.addLine(String.format(Locale.US, "%s battery %.1f V", robot.getVoltage() < AUTO_BATTERY_V ? "!!" : "OK ", robot.getVoltage()));
         telemetry.addLine("    " + robot.balls.getStatus());
+        if (!HiveTips.describeBefore().isEmpty()) telemetry.addLine("    " + HiveTips.describeBefore());
         telemetry.addLine();
         telemetry.addLine(String.format(Locale.US, "A %.0f rpm (follows the distance) | Y %.0f rpm", SHOOTER_NEAR_RPM, SHOOTER_FAR_RPM));
         if (BurstController.perPollen()) telemetry.addLine(String.format(Locale.US, "Pollen trims %+.0f %+.0f %+.0f %+.0f",
@@ -419,7 +443,8 @@ public class TeleOp33541 extends LinearOpMode {
 
     /** The short screen: what the drivers need in a match. */
     private void screen(Robot robot, BurstController burst, FeedControl feed, DriveAssist assist, BallReport report, Pads pads, boolean autoAim, WalkingShot walk, double[] aim,
-                        boolean wrongNectar, double loopMs) {
+                        boolean wrongNectar, String end, String hive, double loopMs) {
+        if (!end.isEmpty()) telemetry.addLine("** " + end + " **");
         if (pads.isExchanged()) telemetry.addLine(EXCHANGED);
         if (!MODEL_CONTROL) telemetry.addLine("!! MODEL CONTROL OFF (GP2 both triggers)");
         if (!robot.drive.isAvailable()) telemetry.addLine("!! NO DRIVING: " + robot.drive.getMissing() + " not in the configuration");
@@ -428,6 +453,7 @@ public class TeleOp33541 extends LinearOpMode {
         if (robot.isBatteryLow()) telemetry.addLine(String.format(Locale.US, "!! BATTERY NEARLY EMPTY (%.1f V at rest): put in a full one", robot.getRestVoltage()));
         telemetry.addData("Light", robot.light.describe());
         telemetry.addData("Shot", robot.shotLight.describe());
+        telemetry.addData("Hive", hive);
         String wait = burst.startWaitInfo(robot.shooter.isEnabled(), feed.shooting);
         telemetry.addData("Shooter", !robot.shooter.isEnabled() ? "off (RT shoots)" + (feed.oneButton.getEnded().isEmpty() ? "" : " | last: " + feed.oneButton.getEnded()) : String.format(Locale.US, "%s | %.0f of %.0f rpm",
                 feed.spinWait ? burst.spinUpStatus(feed.sinceTrigger()) : feed.feeding ? "pollen " + Math.min(4, burst.getNextBall() + 1)

@@ -101,6 +101,7 @@ public class Localizer {
     private final FieldFix fix = new FieldFix();
     private final HiveTags tags = new HiveTags();
     private double fixT = -9, tagsT = -9;                // the last picture that counted, and the last one with tags
+    private int pictures = 0;                            // with hive tags in them
     private double wallButtonT = -1;
     private double[] camera = {Double.NaN, Double.NaN, Double.NaN, Double.NaN, 0};
     private boolean everDriven = false;
@@ -360,6 +361,7 @@ public class Localizer {
             tags.add(f.getFiducialId(), p.z, -p.x, -p.y);
         }
         tags.solve();
+        if (tags.getSeen() > 0) pictures++;
         if (tags.getSeen() == 0 || !hasOdometry()) return;
         tagsT = now;
         if (Math.hypot(vx, vy) > LL_MAX_SPEED_IPS || Math.abs(omega) > LL_MAX_TURN_RADPS) return;
@@ -404,6 +406,9 @@ public class Localizer {
     /** The camera sees the robot somewhere else than its start spot: {x, y, heading}, or null. */
     public double[] getElsewhere() { return fix.getElsewhere(); }
     public boolean hasCamera() { return limelight != null; }
+    /** Pictures with hive tags so far, and which cell of this hive is up in the newest one (HiveTags.getUp). For HiveTips. */
+    public int getPictures() { return pictures; }
+    public int getHiveUp(boolean blue) { return tags.getUp(blue); }
 
     /** The camera confirms where the robot is now: a sure picture just now, at the same place (LL_AGREE_*). */
     public boolean isCameraSure() { return limelight != null && confirms(fix, clock.seconds() - fixT); }

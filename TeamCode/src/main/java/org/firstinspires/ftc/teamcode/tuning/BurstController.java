@@ -188,7 +188,7 @@ public class BurstController {
     private int lastBurstHits = 0;
 
     // ---- the last finished burst (what a report is about)
-    private int bursts = 0, learnedBurst = -1, scoredBurst = -1, learnedReports = 0;
+    private int bursts = 0, shot = 0, learnedBurst = -1, scoredBurst = -1, learnedReports = 0;
     private double[] lastExits = nan(), lastGapMs = nan();
     private double lastTarget = 0;
     /** How many pollen it counted. */
@@ -1038,6 +1038,7 @@ public class BurstController {
             return;
         }
         bursts++;
+        shot += got;
         lastExits = exits.clone();
         lastAims = aims.clone();
         lastWaitMs = waitMs.clone();
@@ -1335,6 +1336,8 @@ public class BurstController {
     public int getBurstsDone() { return bursts; }
     /** Pollen that have left in the burst that still runs; 0 = none runs. It counts as finished only once the last hit is sure. */
     public int getLiveCount() { return burstActive ? Math.min(hits, N) : 0; }
+    /** Pollen shot in this run, those of a running burst too. */
+    public int getShot() { return shot + getLiveCount(); }
     /** Pollen counted in the last burst. */
     public int getLastCounted() { return bursts > 0 ? lastCounted : 0; }
     /** How many of this run's bursts have taught something: reported, and not undone. */

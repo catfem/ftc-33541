@@ -1011,6 +1011,13 @@ public class RobotConstants {
     public static int CAL_BURSTS = 12;
     public static double CAL_TRAVEL_OFF_S = 0.015;
 
+    // ---------------------------------------------------------------- the end of the match
+    /**
+     * TeleOp is MATCH_TELEOP_S long (Competition Manual, 10.4). Both gamepads rumble twice before its end (control/MatchEnd): END_LAST_ROUND_S
+     * before it (a round, from one burst to the next, took 25.6 s on average in the runs of 26 Dec, and then it has to park) and END_PARK_S before it.
+     */
+    public static double MATCH_TELEOP_S = 120, END_LAST_ROUND_S = 30, END_PARK_S = 10;
+
     // ---------------------------------------------------------------- autonomous
     /** A burst in Auto ends at the latest this long (s) after the supply started (fewer preloaded, or some not counted). */
     public static double AUTO_FEED_TIME = 3.0;

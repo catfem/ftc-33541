@@ -5,6 +5,15 @@ What is on the robot, what is new and waiting, what to try first, what is open. 
 [SHOOTER-MATH-33541.md](SHOOTER-MATH-33541.md) (the shooter's physics). The passdown of 21-22 Dec, with
 the whole story of the odometry and the wobble: `git show e58f80b:PASSDOWN-33541.md`.
 
+## Waiting to be installed: a rumble near the end, the hive's tips counted (26 Dec, 10:32)
+
+- **In the same build as the two parts below.** README "A rumble near the end, the hive's tips counted". 400 tests, not tried on the robot.
+- **Both gamepads rumble with 30 s left** (two long ones: the last round) **and with 10 s left** (quick, left-right: shoot and park). Counted from START, so press START when the match starts.
+- **Driver Station line "Hive":** which cell is up, the tips, and how many of our balls go in, with its +-. The last run's result is on the screen before START.
+- **It is an estimate, for our own practice.** The other robot's balls make it read too high. Nothing learns from it.
+- **Try first:** TeleOp for 2 minutes with 3 or more tips. Count the tips and the balls that go in yourself, and compare.
+- **A robot that drives itself to the shooting place is NOT wanted.** "Smart driving" means help for the driver's own driving. What exactly is still open.
+
 ## Waiting to be installed: three bugs from the code review fixed (26 Dec, 09:58)
 
 - **In the same build as "gamepad 1 only drives" below.** README "Three bugs from the code review fixed". 392 tests, not tried on the robot.

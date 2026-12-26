@@ -48,6 +48,7 @@ public class ShooterLogTest {
         log.setCamera(new double[]{50.1, -20.2, 179.5, 0.3, 2, 1});
         log.setBalls(new int[]{300, 36, 52, 11}, 4);
         log.setMatch(true, new double[]{15.76, -12.75}, new double[]{50.5, -20.25, Math.PI}, "FULL_SHOOT");
+        log.setHive(-1, 3);
         log.log(21.4856, "TELEOP", 0.91234, 12.5751, 4321.04, 4400, true, 7, 2, 4286, 4261, true, 97, 1);
         log.close();
 
@@ -64,7 +65,7 @@ public class ShooterLogTest {
                 {"pp_vy", "25.10"}, {"predict_x", "1.00"}, {"predict_y", "2.00"}, {"wall_x", "3.00"}, {"wall_y", "4.00"}, {"color_near", "300"}, {"color_red", "36"},
                 {"color_green", "52"}, {"color_blue", "11"}, {"balls", "4"}, {"intake", "0.50"}, {"cam_x", "50.10"}, {"cam_y", "-20.20"}, {"cam_deg", "179.5"},
                 {"cam_high", "0.30"}, {"cam_tags", "2"}, {"on_field", "1"}, {"gate", "1"}, {"cell_x", "15.8"}, {"cell_y", "-12.8"}, {"field_x", "50.50"},
-                {"field_y", "-20.25"}, {"field_deg", "180.0"}, {"light", "FULL_SHOOT"}};
+                {"field_y", "-20.25"}, {"field_deg", "180.0"}, {"light", "FULL_SHOOT"}, {"hive_up", "-1"}, {"tips", "3"}};
         for (String[] w : wanted) {
             assertTrue(w[0], names.contains(w[0]));
             assertEquals(w[0], w[1], v[names.indexOf(w[0])]);

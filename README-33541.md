@@ -39,6 +39,8 @@ far past its range (`BallServos`).
 | Left trigger | Shooter off: load (intake + supply). Shooter on (A / Y): a burst (below), and the shooter stays on. Hold it until all 4 pollen are out. Turning the shooter on while loading starts a fresh spin-up wait: the supply never feeds before the flywheel is ready. **While the left stick drives, the robot turns to the hive by itself and each pollen waits until it is aimed** ([Shooting while driving](#shooting-while-driving-23-dec-night)). In a burst the intake gives the last pollen a short push ("Intake push") |
 | Left bumper (hold) | Reverse (unjam, spit out) |
 
+**Both gamepads rumble near the end of the 2 minutes:** two long ones with 30 s left, quick left-right with 10 s left ([what for](#a-rumble-near-the-end-the-hives-tips-counted-26-dec-2026-1032)).
+
 **START on gamepad 2** (pressed alone and let go): gamepad 2 drives with the buttons above, and gamepad 1 gets gamepad 2's. START there again, or START on gamepad 1: back. At INIT gamepad 1 always drives.
 
 **Gamepad 2 with its left trigger held:** what was on gamepad 1's other buttons, on the same buttons. (Without the left trigger: [the reports](#gamepad-2-reports).)
@@ -828,6 +830,33 @@ and up to 0.2 s shorter; if it is about 150 rpm lower, as the new reports hint, 
 
 With speed by distance off, the light compares the A speed with the tables by the robot's own window (`ShotLight.setAhead`).
 
+### A rumble near the end, the hive's tips counted (26 Dec 2026, 10:32)
+
+Asked for by the team: "implement rumble near the end of the match. count the hive tips and show the hit rate." **400 tests (8 new), not tried on the robot, not installed yet.**
+
+**The end of the match is felt** (`control/MatchEnd`), on both gamepads, once each. The Driver Station says it too.
+
+| Left of the 2 minutes | Feels like | Means |
+|---|---|---|
+| 30 s (`END_LAST_ROUND_S`) | two long rumbles | the last round: a cycle takes ~26 s |
+| 10 s (`END_PARK_S`) | quick, left and right in turn | shoot what is in, then park (5 points) |
+
+- **Counted from START.** The robot doesn't know the field's clock. START pressed late = these come late by as much.
+- For those 1-2 s the other rumbles (full, ready, report wanted ...) are left out, so nothing can be mixed up.
+- In practice they come too, 1:30 and 1:50 after START.
+
+**The hive's tips, and how many balls go in** (`subsystems/HiveTips`). The camera's tags say which cell is up. Seen up on the other side = it has tipped. If 7 balls tip it, the balls shot from one tip to the next say how many went in.
+
+- **Where:** the line "Hive" on the Driver Station, the last run's result before the next START, the log's new last columns `hive_up` (1 = the audience's cell, -1 = the far one) and `tips`, and the replay. Auto's count goes on in the TeleOp after it.
+- **The first tip gives no hit rate:** nobody knows what was in the cell before.
+- **The +- matters.** Simulated: 2 tips +-13 %, 4 tips +-9 %, 9 tips +-5 %. A normal match has too few tips to compare two settings.
+- **The tips in the real logs of 24 to 26 Dec say 64 +- 2 %.** That is better than the 58-69 % of the part below: 7 / balls reads ~8 % too low, because the tip comes in the middle of a burst.
+- **A tip is counted late,** when the robot looks at the hive the next time.
+- **What it can't see:** the other robot's balls (it helps to tip, so our rate reads too high), and a tip by hand. Fewer than 7 balls since the last tip = somebody helped: counted as a tip, not in the rate. Two tips between two looks are missed.
+- **Nothing learns from it.** Only gamepad 2's reports teach.
+
+**Not built: a button that drives the robot to the shooting place.** The team wants help for the driver's own driving, not a robot that drives itself.
+
 ### Three bugs from the code review fixed: quick START, silent Pinpoint, early report (26 Dec 2026, 09:58)
 
 Number 4, 5 and 7 of the next part. **392 tests (6 new), not tried on the robot, not installed yet.**
@@ -897,10 +926,10 @@ reports the burst BEFORE as "all 4 in", if that one had no report (`BallReport`)
 | Fix number 7 | the first burst, no lost Auto, no wrong learning | done, has to be installed |
 | Run Auto and TeleOp once on blue | finds what the computer can't | practice |
 | "2 tips + park" in the matches: 10-11 balls in 21 s instead of 6-7 in 13 s | ~7 points | practice |
-| Hold a button and the robot drives itself to the nearest place to shoot from, the sticks always win | 1-2.5 s per cycle | code |
+| Hold a button and the robot drives itself to the nearest place to shoot from, the sticks always win | 1-2.5 s per cycle | **not wanted by the team (26 Dec)** |
 | A webcam that looks at the floor: while loading the robot turns to the next ball, like the right trigger does to the hive | maybe 3 s per cycle, a guess | webcam, code, much testing |
-| Count the tips and show the hit rate after every run | shows what helps, without reports | code |
-| Rumble for the last shot and for parking (5 points) | a forgotten park | code, small |
+| Count the tips and show the hit rate after every run | shows what helps, without reports | done, has to be installed |
+| Rumble for the last shot and for parking (5 points) | a forgotten park | done, has to be installed |
 
 **Not worth it:** still faster loops or motor commands, aiming at the lowered cell (less than 1 % of the balls), more tuning of nose first. **Code can't win:** the scatter (the biggest part of the misses), the flywheel's
 spin-up (~0.9 s) and an empty battery.
