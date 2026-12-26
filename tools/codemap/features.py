@@ -5,6 +5,9 @@ named first (default: TeleOp33541) doesn't get there any more.
 """
 TELEOP, AUTO = 'TeleOp33541', 'Auto33541'
 
+# Which robot this is. Change it together with the version.
+VERSION = 'Version Final 1, 26 Dec 2026'
+
 FEATURES = [
     ('Drive', [
         ('Who drives', 'GP2 START alone: it drives, again: back. GP1 START: takes it back', 'The two gamepads change their jobs. Every INIT begins with gamepad 1.', ['Pads.update', 'Pads.driverPad'], TELEOP),
@@ -30,19 +33,21 @@ FEATURES = [
         ('Battery care', 'By itself', 'A sharp change of direction takes no more current than the battery gives.', ['Drivetrain.reversalCap', 'Drivetrain.batteryAmps', 'Robot.getKnownAmps'], TELEOP),
     ]),
     ('Know where it is', [
-        ('Pods and gyro', 'By itself, after 33541 Odometry Setup', 'Two pods and the Pinpoint\'s gyro. A thread reads them, so the loop never waits.',
-         ['PinpointReader.readOnce', 'Localizer.update', 'PodDirections.update', 'PodCount.update'], TELEOP),
+        ('Pods and gyro', 'By itself, after 33541 Odometry Setup', 'Two pods and the Pinpoint\'s gyro. A thread reads them, so the loop never waits. If it is silent at INIT, it is asked again about once a second until START.',
+         ['Localizer.askAgain', 'PinpointReader.readOnce', 'Localizer.update', 'PodDirections.update', 'PodCount.update'], TELEOP),
         ('A pod that slips', 'By itself', 'The pods are weighed against what the motors should have done.', ['Localizer.update', 'PositionBlend.update', 'PositionBlend.predict'], TELEOP),
         ('Wall fix', 'Push against a wall for 0.3 s. Or stand flat and hold GP2 LT and left stick down', 'The field\'s walls set the position right.',
          ['Localizer.useWalls', 'FieldWalls.update', 'Localizer.sayAtWall'], TELEOP),
         ('Camera', 'Needs "limelight" in the robot configuration', 'The tags under the hive say where the robot stands, also at the start. When it is not sure, it is not used.',
          ['Localizer.useCamera', 'HiveTags.solve', 'FieldFix.picture', 'FieldFix.first', 'Localizer.isCameraSure'], TELEOP),
         ('Camera rest', 'By itself, between programs', 'The camera gets hot and its mount is PLA, so it rests while nothing runs.', ['CameraRest.onOpModePostStop', 'CameraRest.rest', 'CameraRest.wake'], None),
-        ('From auto to TeleOp', 'By itself, within a minute. GP2 LT + B before START: forget it', 'TeleOp goes on from where Auto ended.',
-         ['Localizer.keepForTeleOp', 'CarriedPose.save', 'CarriedPose.take', 'Localizer.getCarried'], None),
+        ('Start place', 'By itself: stand in front of your hive at INIT, or set the spot on the web page. GP2 right stick click: the other alliance', 'Where the robot stands at START, and whose hive is ours. The camera may correct both, also after a quick START.',
+         ['FieldView.getStart', 'Localizer.setStart', 'FieldFix.setStart', 'Localizer.getFacing', 'ShotLight.setBlueAlliance'], TELEOP),
+        ('From auto to TeleOp', 'By itself, within a minute. GP2 LT + B before START: forget it', 'TeleOp goes on from where Auto ended, with Auto\'s alliance. An empty read of the Pinpoint at INIT does not lose it.',
+         ['Localizer.keepForTeleOp', 'CarriedPose.save', 'Localizer.setUpPinpoint', 'CarriedPose.take', 'Localizer.getCarried'], None),
     ]),
     ('Shoot', [
-        ('Flywheel', 'By itself with GP1 right trigger. GP2 with LT held: A or Y: on, B: off, dpad up / down: faster / slower', 'A motor model gives the power, the control loop corrects it, and the battery voltage counts.',
+        ('Flywheel', 'By itself with GP1 right trigger. GP2 with LT held: A or Y: on, B: off, dpad up / down: faster / slower. GP2 both triggers: motor model on / off', 'A motor model gives the power, the control loop corrects it, and the battery voltage counts.',
          ['Shooter.setTargetRpm', 'Shooter.update', 'FlywheelModel.applyGains', 'PIDFController.calculate'], TELEOP),
         ('Shooter on one button', 'Hold GP1 right trigger', 'Spins up and turns to the hive at the same time, shoots the 1 to 4 balls that are in, goes off by itself. Let go earlier: it stops there.', ['OneButtonShot.wants', 'WalkingShot.update', 'FeedControl.update', 'OneButtonShot.update'], TELEOP),
         ('Burst of 4 pollen', 'GP1 right trigger; or GP2 LT + A, then hold GP1 left trigger', 'Each pollen has its own speed. The supply stops when a pollen touches the wheel and goes on in time for the next.',
@@ -71,6 +76,9 @@ FEATURES = [
     ('Show', [
         ('Shot light', 'GP2 left stick click: other cell. Right stick click: red / blue', 'Green only when the math and the camera agree that a burst scores from here. Yellow: only the math says so.',
          ['ShotLight.update', 'ShotLight.updateAnySpeed', 'ShotZone.ShotZone', 'Localizer.isCameraSure', 'ShotLight.getSign', 'StatusLight.update'], TELEOP),
+        ('Light colors', 'By itself. 33541: RGB Test shows them all', 'Purple: 4 balls in. With green or yellow in turn: and a burst scores from here. Blue: wait for the flywheel. White: a ball went in. Orange: the supply is stuck. Red flashing: spit a ball out. Red and orange: weak battery. All colors in turn: waiting for START.',
+         ['StatusLight.breatheUntilStart', 'Robot.showLight', 'StatusLight.update', 'StatusLight.choose', 'StatusLight.position'], TELEOP),
+        ('Driver Station screen', 'GP2 LT + right stick click: short / with all details', 'Before START what is missing or not ready, then what the robot does, ten times a second.', ['TeleOp33541.ready', 'TeleOp33541.screen'], TELEOP),
         ('Driver Station map', 'Always there', 'The field with the robot on it, allowed at events.', ['Localizer.publishView', 'FieldView.publish', 'FieldView.mapText'], TELEOP),
         ('Web page', 'http://192.168.43.1:8080/33541, at home only (rule R704)', 'Live position, planned path, INIT spot, and the tab to draw an auto.',
          ['FieldViewWeb.attachWebServer', 'FieldViewWeb.answer', 'FieldView.json', 'FieldViewWeb.saveStart', 'FieldView.planJson'], None),
@@ -93,12 +101,13 @@ FEATURES = [
          ['AutoCalibrate33541.runOpMode', 'Calibration.update', 'DriveCalibration.run', 'FlywheelCalibration.run', 'SupplyTiming.fromLogs', 'CalibrationStore.save'], 'AutoCalibrate33541'),
         ('Odometry Setup', '33541 Odometry Setup', 'Which way the pods count and where they sit.', ['OdometrySetup33541.runOpMode', 'OdometryCalibration.update', 'OdometryStore.save'], 'OdometrySetup33541'),
         ('Shooter Test', '33541 Shooter Test + Log', 'Power steps for the motor model, then test bursts.', ['ShooterTest33541.runOpMode', 'ShooterCalibrator.calibrate', 'ShooterGainStore.save'], 'ShooterTest33541'),
+        ('Calibrate from a log', '33541 Calibrate from latest log', 'Nothing moves: it takes the shooter\'s numbers from the newest log, shows them at INIT and saves them at START.', ['ShooterCalibrate33541.runOpMode', 'ShooterCalibrator.calibrate', 'ShooterGainStore.save'], 'ShooterCalibrate33541'),
         ('Single part tests', 'Motor Test, Hardware Check, Color Sensor Test, RGB Test', 'One part at a time.', ['MotorTest33541.runOpMode', 'HardwareCheck33541.runOpMode', 'ColorSensorTest33541.runOpMode', 'RgbTest33541.runOpMode'], None),
     ]),
     ('Remember', [
         ('Logs', 'By itself. Copy them with pull-logs.ps1, watch them with tools/live_watch.py, play them with tools/replay', 'Every loop, every pollen and every driven path.',
          ['ShooterLog.log', 'PollenLog.pollen', 'PathLog.log'], None),
-        ('Saved numbers', 'By itself', 'What was measured or learned is still there after a restart.', ['OdometryStore.load', 'ShooterGainStore.load', 'ShotWindow.load', 'DistanceSpeed.load', 'DrivingSpeed.load', 'CameraStore.load'], None),
+        ('Saved numbers', 'By itself', 'What was measured or learned is still there after a restart. A file is written beside the old one first, so a switched-off robot can\'t leave half of one.', ['SafeFile.write', 'SafeFile.read', 'OdometryStore.load', 'ShooterGainStore.load', 'ShotWindow.load', 'DistanceSpeed.load', 'DrivingSpeed.load', 'CameraStore.load'], None),
     ]),
 ]
 
@@ -114,16 +123,18 @@ GROUPS = [
     ('Checks and calibration', 'Pit Check, Auto Calibrate, setup', 'PitCheck PitStep PitSteps Calibration Part Item Finding DriveCalibration FlywheelCalibration SupplyTiming HandParts OdometryCalibration ShooterCalibrator'),
     ('Logs and saved files', 'On the Control Hub', 'ShooterLog PollenLog PathLog CsvLine OdometryStore SafeFile ShooterGainStore CameraStore CalibrationStore'),
     ('Shared by all', 'The robot and its numbers', 'Robot RobotConstants'),
-    ('Old Shooter Bot', 'A program of its own', 'ShooterBot33541 DriverControls MecanumDrive Feeder ShooterControl BotShooter BallServos'),
+    ('Old Shooter Bot', 'Switched off since 23 Dec 2026: not on the Driver Station', 'ShooterBot33541 DriverControls MecanumDrive Feeder ShooterControl BotShooter BallServos'),
 ]
 
 # One loop of TeleOp, in order.
 LOOP = [
     ('Read', 'Robot.update', 'All sensors once: hub data, pods, camera, color sensor, battery. The motors get what the last loop decided.'),
-    ('Drive', 'DriveAssist.drive', 'Sticks, auto aim, heading hold or counter hit become four wheel powers.'),
+    ('Who', 'Pads.update', 'Whose gamepad drives. Near the end of the match both rumble.'),
+    ('Drive', 'DriveAssist.drive', 'Sticks, auto aim, heading hold or counter hit become four wheel powers, softer next to a wall or the hive\'s frame.'),
     ('Place', 'ShotLight.spot', 'Distance and angle to the hive cell, for the flywheel\'s speed.'),
     ('Feed', 'FeedControl.update', 'Triggers become intake, supply and gate. With the shooter on, the burst decides.'),
     ('Learn', 'BallReport.update', 'Gamepad 2 reports of the last burst.'),
+    ('Count', 'HiveTips.update', 'Balls in the robot, and how often our hive tipped.'),
     ('Light', 'ShotLight.update', 'Can a burst score from here? Then Robot.showLight picks the color.'),
     ('Write', 'ShooterLog.log', 'One line of the log.'),
     ('Tell', 'TeleOp33541.screen', 'Ten times a second: the Driver Station and the web page.'),

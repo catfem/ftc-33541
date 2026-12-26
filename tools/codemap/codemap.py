@@ -10,7 +10,7 @@ from collections import defaultdict
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import extract
-from features import FEATURES, GROUPS, LOOP
+from features import FEATURES, GROUPS, LOOP, VERSION
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -75,7 +75,7 @@ def markdown(src, functions, callers, uses, used, between, n):
     link = lambda c: f'[`{c}`](#{c.lower()})'
     cell = lambda t: t.replace('|', '\\|').replace('\n', ' ')
     w('# Code map: FTC 33541\n')
-    w(f'What the robot can do ({n["features"]} things), and how the code behind it is connected: {n["classes"]} classes, {n["functions"]} functions, {n["calls"]} calls.')
+    w(f'**{VERSION}.** What the robot can do ({n["features"]} things), and how the code behind it is connected: {n["classes"]} classes, {n["functions"]} functions, {n["calls"]} calls.')
     w('The calls are read from the compiled code, the descriptions from the comments in it. **Don\'t edit this file:** `python tools/codemap/codemap.py` writes it.\n')
     w('To click through it: open [`tools/codemap/code-map.html`](tools/codemap/code-map.html) in a browser (works without internet).\n')
     w('- [What the robot can do](#what-the-robot-can-do)\n- [One loop of TeleOp](#one-loop-of-teleop)\n- [How the parts are connected](#how-the-parts-are-connected)\n- [Every class and function](#every-class-and-function)\n')
@@ -84,7 +84,7 @@ def markdown(src, functions, callers, uses, used, between, n):
         w(f'### {title}\n\n| Function | How to use it | What it does | Goes through |\n|---|---|---|---|')
         for name, how, what, steps, _ in features: w(f'| **{cell(name)}** | {cell(how)} | {cell(what)} | {" → ".join(f"`{s}`" for s in steps)} |')
         w('')
-    w('## One loop of TeleOp\n\nAbout 200 times a second on the robot (4.9 ms, logs of 24 Dec 2026), in this order:\n')
+    w('## One loop of TeleOp\n\nAbout 130 times a second on the robot: most loops take 5 to 6 ms, 7 to 8 ms on average (TeleOp logs of 26 Dec 2026, 08:08 to 08:29). In this order:\n')
     for i, (name, fn, what) in enumerate(LOOP, 1): w(f'{i}. **{name}**: `{fn}`. {what}')
     w('\n## How the parts are connected\n\nAn arrow is "calls", the number is how many calls there are in the code (5 or more).\n\n```mermaid\nflowchart LR')
     ids = {g: f'g{i}' for i, (g, _, _) in enumerate(GROUPS)}
@@ -125,6 +125,7 @@ def page(src, functions, links, reads, group, numbers):
     data = '[\n' + ',\n'.join(json.dumps(r, ensure_ascii=False, separators=(',', ':')) for r in rows) + '\n]'
     text = open(os.path.join(HERE, 'page.html'), encoding='utf8').read()
     for k, v in numbers.items(): text = text.replace('{{' + k + '}}', f'{v:,}')
+    text = text.replace('{{version}}', VERSION)
     mark = '<!--DATA-->'
     assert text.count(mark) == 1
     inline = text.replace(mark, '<script type="application/json" id="data">' + data.replace('<', '\\u003c') + '</script>')

@@ -1,6 +1,6 @@
 # Code map: FTC 33541
 
-What the robot can do (49 things), and how the code behind it is connected: 99 classes, 1279 functions, 2410 calls.
+**Version Final 1, 26 Dec 2026.** What the robot can do (53 things), and how the code behind it is connected: 99 classes, 1279 functions, 2410 calls.
 The calls are read from the compiled code, the descriptions from the comments in it. **Don't edit this file:** `python tools/codemap/codemap.py` writes it.
 
 To click through it: open [`tools/codemap/code-map.html`](tools/codemap/code-map.html) in a browser (works without internet).
@@ -32,18 +32,19 @@ To click through it: open [`tools/codemap/code-map.html`](tools/codemap/code-map
 
 | Function | How to use it | What it does | Goes through |
 |---|---|---|---|
-| **Pods and gyro** | By itself, after 33541 Odometry Setup | Two pods and the Pinpoint's gyro. A thread reads them, so the loop never waits. | `PinpointReader.readOnce` → `Localizer.update` → `PodDirections.update` → `PodCount.update` |
+| **Pods and gyro** | By itself, after 33541 Odometry Setup | Two pods and the Pinpoint's gyro. A thread reads them, so the loop never waits. If it is silent at INIT, it is asked again about once a second until START. | `Localizer.askAgain` → `PinpointReader.readOnce` → `Localizer.update` → `PodDirections.update` → `PodCount.update` |
 | **A pod that slips** | By itself | The pods are weighed against what the motors should have done. | `Localizer.update` → `PositionBlend.update` → `PositionBlend.predict` |
 | **Wall fix** | Push against a wall for 0.3 s. Or stand flat and hold GP2 LT and left stick down | The field's walls set the position right. | `Localizer.useWalls` → `FieldWalls.update` → `Localizer.sayAtWall` |
 | **Camera** | Needs "limelight" in the robot configuration | The tags under the hive say where the robot stands, also at the start. When it is not sure, it is not used. | `Localizer.useCamera` → `HiveTags.solve` → `FieldFix.picture` → `FieldFix.first` → `Localizer.isCameraSure` |
 | **Camera rest** | By itself, between programs | The camera gets hot and its mount is PLA, so it rests while nothing runs. | `CameraRest.onOpModePostStop` → `CameraRest.rest` → `CameraRest.wake` |
-| **From auto to TeleOp** | By itself, within a minute. GP2 LT + B before START: forget it | TeleOp goes on from where Auto ended. | `Localizer.keepForTeleOp` → `CarriedPose.save` → `CarriedPose.take` → `Localizer.getCarried` |
+| **Start place** | By itself: stand in front of your hive at INIT, or set the spot on the web page. GP2 right stick click: the other alliance | Where the robot stands at START, and whose hive is ours. The camera may correct both, also after a quick START. | `FieldView.getStart` → `Localizer.setStart` → `FieldFix.setStart` → `Localizer.getFacing` → `ShotLight.setBlueAlliance` |
+| **From auto to TeleOp** | By itself, within a minute. GP2 LT + B before START: forget it | TeleOp goes on from where Auto ended, with Auto's alliance. An empty read of the Pinpoint at INIT does not lose it. | `Localizer.keepForTeleOp` → `CarriedPose.save` → `Localizer.setUpPinpoint` → `CarriedPose.take` → `Localizer.getCarried` |
 
 ### Shoot
 
 | Function | How to use it | What it does | Goes through |
 |---|---|---|---|
-| **Flywheel** | By itself with GP1 right trigger. GP2 with LT held: A or Y: on, B: off, dpad up / down: faster / slower | A motor model gives the power, the control loop corrects it, and the battery voltage counts. | `Shooter.setTargetRpm` → `Shooter.update` → `FlywheelModel.applyGains` → `PIDFController.calculate` |
+| **Flywheel** | By itself with GP1 right trigger. GP2 with LT held: A or Y: on, B: off, dpad up / down: faster / slower. GP2 both triggers: motor model on / off | A motor model gives the power, the control loop corrects it, and the battery voltage counts. | `Shooter.setTargetRpm` → `Shooter.update` → `FlywheelModel.applyGains` → `PIDFController.calculate` |
 | **Shooter on one button** | Hold GP1 right trigger | Spins up and turns to the hive at the same time, shoots the 1 to 4 balls that are in, goes off by itself. Let go earlier: it stops there. | `OneButtonShot.wants` → `WalkingShot.update` → `FeedControl.update` → `OneButtonShot.update` |
 | **Burst of 4 pollen** | GP1 right trigger; or GP2 LT + A, then hold GP1 left trigger | Each pollen has its own speed. The supply stops when a pollen touches the wheel and goes on in time for the next. | `FeedControl.update` → `BurstController.update` → `PollenDetector.update` → `BurstController.pollenAim` → `BurstController.hold` → `Supply.feed` |
 | **Speed for the place** | GP2 LT + START: on / off | How fast the flywheel turns follows the distance and the angle to the hive. | `ShotLight.spot` → `BurstController.setSpot` → `BurstController.followSpot` → `DistanceSpeed.rpm` → `DistanceSpeed.tableRpm` |
@@ -70,6 +71,8 @@ To click through it: open [`tools/codemap/code-map.html`](tools/codemap/code-map
 | Function | How to use it | What it does | Goes through |
 |---|---|---|---|
 | **Shot light** | GP2 left stick click: other cell. Right stick click: red / blue | Green only when the math and the camera agree that a burst scores from here. Yellow: only the math says so. | `ShotLight.update` → `ShotLight.updateAnySpeed` → `ShotZone.ShotZone` → `Localizer.isCameraSure` → `ShotLight.getSign` → `StatusLight.update` |
+| **Light colors** | By itself. 33541: RGB Test shows them all | Purple: 4 balls in. With green or yellow in turn: and a burst scores from here. Blue: wait for the flywheel. White: a ball went in. Orange: the supply is stuck. Red flashing: spit a ball out. Red and orange: weak battery. All colors in turn: waiting for START. | `StatusLight.breatheUntilStart` → `Robot.showLight` → `StatusLight.update` → `StatusLight.choose` → `StatusLight.position` |
+| **Driver Station screen** | GP2 LT + right stick click: short / with all details | Before START what is missing or not ready, then what the robot does, ten times a second. | `TeleOp33541.ready` → `TeleOp33541.screen` |
 | **Driver Station map** | Always there | The field with the robot on it, allowed at events. | `Localizer.publishView` → `FieldView.publish` → `FieldView.mapText` |
 | **Web page** | http://192.168.43.1:8080/33541, at home only (rule R704) | Live position, planned path, INIT spot, and the tab to draw an auto. | `FieldViewWeb.attachWebServer` → `FieldViewWeb.answer` → `FieldView.json` → `FieldViewWeb.saveStart` → `FieldView.planJson` |
 | **Computer Drive** | Its own program, with the page's Drive tab, at home only | Keyboard or mouse drive the robot. A PIN, and it stops when the page is gone. | `ComputerDrive33541.runOpMode` → `WebDrive.open` → `WebDrive.read` → `DriveAssist.drive` |
@@ -92,6 +95,7 @@ To click through it: open [`tools/codemap/code-map.html`](tools/codemap/code-map
 | **Auto Calibrate** | 33541: Auto Calibrate, back flat on a wall | It measures odometry, gyro, robot size, flywheel and supply timing by itself. | `AutoCalibrate33541.runOpMode` → `Calibration.update` → `DriveCalibration.run` → `FlywheelCalibration.run` → `SupplyTiming.fromLogs` → `CalibrationStore.save` |
 | **Odometry Setup** | 33541 Odometry Setup | Which way the pods count and where they sit. | `OdometrySetup33541.runOpMode` → `OdometryCalibration.update` → `OdometryStore.save` |
 | **Shooter Test** | 33541 Shooter Test + Log | Power steps for the motor model, then test bursts. | `ShooterTest33541.runOpMode` → `ShooterCalibrator.calibrate` → `ShooterGainStore.save` |
+| **Calibrate from a log** | 33541 Calibrate from latest log | Nothing moves: it takes the shooter's numbers from the newest log, shows them at INIT and saves them at START. | `ShooterCalibrate33541.runOpMode` → `ShooterCalibrator.calibrate` → `ShooterGainStore.save` |
 | **Single part tests** | Motor Test, Hardware Check, Color Sensor Test, RGB Test | One part at a time. | `MotorTest33541.runOpMode` → `HardwareCheck33541.runOpMode` → `ColorSensorTest33541.runOpMode` → `RgbTest33541.runOpMode` |
 
 ### Remember
@@ -99,20 +103,22 @@ To click through it: open [`tools/codemap/code-map.html`](tools/codemap/code-map
 | Function | How to use it | What it does | Goes through |
 |---|---|---|---|
 | **Logs** | By itself. Copy them with pull-logs.ps1, watch them with tools/live_watch.py, play them with tools/replay | Every loop, every pollen and every driven path. | `ShooterLog.log` → `PollenLog.pollen` → `PathLog.log` |
-| **Saved numbers** | By itself | What was measured or learned is still there after a restart. | `OdometryStore.load` → `ShooterGainStore.load` → `ShotWindow.load` → `DistanceSpeed.load` → `DrivingSpeed.load` → `CameraStore.load` |
+| **Saved numbers** | By itself | What was measured or learned is still there after a restart. A file is written beside the old one first, so a switched-off robot can't leave half of one. | `SafeFile.write` → `SafeFile.read` → `OdometryStore.load` → `ShooterGainStore.load` → `ShotWindow.load` → `DistanceSpeed.load` → `DrivingSpeed.load` → `CameraStore.load` |
 
 ## One loop of TeleOp
 
-About 200 times a second on the robot (4.9 ms, logs of 24 Dec 2026), in this order:
+About 130 times a second on the robot: most loops take 5 to 6 ms, 7 to 8 ms on average (TeleOp logs of 26 Dec 2026, 08:08 to 08:29). In this order:
 
 1. **Read**: `Robot.update`. All sensors once: hub data, pods, camera, color sensor, battery. The motors get what the last loop decided.
-2. **Drive**: `DriveAssist.drive`. Sticks, auto aim, heading hold or counter hit become four wheel powers.
-3. **Place**: `ShotLight.spot`. Distance and angle to the hive cell, for the flywheel's speed.
-4. **Feed**: `FeedControl.update`. Triggers become intake, supply and gate. With the shooter on, the burst decides.
-5. **Learn**: `BallReport.update`. Gamepad 2 reports of the last burst.
-6. **Light**: `ShotLight.update`. Can a burst score from here? Then Robot.showLight picks the color.
-7. **Write**: `ShooterLog.log`. One line of the log.
-8. **Tell**: `TeleOp33541.screen`. Ten times a second: the Driver Station and the web page.
+2. **Who**: `Pads.update`. Whose gamepad drives. Near the end of the match both rumble.
+3. **Drive**: `DriveAssist.drive`. Sticks, auto aim, heading hold or counter hit become four wheel powers, softer next to a wall or the hive's frame.
+4. **Place**: `ShotLight.spot`. Distance and angle to the hive cell, for the flywheel's speed.
+5. **Feed**: `FeedControl.update`. Triggers become intake, supply and gate. With the shooter on, the burst decides.
+6. **Learn**: `BallReport.update`. Gamepad 2 reports of the last burst.
+7. **Count**: `HiveTips.update`. Balls in the robot, and how often our hive tipped.
+8. **Light**: `ShotLight.update`. Can a burst score from here? Then Robot.showLight picks the color.
+9. **Write**: `ShooterLog.log`. One line of the log.
+10. **Tell**: `TeleOp33541.screen`. Ten times a second: the Driver Station and the web page.
 
 ## How the parts are connected
 
@@ -194,7 +200,7 @@ Also: `runOpMode`, `chosen`, `screen`, `warn`, `waitFor`
 
 #### ComputerDrive33541
 
-Drives the robot from a computer: the web page's Drive tab (http://192.168.43.1:8080/33541), with the keyboard or the mouse. [opmodes/ComputerDrive33541.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/ComputerDrive33541.java), 142 lines.
+**"33541: Computer Drive"** on the Driver Station. Drives the robot from a computer: the web page's Drive tab (http://192.168.43.1:8080/33541), with the keyboard or the mouse. [opmodes/ComputerDrive33541.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/ComputerDrive33541.java), 142 lines.
 
 Uses: [`CalibrationStore`](#calibrationstore), [`DriveAssist`](#driveassist), [`Drivetrain`](#drivetrain), [`FieldView`](#fieldview), [`Localizer`](#localizer), [`WebDrive`](#webdrive)  
 
@@ -1895,11 +1901,11 @@ FTC 33541 - every hardware name and tuning number lives here. [RobotConstants.ja
 
 ### Old Shooter Bot
 
-A program of its own.
+Switched off since 23 Dec 2026: not on the Driver Station.
 
 #### ShooterBot33541
 
-**"33541: Shooter Bot"** on the Driver Station. Team 33541 shooter bot. [ShooterBot33541.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/ShooterBot33541.java), 88 lines.
+Team 33541 shooter bot. [ShooterBot33541.java](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/ShooterBot33541.java), 88 lines.
 
 Uses: [`BallServos`](#ballservos), [`BotShooter`](#botshooter), [`DriverControls`](#drivercontrols), [`Feeder`](#feeder), [`MecanumDrive`](#mecanumdrive)  
 

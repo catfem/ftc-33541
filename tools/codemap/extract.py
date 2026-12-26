@@ -108,8 +108,8 @@ def sources():
             cls, rel = n[:-5], os.path.relpath(path, ROOT).replace('\\', '/')
             package = rel.split('/teamcode/')[1].rsplit('/', 1)[0] if '/' in rel.split('/teamcode/')[1] else ''
             head = re.search(r'(?s)(/\*\*(?:(?!\*/).)*\*/)\s*(?:@\w+(?:\([^)]*\))?\s*)*(?:public |final |abstract )*(?:class|enum|interface) ' + cls + r'\b', text)
-            shown = re.search(r'@(TeleOp|Autonomous)\(name\s*=\s*"([^"]+)"', text)
-            info = dict(file=rel, package=package, lines=text.count('\n') + 1, doc=sentence(head.group(1)) if head else '', opmode=shown.group(2) if shown else '', functions=[])
+            shown = None if re.search(r'(?m)^@Disabled\b', text) else re.search(r'(?m)^@(?:TeleOp|Autonomous)\(name\s*=\s*(?:"([^"]+)"|([\w.]+))', text)
+            info = dict(file=rel, package=package, lines=text.count('\n') + 1, doc=sentence(head.group(1)) if head else '', opmode=(shown.group(1) or shown.group(2)) if shown else '', functions=[])
             # a declaration: at most three levels deep, "{" or ";" after its arguments, not a call or a control word
             form = re.compile(r'(?m)^( {4}| {8}| {12})((?:@\w+(?:\([^)]*\))? +)*(?:(?:public|protected|private|static|final|abstract|synchronized|default) +)*(?:<[^>]+> +)?)'
                               r'((?!return\b|new\b|else\b|throw\b|case\b)[\w<>\[\], .?]+? +)?(\w+)\(([^;{}]*?)\)\s*(?:throws [\w, .]+?)?\s*[{;]')
@@ -124,6 +124,10 @@ def sources():
                 args = [re.sub(r'\s+', ' ', a).strip().split(' ')[-1] for a in re.sub(r'<[^>]*>', '', m.group(5)).split(',') if a.strip()]
                 info['functions'].append(dict(name=name, line=text.count('\n', 0, m.start(4)) + 1, args=args, doc=doc, public='private' not in m.group(2)))
             classes[cls] = info
+    for i in classes.values():                                           # a name written as a constant: @TeleOp(name = WebDrive.OPMODE)
+        if re.fullmatch(r'\w+\.\w+', i['opmode']):
+            cls, name = i['opmode'].split('.')
+            i['opmode'] = re.search(r'\bString ' + name + r'\s*=\s*"([^"]+)"', open(os.path.join(ROOT, classes[cls]['file']), encoding='utf8').read()).group(1)
     return classes
 
 
